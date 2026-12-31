@@ -52,6 +52,7 @@ pub mod me;
 pub mod memberships;
 pub mod month;
 pub mod notes;
+pub mod online;
 mod parts;
 pub mod passes;
 pub mod pay;
@@ -85,6 +86,7 @@ pub mod try_out;
 pub mod upkeep;
 pub mod variables;
 mod version;
+pub mod videos;
 pub mod webhooks;
 mod words;
 

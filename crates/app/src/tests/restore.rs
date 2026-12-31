@@ -332,6 +332,73 @@ fn what_was_turned_off_since_stays_off() {
     assert_eq!(past.count(on), 0);
 }
 
+/// A guest said that they can't come, one webinar was called off, and the guests of an old one were
+/// forgotten.
+#[test]
+fn what_changed_since_for_webinars_and_videos_still_holds() {
+    let mut past = Past::new();
+    past.office.studio.script(
+        "INSERT INTO live_events (live_event_id, studio_id, kind, copy_json, language, starts_at,
+           ends_at, at_once, seats, origin, made_by, created_at, version)
+         SELECT id, 'stu_00000000010000000000000000', 'webinar', '{}', 'en', 8, 9, 0, 5,
+           'https://example.com', 'per_00000000010000000000000000', 0, 2
+         FROM (SELECT 'v1' AS id UNION ALL SELECT 'v2' UNION ALL SELECT 'v3');
+         INSERT INTO live_guests (live_guest_id, live_event_id, given_name, family_name, email,
+           language, signed_up_at, link_sent_at, links_sent)
+         VALUES ('g1', 'v1', 'A', 'B', 'a@example.com', 'en', 0, 0, 1),
+           ('g2', 'v1', 'C', 'D', 'c@example.com', 'en', 0, 0, 1),
+           ('g3', 'v3', 'E', 'F', 'e@example.com', 'en', 0, 0, 1);
+         UPDATE live_guests SET claim = 'asked', claimed_at = 1 WHERE live_guest_id = 'g2';",
+    );
+    past.office.studio.script(
+        "INSERT INTO videos (video_id, provider_ref, copy_json, state, percent, access, created_at,
+           version)
+         VALUES ('f1', 'h1', '{}', 'ready', 100, 'everyone', 0, 1),
+           ('f2', 'h2', '{}', 'processing', 40, 'everyone', 0, 1);
+         INSERT INTO video_people (video_id, person_id)
+         VALUES ('f2', 'per_00000000020000000000000000');",
+    );
+    let old = past.back_up();
+    past.go_to("2027-01-08T14:00:00Z");
+    past.office.studio.script(
+        "UPDATE live_guests SET stopped_at = 5 WHERE live_guest_id = 'g1';
+         UPDATE live_events SET stopped_at = 6 WHERE live_event_id = 'v2';
+         DELETE FROM live_guests WHERE live_event_id = 'v3';
+         UPDATE live_events SET forgotten_at = 7, totals_json = '{}' WHERE live_event_id = 'v3';
+         UPDATE live_guests SET claim = 'given' WHERE live_guest_id = 'g2';
+         UPDATE live_events SET starts_at = 80, ends_at = 90, version = 4,
+           elsewhere = 'https://example.com/room' WHERE live_event_id = 'v1';
+         INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+           run_after, give_up_at, created_at)
+         VALUES ('w1', 'TendLiveRoom', '{}', 'background', 'close:v1', 'safe', 'l1', 'waiting',
+           1999157600000, 1999157700000, 1799157600000);
+         UPDATE videos SET state = 'archived' WHERE video_id = 'f1';
+         UPDATE videos SET access = 'chosen', state = 'ready', percent = 100
+           WHERE video_id = 'f2';",
+    );
+    assert_eq!(past.refusal(&old, false), None);
+    let comes = "SELECT count(*) AS n FROM live_guests WHERE stopped_at IS NULL";
+    let known = "SELECT count(*) AS n FROM live_guests";
+    assert_eq!((past.count(comes), past.count(known)), (1, 2));
+    let off = "SELECT count(*) AS n FROM live_events WHERE stopped_at = 6";
+    let forgotten = "SELECT count(*) AS n FROM live_events
+         WHERE forgotten_at = 7 AND totals_json IS NOT NULL";
+    assert_eq!((past.count(off), past.count(forgotten)), (1, 1));
+    // The new time holds, with what was planned for it.
+    let moved = "SELECT count(*) AS n FROM live_events WHERE starts_at = 80 AND ends_at = 90
+         AND version = 5 AND elsewhere IS NOT NULL";
+    let planned = "SELECT count(*) AS n FROM effects WHERE once_key = 'close:v1'
+         AND state = 'waiting'";
+    assert_eq!((past.count(moved), past.count(planned)), (1, 1));
+    // How far it got since is known, and who may watch it.
+    let watched = "SELECT count(*) AS n FROM videos WHERE state = 'ready' AND access = 'chosen'";
+    let chosen = "SELECT count(*) AS n FROM video_people";
+    assert_eq!((past.count(watched), past.count(chosen)), (1, 1));
+    // The answer is not in the copy, so they can ask once more.
+    let asks = "SELECT count(*) AS n FROM live_guests WHERE claim IS NOT NULL";
+    assert_eq!(past.count(asks), 0);
+}
+
 #[test]
 fn today_can_be_brought_back_after_a_restore() {
     let mut past = Past::new();

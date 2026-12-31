@@ -80,6 +80,18 @@ A pull request runs the workflow as it is in that pull request, so it can also c
 checks alone prove nothing about code from outside. Read changes to `.github`, `lefthook.yml`, `package.json`
 and `tools/gates` first.
 
+### Where they run
+
+Every job runs at Ubicloud, on `ubicloud-standard-2-ubuntu-2404`, also for pull requests from forks. Each gets a new
+machine that is deleted after it. The repository variable `CI_RUNNER` (Settings, Secrets and variables, Actions,
+Variables) names another one, such as `ubicloud-standard-4-ubuntu-2404` with twice the processors. It counts from the
+next run.
+
+- Ubicloud's GitHub app needs access to this repository. A job that waits and never starts means that it has none, that
+  a spending limit was reached, or that Ubicloud or GitHub has too few machines or is down.
+- These machines cost money, and anyone may open a pull request. So require approval before workflows of anyone from
+  outside run (Settings, Actions, General), and set a spending limit at Ubicloud.
+
 ## The rules for `main`
 
 `.github/main-ruleset.json` holds them: only through a pull request, all six checks green, up to date, no force

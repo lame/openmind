@@ -1,4 +1,4 @@
-# 26. Who may do what: the whole access system
+# 27. Who may do what: the whole access system
 
 Status: **the design was accepted by independent review on 2026-12-30.** Three rounds by separate Fable 5.2 reviewers refused it, the fourth accepted it. Its last small remarks were worked in and not reviewed again. Ryan chose the engine, Cedar inside Openmind, on the same day. It is built in twelve steps, and the table at the end says how far it is. **Until step 4, today's check decides** (`core::access`, [section 4](04-interfaces.md) and [section 6](06-api.md#roles)). Where this section says "today", it means the code before step 1.
 
@@ -35,6 +35,8 @@ A rule asks whether a permission is held at one of the places of an action. So a
 - `propose_changes` and `preview_changes` look at each change on its own. Each change is an action, and is asked as that action.
 - A sale that gives something away for nothing takes `passes.adjust`. Whether it does is only known once the prices are worked out. That is what step 6 does for all amounts.
 - A short link can bring a discount code with it. A code of another seller is wrong input, as if it did not exist.
+- Who may watch a video, or enter a meeting by a link. That follows from what someone bought or was sent, not from a role.
+- `finish_connection` looks up what the visit to the provider was begun for. The rules decided about that when it began, and only the same sign-in can end it.
 
 ## Identity: who exists
 
@@ -504,7 +506,7 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 |---|---|---|
 | 0 | Website sign-in with OpenID Connect, and accounts of staff | In its own pull request |
 | 1 | `policy` with the engine, behind `Decider`. Only tests use it, beside today's check | **Built** |
-| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | **Built** for 149 actions |
+| 2 | Each action says what it is about, area by area. First a list of every check that depends on data. Each becomes a rule too, is compared with a real subject, and stays in place | **Built** for 153 actions |
 | 3 | Relationships, each defined once. Lists use the caller's reach | |
 | 4 | The engine decides. Today's check goes, and each further check that step 2 compared | |
 | 5 | Two factors for staff, invitations, who may help whom | |

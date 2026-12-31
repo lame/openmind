@@ -37,6 +37,15 @@ it.each(['app', 'box'])('keeps the first load of the %s light', (page) => {
   expect(weight([...withImports(named(`/${page}-`)), ...texts])).toBeLessThan(150_000);
 });
 
+it('keeps the live page light, before the meeting kit comes', () => {
+  const texts = textsWith('Abriendo la sala', 'room');
+  expect(texts).toHaveLength(1);
+  const first = withImports(named('/live-'));
+  expect(weight([...first, ...texts])).toBeLessThan(120_000);
+  // The kit is a file of its own, so none of it is in ours.
+  expect(first.filter(({ code }) => code.includes('RealtimeKitClient=function'))).toEqual([]);
+});
+
 it('gives no one the texts of the other language, or those of the staff', () => {
   const first = withImports(named('/app-'));
   const board = readFileSync('web/src/i18n/texts/board.ts', 'utf8');

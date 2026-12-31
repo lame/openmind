@@ -13,7 +13,7 @@ project. Which parts, and where they are, is in the project's memory and files, 
 - CI has no secret and no write permission, because anyone may open a pull request. Keep it so.
 - Merge only pull requests that Ryan's own threads opened. One from outside waits for Ryan.
 - Rules go in `crates/core`, which reads no clock, network or storage. Only the rules of who may do what
-  go in `crates/policy` (`docs/design/26-access.md`). `crates/api` connects them to
+  go in `crates/policy` (`docs/design/27-access.md`). `crates/api` connects them to
   Cloudflare.
 - Money is `Cents`, never a float. A studio's time zone is always passed in, never assumed.
 - Studio names, prices, time zones and languages are data, never constants in code.

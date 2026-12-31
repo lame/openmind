@@ -40,10 +40,12 @@ disconnect_card_account: at.connections.edit step.strong pages.ours people.only 
 get_card_readers: at.connections.edit pages.ours people.only
 place_card_reader: at.connections.edit pages.ours people.only
 remove_card_reader: at.connections.edit pages.ours people.only
-start_connection: at.connections.edit step.strong pages.ours people.only risk.serious
-finish_connection: at.connections.edit pages.ours people.only risk.serious
+start_connection: by.about takes.anywhere pages.ours people.only
+finish_connection: at.connections.edit any.tasks.edit pages.ours people.only risk.serious
 connect_with_key: at.connections.edit step.strong pages.ours people.only risk.serious
-disconnect_app: at.connections.edit step.strong pages.ours people.only risk.serious
+get_my_calendar: any.tasks.edit pages.ours people.only
+set_my_work_hours: any.tasks.edit pages.ours people.only
+disconnect_app: by.about hidden pages.ours people.only risk.serious
 set_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
 remove_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
 list_sites: at.company.edit pages.ours scope.read_studio
@@ -135,6 +137,28 @@ close_month: at.money.edit pages.ours people.only risk.serious
 list_payouts: at.money.view pages.ours scope.read_money
 get_cash_drawer: at.sales.create at.money.view at.money.refund pages.ours people.only
 count_cash: at.sales.create pages.ours people.only risk.serious
+list_videos: open.anyone scope.read_public
+watch_video: open.anyone people.only
+list_office_videos: at.offer.edit pages.ours scope.read_people
+start_video: at.offer.edit pages.ours people.only
+check_videos: at.offer.edit pages.ours people.only
+change_video: at.offer.edit pages.ours scope.edit_offer risk.serious
+set_usual_video_access: at.offer.edit pages.ours scope.edit_offer
+bring_in_videos: at.offer.edit pages.ours people.only risk.serious
+remove_video: at.offer.edit pages.ours people.only risk.serious
+list_webinars: open.anyone scope.read_public
+sign_up_for_webinar: open.anyone people.only risk.serious
+enter_live: open.anyone pages.ours people.only
+say_host_is_here: open.anyone pages.ours people.only
+leave_webinar: open.anyone pages.ours people.only
+claim_live_gift: open.anyone pages.ours people.only risk.serious
+invite_to_meeting: open.anyone pages.ours people.only risk.serious
+report_live_trouble: open.anyone pages.ours people.only
+list_office_live: at.schedule.edit pages.ours people.only
+get_live_guests: at.people.view pages.ours scope.read_people
+plan_live: at.schedule.edit pages.ours scope.edit_schedule risk.serious
+change_live: at.schedule.edit pages.ours scope.edit_schedule risk.serious
+stop_live: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 list_people: any.people.view pages.ours scope.read_people
 get_person: any.people.view pages.ours scope.read_people
 create_person: any.people.edit pages.ours scope.edit_people
@@ -288,11 +312,15 @@ list_flag_triggers: any.marketing.edit pages.ours scope.read_studio
 create_flag_trigger: any.marketing.approve pages.ours people.only risk.serious
 remove_flag_trigger: any.marketing.approve pages.ours people.only risk.serious
 get_board: at.tasks.edit pages.ours scope.read_studio
+get_week_plan: by.about pages.ours scope.read_studio
+get_my_board_emails: any.tasks.edit pages.ours people.only
 get_task: at.tasks.edit by.about pages.ours scope.read_studio
 list_closed_tasks: at.tasks.edit pages.ours scope.read_studio
 create_task: at.tasks.edit pages.ours scope.draft
 change_task: at.tasks.edit by.about pages.ours scope.draft
 move_task: at.tasks.edit by.about pages.ours scope.draft
+postpone_task: at.tasks.edit by.about pages.ours scope.draft
+set_my_board_emails: any.tasks.edit pages.ours people.only
 comment_on_task: at.tasks.edit by.about pages.ours scope.draft
 create_project: at.tasks.edit pages.ours scope.draft
 change_project: at.tasks.edit by.about pages.ours scope.draft

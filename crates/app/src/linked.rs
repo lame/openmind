@@ -7,19 +7,21 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use openmind_contract::linked::{
     AppInfo, ConnectWithKey, Connected, ConnectionInfo, ConnectionStarted, Connections,
-    DisconnectApp, FinishConnection, StartConnection,
+    DisconnectApp, FinishConnection, GetMyCalendar, MyCalendar, SetMyWorkHours, StartConnection,
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::Token;
 use openmind_core::access::{Need, Permission, Scope};
-use openmind_core::id::{Challenge, Connection, Id};
+use openmind_core::day_blocks::WorkHours;
+use openmind_core::id::{Challenge, Connection, Id, Person};
 use openmind_core::keys::{Purpose, same};
 use openmind_core::linked::{AppProvider, LinkState, LinkVia, LinkedApp, Registration};
 use openmind_core::outside::code_challenge;
 use openmind_core::secret::Secret;
 use openmind_core::variable::Variable;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::effects::Effect;
 use openmind_ports::http::Url;
 use openmind_ports::linked::{AppCode, Granted, OutsideApps};
@@ -31,7 +33,10 @@ use openmind_ports::service::{FaultKind, Written};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Said, Secrets, Stop};
+use crate::about;
+use crate::action::{
+    Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Said, Secrets, Stop,
+};
 use crate::actions::Input;
 use crate::effects::Outside;
 use crate::run::{read, require};
@@ -48,6 +53,39 @@ const RETURN: &str = "/connections/return";
 
 fn manages() -> Need {
     Need::Can(Permission::ConnectionsEdit, Scope::Company)
+}
+
+/// Whoever works on tasks can connect their own calendar.
+fn works() -> Need {
+    Need::CanSomewhere(Permission::TasksEdit)
+}
+
+/// To connect or disconnect one of the company needs a second factor. Your own account is yours.
+fn may_change(is_personal: bool) -> Need {
+    if is_personal {
+        works()
+    } else {
+        Need::Strong(Box::new(manages()))
+    }
+}
+
+/// What connecting or disconnecting an app of the company takes.
+fn about_the_company(risk: Risk) -> About {
+    About {
+        places: vec![Scope::Company],
+        takes_company: vec![Permission::ConnectionsEdit],
+        needs_strong: true,
+        ..about::takes(vec![], risk)
+    }
+}
+
+fn is_personal(apps: &[LinkedApp]) -> bool {
+    !apps.is_empty() && apps.iter().all(|app| app.facts().is_personal)
+}
+
+fn whose(app: LinkedApp, ask: &Ask<'_>) -> Result<Option<Id<Person>>, Stop> {
+    let is_own = app.facts().is_personal;
+    Ok(is_own.then(|| ask.person()).transpose()?.cloned())
 }
 
 /// The app that is registered with a provider for this instance.
@@ -118,7 +156,8 @@ impl Query for ListConnections {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Connections, Stop> {
         let mut links = repos.linked().links()?;
-        let items = LinkedApp::ALL.into_iter().map(|app| {
+        let apps = LinkedApp::ALL.into_iter();
+        let items = apps.filter(|app| !app.facts().is_personal).map(|app| {
             let facts = app.facts();
             let at = links.iter().position(|row| row.app == app);
             AppInfo {
@@ -139,10 +178,14 @@ impl Query for ListConnections {
     }
 }
 
-/// The one provider of all these apps.
+/// The one provider of all these apps. Those of the company and those of a person never go together.
 fn provider_of(apps: &[LinkedApp]) -> Option<AppProvider> {
     let first = apps.first()?.facts().provider;
-    let is_same = |app: &LinkedApp| app.facts().provider == first;
+    let is_own = is_personal(apps);
+    let is_same = |app: &LinkedApp| {
+        let facts = app.facts();
+        facts.provider == first && facts.is_personal == is_own
+    };
     apps.iter().all(is_same).then_some(first)
 }
 
@@ -184,16 +227,26 @@ impl Command for StartConnection {
         scope: None,
     };
     const RISK: Risk = Risk::Access;
+    const RULED_BY: RuledBy = RuledBy::TakesAnywhere;
     const SHOWN_ONCE: bool = true;
 
+    /// Of the two kinds, the one that takes less. What more the other takes is in `about`.
     fn example() -> Self {
         Self {
-            apps: vec![LinkedApp::GoogleCalendar],
+            apps: vec![LinkedApp::OwnCalendar],
         }
     }
 
     fn needs(&self) -> Need {
-        Need::Strong(Box::new(manages()))
+        may_change(is_personal(&self.apps))
+    }
+
+    fn about(&self, _repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        Ok(if is_personal(&self.apps) {
+            about::takes(vec![Permission::TasksEdit], self.risk())
+        } else {
+            about_the_company(self.risk())
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ConnectionStarted, Stop> {
@@ -232,6 +285,10 @@ fn opened(
     if row.data.session.is_none() || row.data.session.as_ref() != ask.session {
         return Err(ProblemCode::CodeOver.into());
     }
+    // The start asked for a second factor. A slow visit there is not punished.
+    if !is_personal(&row.data.apps) {
+        require(ask.actor, &manages())?;
+    }
     Ok(row.data.apps)
 }
 
@@ -265,7 +322,7 @@ pub(crate) async fn exchange(
         Err(fault) if fault.kind == FaultKind::SignIn => return Err(ProblemCode::WrongCode.into()),
         Err(_) => return Err(ProblemCode::ServiceUnavailable.into()),
     };
-    if let Err(stop) = check(&asked, &granted, store) {
+    if let Err(stop) = check(&asked, &granted, store, ask) {
         if !is_in_use(provider, &granted, store)? {
             let keys = &granted.keys;
             let key = keys.lasting.as_ref().unwrap_or(&keys.access.key);
@@ -279,10 +336,15 @@ pub(crate) async fn exchange(
     Ok(Said::Granted(granted))
 }
 
-fn check(asked: &[LinkedApp], granted: &Granted, store: &dyn Store) -> Result<(), Stop> {
+fn check(
+    asked: &[LinkedApp],
+    granted: &Granted,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let mut of_use = Ok(Vec::new());
     store.look(&mut |repos| {
-        of_use = allowed(asked, granted, repos);
+        of_use = allowed(asked, granted, repos, ask);
         Ok(())
     })?;
     of_use.map(|_| ())
@@ -313,7 +375,7 @@ pub(crate) async fn try_key(
         Err(fault) if fault.kind == FaultKind::SignIn => return Err(Refusal::wrong("key").into()),
         Err(_) => return Err(ProblemCode::ServiceUnavailable.into()),
     };
-    check(&[sent.app], &granted, store)?;
+    check(&[sent.app], &granted, store, ask)?;
     Ok(Said::Granted(granted))
 }
 
@@ -322,14 +384,24 @@ fn allowed(
     asked: &[LinkedApp],
     granted: &Granted,
     repos: &dyn Repos,
+    ask: &Ask<'_>,
 ) -> Result<Vec<LinkedApp>, Stop> {
     let is_allowed = |app: &&LinkedApp| app.facts().newest.is_allowed_by(&granted.rights);
     let apps: Vec<LinkedApp> = asked.iter().filter(is_allowed).copied().collect();
     if apps.is_empty() {
         return Err(ProblemCode::RightsNotGiven.into());
     }
+    let own = if is_personal(&apps) {
+        Some(ask.person()?)
+    } else {
+        None
+    };
     // Else two accounts would be filled from one studio, and nobody would look after the first.
-    let is_other = |row: &LinkRow| apps.contains(&row.app) && row.account.id != granted.account.id;
+    let is_other = |row: &LinkRow| {
+        apps.contains(&row.app)
+            && row.person.as_ref() == own
+            && row.account.id != granted.account.id
+    };
     if repos.linked().links()?.iter().any(is_other) {
         return Err(ProblemCode::AlreadyThere.into());
     }
@@ -344,7 +416,10 @@ fn link_for(
     ask: &Ask<'_>,
 ) -> Result<LinkRow, Stop> {
     let version = app.facts().newest.number;
-    let last = repos.linked().link_to(app, &granted.account.id)?;
+    let person = whose(app, ask)?;
+    let last = repos
+        .linked()
+        .link_to(app, &granted.account.id, person.as_ref())?;
     if let Some(last) = last.as_ref().filter(|last| last.version != version)
         && let Some(newest) = apps::of(app, version)
     {
@@ -358,6 +433,7 @@ fn link_for(
     Ok(LinkRow {
         id,
         app,
+        person,
         version,
         account: granted.account.clone(),
         via: Some(via),
@@ -379,7 +455,7 @@ fn connect(
     let Some(Said::Granted(granted)) = ask.outside else {
         return Err(ProblemCode::ServiceUnavailable.into());
     };
-    let apps = allowed(asked, granted, repos)?;
+    let apps = allowed(asked, granted, repos, ask)?;
     for app in &apps {
         let row = link_for(*app, (granted, via), repos, ask)?;
         repos.linked().keep_link(&row, ask.now)?;
@@ -413,9 +489,9 @@ impl Command for FinishConnection {
         }
     }
 
-    /// The start asked for a second factor. A slow visit there is not punished.
+    /// What the visit was begun for says which of the two it needs.
     fn needs(&self) -> Need {
-        manages()
+        Need::AnyOf(vec![manages(), works()])
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Connected, Stop> {
@@ -466,6 +542,8 @@ impl Command for DisconnectApp {
     };
     const RISK: Risk = Risk::Access;
 
+    const RULED_BY: RuledBy = RuledBy::Hidden;
+
     fn example() -> Self {
         Self {
             connection_id: Id::example(1),
@@ -473,23 +551,118 @@ impl Command for DisconnectApp {
     }
 
     fn needs(&self) -> Need {
-        Need::Strong(Box::new(manages()))
+        Need::AnyOf(vec![may_change(false), may_change(true)])
+    }
+
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let row = repos.linked().link(&self.connection_id)?;
+        let row = row.filter(|row| row.state != LinkState::Removed);
+        Ok(match row {
+            None => About::default(),
+            Some(LinkRow {
+                person: Some(person),
+                ..
+            }) => About {
+                owner: Some(person),
+                ..About::default()
+            },
+            Some(_) => about_the_company(self.risk()),
+        })
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = repos.linked().link(&self.connection_id)?;
         let row = row.filter(|row| row.state != LinkState::Removed);
-        let mut row = row.ok_or(ProblemCode::NotFound)?;
-        row.state = LinkState::Removed;
-        row.trouble = None;
-        repos.linked().keep_link(&row, ask.now)?;
-        if keys::is_used(row.app.facts().provider, &row.account, repos)? {
-            row.sealed = None;
-            repos.linked().keep_link(&row, ask.now)?;
-        } else {
-            keys::plan_to_give_back(&row, repos, ask)?;
+        let row = row.ok_or(ProblemCode::NotFound)?;
+        match &row.person {
+            Some(person) if person == ask.person()? => {}
+            // Nobody else learns that it is there.
+            Some(_) => return Err(ProblemCode::NotFound.into()),
+            None => require(ask.actor, &may_change(false))?,
         }
-        moved(&row, repos, ask)?;
+        end(row, repos, ask)?;
+        Ok(Done {})
+    }
+}
+
+/// Stops at once, and gives the right back unless something else still needs it.
+fn end(mut row: LinkRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    row.state = LinkState::Removed;
+    row.trouble = None;
+    repos.linked().keep_link(&row, ask.now)?;
+    if keys::is_used(row.app.facts().provider, &row.account, repos)? {
+        row.sealed = None;
+        repos.linked().keep_link(&row, ask.now)?;
+    } else {
+        keys::plan_to_give_back(&row, repos, ask)?;
+    }
+    moved(&row, repos, ask)
+}
+
+impl Query for GetMyCalendar {
+    type Answer = MyCalendar;
+    const FACTS: Facts = Facts {
+        name: "get_my_calendar",
+        path: "/api/v1/me/calendar",
+        title: "Your calendar for tasks",
+        description: "Whether the caller connected their own calendar, so that times for their tasks are put into it, and when they work on tasks.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+
+    fn example() -> Self {
+        Self {}
+    }
+
+    fn needs(&self) -> Need {
+        works()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MyCalendar, Stop> {
+        let person = ask.person()?;
+        let mut links = repos.linked().links()?.into_iter();
+        let own = links.find(|row| row.person.as_ref() == Some(person));
+        let provider = LinkedApp::OwnCalendar.facts().provider;
+        Ok(MyCalendar {
+            registered: registration(provider, ask.secrets).is_some(),
+            connection: own.map(shown),
+            hours: repos
+                .own_calendars()
+                .work_hours(person)?
+                .unwrap_or_default(),
+        })
+    }
+}
+
+impl Command for SetMyWorkHours {
+    type Done = Done;
+    const FACTS: Facts = Facts {
+        name: "set_my_work_hours",
+        path: "/api/v1/me/work-hours/set",
+        title: "Say when you work on tasks",
+        description: "On which days of the week and between which times the caller works on tasks, by the clock of the company. Times for tasks in their calendar stay within that.",
+        from: CalledFrom::OwnPages,
+        scope: None,
+    };
+    const RISK: Risk = Risk::Draft;
+
+    fn example() -> Self {
+        Self {
+            hours: WorkHours::default(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        works()
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        if let Some(field) = self.hours.wrong() {
+            return Err(Refusal::wrong(field).into());
+        }
+        let person = ask.person()?;
+        repos.own_calendars().set_work_hours(person, &self.hours)?;
+        repos.jobs().hurry(JobName::CompareApps, ask.now)?;
         Ok(Done {})
     }
 }

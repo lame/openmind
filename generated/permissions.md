@@ -44,10 +44,12 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_card_readers` | Reads | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `place_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
 | `remove_card_reader` | Change | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
-| `start_connection` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
-| `finish_connection` | Access | `Can(ConnectionsEdit, Company)` | only a person | OwnPages |
+| `start_connection` | Access | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
+| `finish_connection` | Access | `AnyOf([Can(ConnectionsEdit, Company), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `connect_with_key` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
-| `disconnect_app` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_my_calendar` | Reads | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
+| `set_my_work_hours` | Draft | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
+| `disconnect_app` | Access | `AnyOf([Strong(Can(ConnectionsEdit, Company)), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
@@ -139,6 +141,28 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_payouts` | Reads | `Can(MoneyView, Company)` | ReadMoney | OwnPages |
 | `get_cash_drawer` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `count_cash` | Money | `Can(SalesCreate, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `list_videos` | Reads | `Public` | ReadPublic | StudioSites |
+| `watch_video` | Reads | `Public` | only a person | StudioSites |
+| `list_office_videos` | Reads | `Can(OfferEdit, Company)` | ReadPeople | OwnPages |
+| `start_video` | Change | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `check_videos` | Draft | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `change_video` | ReachesPeople | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `set_usual_video_access` | Change | `Can(OfferEdit, Company)` | EditOffer | OwnPages |
+| `bring_in_videos` | Access | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `remove_video` | Access | `Can(OfferEdit, Company)` | only a person | OwnPages |
+| `list_webinars` | Reads | `Public` | ReadPublic | StudioSites |
+| `sign_up_for_webinar` | ReachesPeople | `Public` | only a person | StudioSites |
+| `enter_live` | Change | `Public` | only a person | OwnPages |
+| `say_host_is_here` | Change | `Public` | only a person | OwnPages |
+| `leave_webinar` | Change | `Public` | only a person | OwnPages |
+| `claim_live_gift` | ReachesPeople | `Public` | only a person | OwnPages |
+| `invite_to_meeting` | ReachesPeople | `Public` | only a person | OwnPages |
+| `report_live_trouble` | Change | `Public` | only a person | OwnPages |
+| `list_office_live` | Reads | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `get_live_guests` | Reads | `Can(PeopleView, Studio(stu_00000000010000000000000000))` | ReadPeople | OwnPages |
+| `plan_live` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `change_live` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
+| `stop_live` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `list_people` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `get_person` | Reads | `CanSomewhere(PeopleView)` | ReadPeople | OwnPages |
 | `create_person` | Change | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
@@ -292,11 +316,15 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `create_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `remove_flag_trigger` | Access | `CanSomewhere(MarketingApprove)` | only a person | OwnPages |
 | `get_board` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `get_week_plan` | Reads | `AnyOf([Can(TasksEdit, Studio(stu_00000000010000000000000000)), Can(TeamView, Studio(stu_00000000010000000000000000))])` | ReadStudio | OwnPages |
+| `get_my_board_emails` | Reads | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
 | `get_task` | Reads | `CanSomewhere(TasksEdit)` | ReadStudio | OwnPages |
 | `list_closed_tasks` | Reads | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `create_task` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `move_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `postpone_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
+| `set_my_board_emails` | Change | `CanSomewhere(TasksEdit)` | only a person | OwnPages |
 | `comment_on_task` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |
 | `create_project` | Draft | `Can(TasksEdit, Studio(stu_00000000010000000000000000))` | Draft | OwnPages |
 | `change_project` | Draft | `CanSomewhere(TasksEdit)` | Draft | OwnPages |

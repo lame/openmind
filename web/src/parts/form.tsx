@@ -16,7 +16,16 @@ import type { Acting } from '../api/hooks.ts';
 import { type Typed, typed } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
 import { explain } from '../i18n/explain.ts';
-import { Choices, FormBody, Input, More, Select, TextArea, toWrong } from '../ui/field.tsx';
+import {
+  Choices,
+  FormBody,
+  Input,
+  More,
+  Select,
+  TextArea,
+  toWrong,
+  FileInput,
+} from '../ui/field.tsx';
 import { Alert, Button, Row } from '../ui/page.tsx';
 
 /** What the server found wrong, by the name of the field. */
@@ -188,6 +197,9 @@ export function MoreFields({
 
 export const TextField = (facts: ComponentProps<typeof Input>) => (
   <Input {...facts} {...useStanding(facts)} />
+);
+export const FileField = (facts: ComponentProps<typeof FileInput>) => (
+  <FileInput {...facts} {...useStanding(facts)} />
 );
 export const LongTextField = (facts: ComponentProps<typeof TextArea>) => (
   <TextArea {...facts} {...useStanding(facts)} />

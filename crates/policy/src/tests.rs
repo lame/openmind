@@ -56,7 +56,7 @@ fn about() -> About {
         takes_company: vec![Permission::RolesEdit],
         scopes: vec![ApiScope::ReadMoney],
         role: owner_role().pop(),
-        is_of_staff: true,
+        needs_strong: true,
         proposed_by: Some(Id::example(7)),
         needs_person: true,
         is_serious: true,

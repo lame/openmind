@@ -75,21 +75,47 @@ fn groups(need: &Need, into: &mut Vec<String>) {
     into.push(group);
 }
 
+/// Whether one of several needs asks for a better sign-in than the others. A group cannot say that. An
+/// action with rules of its own says it by what it is about.
+fn is_uneven(need: &Need) -> bool {
+    match need {
+        Need::AnyOf(needs) => needs.iter().any(Need::asks_for_a_sign_in),
+        Need::Fresh(need) | Need::Strong(need) => is_uneven(need),
+        Need::Public | Need::SignedIn | Need::Own(_) | Need::Can(..) | Need::CanSomewhere(_) => {
+            false
+        }
+    }
+}
+
+/// The groups that its needs put it in.
+fn opened_by(need: &Need, ruled_by: RuledBy) -> Vec<String> {
+    let mut found = Vec::new();
+    groups(need, &mut found);
+    match ruled_by {
+        RuledBy::Needs => {}
+        RuledBy::There => {
+            // What is needed somewhere is needed where the thing is.
+            let there = |group: &mut String| *group = group.replacen("any.", "at.", 1);
+            found.iter_mut().for_each(there);
+        }
+        // Its own rules say who may. What they need to have shown stays, if it is the same for all.
+        RuledBy::TakesThere
+        | RuledBy::TakesAnywhere
+        | RuledBy::About
+        | RuledBy::Hidden
+        | RuledBy::Own
+        | RuledBy::Family => found.retain(|group| group.starts_with("step.") && !is_uneven(need)),
+    }
+    found
+}
+
 impl Groups {
     pub fn add(&mut self, facts: &Facts, is_serious: bool, need: &Need, ruled_by: RuledBy) {
-        if !has_one_place(need) {
+        let has_own_rules = !matches!(ruled_by, RuledBy::Needs | RuledBy::There);
+        if !has_one_place(need) || is_uneven(need) && !has_own_rules {
             self.wrong.push(facts.name);
         }
-        let mut found = Vec::new();
-        groups(need, &mut found);
-        if ruled_by == RuledBy::There {
-            // What is needed somewhere is needed where the thing is.
-            let there = |group: String| group.replacen("any.", "at.", 1);
-            found = found.into_iter().map(there).collect();
-        } else if ruled_by != RuledBy::Needs {
-            // Its own rules say who may. What they need to have shown stays.
-            found.retain(|group| group.starts_with("step."));
-        }
+        let mut found = opened_by(need, ruled_by);
         let more: &[&str] = match ruled_by {
             RuledBy::Needs => &[],
             RuledBy::There | RuledBy::About => &["by.about"],

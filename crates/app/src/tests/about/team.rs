@@ -2,7 +2,8 @@
 
 use jiff::civil::Date;
 use openmind_contract::board::{
-    ChangeProject, ChangeTask, CommentOnTask, CreateProject, GetTask, MoveTask, ProjectCreated,
+    ChangeProject, ChangeTask, CommentOnTask, CreateProject, GetTask, GetWeekPlan, MoveTask,
+    PostponeTask, ProjectCreated,
 };
 use openmind_contract::pay::{
     AddPayExtra, EndPayTerms, HoldPay, MarkPayPaid, PayAgreed, PayExtraAdded, PayToRelease,
@@ -96,6 +97,7 @@ fn time_cards(office: &Office) -> Vec<Case> {
         person_id: None,
         day: None,
     })];
+    cases.push(staff_query(&GetWeekPlan::example()));
     for person in [BO, CY] {
         let person_id: Id<Person> = id(person);
         let save = SaveTimeLine {
@@ -107,6 +109,10 @@ fn time_cards(office: &Office) -> Vec<Case> {
             studio_id: id(1),
             person_id: Some(person_id.clone()),
             day: None,
+        }));
+        cases.push(staff_query(&GetWeekPlan {
+            studio_id: id(1),
+            person_id: Some(person_id.clone()),
         }));
         cases.push(staff_command(&save));
         cases.push(staff_command(&RemoveTimeLine {
@@ -136,6 +142,10 @@ fn tasks(office: &Office) -> Vec<Case> {
             task_lane_id: None,
             before: None,
             ..MoveTask::example()
+        }),
+        staff_command(&PostponeTask {
+            task_id: task_id.clone(),
+            ..PostponeTask::example()
         }),
         staff_command(&CommentOnTask {
             task_id,

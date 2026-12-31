@@ -191,6 +191,10 @@ pub enum ProblemCode {
     RightsNotGiven,
     /// No app is registered with that provider for this instance.
     AppNotRegistered,
+    /// The account at Cloudflare that this needs is not set up here.
+    NotSetUpHere,
+    /// The video is longer than what still fits. `minutes` says how many do.
+    NoRoomForVideo,
 }
 
 impl ProblemCode {
@@ -249,6 +253,8 @@ impl ProblemCode {
             | Self::GiftCardOver
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::NotSetUpHere
+            | Self::NoRoomForVideo
             | Self::TwoCurrencies
             | Self::AlreadyThere
             | Self::TooManyAddresses

@@ -99,9 +99,21 @@ agents: with ReadMoney
 
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
+agents: never
+  start_connection
+  finish_connection
+  get_my_calendar
+  set_my_work_hours
+  disconnect_app *
+  get_my_board_emails
+  set_my_board_emails
+
+people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
+sign-in: usual
 agents: with Draft
   change_task *
   move_task *
+  postpone_task *
   comment_on_task *
   change_project *
   remove_time_line *
@@ -122,6 +134,7 @@ people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the stu
 sign-in: usual
 agents: with ReadStudio
   get_board
+  get_week_plan *
   list_closed_tasks
   get_time_card *
 
@@ -291,6 +304,7 @@ agents: proposes with BookForPeople
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
 agents: with ReadPeople
+  get_live_guests *
   list_course_people *
 
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
@@ -466,6 +480,7 @@ agents: with ReadPeople
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: never
+  list_office_live
   turn_auto_email
   approve_week
   give_back_week
@@ -482,6 +497,9 @@ agents: proposes with EditOffer
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: proposes with EditSchedule
+  plan_live
+  change_live *
+  stop_live *
   create_session
   change_session *
   open_session *
@@ -520,6 +538,14 @@ agents: with ReadPeople
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
+agents: never
+  start_video
+  check_videos
+  bring_in_videos
+  remove_video *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
 agents: proposes with EditOffer
   change_service *
   archive_service *
@@ -533,6 +559,7 @@ agents: proposes with EditOffer
   end_price *
   create_discount
   change_discount *
+  change_video *
   set_referral_offer
   set_instructor
   create_appointment_option
@@ -550,7 +577,13 @@ agents: with EditOffer
   create_service
   create_form
   change_form *
+  set_usual_video_access
   set_service_teachers *
+
+people: Owner Admin Manager; of the studio: nobody; of another: nobody
+sign-in: usual
+agents: with ReadPeople
+  list_office_videos
 
 people: Owner Admin Manager; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -564,9 +597,7 @@ agents: never
   change_company
   connect_card_account
   disconnect_card_account *
-  start_connection
   connect_with_key
-  disconnect_app *
   set_sign_in_provider
   remove_sign_in_provider *
   create_site
@@ -626,7 +657,6 @@ agents: never
   get_card_readers
   place_card_reader
   remove_card_reader *
-  finish_connection
   list_team
   list_roles
   list_card_accounts
@@ -693,6 +723,14 @@ agents: never
   get_site_sign_in_asked
   get_openid_asked
   get_openid_sign_out
+  watch_video
+  sign_up_for_webinar *
+  enter_live
+  say_host_is_here *
+  leave_webinar *
+  claim_live_gift *
+  invite_to_meeting *
+  report_live_trouble *
   stop_marketing *
   pause_we_miss_you *
   look_at_letter *
@@ -714,6 +752,8 @@ agents: with ReadPublic
   list_studios
   list_services
   list_for_sale
+  list_videos
+  list_webinars
   show_feed *
   choose_version
   evaluate_flags

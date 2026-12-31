@@ -36,7 +36,8 @@ export default defineConfig({
       },
       // Makes real commits in a copy of the repository, so it takes minutes. CI runs it, and some of
       // its machines take twice as long as others.
-      { test: { name: 'hooks', include: ['tools/hooks/**/*.test.ts'], testTimeout: 600_000 } },
+      // A good commit runs every hook and compiles everything, on two processors in CI.
+      { test: { name: 'hooks', include: ['tools/hooks/**/*.test.ts'], testTimeout: 2_400_000 } },
     ],
   },
 });

@@ -14,6 +14,7 @@ use openmind_ports::decide::About;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::accounts::AccountRow;
 use openmind_ports::repos::directory::Reach;
+use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
@@ -276,6 +277,8 @@ impl Command for BlockSignIn {
             .set_block(&person, (&reason, by), ask.now)?;
         repos.agents().end_grants(Some(&person), ask.now)?;
         end_all(&person, repos, ask)?;
+        // That ends the connection to a calendar of their own.
+        repos.jobs().hurry(JobName::CompareApps, ask.now)?;
         let event = DomainEvent::SignInBlocked { person };
         repos.events().add(&event, ask.actor, ask.now)?;
         Ok(Done {})

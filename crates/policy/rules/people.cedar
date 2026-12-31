@@ -64,6 +64,7 @@ permit (
   principal is Person,
   action in [
     Action::"get_time_card",
+    Action::"get_week_plan",
     Action::"remove_time_line",
     Action::"save_time_line",
     Action::"send_week"
@@ -77,7 +78,11 @@ when {
 };
 
 @id("time-cards.see")
-permit (principal is Person, action == Action::"get_time_card", resource)
+permit (
+  principal is Person,
+  action in [Action::"get_time_card", Action::"get_week_plan"],
+  resource
+)
 when { principal.holds["team.view"].containsAny(resource.places) };
 
 @id("time-cards.write")
@@ -90,7 +95,11 @@ when { principal.holds["team.edit"].containsAny(resource.places) };
 
 // The hours of others are about pay.
 @id("time-cards.agent")
-forbid (principal is Agent, action == Action::"get_time_card", resource)
+forbid (
+  principal is Agent,
+  action in [Action::"get_time_card", Action::"get_week_plan"],
+  resource
+)
 unless {
   principal.scopes.contains("read_money")
   || resource has owner && resource.owner == principal.person

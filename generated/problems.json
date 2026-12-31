@@ -431,6 +431,18 @@
       "means": "No app is registered with that provider for this instance.",
       "next": "give_up",
       "status": 409
+    },
+    {
+      "code": "not_set_up_here",
+      "means": "The account at Cloudflare that this needs is not set up here.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "no_room_for_video",
+      "means": "The video is longer than what still fits. `minutes` says how many do.",
+      "next": "give_up",
+      "status": 409
     }
   ],
   "next": [

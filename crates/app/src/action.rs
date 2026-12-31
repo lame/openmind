@@ -24,6 +24,7 @@ use openmind_ports::payments::{MethodSeen, PaymentSeen, ReaderSeen};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sites::SiteRow;
 use openmind_ports::texts::AccountSeen;
+use openmind_ports::videos::{HostedVideo, UploadPlace};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -70,6 +71,14 @@ pub enum Said {
         sealed: Option<String>,
         seen: Option<AccountSeen>,
     },
+    /// Where the file of a new video goes.
+    VideoPlace(UploadPlace),
+    /// All videos in the account.
+    HostedVideos(Vec<HostedVideo>),
+    /// Where a video plays for whoever asked, and until when.
+    VideoAddress { url: Secret, until: Timestamp },
+    /// Lets whoever asked into a live room. `None` when the service gave nothing.
+    LivePass(Option<Secret>),
 }
 
 /// A web page with another address than ours, from which something was asked.

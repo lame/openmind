@@ -1,4 +1,4 @@
-//! What actions are about, for the rules of who may do what: docs/design/26-access.md.
+//! What actions are about, for the rules of who may do what: docs/design/27-access.md.
 
 use std::collections::BTreeSet;
 

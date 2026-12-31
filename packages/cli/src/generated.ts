@@ -62,4 +62,6 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   service_unavailable: "Another service that this needs did not answer as it should.",
   rights_not_given: "The person said yes, but took out the rights that the app needs.",
   app_not_registered: "No app is registered with that provider for this instance.",
+  not_set_up_here: "The account at Cloudflare that this needs is not set up here.",
+  no_room_for_video: "The video is longer than what still fits. `minutes` says how many do.",
 };

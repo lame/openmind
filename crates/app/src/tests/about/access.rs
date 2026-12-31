@@ -3,11 +3,13 @@
 use openmind_contract::accounts::{AllowSignIn, BlockSignIn, ResetSecondFactor, SignOutPerson};
 use openmind_contract::agents::{EndGrant, StopAgents};
 use openmind_contract::joining::JoinRecords;
+use openmind_contract::linked::{DisconnectApp, StartConnection};
 use openmind_contract::people::{
     AddContact, ContactAddress, MakeMainContact, RemoveContact, SetGuardian,
 };
 use openmind_contract::team::{GiveRole, RoleChoice, TakeRole};
 use openmind_core::access::Role;
+use openmind_core::linked::LinkedApp;
 
 use super::super::booking::EVE;
 use super::super::office::{BO, Office};
@@ -65,7 +67,15 @@ INSERT INTO api_grants VALUES
   ('grt_00000000010000000000000000', 'app', 'per_00000000050000000000000000', '[]',
     1, NULL, 0, NULL, 99999999999999, NULL),
   ('grt_00000000020000000000000000', 'app', 'per_00000000020000000000000000', '[]',
-    1, NULL, 0, NULL, 99999999999999, NULL);"#;
+    1, NULL, 0, NULL, 99999999999999, NULL);
+INSERT INTO connections (connection_id, service, person_id, outside_account, outside_name,
+  credentials_sealed, via, state, switches_json, created_at)
+VALUES
+  ('con_00000000010000000000000000', 'mailchimp', NULL, 'one', 'One', 'sealed', 'key', 'working', '{}', 0),
+  ('con_00000000020000000000000000', 'google_calendar', 'per_00000000050000000000000000',
+    'two', 'Two', 'sealed', 'own_app', 'working', '{}', 0),
+  ('con_00000000030000000000000000', 'google_calendar', 'per_00000000030000000000000000',
+    'three', 'Three', 'sealed', 'own_app', 'working', '{}', 0);"#;
 
 /// People of every kind, with a thing to change about each.
 pub fn scene() -> Scene {
@@ -76,6 +86,7 @@ pub fn scene() -> Scene {
     cases.extend(roles());
     cases.extend(accounts());
     cases.extend(grants());
+    cases.extend(connections());
     Scene {
         office,
         cases,
@@ -88,10 +99,11 @@ pub fn scene() -> Scene {
 pub fn usual_scene() -> Scene {
     let office = Office::open();
     office.studio.script(PEOPLE_AND_THINGS);
-    let contacts = contacts();
+    let mut cases = contacts();
+    cases.extend(connections());
     Scene {
         office,
-        cases: contacts,
+        cases,
         strength: Strength::Usual,
         who: &[EVE],
     }
@@ -288,6 +300,24 @@ fn grants() -> Vec<Case> {
     })));
     for everyone in [false, true] {
         cases.push(staff_command(&StopAgents { everyone }));
+    }
+    cases
+}
+
+/// The app of the company, Eve's own calendar, and that of someone else.
+fn connections() -> Vec<Case> {
+    let mut cases: Vec<_> = [1, 2, 3]
+        .map(|number| {
+            staff_command(&DisconnectApp {
+                connection_id: id(number),
+            })
+        })
+        .into();
+    cases.push(missing(staff_command(&DisconnectApp {
+        connection_id: id(99),
+    })));
+    for app in [LinkedApp::OwnCalendar, LinkedApp::GoogleCalendar] {
+        cases.push(staff_command(&StartConnection { apps: vec![app] }));
     }
     cases
 }

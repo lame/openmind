@@ -59,7 +59,7 @@ pub fn reached(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<Abo
     Ok(About {
         owner: Some(person.clone()),
         takes_company: takes_company.into_iter().collect(),
-        is_of_staff,
+        needs_strong: is_of_staff,
         needs_person: is_of_staff,
         ..about::takes(vec![Permission::PeopleEdit], risk)
     })

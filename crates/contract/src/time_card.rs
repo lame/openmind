@@ -43,6 +43,17 @@ pub struct TimeCard {
     /// What is left of the person's open tasks that are due by the end of that week.
     pub left_minutes: u32,
     pub limits: HourLimits,
+    /// The person's weeks before the current one, whichever week was asked for, the newest first.
+    pub earlier: Vec<EarlierWeek>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct EarlierWeek {
+    #[schemars(with = "String")]
+    pub monday: Date,
+    pub state: WeekState,
+    /// All that was written down.
+    pub minutes: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -77,8 +88,7 @@ pub struct TimeLinePlan {
     /// Nothing means something else, which the note then has to say.
     #[serde(default)]
     pub task_id: Option<Id<Task>>,
-    /// In steps of 15.
-    #[schemars(range(min = 15, max = 1440))]
+    #[schemars(range(min = 1, max = 1440))]
     pub minutes: u16,
     #[serde(default)]
     #[schemars(length(max = 500))]
@@ -111,7 +121,7 @@ pub struct TimeSuggestion {
     /// The day it was finished.
     #[schemars(with = "String")]
     pub day: Date,
-    /// What was planned, in whole steps.
+    /// What was planned, and at most a day.
     pub minutes: Option<u16>,
 }
 

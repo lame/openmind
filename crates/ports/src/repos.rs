@@ -17,10 +17,10 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
     ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun,
-    CustomRole, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import, MarketingPlan,
-    MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person, PersonLevel,
-    Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession, SocialFeed,
-    SocialPost, StandingTime, Studio, Substitution, Tag, Task,
+    CustomRole, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import, LiveEvent,
+    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person,
+    PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
+    SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task, Video,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -48,6 +48,7 @@ pub mod auto_emails;
 pub mod backups;
 pub mod balance;
 pub mod board;
+pub mod board_emails;
 pub mod bookings;
 pub mod books;
 pub mod campaigns;
@@ -85,6 +86,7 @@ pub mod media;
 pub mod memberships;
 pub mod news;
 pub mod notes;
+pub mod online;
 pub mod openid;
 pub mod orders;
 pub mod outside;
@@ -114,6 +116,7 @@ pub mod texts;
 pub mod time_cards;
 pub mod try_out;
 pub mod variables;
+pub mod videos;
 pub mod webhooks;
 
 use accounts::AccountRepo;
@@ -124,6 +127,7 @@ use auto_emails::AutoEmailRepo;
 use backups::BackupRepo;
 use balance::BalanceRepo;
 use board::BoardRepo;
+use board_emails::BoardEmailRepo;
 use bookings::BookingRepo;
 use books::BookRepo;
 use campaigns::CampaignRepo;
@@ -155,12 +159,13 @@ use imports::ImportRepo;
 use jobs::JobRepo;
 use joining::JoiningRepo;
 use levels::LevelRepo;
-use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo};
+use linked::{AudienceLinkRepo, CalendarLinkRepo, FolderFileRepo, LinkedRepo, OwnCalendarRepo};
 use marketing::{MarketingRepo, PostRepo};
 use media::{MediaRepo, UploadRepo};
 use memberships::MembershipRepo;
 use news::NewsRepo;
 use notes::NoteRepo;
+use online::LiveRepo;
 use openid::OpenIdRepo;
 use orders::OrderRepo;
 use outside::OutsideRepo;
@@ -190,6 +195,7 @@ use texts::{TextPurpose, TextRepo};
 use time_cards::TimeCardRepo;
 use try_out::TryOutRepo;
 use variables::VariableRepo;
+use videos::VideoRepo;
 use webhooks::WebhookRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -230,7 +236,10 @@ pub trait Repos {
     fn requests(&self) -> &dyn RequestRepo;
     fn substitutes(&self) -> &dyn SubstituteRepo;
     fn texts(&self) -> &dyn TextRepo;
+    fn videos(&self) -> &dyn VideoRepo;
+    fn live(&self) -> &dyn LiveRepo;
     fn board(&self) -> &dyn BoardRepo;
+    fn board_emails(&self) -> &dyn BoardEmailRepo;
     fn time_cards(&self) -> &dyn TimeCardRepo;
     fn pay(&self) -> &dyn PayRepo;
     fn bookings(&self) -> &dyn BookingRepo;
@@ -263,6 +272,7 @@ pub trait Repos {
     fn audience_links(&self) -> &dyn AudienceLinkRepo;
     fn folder_files(&self) -> &dyn FolderFileRepo;
     fn linked(&self) -> &dyn LinkedRepo;
+    fn own_calendars(&self) -> &dyn OwnCalendarRepo;
     fn links(&self) -> &dyn LinkRepo;
     fn feeds(&self) -> &dyn FeedRepo;
     fn flags(&self) -> &dyn FlagRepo;
@@ -337,6 +347,8 @@ pub trait CompanyRepo {
     fn found(&self, new: &NewCompany, at: Timestamp) -> Result<(), DbFault>;
     /// `None` until the set-up is finished.
     fn get(&self) -> Result<Option<Company>, DbFault>;
+    /// What it is called at services that several companies share.
+    fn id(&self) -> Result<String, DbFault>;
     /// The languages of its studios, each one once.
     fn studio_locales(&self) -> Result<Vec<Locale>, DbFault>;
     /// The clock of what belongs to no studio: that of the first merchant.
@@ -767,6 +779,20 @@ pub enum DomainEvent {
         merchant: Id<Merchant>,
         to: AccountState,
     },
+    /// Its words, who may watch, or how far it has got.
+    VideoChanged {
+        video: Id<Video>,
+    },
+    /// What a new video begins with.
+    VideosChanged,
+    /// It was planned, changed or stopped, or its room is there or closed.
+    LiveEventChanged {
+        live_event: Id<LiveEvent>,
+    },
+    /// Someone signed up, or can't come after all.
+    LiveGuestsChanged {
+        live_event: Id<LiveEvent>,
+    },
     TextLimitSet {
         merchant: Id<Merchant>,
         monthly_parts: u32,
@@ -876,6 +902,8 @@ impl DomainEvent {
             discount discount: DiscountChanged;
             merchant merchant: BooksClosed | ExpenseChanged | TaxRatesChanged | ReferralOfferChanged | WentLive | LineMoved
                 | CardAccountMoved | TextAccountMoved | TextLimitSet;
+            video video: VideoChanged;
+            live_event live_event: LiveEventChanged | LiveGuestsChanged;
             import import: ImportMoved;
             export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
@@ -915,7 +943,7 @@ impl DomainEvent {
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
-            | VariableChanged | TestKeyChanged | WebhooksChanged)
+            | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged)
     }
 }
 

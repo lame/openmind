@@ -40,8 +40,8 @@ entity Thing = {
   takes_company: Set<String>,
   // The scopes that an agent needs besides the one of the action.
   scopes: Set<String>,
-  // It is how someone who works here is reached, or signs in.
-  of_staff: Bool,
+  // This one takes a second factor, though others like it do not.
+  needs_strong: Bool,
   // The agent that proposed it.
   proposed_by?: Agent,
   // For this one, an agent never does it.

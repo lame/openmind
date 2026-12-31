@@ -23,11 +23,12 @@ unless { principal.gives_it };
 forbid (principal is Person, action in Action::"by.about", resource)
 unless { principal.company.containsAll(resource.takes_company) };
 
-// Whoever changes how a colleague is reached can soon sign in as them.
+// For what gives a lot of power, such as how a colleague is reached: with that, one can soon sign in as
+// them.
 
 @id("takes.strong") @answer("strong_sign_in")
 forbid (principal is Person, action in Action::"by.about", resource)
-when { resource.of_staff }
+when { resource.needs_strong }
 unless { context.strength >= 2 };
 
 @id("takes.person") @answer("person_only")
@@ -86,3 +87,17 @@ when { resource has owner && resource.owner == principal };
 @id("gift-cards.desk")
 permit (principal is Person, action == Action::"get_gift_card_code", resource)
 when { principal.holds["sales.create"].containsAny(resource.places) };
+
+// Your own calendar is yours to disconnect. An app of the company takes who connects them.
+@id("connections.own")
+permit (principal is Person, action == Action::"disconnect_app", resource)
+when {
+  resource has owner
+  && resource.owner == principal
+  && (principal.anywhere.contains("tasks.edit")
+    || principal.company.contains("connections.edit") && context.strength >= 2)
+};
+
+@id("connections.company")
+permit (principal is Person, action == Action::"disconnect_app", resource)
+when { principal.holds["connections.edit"].containsAny(resource.places) };

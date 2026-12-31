@@ -12,7 +12,7 @@ use openmind_contract::time_card::{
 use openmind_core::access::{Actor, ApiScope, Need, Scope};
 use openmind_core::board::{TaskState, shown_since};
 use openmind_core::id::{Id, Person, Studio};
-use openmind_core::time_card::{DAY, STEP, Week, left};
+use openmind_core::time_card::{DAY, Week, WeekState, left};
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
@@ -83,11 +83,6 @@ fn to_choose(tasks: &[TaskInfo], person: &Id<Person>) -> Vec<TaskToChoose> {
     found
 }
 
-/// In whole steps, and no longer than a day.
-fn in_steps(minutes: u16) -> u16 {
-    minutes.div_ceil(STEP).saturating_mul(STEP).clamp(STEP, DAY)
-}
-
 fn suggestions(
     tasks: &[TaskInfo],
     person: &Id<Person>,
@@ -103,7 +98,7 @@ fn suggestions(
             task_id: task.task_id.clone(),
             title: task.plan.title.clone(),
             day,
-            minutes: task.planned_minutes.map(in_steps),
+            minutes: task.planned_minutes.map(|minutes| minutes.min(DAY)),
         })
     })
     .collect()
@@ -121,7 +116,7 @@ fn left_until(day: Date, tasks: &[TaskInfo], person: &Id<Person>) -> u32 {
 }
 
 /// The hours of others are about pay, so an agent needs to be allowed to read that.
-fn check_reads_others(person: &Id<Person>, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(crate) fn check_reads_others(person: &Id<Person>, ask: &Ask<'_>) -> Result<(), Stop> {
     let may = match ask.actor {
         Actor::Agent {
             person: own,
@@ -182,6 +177,10 @@ impl Query for GetTimeCard {
             person: person.clone(),
             monday: asked.monday(),
         };
+        let this_week = WeekKey {
+            monday: Week::of(today).monday(),
+            ..key.clone()
+        };
         let row = week(key.clone(), repos)?;
         // Whoever has left is still found in the weeks they wrote.
         if row.version == 0 && !works_there(&self.studio_id, person, repos)? {
@@ -191,6 +190,9 @@ impl Query for GetTimeCard {
         let tasks = repos.board().tasks(&self.studio_id, since)?;
         let lines = repos.time_cards().lines(&key)?.into_iter();
         let lines: Result<_, _> = lines.map(|row| line(row, repos)).collect();
+        // A week whose lines were all taken away again has nothing to send.
+        let mut earlier = repos.time_cards().weeks_before(&this_week)?;
+        earlier.retain(|week| week.minutes > 0 || week.state != WeekState::Open);
         Ok(TimeCard {
             person_id: person.clone(),
             person: name(person, repos)?,
@@ -203,6 +205,7 @@ impl Query for GetTimeCard {
             suggestions: suggestions(&tasks, person, asked, &zone),
             left_minutes: left_until(asked.sunday(), &tasks, person),
             limits: repos.time_cards().limits(&self.studio_id, person)?,
+            earlier,
         })
     }
 }

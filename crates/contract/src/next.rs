@@ -98,6 +98,8 @@ impl ProblemCode {
             | Self::ReaderAtWork
             | Self::RightsNotGiven
             | Self::AppNotRegistered
+            | Self::NotSetUpHere
+            | Self::NoRoomForVideo
             | Self::CannotJoin
             | Self::TwoCurrencies => Next::GiveUp,
         }

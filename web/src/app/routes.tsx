@@ -127,7 +127,48 @@ const book = createRoute({
   },
 });
 
+const Videos = lazyRouteComponent(() => import('../features/videos/videos-page.tsx'), 'VideosPage');
+const videos = createRoute({
+  getParentRoute: () => root,
+  path: '/videos',
+  component: () => <Videos signIn={entry.signIn} />,
+});
+const Webinars = lazyRouteComponent(
+  () => import('../features/webinars/webinars-page.tsx'),
+  'WebinarsPage',
+);
+const webinars = createRoute({
+  getParentRoute: () => root,
+  path: '/webinars',
+  component: () => <Webinars />,
+});
+
 // What only staff open is loaded only then.
+const ManageVideos = lazyRouteComponent(
+  () => import('../features/videos/manage-page.tsx'),
+  'ManageVideosPage',
+);
+const manageVideos = createRoute({
+  getParentRoute: () => root,
+  path: '/videos/manage',
+  component: () => <ManageVideos />,
+});
+const Online = lazyRouteComponent(() => import('../features/online/online-page.tsx'), 'OnlinePage');
+const online = createRoute({
+  getParentRoute: () => root,
+  path: '/online',
+  validateSearch: readPlace,
+  component: function OnlineRoute() {
+    const navigate = useNavigate();
+    return (
+      <Online
+        studio={online.useSearch().studio}
+        onStudio={(studio) => void navigate({ to: '/online', search: { studio } })}
+      />
+    );
+  },
+});
+
 const Today = lazyRouteComponent(() => import('../features/desk/today-page.tsx'), 'TodayPage');
 const today = createRoute({
   getParentRoute: () => root,
@@ -1080,7 +1121,13 @@ const connectionReturn = createRoute({
         onRead={() => {
           history.replace('/connections/return');
         }}
-        onDone={() => void navigate({ to: '/settings/connections', replace: true })}
+        onDone={(from) =>
+          void navigate(
+            from === 'week'
+              ? { to: '/board', search: { view: 'week' }, replace: true }
+              : { to: '/settings/connections', replace: true },
+          )
+        }
       />
     );
   },
@@ -1106,6 +1153,10 @@ const routeTree = root.addChildren([
   today,
   privateDesk,
   courses,
+  online,
+  videos,
+  manageVideos,
+  webinars,
   calendar,
   substitutes,
   clients,

@@ -17,6 +17,8 @@ import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
 import { websites } from './texts/websites.ts';
 import { texts } from './texts/texts.ts';
+import { videos } from './texts/videos.ts';
+import { webinars } from './texts/webinars.ts';
 import type { AppLanguage } from './language.ts';
 
 /** What everyone reads. It is loaded with every page, so what only the staff see belongs in the other one. */
@@ -43,4 +45,6 @@ export const client = (language: AppLanguage) => ({
   payPage: pay[language],
   ownedPage: owned[language],
   textsPage: texts[language],
+  videosPage: videos[language],
+  webinarsPage: webinars[language],
 });

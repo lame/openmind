@@ -10,7 +10,9 @@ use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
 use openmind_testkit::messages::Mailbox;
+use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
+use openmind_testkit::videos::VideoShelf;
 
 use super::booking::{Desk, EVE};
 use super::cards::{no_apps, no_cards};
@@ -60,6 +62,8 @@ impl Told {
             accounts: &no_cards(),
             apps: &no_apps(),
             texting: &Phones::default(),
+            videos: &VideoShelf::default(),
+            rooms: &LiveHouse::default(),
             entropy: &CountedBytes::default(),
             websites: &self.websites,
         };

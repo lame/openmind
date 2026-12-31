@@ -11,6 +11,8 @@ use openmind_adapters::linked::AllApps;
 use openmind_adapters::old_systems::AllOldSystems;
 use openmind_adapters::outside_sign_in::OpenIdConnect;
 use openmind_adapters::programs::DescribedPrograms;
+use openmind_adapters::realtime::RealtimeHosts;
+use openmind_adapters::stream::StreamHosts;
 use openmind_adapters::stripe::StripeAccounts;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
@@ -96,6 +98,8 @@ pub struct CompanyStore {
     apps: AllApps,
     old_systems: AllOldSystems,
     texting: TwilioAccounts,
+    videos: StreamHosts,
+    rooms: RealtimeHosts,
     archive: BucketArchive,
     trial: TrialRoom,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -136,6 +140,8 @@ impl DurableObject for CompanyStore {
             apps: settings::apps(&env),
             old_systems: settings::old_systems(&env),
             texting: settings::text_accounts(&env),
+            videos: settings::videos(&env),
+            rooms: settings::rooms(&env),
             archive: settings::archive(&env),
             trial: TrialRoom::of(&env),
             env,
@@ -476,6 +482,8 @@ impl CompanyStore {
                 apps: &self.apps,
                 old_systems: &self.old_systems,
                 texting: &self.texting,
+                videos: &self.videos,
+                rooms: &self.rooms,
             };
             routes::act(store, services, &ask, request).await
         };
@@ -505,6 +513,8 @@ impl CompanyStore {
             accounts: &self.accounts,
             apps: &self.apps,
             texting: &self.texting,
+            videos: &self.videos,
+            rooms: &self.rooms,
             entropy: &WorkerEntropy,
             websites: &self.websites,
         }

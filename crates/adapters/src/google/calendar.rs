@@ -1,10 +1,13 @@
 //! Google Calendar, only with calendars that we made.
 
+use std::collections::BTreeMap;
+
 use async_trait::async_trait;
 use jiff::Timestamp;
+use openmind_core::day_blocks::Span;
 use openmind_core::secret::Secret;
 use openmind_ports::http::{Method, Url};
-use openmind_ports::linked::{Calendar, CalendarEvent, OurCalendar, Put};
+use openmind_ports::linked::{Calendar, CalendarEvent, EventThere, OurCalendar, OwnTimes, Put};
 use openmind_ports::service::{FaultKind, Resend, Service, ServiceFault, Step, Written};
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
@@ -14,6 +17,15 @@ use crate::client::{Outside, Profile, ServiceClient};
 
 const CALENDARS: &str = "https://www.googleapis.com/calendar/v3/calendars";
 
+const BUSY_TIMES: &str = "https://www.googleapis.com/calendar/v3/freeBusy";
+/// The one that the account began with.
+const MAIN: &str = "primary";
+/// The most that Google gives on one page. It can also give fewer, with more to come.
+const PAGE: &str = "2500";
+const PAGES: usize = 5;
+
+const BUSY: Step = Step("google_calendar.busy");
+const LIST: Step = Step("google_calendar.list_events");
 const MAKE: Step = Step("google_calendar.make");
 const ADD: Step = Step("google_calendar.add_event");
 const REPLACE: Step = Step("google_calendar.replace_event");
@@ -151,5 +163,124 @@ impl Calendar for GoogleCalendar {
             Written::Maybe(fault) => Written::Maybe(fault),
             Written::Not(fault) => Written::Not(fault),
         }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct During {
+    time_min: Timestamp,
+    time_max: Timestamp,
+    items: [Which; 1],
+}
+
+#[derive(Serialize)]
+struct Which {
+    id: &'static str,
+}
+
+#[derive(Deserialize)]
+struct Calendars {
+    calendars: BTreeMap<String, Busy>,
+}
+
+#[derive(Deserialize)]
+struct Busy {
+    #[serde(default)]
+    busy: Vec<Taken>,
+    /// Why it could not be read.
+    #[serde(default)]
+    errors: Vec<IgnoredAny>,
+}
+
+#[derive(Deserialize)]
+struct Taken {
+    start: Timestamp,
+    end: Timestamp,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Events {
+    #[serde(default)]
+    items: Vec<Listed>,
+    next_page_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Listed {
+    id: String,
+    start: Option<Edge>,
+    end: Option<Edge>,
+}
+
+/// It has only a day where something takes whole days.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Edge {
+    date_time: Option<Timestamp>,
+}
+
+fn there(listed: Listed) -> Option<EventThere> {
+    Some(EventThere {
+        id: listed.id,
+        span: Span {
+            starts_at: listed.start?.date_time?,
+            ends_at: listed.end?.date_time?,
+        },
+    })
+}
+
+#[async_trait(?Send)]
+impl OwnTimes for GoogleCalendar {
+    async fn busy(&self, access: &Secret, during: Span) -> Result<Vec<Span>, ServiceFault> {
+        let question = During {
+            time_min: during.starts_at,
+            time_max: during.ends_at,
+            items: [Which { id: MAIN }],
+        };
+        let changed = || changed(Service::GoogleCalendar, BUSY);
+        let asked = request(Method::Post, Url::fixed(BUSY_TIMES), access).json(&question);
+        let asked = asked.map_err(|_| changed())?;
+        let found: Calendars = self.0.read(BUSY, asked).await?;
+        // Without an answer everything would seem free.
+        let found = found.calendars.into_values().next().ok_or_else(changed)?;
+        if !found.errors.is_empty() {
+            return Err(changed());
+        }
+        let spans = found.busy.into_iter().map(|taken| Span {
+            starts_at: taken.start,
+            ends_at: taken.end,
+        });
+        Ok(spans.collect())
+    }
+
+    async fn events(
+        &self,
+        calendar: OurCalendar<'_>,
+        during: Span,
+    ) -> Result<Option<Vec<EventThere>>, ServiceFault> {
+        let url = events(calendar)
+            .query("timeMin", &during.starts_at.to_string())
+            .query("timeMax", &during.ends_at.to_string())
+            .query("singleEvents", "true")
+            .query("maxResults", PAGE);
+        let mut all = Vec::new();
+        let mut page = url.clone();
+        for _ in 0..PAGES {
+            let asked = request(Method::Get, page, calendar.access);
+            let found = match self.0.read::<Events>(LIST, asked).await {
+                Ok(found) => found,
+                Err(fault) if fault.kind == FaultKind::NotFound => return Ok(None),
+                Err(fault) => return Err(fault),
+            };
+            all.extend(found.items.into_iter().filter_map(there));
+            let Some(next) = found.next_page_token else {
+                return Ok(Some(all));
+            };
+            page = url.clone().query("pageToken", &next);
+        }
+        // Whoever reads a part of it would think that the rest was removed.
+        Err(changed(Service::GoogleCalendar, LIST))
     }
 }

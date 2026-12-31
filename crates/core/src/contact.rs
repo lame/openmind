@@ -33,6 +33,18 @@ impl Email {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The mailbox behind it, by which one person with several addresses is known again:
+    /// `ana+news@example.com` is that of `ana@example.com`. Only to compare, never to write to.
+    pub fn mailbox(&self) -> String {
+        let (name, domain) = self.0.rsplit_once('@').unwrap_or((&self.0, ""));
+        let name = name.split('+').next().unwrap_or(name);
+        if matches!(domain, "gmail.com" | "googlemail.com") {
+            format!("{}@gmail.com", name.replace('.', ""))
+        } else {
+            format!("{name}@{domain}")
+        }
+    }
 }
 
 impl Phone {
@@ -90,6 +102,15 @@ mod tests {
         let phone: Phone = "+1 (305) 555-0123".parse().unwrap();
         assert_eq!(phone.as_str(), "+13055550123");
         assert_eq!(format!("{email:?} {phone:?}"), "Email(..) Phone(..)");
+    }
+
+    #[test]
+    fn one_mailbox_can_have_many_addresses() {
+        let mailbox = |text: &str| text.parse::<Email>().unwrap().mailbox();
+        assert_eq!(mailbox("ana+news@example.com"), "ana@example.com");
+        assert_eq!(mailbox("ana.diaz@example.com"), "ana.diaz@example.com");
+        let [other, plain] = ["googlemail.com", "gmail.com"].map(|host| format!("@{host}"));
+        assert_eq!(mailbox(&format!("An.A+x{other}")), format!("ana{plain}"));
     }
 
     #[test]

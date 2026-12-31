@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::secret::Secret;
 
-/// A new one is a line here, and what it is in [`LinkedApp::facts`].
+/// A new one is a line here, and what it is in [`LinkedApp::facts`]. `OwnCalendar` is of one person,
+/// for the times in which they work on their tasks.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
 )]
@@ -19,6 +20,7 @@ pub enum LinkedApp {
     GoogleCalendar,
     Mailchimp,
     GoogleDrive,
+    OwnCalendar,
 }
 
 /// Where a person says yes. One visit is enough for all apps of one provider.
@@ -35,6 +37,9 @@ pub enum AppProvider {
 pub struct AppFacts {
     pub name: &'static str,
     pub provider: AppProvider,
+    /// Each person connects their own account, and nobody else has to do with it. Otherwise it is the
+    /// company's.
+    pub is_personal: bool,
     /// What a new connection gets.
     pub newest: AppVersion,
     /// What connections made earlier may still have.
@@ -73,13 +78,19 @@ pub struct AppProviderFacts {
 }
 
 impl LinkedApp {
-    pub const ALL: [Self; 3] = [Self::GoogleCalendar, Self::Mailchimp, Self::GoogleDrive];
+    pub const ALL: [Self; 4] = [
+        Self::GoogleCalendar,
+        Self::Mailchimp,
+        Self::GoogleDrive,
+        Self::OwnCalendar,
+    ];
 
     pub fn facts(self) -> AppFacts {
         match self {
             Self::GoogleCalendar => AppFacts {
                 name: "Google Calendar",
                 provider: AppProvider::Google,
+                is_personal: false,
                 newest: AppVersion {
                     number: 1,
                     // Opens only calendars that this app made.
@@ -90,6 +101,7 @@ impl LinkedApp {
             Self::GoogleDrive => AppFacts {
                 name: "Google Drive",
                 provider: AppProvider::Google,
+                is_personal: false,
                 newest: AppVersion {
                     number: 1,
                     // Opens only files and folders that this app made.
@@ -97,9 +109,25 @@ impl LinkedApp {
                 },
                 older: &[],
             },
+            Self::OwnCalendar => AppFacts {
+                name: "Own calendar",
+                provider: AppProvider::Google,
+                is_personal: true,
+                newest: AppVersion {
+                    number: 1,
+                    rights: &[
+                        // Opens only calendars that this app made.
+                        "https://www.googleapis.com/auth/calendar.app.created",
+                        // Says when the person is busy, and nothing of what they do then.
+                        "https://www.googleapis.com/auth/calendar.freebusy",
+                    ],
+                },
+                older: &[],
+            },
             Self::Mailchimp => AppFacts {
                 name: "Mailchimp",
                 provider: AppProvider::Mailchimp,
+                is_personal: false,
                 // Mailchimp knows no single rights.
                 newest: AppVersion {
                     number: 1,

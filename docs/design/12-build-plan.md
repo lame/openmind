@@ -76,7 +76,9 @@ Capacitor shells, studio picker, push through the relay, links, offline roster, 
 
 ## M10. Video and live (large)
 
-Uploads, library, progress, pass-limited playback, interactive and broadcast live, recordings, clips for posts.
+**Built, not yet tried with a real account:** uploads, the list, who may watch each video, locked playback, webinars and meetings with sign-up, emails, the live room, a pass as a thank-you, the numbers afterwards ([section 26](26-video-live.md)).
+
+**Still to build:** classes of the schedule online, how far someone watched, collections, a broadcast to many, recordings, clips for posts, the original file in R2.
 
 **Done when:** a 5 GB upload survives a lost connection; a link shared with a non-member does not play; a live class runs for 90 minutes with 30 people.
 

@@ -167,7 +167,7 @@ pub fn thing(about: &About, names: &Names) -> Result<Entity, Broken> {
     let agent = about.proposed_by.as_ref();
     let agent = agent.map(|agent| Value::new_entity_uid(names.agent(agent.as_str())));
     let signs = [
-        ("of_staff", about.is_of_staff),
+        ("needs_strong", about.needs_strong),
         ("needs_person", about.needs_person),
         ("serious", about.is_serious),
     ];

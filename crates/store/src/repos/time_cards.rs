@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::time_card::{PayLine, TimeLinePlan, WaitingWeek};
+use openmind_contract::time_card::{EarlierWeek, PayLine, TimeLinePlan, WaitingWeek};
 use openmind_core::id::{Id, Person, Studio, TimeLine};
 use openmind_core::time_card::{HourLimits, PayPeriod, Week};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
@@ -87,6 +87,30 @@ impl<S: Sql> TimeCardRepo for SqlRepos<'_, S> {
             "SELECT * FROM time_weeks WHERE studio_id = ? AND monday = ? ORDER BY person_id",
             &[studio.as_str().into(), day(monday)],
             week,
+        )
+    }
+
+    fn weeks_before(&self, week: &WeekKey) -> Result<Vec<EarlierWeek>, DbFault> {
+        self.0.rows(
+            "SELECT w.monday, w.state,
+               (SELECT coalesce(sum(l.minutes), 0) FROM time_lines AS l
+                WHERE l.person_id = w.person_id AND l.studio_id = w.studio_id
+                  AND l.removed_at IS NULL AND l.day >= w.monday
+                  AND l.day < date(w.monday, '+7 days')) AS minutes
+             FROM time_weeks AS w WHERE w.studio_id = ? AND w.person_id = ? AND w.monday < ?
+             ORDER BY w.monday DESC LIMIT 53",
+            &[
+                week.studio.as_str().into(),
+                week.person.as_str().into(),
+                day(week.monday),
+            ],
+            |row| {
+                Ok(EarlierWeek {
+                    monday: parsed(row, "monday")?,
+                    state: chosen(row, "state")?,
+                    minutes: number(row, "minutes")?,
+                })
+            },
         )
     }
 

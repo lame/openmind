@@ -55,7 +55,7 @@ crates/
   contract/   Request, answer and event types shared with the front end. Pure data.
   ports/      Traits for everything outside: storage, HTTP, payments, mail, push, video ...
   app/        Commands, queries, jobs and the effect runner. Uses core and ports only.
-  policy/     The rules of who may do what, and the engine that reads them (section 26).
+  policy/     The rules of who may do what, and the engine that reads them (section 27).
   store/      SQL repositories and migrations, written against ports::Database.
   adapters/   One module per outside service, all built on one ServiceClient.
   platform/   The ports Cloudflare itself fulfils: database, clock, HTTP, files, live updates.

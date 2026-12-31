@@ -432,5 +432,5 @@ fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
             scope.spawn(move || some.iter().for_each(missed));
         }
     });
-    assert_eq!(about.len(), 36);
+    assert_eq!(about.len(), 38);
 }

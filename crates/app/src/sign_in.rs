@@ -44,7 +44,7 @@ pub use set_up::{EXAMPLE_SET_UP_CODE, SHORTEST_SET_UP_CODE};
 /// After that, news of a changed password is old.
 const NOTICE_HELPS: SignedDuration = SignedDuration::from_hours(48);
 
-fn add_person(
+pub(crate) fn add_person(
     repos: &dyn Repos,
     ask: &Ask<'_>,
     name: PersonName,
@@ -72,7 +72,7 @@ fn add_person(
 }
 
 /// Whether someone still comes here, and nobody keeps them out.
-fn may_sign_in(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
+pub(crate) fn may_sign_in(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
     Ok(repos.people().is_active(person)? && repos.accounts().block(person)?.is_none())
 }
 

@@ -40,7 +40,7 @@ fn wanted(yes: bool) -> ConsentState {
 }
 
 /// The same answer again changes nothing, so the first time stays on record.
-fn note(
+pub(crate) fn note(
     person: &Id<Person>,
     (state, evidence): (ConsentState, Evidence),
     (by, at): (&Actor, Timestamp),

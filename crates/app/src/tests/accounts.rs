@@ -134,7 +134,7 @@ impl Desk {
     }
 }
 
-fn block(person_id: Id<Person>) -> BlockSignIn {
+pub fn block(person_id: Id<Person>) -> BlockSignIn {
     BlockSignIn {
         person_id,
         reason: "Someone else reads their email".to_owned(),

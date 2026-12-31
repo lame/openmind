@@ -272,10 +272,132 @@ const TEST_KEY: Carry = Carry {
     write: &["INSERT INTO test_key (only_one, key_hash, made_at) VALUES (1, ?1, ?2)"],
 };
 
+/// Who said no to an email since does not get it again.
+const BOARD_EMAILS: Carry = Carry {
+    read: "SELECT person_id, own, team FROM board_emails",
+    columns: &[Text("person_id"), Int("own"), Int("team")],
+    write: &["INSERT INTO board_emails (person_id, own, team)
+         SELECT person_id, ?2, ?3 FROM people WHERE person_id = ?1
+         ON CONFLICT (person_id) DO UPDATE SET own = excluded.own, team = excluded.team"],
+};
+
 const NUMBERS: Carry = Carry {
     read: "SELECT person_id, sent_until FROM report_emails",
     columns: &[Text("person_id"), Text("sent_until")],
     write: &["UPDATE report_emails SET sent_until = max(sent_until, ?2) WHERE person_id = ?1"],
+};
+
+/// Where each webinar stands. One that was moved, called off or held since is not planned once more,
+/// and its room is still closed and forgotten in time.
+const WEBINARS: Carry = Carry {
+    read: "SELECT * FROM live_events",
+    columns: &[
+        Text("live_event_id"),
+        Int("starts_at"),
+        Int("ends_at"),
+        Int("stopped_at"),
+        Text("place_ref"),
+        Text("room_ref"),
+        Int("host_seen_at"),
+        Int("closed_at"),
+        Int("counted_at"),
+        Text("totals_json"),
+        Int("forgotten_at"),
+        Int("guest_seen_at"),
+        Text("language"),
+        Text("elsewhere"),
+        Int("version"),
+    ],
+    write: &[
+        "UPDATE live_events SET starts_at = ?2, ends_at = ?3, stopped_at = ?4, place_ref = ?5,
+           room_ref = ?6, host_seen_at = ?7, closed_at = ?8, counted_at = ?9, totals_json = ?10,
+           forgotten_at = ?11, guest_seen_at = ?12, language = ?13, elsewhere = ?14,
+           version = max(version, ?15) + 1
+         WHERE live_event_id = ?1",
+    ],
+};
+
+const FORGOTTEN_GUESTS: Carry = Carry {
+    read: "SELECT live_event_id FROM live_events WHERE forgotten_at IS NOT NULL",
+    columns: &[Text("live_event_id")],
+    write: &["DELETE FROM live_guests WHERE live_event_id = ?1"],
+};
+
+/// Whoever said since that they can't come hears no more of it. What they got since is not in
+/// the copy, so they can ask for it again.
+const GUESTS: Carry = Carry {
+    read: "SELECT live_guest_id, stopped_at, opened_at, minutes, links_sent,
+           coalesce(claim, 'asked') <> 'asked' AS had_answer FROM live_guests",
+    columns: &[
+        Text("live_guest_id"),
+        Int("stopped_at"),
+        Int("opened_at"),
+        Int("minutes"),
+        Int("links_sent"),
+        Int("had_answer"),
+    ],
+    write: &[
+        "UPDATE live_guests SET stopped_at = ?2, opened_at = ?3, minutes = ?4,
+           links_sent = ?5,
+           claimed_at = iif(?6 AND claim = 'asked', NULL, claimed_at),
+           claim = iif(?6 AND claim = 'asked', NULL, claim)
+         WHERE live_guest_id = ?1",
+    ],
+};
+
+/// How far each video has got. One that was deleted since stays so, and nobody watches one again whom
+/// staff took off it.
+const VIDEOS: Carry = Carry {
+    read: "SELECT video_id, state, access, percent, seconds, player FROM videos",
+    columns: &[
+        Text("video_id"),
+        Text("state"),
+        Text("access"),
+        Int("percent"),
+        Int("seconds"),
+        Text("player"),
+    ],
+    write: &[
+        "UPDATE videos SET state = ?2, access = ?3, percent = ?4, seconds = ?5,
+           player = ?6, version = version + 1
+         WHERE video_id = ?1",
+    ],
+};
+
+const NOBODY_WATCHES: Carry = Carry {
+    read: "SELECT video_id FROM videos",
+    columns: &[Text("video_id")],
+    write: &[
+        "DELETE FROM video_products WHERE video_id = ?1",
+        "DELETE FROM video_people WHERE video_id = ?1",
+    ],
+};
+
+const WATCH_WITH: Carry = Carry {
+    read: "SELECT video_id, product_id FROM video_products",
+    columns: &[Text("video_id"), Text("product_id")],
+    write: &["INSERT INTO video_products (video_id, product_id)
+         SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM videos WHERE video_id = ?1)
+           AND EXISTS (SELECT 1 FROM products WHERE product_id = ?2)"],
+};
+
+const WATCH_BY_NAME: Carry = Carry {
+    read: "SELECT video_id, person_id FROM video_people",
+    columns: &[Text("video_id"), Text("person_id")],
+    write: &["INSERT INTO video_people (video_id, person_id)
+         SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM videos WHERE video_id = ?1)
+           AND EXISTS (SELECT 1 FROM people WHERE person_id = ?2)"],
+};
+
+/// What is done, or still to do, for webinars and videos. Each looks again whether it is wanted.
+const LIVE_WORK: Carry = Carry {
+    read: "SELECT * FROM effects
+         WHERE created_at >= ?1 AND (
+           (kind IN ('TendLiveRoom', 'FollowVideo', 'RemoveVideo')
+             AND state IN ('waiting', 'done', 'dropped', 'failed'))
+           OR (kind = 'SendLive' AND state = 'waiting'))",
+    columns: MESSAGES.columns,
+    write: MESSAGES.write,
 };
 
 /// Messages that went out, or that nobody wanted any more. Those that a job would plan again are
@@ -352,7 +474,7 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 22] = [
+const CARRIES: [&Carry; 31] = [
     &BACKUPS,
     &REFUSALS,
     &WISHES,
@@ -368,10 +490,19 @@ const CARRIES: [&Carry; 22] = [
     &SITE_KEYS,
     &TEST_KEY,
     &NUMBERS,
+    &BOARD_EMAILS,
     &AUTO_EMAILS,
     &PROMISES,
     &AUTO_EMAILS_OFF,
     &DISCONNECTED,
+    &WEBINARS,
+    &FORGOTTEN_GUESTS,
+    &GUESTS,
+    &VIDEOS,
+    &NOBODY_WATCHES,
+    &WATCH_WITH,
+    &WATCH_BY_NAME,
+    &LIVE_WORK,
     &MESSAGES,
     &MEMBERSHIPS,
     &PERIODS,

@@ -17,8 +17,10 @@ use openmind_ports::payments::PaymentAccounts;
 use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
+use openmind_ports::rooms::RoomHosts;
 use openmind_ports::service::{FaultKind, ServiceFault, Written};
 use openmind_ports::texts::Texting;
+use openmind_ports::videos::VideoHosts;
 use openmind_ports::websites::Websites;
 
 use crate::action::Secrets;
@@ -30,11 +32,13 @@ use crate::marketing::auto_sending;
 use crate::marketing::clips;
 use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
+use crate::online;
 use crate::saved_cards;
 use crate::sites::builds;
 use crate::telling::{self, sending};
 use crate::texts::planning::Beside;
 use crate::texts::sending::{self as sending_texts, Wanted};
+use crate::videos;
 use crate::webhooks::sending as sending_news;
 use crate::words;
 
@@ -59,6 +63,8 @@ pub struct Outside<'a> {
     pub accounts: &'a dyn PaymentAccounts,
     pub apps: &'a dyn OutsideApps,
     pub texting: &'a dyn Texting,
+    pub videos: &'a dyn VideoHosts,
+    pub rooms: &'a dyn RoomHosts,
     pub entropy: &'a dyn Entropy,
     pub websites: &'a dyn Websites,
 }
@@ -267,18 +273,16 @@ fn write(
             substitution,
             news,
         } => telling::substitutes::letter(repos, person, (substitution, *news), &beside),
-        Effect::SendReceipt { order, refund } => {
-            telling::receipts::letter(repos, order, refund.as_ref(), now)
+        Effect::SendReceipt { .. } | Effect::TellOfBill { .. } | Effect::RemindOfCard { .. } => {
+            letter_about_money(repos, &claimed.effect, now)
         }
-        Effect::TellOfBill { order, nth } => telling::bills::letter(repos, (order, *nth), now),
         Effect::SendNumbers { person, until } => {
             telling::numbers::letter(repos, person, *until, now)
         }
-        Effect::RemindOfCard {
-            person,
-            merchant,
-            page,
-        } => saved_cards::letter(repos, (person, merchant), page),
+        Effect::SendTaskDay { .. }
+        | Effect::SendTeamWeek { .. }
+        | Effect::TellOfPutOff { .. }
+        | Effect::TellOfLongWeek { .. } => telling::board::letter(repos, &claimed.effect, now),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
         Effect::DeleteFile { .. }
@@ -295,9 +299,36 @@ fn write(
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
         | Effect::TellServer(_)
+        | Effect::FollowVideo { .. }
+        | Effect::RemoveVideo(_)
+        | Effect::TendLiveRoom { .. }
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. } => Ok(None),
+        Effect::SendLive(mail) => online::letters::write(repos, &outside.secrets.root, now, mail),
     }
+}
+
+/// What was paid, what is to be paid, and a card that no longer pays.
+fn letter_about_money(
+    repos: &dyn Repos,
+    effect: &Effect,
+    now: Timestamp,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    if let Effect::SendReceipt { order, refund } = effect {
+        return telling::receipts::letter(repos, order, refund.as_ref(), now);
+    }
+    if let Effect::TellOfBill { order, nth } = effect {
+        return telling::bills::letter(repos, (order, *nth), now);
+    }
+    if let Effect::RemindOfCard {
+        person,
+        merchant,
+        page,
+    } = effect
+    {
+        return saved_cards::letter(repos, (person, merchant), page);
+    }
+    Ok(None)
 }
 
 fn news_of_flag(
@@ -327,6 +358,10 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfRequest { .. }
         | Effect::TellOfSubstitute { .. }
         | Effect::TellOfBill { .. }
+        | Effect::SendTaskDay { .. }
+        | Effect::SendTeamWeek { .. }
+        | Effect::TellOfPutOff { .. }
+        | Effect::TellOfLongWeek { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. } => true,
@@ -350,6 +385,11 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. }
         | Effect::TellServer(_)
+        | Effect::FollowVideo { .. }
+        | Effect::RemoveVideo(_)
+        | Effect::TendLiveRoom { .. }
+        // Each looks itself at how late it is.
+        | Effect::SendLive(_)
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
@@ -382,15 +422,15 @@ async fn act_outside(
             give_back::ask_about(outside, refund, *asked).await?
         }
         Effect::ReadCards { person, merchant } => {
-            let payer = Payer {
-                person: person.clone(),
-                merchant: merchant.clone(),
-            };
-            saved_cards::read_cards(outside, &payer).await?
+            let (person, merchant) = (person.clone(), merchant.clone());
+            saved_cards::read_cards(outside, &Payer { person, merchant }).await?
         }
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
         Effect::RebuildSite(_)
+        | Effect::FollowVideo { .. }
+        | Effect::RemoveVideo(_)
+        | Effect::TendLiveRoom { .. }
         | Effect::TellServer(_)
         | Effect::CatchUpApp(_)
         | Effect::GiveBackAccess { .. } => call_theirs(outside, &claimed.effect).await?,
@@ -408,16 +448,22 @@ async fn act_outside(
         | Effect::RemindOfCard { .. }
         | Effect::SendNumbers { .. }
         | Effect::SendReceipt { .. }
+        | Effect::SendTaskDay { .. }
+        | Effect::SendTeamWeek { .. }
+        | Effect::TellOfPutOff { .. }
+        | Effect::TellOfLongWeek { .. }
         | Effect::RemindToPost { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
         | Effect::SendText { .. }
+        | Effect::SendLive(_)
         | Effect::ForgetVisitors(_) => return Ok(None),
     }))
 }
 
-/// What goes to a website of the studio's own or to an app it uses.
+/// What goes to a website of the studio's own, to an app it uses, or to where its videos and its live
+/// rooms are.
 async fn call_theirs(
     outside: Outside<'_>,
     effect: &Effect,
@@ -427,6 +473,15 @@ async fn call_theirs(
     }
     if let Effect::TellServer(target) = effect {
         return sending_news::tell(outside, target).await;
+    }
+    if let Effect::FollowVideo { video, asked } = effect {
+        return videos::following::follow(outside, video, *asked).await;
+    }
+    if let Effect::RemoveVideo(video) = effect {
+        return videos::following::remove(outside, video).await;
+    }
+    if let Effect::TendLiveRoom { event, work } = effect {
+        return online::rooms::carry_out(outside, event, work.clone()).await;
     }
     linked::carry_out(outside, effect).await
 }

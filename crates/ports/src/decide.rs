@@ -53,8 +53,8 @@ pub struct About {
     pub scopes: Vec<ApiScope>,
     /// Whoever does it must be able to give this role.
     pub role: Option<RoleAt>,
-    /// It is how someone who works here is reached, or signs in.
-    pub is_of_staff: bool,
+    /// This one takes a second factor, though others like it do not.
+    pub needs_strong: bool,
     /// The agent that proposed it.
     pub proposed_by: Option<Id<ApiGrant>>,
     /// An agent never does this one.

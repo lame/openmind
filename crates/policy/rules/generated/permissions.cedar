@@ -32,6 +32,10 @@ when { principal.holds["schedule.edit"].containsAny(resource.places) };
 permit (principal is Person, action in Action::"at.offer.edit", resource)
 when { principal.holds["offer.edit"].containsAny(resource.places) };
 
+@id("at.people.view")
+permit (principal is Person, action in Action::"at.people.view", resource)
+when { principal.holds["people.view"].containsAny(resource.places) };
+
 @id("any.people.view")
 permit (principal is Person, action in Action::"any.people.view", resource)
 when { !principal.holds["people.view"].isEmpty() };
@@ -99,6 +103,10 @@ when { !principal.holds["marketing.approve"].isEmpty() };
 @id("at.tasks.edit")
 permit (principal is Person, action in Action::"at.tasks.edit", resource)
 when { principal.holds["tasks.edit"].containsAny(resource.places) };
+
+@id("any.tasks.edit")
+permit (principal is Person, action in Action::"any.tasks.edit", resource)
+when { !principal.holds["tasks.edit"].isEmpty() };
 
 @id("at.tasks.approve")
 permit (principal is Person, action in Action::"at.tasks.approve", resource)

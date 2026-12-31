@@ -92,6 +92,9 @@ export const problems = both<Texts>(
     rights_not_given:
       'Nothing was connected, because the box for this app was not ticked there. Start again and leave all boxes ticked.',
     app_not_registered: 'Nobody has registered an app with that provider for this studio yet.',
+    not_set_up_here: 'The account at Cloudflare that this needs is not set up here yet.',
+    no_room_for_video:
+      'This video is longer than what still fits. There is room for {minutes} minutes. Remove some, or buy more room at Cloudflare.',
   },
   {
     unreadable_request: roto,
@@ -177,6 +180,9 @@ export const problems = both<Texts>(
     rights_not_given:
       'No se conectó nada, porque allí no se marcó la casilla de esta app. Empieza de nuevo y deja todas las casillas marcadas.',
     app_not_registered: 'Todavía nadie registró una app con ese proveedor para este estudio.',
+    not_set_up_here: 'La cuenta de Cloudflare que hace falta todavía no está configurada aquí.',
+    no_room_for_video:
+      'Este video dura más de lo que todavía cabe. Hay espacio para {minutes} minutos. Quita algunos, o compra más espacio en Cloudflare.',
   },
 );
 

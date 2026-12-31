@@ -118,6 +118,8 @@ pub enum OwnWork {
     HearOfMail,
     /// Sends texts, and learns there that someone wants no more.
     SendTexts,
+    /// Looks after videos and live rooms at the service that has them.
+    TendOnline,
 }
 
 impl OwnWork {
@@ -130,6 +132,7 @@ impl OwnWork {
             Self::PullFlagTriggers => "pull_flag_triggers",
             Self::HearOfMail => "hear_of_mail",
             Self::SendTexts => "send_texts",
+            Self::TendOnline => "tend_online",
         }
     }
 }
