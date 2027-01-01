@@ -23,6 +23,7 @@ use openmind_adapters::turnstile::Turnstile;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
 use openmind_app::try_out::keep_mail;
+use openmind_contract::upkeep::LedgerTo;
 use openmind_core::contact::Email;
 use openmind_core::keys::RootKey;
 use openmind_core::secret::Secret;
@@ -346,6 +347,17 @@ pub enum LedgerSetting<L> {
     /// Something is missing or can't be right.
     Wrong,
     On(L),
+}
+
+/// What the settings of the ledger say, right or wrong.
+pub fn ledger_to(env: &Env) -> Option<LedgerTo> {
+    let to = LedgerTo {
+        bucket: said(env, "LEDGER_BUCKET"),
+        region: said(env, "LEDGER_REGION"),
+        key_id: said(env, "LEDGER_KEY_ID"),
+    };
+    let is_set = to.bucket.is_some() || to.region.is_some() || to.key_id.is_some();
+    is_set.then_some(to)
 }
 
 /// Only whoever can change the Worker sets this, and no role in the app: nobody who takes over an

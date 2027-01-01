@@ -183,6 +183,9 @@ to change **before** the first studio.
 - The settings of the copy at another company are given to the Worker only, and not in the app. Whoever takes over an owner's sign-in can then neither turn it off nor send it elsewhere ([31](design/31-ledger.md#the-settings)).
 - A state that is rebuilt from the copy at another company becomes an ordinary backup first, and a person restores it with the same command and the same care as any other. There is no second way to replace the data ([31](design/31-ledger.md#rebuilding)).
 - What a new full copy replaced there is marked only after the weekly comparison has found it equal, table by table. While a comparison fails, nothing goes, and a person decides when a new line begins.
+- The bucket of that copy comes from one template, which a person uploads at the other company. We never get a key there that could change its rules. The installer then tries each rule, and turns the copy on only with the root secret from the recovery sheet ([31](design/31-ledger.md#the-bucket)).
+- The tests also run against MiniStack, a local copy of Amazon that others wrote, with fixed versions and hashes. It is never part of a release ([31](design/31-ledger.md#the-bucket)).
+- A new installation sends nothing there before it is set up, so its empty state can't stand in front of the one that is to come back.
 - Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at

@@ -93,11 +93,17 @@ pub struct Sending {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Care {
     pub generation: Id<Generation>,
+    /// Those that this database wrote before.
+    #[serde(default)]
+    pub before: Vec<Id<Generation>>,
     /// The last full copy that was proven, or else the first one.
     pub base: Option<Id<Backup>>,
     /// The files with changes before this place are not needed after that copy.
     pub needed_from: u64,
     pub prove_next_at: Option<Timestamp>,
+    /// How many proofs did not come to an end since the last one that did.
+    #[serde(default)]
+    pub proof_tries: u32,
     /// Until it is settled nothing is marked.
     pub failed: Option<FailedProof>,
     /// Since when something is to be marked as replaced. Nothing is, if it is not there.
@@ -121,12 +127,22 @@ pub struct FailedProof {
 }
 
 impl Care {
-    pub fn new(generation: Id<Generation>, failed: Option<FailedProof>) -> Self {
+    /// `last`: what was known of the generation before this one.
+    pub fn new(generation: Id<Generation>, last: Option<Self>) -> Self {
+        let (mut before, mut failed) = (Vec::new(), None);
+        if let Some(last) = last {
+            before = last.before;
+            before.push(last.generation);
+            // A fault that no person has seen yet stays, and with it all that is older.
+            failed = last.failed;
+        }
         Self {
             generation,
+            before,
             base: None,
             needed_from: 0,
             prove_next_at: None,
+            proof_tries: 0,
             failed,
             // The first copy is not proven, so it replaces nothing.
             marks_since: None,

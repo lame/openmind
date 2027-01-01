@@ -153,6 +153,7 @@ async fn state(company: &CompanyStore) -> Result<Response> {
         backup,
         held,
         moving,
+        ledger_to: settings::ledger_to(env),
         way_back: way_back_of(company).await,
     };
     routes::json(200, serde_json::to_string(&state)?)

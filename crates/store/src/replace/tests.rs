@@ -125,6 +125,7 @@ fn manifest() -> Manifest {
         tables: Vec::new(),
         until: None,
         is_rebuilt: false,
+        company: None,
     }
 }
 

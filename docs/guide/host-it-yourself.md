@@ -144,7 +144,7 @@ To make one now:
 npx openmind-host backup
 ```
 
-They lie in your Cloudflare account. That helps when something goes wrong in Openmind, but not when the account itself is lost. So download the newest folder from the bucket now and then: at Cloudflare, open **R2**, then the bucket that ends in `-files`, then `backups`.
+They lie in your Cloudflare account. That helps when something goes wrong in Openmind, but not when the account itself is lost. So download the newest folder from the bucket now and then: at Cloudflare, open **R2**, then the bucket that ends in `-files`, then `backups`. Or let Openmind copy every change to another company by itself: [Keep a second copy outside Cloudflare](second-copy.md).
 
 ## Bring an old backup back
 
@@ -233,7 +233,7 @@ To move a studio the other way, to the managed Openmind service, the owner makes
 
 ## If Cloudflare is lost
 
-With the recovery sheet and a downloaded backup you can begin again in a new account:
+With the recovery sheet and a downloaded backup you can begin again in a new account. If you keep [a second copy outside Cloudflare](second-copy.md#get-everything-back), follow that page instead: it brings back more.
 
 1. In the new account, make a bucket named `openmind-files`, and upload the folder of the backup so that it lies at `backups/bak_…` again.
 2. Write the root secret from the recovery sheet to a file, such as `root.txt`, with nothing else in it.

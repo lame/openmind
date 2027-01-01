@@ -315,7 +315,10 @@ async fn bring_over(
     Ok(true)
 }
 
-async fn all_names(ledger: &dyn Ledger, folder: &str) -> Result<Vec<String>, ServiceFault> {
+pub(crate) async fn all_names(
+    ledger: &dyn Ledger,
+    folder: &str,
+) -> Result<Vec<String>, ServiceFault> {
     let mut all = ledger.names_after(folder, None).await?;
     while let Some(last) = all.last().cloned() {
         let more = ledger.names_after(folder, Some(&last)).await?;

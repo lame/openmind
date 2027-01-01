@@ -1,0 +1,183 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Keeps the copy of every change of one Openmind, sealed, so that it can add to it and nobody can
+  delete from it. Read docs/guide/second-copy.md first.
+
+Parameters:
+  Email:
+    Type: String
+    Description: Gets a message when nothing arrives any more, or when more is marked as replaced than usual. It has to be confirmed.
+    AllowedPattern: '[^@\s]+@[^@\s]+'
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    # Also if somebody deletes this stack.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      ObjectLockEnabled: true
+      VersioningConfiguration: { Status: Enabled }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          # What was marked as replaced goes for good after 90 days, and then its mark.
+          - Id: replaced
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 90 }
+          - Id: marks
+            Status: Enabled
+            ExpiredObjectDeleteMarker: true
+      NotificationConfiguration:
+        EventBridgeConfiguration: { EventBridgeEnabled: true }
+
+  Rules:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: OnlyOverHttps
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Bucket.Arn, !Sub "${Bucket.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+          - Sid: EachNameOnlyOnce
+            Effect: Deny
+            Principal: "*"
+            Action: s3:PutObject
+            Resource: !Sub "${Bucket.Arn}/*"
+            Condition: { "Null": { "s3:if-none-match": "true" } }
+          - Sid: NothingWithoutALock
+            Effect: Deny
+            Principal: "*"
+            Action: s3:PutObject
+            Resource: !Sub "${Bucket.Arn}/*"
+            Condition: { StringNotEquals: { "s3:object-lock-mode": COMPLIANCE } }
+          # A thief could otherwise lock all of it for a hundred years.
+          - Sid: NoLockForLonger
+            Effect: Deny
+            Principal: "*"
+            Action: [s3:PutObject, s3:PutObjectRetention]
+            Resource: !Sub "${Bucket.Arn}/*"
+            Condition: { NumericGreaterThan: { "s3:object-lock-remaining-retention-days": "91" } }
+
+  Sender:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: adds-and-never-deletes
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                  - s3:PutObjectRetention
+                  - s3:GetObject
+                  - s3:GetObjectVersion
+                  # Without a version this only marks. s3:DeleteObjectVersion is what removes.
+                  - s3:DeleteObject
+                Resource: !Sub "${Bucket.Arn}/*"
+              - Effect: Allow
+                # The last one only so that it can be looked up whether the rules above are still there.
+                Action: [s3:ListBucket, s3:ListBucketVersions, s3:GetLifecycleConfiguration]
+                Resource: !GetAtt Bucket.Arn
+
+  Messages:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{ Protocol: email, Endpoint: !Ref Email }]
+
+  # Nobody gets these. They only let CloudWatch count what the two rules below see.
+  Quiet:
+    Type: AWS::SNS::Topic
+  QuietTakesEvents:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Quiet]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: events.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref Quiet
+  FileArrived:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Created]
+        detail:
+          bucket: { name: [!Ref Bucket] }
+      Targets: [{ Id: counted, Arn: !Ref Quiet }]
+  NothingArrives:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: >-
+        For four hours nothing arrived from Openmind, which sends something each hour. Nothing is lost
+        yet. Run npx openmind-host doctor.
+      Namespace: AWS/Events
+      MetricName: Invocations
+      Dimensions: [{ Name: RuleName, Value: !Ref FileArrived }]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 4
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Messages]
+      OKActions: [!Ref Messages]
+
+  # Each week one full copy is replaced. This counts them by their last file.
+  CopyMarked:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.s3]
+        detail-type: [Object Deleted]
+        detail:
+          bucket: { name: [!Ref Bucket] }
+          object: { key: [{ wildcard: "*/full/*/manifest" }] }
+          # Not what the rule of the bucket removes 90 days later.
+          deletion-type: [Delete Marker Created]
+      Targets: [{ Id: counted, Arn: !Ref Quiet }]
+  ManyMarked:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: >-
+        More than one full copy was marked as replaced within a day. That is right about a month after a
+        restore or after "ledger-anew" or another bucket. Otherwise somebody may have the key of Openmind. All of it can
+        still be read for 90 days. Make a new key, and look at the bucket.
+      Namespace: AWS/Events
+      MetricName: Invocations
+      Dimensions: [{ Name: RuleName, Value: !Ref CopyMarked }]
+      Statistic: Sum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref Messages]
+
+Outputs:
+  BucketName:
+    Description: LEDGER_BUCKET
+    Value: !Ref Bucket
+  Region:
+    Description: LEDGER_REGION
+    Value: !Ref AWS::Region
+  UserName:
+    Description: Make an access key for this user. It is LEDGER_KEY_ID and LEDGER_KEY.
+    Value: !Ref Sender

@@ -11,8 +11,9 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::amazon::storage::AmazonS3;
 use openmind_app::backups::Stuck;
 use openmind_app::ledger::{CareTools, CopyTools, Tools, begin_anew, copy, send, tend};
-use openmind_app::watch;
+use openmind_app::{upkeep, watch};
 use openmind_core::keys::RootKey;
+use openmind_core::ledger::TriedRule;
 use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
@@ -30,6 +31,8 @@ use crate::trial_restore::TrialRoom;
 
 /// While something is on its way, and after a fault of our own.
 const LATER: SignedDuration = SignedDuration::from_secs(60);
+/// Before the set-up. Each change looks again anyway.
+const MUCH_LATER: SignedDuration = SignedDuration::from_hours(1);
 
 /// The one that sends. It lives on while an answer is on its way, also when the request that
 /// started it is over.
@@ -162,6 +165,15 @@ impl LedgerDesk {
         begin_anew(self.0.tools(ledger, root), &self.0.store).map(|()| true)
     }
 
+    /// Tries each rule of the bucket. Nothing where there is no ledger.
+    pub(crate) async fn tries(&self) -> Vec<TriedRule> {
+        let Some((ledger, _)) = self.0.line() else {
+            return Vec::new();
+        };
+        let now = WorkerClock.now().as_millisecond();
+        ledger.tries(&format!("{now:015}")).await
+    }
+
     pub(crate) fn is_on(&self) -> bool {
         self.0.line().is_some()
     }
@@ -196,8 +208,14 @@ impl Desk {
                 return;
             };
             self.settle();
-            self.wake_if_cut_short().await;
-            let went = send(self.tools(ledger, root)).await;
+            let went = match self.may_send() {
+                Ok(true) => {
+                    self.wake_if_cut_short().await;
+                    send(self.tools(ledger, root)).await
+                }
+                Ok(false) => Ok(after(WorkerClock.now(), MUCH_LATER)),
+                Err(fault) => Err(fault),
+            };
             went.unwrap_or_else(|fault| {
                 crate::trouble::log("ledger", &fault);
                 after(WorkerClock.now(), LATER)
@@ -207,6 +225,12 @@ impl Desk {
         if let Err(fault) = self.wake_by(next).await {
             crate::trouble::log_platform("ledger", &fault);
         }
+    }
+
+    /// A new installation that gets everything back from there has nothing to add before. Its empty
+    /// copy would be the newest one, and the next rebuild would take it.
+    fn may_send(&self) -> Result<bool, DbFault> {
+        Ok(self.store.sending()?.is_some() || upkeep::facts(&self.store)?.is_set_up)
     }
 
     /// If this object ends while something is on its way, another one goes on with it soon.
