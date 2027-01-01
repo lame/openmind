@@ -29,6 +29,7 @@ A studio can't work while Openmind is down, and the first to notice should not b
 | `openmind.backup.age` | Since the newest good backup |
 | `openmind.job.late`, `openmind.job.faults` | For each timed job: how long overdue, and how often it failed in a row |
 | `openmind.sending.due`, `.late`, `.many_tries`, `.failed`, `.needs_person` | What is to go out to other services, and how it fares |
+| `openmind.ledger.waits`, `.late`, `.copy_late` | Only with a [ledger at another company](31-ledger.md): changes that have not arrived, how long the oldest of them or the sign of life is overdue, and how long a full copy is |
 | `openmind.trouble` | 1 for each thing that needs a person, by the limits in `crates/core/src/watch.rs`. The health page shows the same |
 
 **Left out on purpose:** the address as it was asked for, its query, ids in it (an address that we do not know is `other`), headers, bodies, the network address, the browser, who is signed in, which studio of the company, SQL, and the words of any fault that another program wrote. Of those only the part is sent where it happened. The line in the Worker's own log has the rest.
@@ -72,6 +73,9 @@ They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, 
 | Timed work does not run, keeps failing, or waits since a restore | Over 15 minutes late, 3 faults in a row, or nobody has used `held` yet | 10 minutes |
 | Messages or payments are stuck, or were given up | Over 15 minutes late or 7 tries; 5 given up in a day, or one that needs a person | 15 minutes |
 | The database fills up | 70% | An hour |
+| Changes do not reach the ledger at another company | For more than 5 minutes | 10 minutes |
+| No full copy there | 2 hours after it began without a first one, or 2 days after the week is over | 30 minutes |
+| The ledger is off | Its settings can't be right, or were taken away within the last 30 days | 10 minutes |
 | The certificate ends | In less than 7 days | 6 hours |
 | The weekly check of packages is red | Only for whoever looks after Openmind itself | An hour |
 
@@ -92,6 +96,18 @@ Then the installation writes to its owners by email when something needs a perso
 - **After a restore** it goes on while other messages and timed work wait, and begins anew. That they wait is a trouble too, until someone runs `held`.
 
 **It doesn't replace the look from outside.** If the emails are what is broken, if timed work stands still or if the site is down, no email comes. The guide says so to whoever relies on it.
+
+## The receiver beside other work
+
+`deploy/monitoring` is often put on a server that does something else too ([#248](https://github.com/lame/openmind/issues/248)).
+
+- **Each program has a limit of its own,** for memory and processor. Together they may take 2 GB. No program gets more than half a processor, and when the processor is short, each gets only a small part of what another program gets. Loki, Tempo and Grafana are told their limit, because they don't ask for it themselves. The collector refuses what comes in before it reaches its limit, and Openmind doesn't send again what was refused.
+- **The most goes to Tempo,** which keeps the traces. It gathers them in pieces of five minutes, because finishing a piece takes memory. With its usual half an hour and half the memory it was stopped again and again, at 50 requests a second.
+- **The data lies** in volumes, or in a folder that `DATA` names, on any disk.
+- **As root inside, but without its rights.** In a folder of the operator's the programs could not write under their own users. So they run as root in their container, and may do nothing of what root may but read and write files.
+- **Docker and Podman** both run the same file. So it has no profiles, no default inside a default and no short names of images: the `podman-compose` of Ubuntu 24.04 does not know the first two, and Podman may refuse the third.
+
+**Tried on 2027-01-01,** with Docker and with Podman at the same time, on one computer with 4 processors: 50 made-up requests a second for 40 minutes, then 400 a second for 5, while someone had the dashboard open. That is about 240,000 requests for each. None was refused, and no program was stopped. Tempo took up to 718 MiB of its 768, the others about half of theirs or less. Not tried: a whole day, a server with other work on it, and Podman without root.
 
 ## The dashboard
 

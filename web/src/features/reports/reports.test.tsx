@@ -37,12 +37,28 @@ it('shows each number with what it counts and what it was before', async () => {
   expect(screen.getByRole('row', { name: 'January 2027 4 30' })).toBeTruthy();
 });
 
+it('says until when it counted once that is more than a minute ago', async () => {
+  const old = { counted_until: '2027-01-05T13:40:00Z' };
+  const paths = reporting();
+  const own = '/api/v1/reports/attendance';
+  open('/reports', { ...paths, [own]: { ...attendance, ...old } });
+  expect(await screen.findByText(/^Counted up to .* Newer changes follow\.$/)).toBeTruthy();
+  cleanup();
+  open('/reports', paths);
+  await figure('Visits to classes');
+  expect(screen.queryByText(/^Counted up to/)).toBeNull();
+});
+
 it('opens the people behind a number, and goes back', async () => {
   const asked = `/api/v1/reports/people?${LAST_30}&number=new_clients&service_id=svc_1`;
   open('/reports?view=stay', {
     ...reporting(),
     '/api/v1/reports/people': refused('wrong_fields'),
-    [asked]: { items: [{ ...eve, times: 1 }], has_more: false },
+    [asked]: {
+      items: [{ ...eve, times: 1 }],
+      has_more: false,
+      counted_until: attendance.counted_until,
+    },
   });
   await follow('5. Who is new: Slow Flow');
   const title = await screen.findByRole('heading', { name: 'Who is new' });
@@ -61,10 +77,11 @@ it('goes on where a long list stopped', async () => {
   const flo = { ...eve, person_id: 'per_8', given_name: 'Flo' };
   open('/reports?who=visits', {
     ...reporting(),
-    [people]: { items: [eve], has_more: true },
+    [people]: { items: [eve], has_more: true, counted_until: attendance.counted_until },
     [`${people}&after_day=2027-01-04&after_person_id=per_7`]: {
       items: [flo],
       has_more: false,
+      counted_until: attendance.counted_until,
     },
   });
   expect((await screen.findByRole('listitem')).textContent).toBe(
@@ -226,8 +243,18 @@ it('opens the sales behind a number, and goes on where the list stopped', async 
   const other = { ...sale, order_id: 'ord_2', number: 7, buyer_name: null };
   open('/reports?view=sales', {
     ...reporting(WITH_MONEY),
-    [orders]: { currency: 'USD', items: [sale], has_more: true },
-    [`${orders}&below=1042`]: { currency: 'USD', items: [other], has_more: false },
+    [orders]: {
+      currency: 'USD',
+      items: [sale],
+      has_more: true,
+      counted_until: attendance.counted_until,
+    },
+    [`${orders}&below=1042`]: {
+      currency: 'USD',
+      items: [other],
+      has_more: false,
+      counted_until: attendance.counted_until,
+    },
   });
   await follow('$450.00. What was sold: Ten visits');
   const title = await screen.findByRole('heading', { name: 'What was sold' });

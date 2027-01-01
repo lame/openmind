@@ -109,7 +109,7 @@ import that was never changed over also keeps its files until someone takes it b
 
 - [ ] What was learned is written down without a client in it. Balances are kept as sums and counts only.
 - [ ] The Worker is deleted first, so that no nightly backup comes after.
-- [ ] Under **Durable Objects**, neither `CompanyStore` nor `TrialDatabase` is left **(not tried)**. Cloudflare's documentation
+- [ ] Under **Durable Objects**, none of `CompanyStore`, `TrialDatabase` and `ReportsCopy` is left **(not tried)**. Cloudflare's documentation
       says that deleting a class deletes its data for good. It does not say so of deleting a Worker.
 - [ ] In R2, the bucket is emptied and deleted.
 - [ ] The application at Access and any token made for this are deleted.

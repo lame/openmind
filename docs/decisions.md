@@ -41,7 +41,9 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | PostgreSQL support is built after v0.1. Only the check of new SQL comes before | Replaces a choice from earlier that day to build all of it first, with a line of its own in the finish line. Instead, backups of large databases and long reports are mended first. [plan.md](plan.md#the-finish-line-for-v01) |
 | 2026-12-31 | We plan nothing against an outage of Cloudflare itself | Most of the internet is down with it |
 | 2026-12-31 | Monitoring with OpenTelemetry, alerts and dashboards is part of v0.1, and no slow task may hold up a studio | [#220](https://github.com/lame/openmind/issues/220), [#214](https://github.com/lame/openmind/issues/214) |
-| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. When the copy is built is not decided yet. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
+| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
+| 2027-01-01 | A copy of every change is kept outside Cloudflare, and built before v0.1. What was replaced goes from it after 90 days. No booking waits for it | No data may ever be lost. About the last second can be missing if someone destroys the database. [31](design/31-ledger.md), [#219](https://github.com/lame/openmind/issues/219) |
+| 2027-01-01 | The copy for reports is built before v0.1 | Reports are fully apart from the first day. Built. Its trial in a real account is still to come. [32](design/32-slow-work.md), [#231](https://github.com/lame/openmind/issues/231) |
 
 ## Chosen while building, open to change
 
@@ -170,13 +172,15 @@ to change **before** the first studio.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - A restore builds the large tables beside the live ones while the studio works, and then only names change. The other ways were a studio that is closed while tables are replaced one by one, and a new object that takes the place of the old one. Both need a way back of their own if they stop in the middle, and this one does not.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
-- Every change also goes to a ledger at another company, at once, and no booking waits for it. What was replaced there goes after 90 days by that company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md), a proposal).
+- What was replaced in the copy of every change outside Cloudflare is deleted by the storage company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md)).
 - A backup is read in pages while the studio works, with the changes from our own ledger between them. The form of a backup is a new one, and the old one is not read any more, because no release ever made it.
 - No step of a release runs before a way back to before it is in the bucket. There is no exception, also not with `--without-backup`:
   that word is about a backup, which a broken database can't give, and a bookmark takes no time.
 - When the steps of a release fail, nothing is answered until the release before is back. An earlier plan was to answer reads from the
   old shape. It would have meant that each release can read two shapes everywhere, for a case that the installer ends within minutes.
 - A new column on a table that grows with the years is a table beside it, because SQLite reads the whole table to add one.
+- The settings of the copy at another company are given to the Worker only, and not in the app. Whoever takes over an owner's sign-in can then neither turn it off nor send it elsewhere ([31](design/31-ledger.md#the-settings)).
+- Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
   Cloudflare, a small server beside the database runs the same rules.
@@ -209,13 +213,26 @@ to change **before** the first studio.
 - Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
 - An installation that no monitoring watches emails its owners what needs a person: after an hour, each trouble once, and never more than
   one email a day, also for the end. Where a monitoring is connected it stays silent, so that nobody is told twice.
+- The receiver of the measurements may take 2 GB of memory in all, with a limit for each program, and runs with Docker and with Podman. So it can
+  share a server with other work.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.
 - A bank that gives the money for a cancelled private session back makes it go to the client by itself, as at the cancel, but only if
   nothing of that sale was paid back before. Money that was refunded in Stripe's own pages counts on the sale. Only a gift card stands
   still by itself, once all of its payment went back there. The lists to take along have only what is good.
+- While the copy for reports can't answer, a report is read from the live database in short pieces, so it is slower and never
+  missing. The copy is compared with the live database every night, all of it, and made anew when one row differs
 - An email to a group puts its people in line in steps of 80, some seconds apart, so at a large studio it begins to go out some
   minutes after its time. Otherwise nobody could book for seconds.
 - SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in
   a list that only gets shorter.
+- The installer takes an address that leads somewhere already only with `--take-address`. Wrangler itself replaces the record, or
+  the domain of another Worker, without a question when it does not run in a terminal of its own. The same when nobody can say whether
+  it is free. A repair puts Openmind back at the address it had, and does not ask.
+- Whoever installs Openmind says in which region the database is made (`--near`, the variable `NEAR`), and the installer makes nothing
+  without it. Otherwise Cloudflare makes it near whoever asks first, and never moves it. In our first real installation that was
+  somebody on another continent, two minutes before us, and every answer had to cross an ocean. A region that is not understood stops the
+  Worker before it makes anything.
+- A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
+  person allows more.

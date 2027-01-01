@@ -28,6 +28,8 @@ export function fill(
 ): Filled {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA synchronous = OFF; PRAGMA cache_size = -400000; BEGIN');
+  // So that nothing of this is written into the list of changes. The copy for reports begins anew.
+  db.exec("DELETE FROM _ledger_readers; UPDATE jobs SET next_at = 0 WHERE job = 'tend_reports'");
   const places = makeStudios(db, size, model);
   seedPeople(db, now, size.people, id);
   letIn(db, size, now);

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use futures_util::future::{join, join3};
+use futures_util::future::{join3, join4};
 use futures_util::lock::Mutex;
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
@@ -56,6 +56,7 @@ use openmind_platform::moments::DurableMoments;
 use openmind_platform::recording::recorded;
 use openmind_platform::waking::Waking;
 use openmind_ports::ambient::Clock;
+use openmind_ports::apart::{AsksCopy, Question, Said};
 use openmind_ports::backups::{Archive, Breath};
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
@@ -80,11 +81,13 @@ use crate::breath;
 use crate::caller::{self, Brought, read};
 use crate::connection;
 use crate::files;
+use crate::ledger::LedgerDesk;
 use crate::made_up_cards::{MadeUpCards, NowOrLater};
 use crate::one_at_a_time::OneAtATime;
 use crate::pause::Pause;
 use crate::public;
 use crate::records::{Db, Records};
+use crate::reports_copy::Reports;
 use crate::telemetry::{self, Telemetry, handing_over, next_beat, slot};
 use crate::trial_restore::TrialRoom;
 use crate::variables::{InUse, Loaded};
@@ -131,6 +134,7 @@ pub struct CompanyStore {
     archive: BucketArchive,
     pub(crate) old_sides: MoveSide,
     pub(crate) trial: TrialRoom,
+    reports: Reports,
     /// A second restore would throw away what the first one gathers.
     restoring: OneAtATime,
     /// Whoever wants to clear or to restore while someone clears waits for that.
@@ -141,6 +145,7 @@ pub struct CompanyStore {
     /// is there when it wakes was told before it slept.
     told: Cell<i64>,
     telemetry: Option<Telemetry>,
+    ledger: LedgerDesk,
     /// The last look that was sent.
     beat: Cell<i64>,
 }
@@ -158,6 +163,7 @@ impl DurableObject for CompanyStore {
         let company = Self {
             told: Cell::new(0),
             telemetry: Telemetry::of(&env),
+            ledger: LedgerDesk::of(&state, &env),
             beat: Cell::new(0),
             running: Cell::new(0),
             is_try_out,
@@ -179,6 +185,7 @@ impl DurableObject for CompanyStore {
             archive: settings::archive(&env),
             old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
+            reports: Reports::of(&env),
             restoring: OneAtATime::default(),
             clearing: Mutex::new(()),
             env,
@@ -188,10 +195,13 @@ impl DurableObject for CompanyStore {
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
-        if self.telemetry.is_some() {
-            return handing_over(self.hears(request)).await;
-        }
-        self.hears(request).await
+        let answered = if self.telemetry.is_some() {
+            handing_over(self.hears(request)).await
+        } else {
+            self.hears(request).await
+        };
+        self.send_changes();
+        answered
     }
 
     /// Never fails, because the platform gives up on an alarm that fails six times.
@@ -228,10 +238,25 @@ impl DurableObject for CompanyStore {
     }
 }
 
+#[async_trait(?Send)]
+impl AsksCopy for CompanyStore {
+    async fn ask(&self, question: &Question) -> Option<Said> {
+        self.reports.ask(self.store().ok()?, question).await
+    }
+}
+
 impl CompanyStore {
     /// The records, or why there are none.
     pub(crate) fn store(&self) -> std::result::Result<&Records, String> {
         self.store.get()
+    }
+
+    /// Every change goes to another company at once. Only once the steps of a newer release are over,
+    /// because they write without being seen.
+    fn send_changes(&self) {
+        if self.store().is_ok() {
+            self.ledger.go(&self.state);
+        }
     }
 
     /// Brings the database to the shape of this release, unless a way back has to be kept first.
@@ -375,6 +400,7 @@ impl CompanyStore {
                 return self.wake_in(TRY_AGAIN).await;
             }
         };
+        self.send_changes();
         let sending = SendsMail {
             studio: self,
             store,
@@ -383,7 +409,10 @@ impl CompanyStore {
         if let Err(fault) = self.clear_after_restore(&sending).await {
             crate::trouble::log("clearing after a restore", &fault);
         }
-        self.wakes_as_it_stands(store).await
+        let went = self.wakes_as_it_stands(store).await;
+        // What was changed while it stands still or moves, too.
+        self.send_changes();
+        went
     }
 
     async fn wakes_as_it_stands(&self, store: &Records) -> Result<Response> {
@@ -506,13 +535,14 @@ impl CompanyStore {
         };
         // Backups, imports and connected apps can take long. A code to sign in with must not wait
         // for them, nor a free place.
-        let still = Cell::new(2_u8);
+        let still = Cell::new(3_u8);
         let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
-            let went = join(
+            let went = join3(
                 backups::run_due(tools, &ask),
                 import(kept, &self.old_systems, &with),
+                self.ledger.copies(&self.archive),
             )
             .await;
             ends();
@@ -527,26 +557,23 @@ impl CompanyStore {
         if let Err(fault) = self.jobs(store, &with, &ask).await {
             crate::trouble::log("jobs", &fault);
         }
-        // With nothing to do, the first two are over before the work looks whether they are.
+        // With nothing to do, the first three are over before the work looks whether they are.
         let work = self.work(store, &with, &still);
-        let ((backups, imports), apps, (jobs, effects)) = join3(longer, apps, work).await;
+        let all = join4(longer, apps, self.tend_reports(store, &with, &still), work).await;
+        let ((backups, imports, copies), apps, reports, (jobs, effects)) = all;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
-        let mut soonest = Ok(Timestamp::MAX);
-        for (part, went) in [
+        let parts = [
             ("jobs", jobs),
             ("effects", effects),
             ("backups", backups),
             ("imports", imports),
+            ("full copy for the ledger", copies),
+            ("the copy for reports", reports),
             ("connected apps", apps),
-        ] {
-            if let Err(fault) = &went {
-                crate::trouble::log(part, fault);
-            }
-            soonest = soonest.and_then(|soonest| Ok(went?.min(soonest)));
-        }
-        self.wake_at(soonest).await
+        ];
+        self.wake_at(soonest(parts)).await
     }
 
     async fn passing_on(
@@ -646,7 +673,25 @@ impl CompanyStore {
             }
             breath::take(since).await
         };
-        jobs::run_due(store, ask, breathe).await
+        jobs::run_due(store, ask, &JobName::short(), None, breathe).await
+    }
+
+    /// Keeps the copy for reports current, and has it count the books. A backup can take minutes, and
+    /// filling the copy does not wait for it. Nor does anything else wait for the copy.
+    async fn tend_reports(&self, store: &Records, with: &Loaded, still: &Cell<u8>) -> Went {
+        loop {
+            let tended = self.reports.tend(store).await;
+            let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
+            let books = [JobName::CheckBooks];
+            let checked = jobs::run_due(store, &ask, &books, self.copy(), async |now| now).await;
+            let went = tended.and_then(|next| Ok(checked?.min(next)));
+            let is_alone = still.get() <= 1;
+            if is_alone || went.is_err() || stopped(store) {
+                still.set(still.get().saturating_sub(1));
+                return went;
+            }
+            Delay::from(BETWEEN).await;
+        }
     }
 
     /// Does the short jobs and sends what waits, and again until the longer work is over.
@@ -678,9 +723,10 @@ impl CompanyStore {
         }
     }
 
-    /// Tells whoever listens that something changed. A listener that is gone hears nothing, and
+    /// Tells whoever listens that something changed, and the ledger too. A listener that is gone hears nothing, and
     /// reads again when it comes back.
     fn tell(&self, store: &Records) {
+        self.send_changes();
         let news = match live::news(store, self.told.get()) {
             Ok(news) => news,
             Err(fault) => {
@@ -824,7 +870,7 @@ impl CompanyStore {
         let path = request.path();
         let is_public = request.path().starts_with(crate::PUBLIC);
         let response = if request.path() == "/mcp" {
-            routes::agent(store, &ask, request).await
+            routes::agent(store, (&ask, self.copy()), request).await
         } else if files::is_about_bytes(&request.path()) {
             files::answer(store, &self.files, &ask, request).await
         } else {
@@ -839,7 +885,7 @@ impl CompanyStore {
                 rooms: &self.rooms,
                 robots: self.robots.as_ref(),
             };
-            routes::act(store, services, &ask, request).await
+            routes::act(store, services, (&ask, self.copy()), request).await
         };
         if changes {
             self.changed(store, with, &path).await?;
@@ -850,6 +896,11 @@ impl CompanyStore {
             public::let_read(response.headers(), readers, &ask)?;
         }
         Ok(response)
+    }
+
+    /// Whoever asks the copy for reports, where there is one.
+    fn copy(&self) -> Option<&dyn AsksCopy> {
+        self.reports.is_there().then_some(self)
     }
 
     fn outside<'a>(&'a self, store: &'a Records, with: &'a Loaded) -> Outside<'a> {
@@ -869,6 +920,7 @@ impl CompanyStore {
             entropy: &WorkerEntropy,
             websites: &self.websites,
             old_sides: &self.old_sides,
+            copy: self.copy(),
         }
     }
 
@@ -980,21 +1032,26 @@ impl CompanyStore {
         // A stop that came meanwhile still ends after its hour, whatever else was to be done.
         let until = self.store().ok().and_then(stop_ends);
         let next = next.map(|next| until.map_or(next, |until| next.min(until)));
-        let is_heard = self.telemetry.is_some();
-        let beat = is_heard.then(|| next_beat(WorkerClock.now()));
-        let next = next.map(|next| beat.map_or(next, |beat| next.min(beat)));
+        let own = self.wakes_by(WorkerClock.now());
+        let next = next.map(|next| own.map_or(next, |own| next.min(own)));
         let wait = next.map(|next| next.duration_since(WorkerClock.now()));
         // A time that is already here makes a negative wait, so it is now.
         let wait = wait.map(|wait| Duration::try_from(wait).unwrap_or_default());
         self.wake_in(wait.unwrap_or(TRY_AGAIN)).await
     }
 
+    /// When it has to say that it is there, whatever else there is to do.
+    fn wakes_by(&self, now: Timestamp) -> Option<Timestamp> {
+        let beat = self.telemetry.as_ref().map(|_| next_beat(now));
+        beat.into_iter().chain(self.ledger.next(now)).min()
+    }
+
     /// Nothing is to be done until someone asks. Whoever watches still hears that it is there.
     pub(crate) async fn rest(&self) -> Result<Response> {
-        if self.telemetry.is_none() {
-            return Response::empty();
+        match self.wakes_by(WorkerClock.now()) {
+            Some(next) => self.wake_at(Ok(next)).await,
+            None => Response::empty(),
         }
-        self.wake_at(Ok(next_beat(WorkerClock.now()))).await
     }
 
     pub(crate) async fn wake_in(&self, wait: Duration) -> Result<Response> {
@@ -1139,4 +1196,17 @@ fn who_asks(
         network: Some(network),
         ..who
     }))
+}
+
+/// When the next part of an alarm is due. Each fault is told, and any of them has the alarm come
+/// again soon.
+fn soonest(parts: impl IntoIterator<Item = (&'static str, Went)>) -> Went {
+    let mut soonest = Ok(Timestamp::MAX);
+    for (part, went) in parts {
+        if let Err(fault) = &went {
+            crate::trouble::log(part, fault);
+        }
+        soonest = soonest.and_then(|soonest| Ok(went?.min(soonest)));
+    }
+    soonest
 }

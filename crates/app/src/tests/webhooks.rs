@@ -69,6 +69,7 @@ impl Told {
             entropy: &CountedBytes::default(),
             websites: &self.websites,
             old_sides: &openmind_ports::moving::NoOldInstances,
+            copy: None,
         };
         run_apps(outside).now_or_never().unwrap().unwrap()
     }

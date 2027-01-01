@@ -24,6 +24,8 @@
 
 ## Why one Durable Object
 
+*Reports are asked of a second one that only copies ([section 32](32-slow-work.md)). It decides nothing.*
+
 A studio's hardest rule is "never sell the last spot twice". A Durable Object runs one request at a time and has a real SQLite database beside the code, so a booking is: read, decide in Rust, write, in one synchronous transaction with no network in the middle. D1 was considered. It has no transaction that runs our code between reading and writing, so each rule would have to be squeezed into SQL conditions.
 
 What it costs, and why that is acceptable:
@@ -33,7 +35,7 @@ What it costs, and why that is acceptable:
 | Requests per object | about 1,000 a second (soft) | A 100-studio franchise with 100,000 clients peaks far below this. 200 mixed requests a second were tried with 100,000 people, on our own machine ([section 7](07-frontend.md#speed-targets)) |
 | Database size | 10 GB | Rows only. Files and video are in R2 and Stream. The doctor page warns at 60% |
 | CPU per request | 30 s | Reports count live, at most a year at a time, in short pieces ([section 32](32-slow-work.md#a-question-in-pieces)); long work is cut into job steps under 200 ms so bookings never wait behind it |
-| One home region | Placed near the first request | Far-away franchise studios see the round trip. Public pages are served from the edge cache |
+| One home region | Placed where whoever installs it says (`NEAR`), and only without that near the first request. It cannot be moved | Far-away franchise studios see the round trip. Public pages are served from the edge cache |
 
 **If a company outgrows one object,** or must keep its records elsewhere, there are two ways. The first is a PostgreSQL database in place of the object's own ([section 29](29-data-store.md)): designed, measured in part, and not built. A booking is slower there, but long reports and backups no longer hold it up, and there is room for more than 10 GB. The second is a split by studio group, along `studio_id`, with people and passes staying central. We do not build this now. We keep it possible with two rules that a test enforces: every scheduling table reaches a `studio_id`, and no query outside `reports` joins sessions of two studios.
 

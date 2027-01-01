@@ -2,12 +2,14 @@
 //! each, and one set of tests that the fake and the real one must both pass.
 
 pub mod ambient;
+pub mod apart;
 pub mod backups;
 pub mod database;
 pub mod decide;
 pub mod effects;
 pub mod files;
 pub mod http;
+pub mod ledger;
 pub mod linked;
 pub mod messages;
 pub mod moments;

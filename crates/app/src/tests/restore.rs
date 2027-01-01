@@ -48,6 +48,7 @@ impl Studio {
             schema_version: self.store.knows_steps(),
             parts: 1,
             tables: Vec::new(),
+            until: None,
         };
         let mut staging = self.store.begin_staging().unwrap();
         let gathered = staging.take(&mut |each| {
@@ -892,6 +893,7 @@ fn one_that_is_not_whole_or_not_ours_is_named_and_left_alone() {
         schema_version: 9_999,
         parts: 1,
         tables: Vec::new(),
+        until: None,
     };
     let root = secrets().root;
     let seal = Seal {

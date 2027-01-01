@@ -191,7 +191,7 @@ repos::erasing::ERASES | 9aff4bd1a230 | function instr(text, text) does not exis
 repos::erasing::ERASES | b9c48464e41c | function instr(text, text) does not exist
 repos::erasing::ERASES | db95495c4a93 | function instr(text, text) does not exist
 repos::erasing::ERASES | fdf7bd376b98 | function instr(text, text) does not exist
-repos::erasing::LIST | 18fce67d14f5 | function json_group_array(text) does not exist
+repos::erasing::LIST | f10604eba0ce | operator does not exist: text ->> unknown
 repos::erasing::MENTIONS | 77ab5228bb86 | function instr(text, text) does not exist
 repos::erasing::SETTLES | 0615249f741a | function iif(boolean, bigint, integer) does not exist
 repos::erasing::SETTLES | 0de01f4afc6f | operator does not exist: text >= date

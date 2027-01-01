@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
 import { createTestHarness } from 'wrangler';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { reportsCopy } from './reports-copy.ts';
 import { built } from './server.ts';
 import { at, openStudio, textAt } from './studio.ts';
 
@@ -18,6 +19,7 @@ interface Env extends Record<string, unknown> {
 const server = createTestHarness({
   workers: [{ config: built('crates/api/wrangler.jsonc', {}) }],
 });
+const copy = reportsCopy(server);
 const files = async () => (await server.getWorker<Env>().getEnv()).FILES;
 
 beforeAll(async () => {
@@ -69,6 +71,7 @@ it('joins two records, erases that client, notes it in the bucket, and erases th
   expect(
     at(await owner.get(`/api/v1/people/erasure?person_id=${person_id}`), ['unsettled']),
   ).toEqual([]);
+  await expect.poll(copy.isFull, { timeout: 20_000 }).toBe(true);
   await owner.post('/api/v1/people/erase', {
     person_id,
     typed_name: 'Eve Marsh',
@@ -76,12 +79,16 @@ it('joins two records, erases that client, notes it in the bucket, and erases th
 
   const isKept = async () => at(await owner.get('/api/v1/erasures'), ['items', 0, 'is_kept']);
   await expect.poll(isKept, { timeout: 20_000 }).toBe(true);
+  // The copy for reports loses them by itself, and only then are they said to be gone.
+  const openAt = async () => at(await owner.get('/api/v1/erasures'), ['items', 0, 'open_at']);
+  await expect.poll(openAt, { timeout: 20_000 }).toEqual([]);
   const note = await (await files()).get(`erasures/${person_id}`);
   const text = (await note?.text()) ?? '';
   expect(text).not.toBe('');
   expect(text).not.toMatch(/marks|Erased|eve/);
 
   await backUp();
+  const before = await copy.number();
   const done = { outcome: 'restored', knows_today: true };
   expect(await ask('POST', `restore?backup=${old}`)).toMatchObject(done);
   // The object ends a moment after its answer.
@@ -94,4 +101,9 @@ it('joins two records, erases that client, notes it in the bucket, and erases th
     rows_now: 1,
   });
   expect(beside).toContainEqual({ table: 'people', rows_then: 3, rows_now: 3 });
+
+  // Most timed work stands still now. But what is there has another list of changes, so the copy for
+  // reports is filled anew at once.
+  const isNew = async () => (await copy.isFull()) && (await copy.number()) !== before;
+  await expect.poll(isNew, { timeout: 20_000 }).toBe(true);
 }, 90_000);

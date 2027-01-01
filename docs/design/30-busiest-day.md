@@ -146,6 +146,8 @@ npm run load:rush -- --only backup --days 365        # one rush, and a studio th
 SETUP_CODE=… npm run load:rush -- --at https://…     # an empty try-out studio that runs elsewhere
 ```
 
+Somebody pays for what runs elsewhere. So with `--at` the test ends at once, with the code 2, after 60,000 requests or 30 minutes, whichever comes first. `--requests` and `--minutes` change that. It says first about how often it will ask, and does not begin if that is more. All the rushes together are more, so choose some with `--people` and `--only`. Each run needs a new, empty studio. A try-out studio keeps its emails and sends none.
+
 It ends with a fault when a class is oversold, when someone is told something that is not so, pays twice or loses a visit, or when a request breaks. That a backup was not made is said, and is no fault of the rush. It says which rushes were slow, and does not fail for it, because that depends on the machine.
 
 **When:** by hand, before a release that changes booking, the database, reports or backups, and once at Cloudflare as soon as there is an account. **Not in CI:** it would hold a machine for 12 minutes, and its times there would say little. That nothing is oversold is also tested in small on every commit, in `tests/worker/booking.test.ts`.

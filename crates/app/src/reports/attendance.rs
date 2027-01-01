@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use jiff::civil::{Date, Time};
 use openmind_contract::reports::{
     AttendanceAt, AttendanceBefore, AttendanceInMonth, AttendanceOf, AttendanceReport,
@@ -10,13 +11,17 @@ use openmind_contract::reports::{
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Person, Service};
 use openmind_core::report::AttendanceCounts;
+use openmind_ports::apart::Numbers;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::{AttendanceRow, Brought};
+use serde::{Deserialize, Serialize};
 
-use super::{Reader, Sums, Wanted, What, about_report, add, named, sees_reports};
+use super::questions::{self, Asked, Counted};
+use super::{Counter, Reader, Sums, Wanted, What, about_report, add, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Risk, RuledBy, Stop};
+use crate::pieces::Pieces;
 
 fn sum(counts: AttendanceCounts) -> AttendanceSum {
     AttendanceSum {
@@ -25,8 +30,8 @@ fn sum(counts: AttendanceCounts) -> AttendanceSum {
     }
 }
 
-fn of(sums: Sums<AttendanceCounts>, repos: &dyn Repos) -> Result<Vec<AttendanceOf>, DbFault> {
-    let lines = named(sums, repos)?.into_iter();
+fn of(sums: Sums<AttendanceCounts>, counter: Counter<'_>) -> Result<Vec<AttendanceOf>, DbFault> {
+    let lines = counter.named(sums)?.into_iter();
     let lines = lines.map(|(id, name, counts)| AttendanceOf {
         id,
         name,
@@ -92,25 +97,25 @@ impl Rows {
     }
 }
 
-pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<AttendanceReport, Stop> {
-    let before = wanted.before()?;
-    let reports = repos.reports();
+fn report(counter: Counter<'_>) -> Result<AttendanceReport, DbFault> {
+    let wanted = counter.wanted;
+    let before = wanted.before;
+    let reports = counter.numbers.reports();
     let read = |days| {
         let what = What::of("attendance", days);
         let read = |days| reports.attendance(wanted.asked(days));
-        wanted.by_parts(what, repos, read, |all: &mut Rows, rows| {
+        counter.by_parts(what, read, |all: &mut Rows, rows| {
             all.add(rows);
-            Ok::<_, DbFault>(())
+            Ok(())
         })
     };
     let (rows, rows_before) = (read(wanted.days)?, read(before)?);
-    let brought = wanted.by_parts(
+    let brought = counter.by_parts(
         What::of("brought", wanted.days),
-        repos,
         |days| reports.brought(wanted.asked(days)),
         |all: &mut Brought, more| {
             *all = all.plus(more);
-            Ok::<_, DbFault>(())
+            Ok(())
         },
     )?;
     let brought = brought.sum;
@@ -120,14 +125,15 @@ pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<Attendanc
     Ok(AttendanceReport {
         from: wanted.days.from(),
         until: wanted.days.until(),
+        counted_until: wanted.now,
         total: rows.sum.total(),
         before: AttendanceBefore {
             from: before.from(),
             until: before.until(),
             sum: rows_before.sum.total(),
         },
-        by_service: of(ways.service, repos)?,
-        by_instructor: of(ways.instructor, repos)?,
+        by_service: of(ways.service, counter)?,
+        by_instructor: of(ways.instructor, counter)?,
         by_time: by_time
             .map(|((weekday, time), counts)| AttendanceAt {
                 weekday,
@@ -147,6 +153,39 @@ pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<Attendanc
             late_cancels: brought.late_cancels,
         },
     })
+}
+
+/// How many came in these days.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct HowMany {
+    pub wanted: Wanted,
+}
+
+impl From<HowMany> for Asked {
+    fn from(asked: HowMany) -> Self {
+        Self::Attendance(asked)
+    }
+}
+
+impl Counted for HowMany {
+    type Answer = AttendanceReport;
+
+    fn count(
+        &self,
+        numbers: &dyn Numbers,
+        pieces: Option<&Pieces>,
+    ) -> Result<AttendanceReport, DbFault> {
+        let wanted = &self.wanted;
+        report(Counter {
+            wanted,
+            numbers,
+            pieces,
+        })
+    }
+
+    fn stood_at(answer: &mut AttendanceReport, until: Timestamp) {
+        answer.counted_until = until;
+    }
 }
 
 impl Query for GetAttendance {
@@ -188,6 +227,6 @@ impl Query for GetAttendance {
             repos,
             Reader::of(ask),
         )?;
-        report(&wanted, repos)
+        Ok(questions::ask(&HowMany { wanted }, repos, ask.pieces)?)
     }
 }

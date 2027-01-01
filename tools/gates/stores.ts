@@ -15,7 +15,11 @@ interface Keeper {
 export const KEEPERS: Readonly<Record<string, Keeper>> = {
   'crates/api/wrangler.jsonc': {
     name: 'openmind-api',
-    classes: { COMPANY_STORE: 'CompanyStore', TRIAL_RESTORE: 'TrialDatabase' },
+    classes: {
+      COMPANY_STORE: 'CompanyStore',
+      TRIAL_RESTORE: 'TrialDatabase',
+      REPORTS_COPY: 'ReportsCopy',
+    },
     object: ['crates/api/src/lib.rs', 'const COMPANY: &str = "company";'],
   },
   'crates/control/wrangler.jsonc': {

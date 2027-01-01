@@ -1,0 +1,246 @@
+//! What the sender remembers, so that after any stop it goes on where it was.
+
+use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
+use jiff::Timestamp;
+use openmind_core::id::{Generation, Id};
+use openmind_ports::database::{Database, DbFault, Row, Sql};
+use openmind_ports::ledger::{LedgerBook, Pack, Sending};
+use openmind_ports::repos::watch::LedgerLook;
+
+use super::{lines, look_over, read_until, sign_off, sign_up};
+use crate::columns::{at, first, maybe_time, number, parsed, time};
+use crate::repos::SqlStore;
+
+/// Who reads the ledger to send it on.
+const READER: &str = "sender";
+/// Lines in one file. Large ones are fewer.
+const AT_ONCE: u16 = 2_000;
+/// Letters in one row. The platform takes no more than 2 MB.
+const PART: usize = 1_000_000;
+
+fn read(row: &dyn Row) -> Result<Sending, DbFault> {
+    Ok(Sending {
+        generation: parsed(row, "generation")?,
+        begun_at: time(row, "begun_at")?,
+        begins_after: row.int("begins_after")?,
+        next_place: number(row, "next_place")?,
+        before_sha256: row.maybe_text("before_sha256")?,
+        arrived_at: maybe_time(row, "arrived_at")?,
+        tries: number(row, "tries")?,
+        next_try_at: time(row, "next_try_at")?,
+        copied_at: maybe_time(row, "copied_at")?,
+        copy_next_at: time(row, "copy_next_at")?,
+        copy_asked_at: maybe_time(row, "copy_asked_at")?,
+        looked_over_at: maybe_time(row, "looked_over_at")?,
+    })
+}
+
+fn sending(tx: &impl Sql) -> Result<Option<Sending>, DbFault> {
+    let found = tx.rows(
+        "SELECT * FROM _ledger_sender WHERE off_at IS NULL
+           AND EXISTS (SELECT 1 FROM _ledger_readers WHERE reader = ?)",
+        &[READER.into()],
+        read,
+    )?;
+    Ok(first(found))
+}
+
+fn has_come_to(tx: &impl Sql) -> Result<i64, DbFault> {
+    let found = tx.rows(
+        "SELECT read_until FROM _ledger_readers WHERE reader = ?",
+        &[READER.into()],
+        |row| row.int("read_until"),
+    )?;
+    first(found).ok_or(DbFault::Unavailable)
+}
+
+/// What a person has to know of it. `None` if it was never on.
+pub(crate) fn look(tx: &impl Sql) -> Result<Option<LedgerLook>, DbFault> {
+    // The lines have no holes between them, so two numbers say how many wait.
+    let found = tx.rows(
+        "SELECT coalesce(begun_at, since) AS begun_at, arrived_at, copied_at, off_at,
+           since IS NOT NULL AS is_wrong,
+           (SELECT max(n) FROM _ledger) - read_until AS waits,
+           (SELECT at FROM _ledger WHERE n > read_until AND kind IN ('end', 'by_hand')
+            ORDER BY n LIMIT 1) AS waits_since
+         FROM (SELECT 1 AS only_one) AS one
+         LEFT JOIN _ledger_sender AS sender ON sender.only_one = one.only_one
+         LEFT JOIN _ledger_wrong AS wrong ON wrong.only_one = one.only_one
+         LEFT JOIN _ledger_readers ON reader = ?
+         WHERE begun_at IS NOT NULL OR since IS NOT NULL",
+        &[READER.into()],
+        |row| {
+            let waits = row.maybe_int("waits")?;
+            Ok(LedgerLook {
+                begun_at: time(row, "begun_at")?,
+                arrived_at: maybe_time(row, "arrived_at")?,
+                copied_at: maybe_time(row, "copied_at")?,
+                off_at: maybe_time(row, "off_at")?,
+                waits: waits.and_then(|waits| waits.try_into().ok()).unwrap_or(0),
+                waits_since: maybe_time(row, "waits_since")?,
+                is_wrong: row.int("is_wrong")? == 1,
+            })
+        },
+    )?;
+    Ok(first(found))
+}
+
+/// The file that is on its way, in rows that the platform takes.
+fn keep(tx: &impl Sql, bytes: &[u8]) -> Result<(), DbFault> {
+    let body = STANDARD_NO_PAD.encode(bytes);
+    let mut rest = body.as_str();
+    while !rest.is_empty() {
+        let (part, next) = rest.split_at(PART.min(rest.len()));
+        tx.run(
+            "INSERT INTO _ledger_packed (part, body)
+             SELECT coalesce(max(part), 0) + 1, ? FROM _ledger_packed",
+            &[part.into()],
+        )?;
+        rest = next;
+    }
+    Ok(())
+}
+
+fn forget_packed(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.run("DELETE FROM _ledger_packed", &[]).map(drop)
+}
+
+impl<D: Database> LedgerBook for SqlStore<D> {
+    fn sending(&self) -> Result<Option<Sending>, DbFault> {
+        self.0.look(sending)
+    }
+
+    fn begin(&self, generation: &Id<Generation>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            forget_packed(tx)?;
+            let place = sign_up(tx, READER)?;
+            tx.run("DELETE FROM _ledger_sender", &[])?;
+            tx.run(
+                "INSERT INTO _ledger_sender
+                   (only_one, generation, begun_at, begins_after, next_try_at, copy_next_at)
+                 VALUES (1, ?1, ?2, ?3, ?2, ?2)",
+                &[generation.as_str().into(), at(now), place.number.into()],
+            )?;
+            Ok(())
+        })
+    }
+
+    fn turn_off(&self, now: Timestamp) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            forget_packed(tx)?;
+            tx.run(
+                "UPDATE _ledger_sender SET off_at = ?, packed_until = NULL WHERE off_at IS NULL",
+                &[at(now)],
+            )?;
+            sign_off(tx, READER)
+        })
+    }
+
+    fn pack(&self, also_empty: bool, pack: Pack<'_>) -> Result<bool, DbFault> {
+        self.0.transact(|tx| {
+            let sending = sending(tx)?.ok_or(DbFault::Unavailable)?;
+            let after = has_come_to(tx)?;
+            let lines = lines(tx, after, AT_ONCE)?;
+            if lines.is_empty() && !also_empty {
+                return Ok(false);
+            }
+            forget_packed(tx)?;
+            keep(tx, &pack(&sending, &lines)?)?;
+            let until = lines.last().map_or(after, |(number, _)| *number);
+            tx.run(
+                "UPDATE _ledger_sender SET packed_until = ?",
+                &[until.into()],
+            )?;
+            Ok(true)
+        })
+    }
+
+    fn packed(&self) -> Result<Option<Vec<u8>>, DbFault> {
+        let parts = self.0.look(|tx| {
+            tx.rows(
+                "SELECT body FROM _ledger_packed ORDER BY part",
+                &[],
+                |row| row.text("body"),
+            )
+        })?;
+        if parts.is_empty() {
+            return Ok(None);
+        }
+        let bytes = STANDARD_NO_PAD.decode(parts.concat());
+        bytes
+            .map(Some)
+            .map_err(|_| DbFault::Corrupt { column: "body" })
+    }
+
+    fn arrived(&self, sha256: &str, now: Timestamp) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            let until = tx.rows(
+                "SELECT packed_until FROM _ledger_sender WHERE packed_until IS NOT NULL",
+                &[],
+                |row| row.int("packed_until"),
+            )?;
+            // If a restore came between, the file belongs to what was there before.
+            let (Some(until), Some(_)) = (first(until), sending(tx)?) else {
+                return Ok(());
+            };
+            forget_packed(tx)?;
+            tx.run(
+                "UPDATE _ledger_sender SET next_place = next_place + 1, before_sha256 = ?1,
+                   arrived_at = ?2, packed_until = NULL, tries = 0",
+                &[sha256.into(), at(now)],
+            )?;
+            read_until(tx, READER, until)
+        })
+    }
+
+    fn failed(&self, next_try_at: Timestamp) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            tx.run(
+                "UPDATE _ledger_sender SET tries = tries + 1, next_try_at = ?",
+                &[at(next_try_at)],
+            )
+            .map(drop)
+        })
+    }
+
+    fn look_over(&self, now: Timestamp) -> Result<bool, DbFault> {
+        self.0.transact(|tx| {
+            tx.run("UPDATE _ledger_sender SET looked_over_at = ?", &[at(now)])?;
+            look_over(tx)
+        })
+    }
+
+    fn settings_are(&self, wrong_since: Option<Timestamp>) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            match wrong_since {
+                Some(since) => tx.run(
+                    "INSERT INTO _ledger_wrong (only_one, since) VALUES (1, ?)
+                     ON CONFLICT (only_one) DO NOTHING",
+                    &[at(since)],
+                ),
+                None => tx.run("DELETE FROM _ledger_wrong", &[]),
+            }
+            .map(drop)
+        })
+    }
+
+    fn copied(&self, shows: Timestamp, next_at: Timestamp) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            tx.run(
+                "UPDATE _ledger_sender SET copied_at = ?, copy_next_at = ?, copy_asked_at = NULL",
+                &[at(shows), at(next_at)],
+            )
+            .map(drop)
+        })
+    }
+
+    fn copy_later(&self, next_at: Timestamp, asked_at: Option<Timestamp>) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            tx.run(
+                "UPDATE _ledger_sender SET copy_next_at = ?, copy_asked_at = ?",
+                &[at(next_at), asked_at.map(at).into()],
+            )
+            .map(drop)
+        })
+    }
+}

@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, Mutex};
 
 use jiff::Timestamp;
+use openmind_core::ledger::Said;
 use openmind_ports::database::{Change, Database, DbFault, Sql, Table};
-use openmind_store::ledger::{self, Said};
+use openmind_store::ledger;
 use openmind_store::migrations;
 use openmind_testkit::sqlite::Sqlite;
 
@@ -66,7 +67,7 @@ pub fn check(database: &Sqlite) {
     let closed: Result<(), DbFault> = ledger::change(database, |_| Ok(()));
     closed.unwrap();
     let checked: Result<(), DbFault> = database.look(|tx| {
-        let signed_up = "SELECT 1 AS n FROM _ledger_readers";
+        let signed_up = "SELECT 1 AS n FROM _ledger_readers WHERE reader = 'test'";
         if tx.rows(signed_up, &[], |row| row.int("n"))?.is_empty() {
             // Everything was exchanged, so this ledger began anew.
             return Ok(());

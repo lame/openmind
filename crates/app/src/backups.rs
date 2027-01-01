@@ -17,6 +17,7 @@ use openmind_core::backup::{
 };
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
+use openmind_core::ledger::Place;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::backups::{
@@ -179,6 +180,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::PlanBoardEmails
             | JobName::ReadBalances
             | JobName::CheckBooks
+            | JobName::TendReports
             | JobName::BringOver
             | JobName::ChangeFlags
             | JobName::WatchForSites
@@ -265,6 +267,7 @@ async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(
         schema_version,
         parts: sent.parts,
         tables: sent.tally.finish()?,
+        until: sent.until,
     };
     let arrived = read_back(tools, seal, sent.parts).await?;
     if arrived.tally.finish()? != manifest.tables {
@@ -288,6 +291,7 @@ struct SentCopy {
     parts: u32,
     bytes: u64,
     tally: Tally,
+    until: Option<Place>,
 }
 
 impl SentCopy {
@@ -317,6 +321,7 @@ async fn send_copy(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<Se
         parts: 0,
         bytes: 0,
         tally: Tally::default(),
+        until: None,
     };
     let mut copying = tools.copier.begin_copy()?;
     loop {
@@ -327,7 +332,8 @@ async fn send_copy(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<Se
         }
         tools.breath.take().await;
     }
-    copying.finish(&mut |line| add(&mut packer, &mut sent.tally, line))?;
+    let until = copying.finish(&mut |line| add(&mut packer, &mut sent.tally, line))?;
+    sent.until = Some(until);
     sent.send(tools.archive, seal, packer.finish()?).await?;
     Ok(sent)
 }

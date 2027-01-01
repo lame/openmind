@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 
+use futures_util::FutureExt;
 use openmind_contract::me::Me;
 use openmind_contract::problem::Problem;
 use openmind_contract::sites::SiteAllows;
@@ -10,12 +11,13 @@ use openmind_core::access::OwnWork;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::sites::SiteRow;
 
+use super::apart::Asking;
 use super::second_factor::read;
 use super::*;
 use crate::action::Page;
 use crate::jobs::run_at_once;
 use crate::me::GetMe;
-use crate::pieces::Pieces;
+use crate::pieces::{AT_ONCE, Pieces};
 
 /// A studio with Ana, its owner, and with Bo and Cy, who hold no role yet.
 pub struct Office {
@@ -152,7 +154,41 @@ impl Office {
             now: self.now,
             ..self.studio.ask(&actor)
         };
-        answer::<Q>(&self.studio.store, &ask, sent)
+        let outcome = answer::<Q>(&self.studio.store, &ask, sent);
+        // Whatever a test asks of the reports, the copy has to say the same.
+        if Q::FACTS.path.starts_with("/api/v1/reports/") {
+            let asking = Asking::at(&self.studio, self.now);
+            asking.fill();
+            let asked = self.studio.beside.asked.get();
+            let told = self.ask_beside::<Q>(person, sent, &asking);
+            // Each refusal has a reference of its own.
+            let said = |outcome: &Outcome| match outcome {
+                Ok(answer) => Ok(answer.clone()),
+                Err(failed) => Err((failed.problem.code, failed.problem.fields.clone())),
+            };
+            assert_eq!(said(&told), said(&outcome), "the copy for reports");
+            let was_asked = self.studio.beside.asked.get() > asked;
+            assert_eq!(was_asked, outcome.is_ok(), "{}", Q::FACTS.name);
+        }
+        outcome
+    }
+
+    /// The same where there is a copy for reports.
+    pub fn ask_beside<Q: Query>(&self, person: u8, sent: Sent<'_>, asking: &Asking<'_>) -> Outcome {
+        let actor = self.person(person);
+        let pieces = Pieces::beside_a_copy(AT_ONCE);
+        let ask = Ask {
+            now: self.now,
+            pieces: Some(&pieces),
+            ..self.studio.ask(&actor)
+        };
+        loop {
+            let outcome = answer::<Q>(&self.studio.store, &ask, sent);
+            if !pieces.go_on() {
+                return outcome;
+            }
+            pieces.ask_copy(Some(asking)).now_or_never().unwrap();
+        }
     }
 
     /// The same in pieces of this size, and in how many rounds it was read.

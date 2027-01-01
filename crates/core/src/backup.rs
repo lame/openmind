@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 
 use crate::id::{Backup, Id};
 use crate::keys::{NONCE_BYTES, Purpose, RootKey, hex};
+use crate::ledger::Place;
 
 /// Of one part, before it is sealed. Small, because others wait while one is opened.
 const PART: usize = 1 << 20;
@@ -31,7 +32,7 @@ pub const FORM: u8 = 2;
 
 /// What happened to one row. A key is a JSON array. A row is one too, of arrays of its columns in
 /// groups of thirty, and where a text was long it has only the beginning.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {
     /// The row as it is now. `was` is its key from before, if that changed.
     Put {
@@ -64,7 +65,7 @@ pub enum Line<'a> {
 }
 
 /// What some rows of a table hold at one moment.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stock {
     pub rows: u32,
     /// From the length and the beginning of every text, and from every number.
@@ -216,6 +217,9 @@ pub struct Manifest {
     pub schema_version: u32,
     pub parts: u32,
     pub tables: Vec<TableSum>,
+    /// The last line of the ledger that it took in. What comes after it in the ledger is newer.
+    #[serde(default)]
+    pub until: Option<Place>,
 }
 
 #[derive(Debug, Default)]

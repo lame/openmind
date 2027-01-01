@@ -24,6 +24,7 @@ use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
 
+use super::apart::Asking;
 use super::booking::{Desk, EVE, FLO, GUS};
 use super::cards::{no_apps, no_cards};
 use super::courses::Course;
@@ -79,6 +80,8 @@ fn send(
     (mail, phones): (&Mailbox, &Phones),
     most: Option<SignedDuration>,
 ) -> bool {
+    let asking = Asking::at(&office.studio, now);
+    let has_copy = office.studio.beside.begun.get() > 0;
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now),
@@ -95,6 +98,7 @@ fn send(
         entropy: &CountedBytes::default(),
         websites: &SomeWebsites::default(),
         old_sides: &openmind_ports::moving::NoOldInstances,
+        copy: has_copy.then_some(&asking),
     };
     let Some(most) = most else {
         effects::run_due(outside).now_or_never().unwrap().unwrap();

@@ -31,6 +31,7 @@ export const reports = both(
       'Choose a first day that is not after the last one or today, and at most a year in all.',
     span: (from: string, until: string) => `${from} to ${until}`,
     comparedWith: (from: string, until: string) => `Compared with ${from} to ${until}.`,
+    countedUntil: (moment: string) => `Counted up to ${moment}. Newer changes follow.`,
     before: (value: string) => `Before: ${value}`,
     none: 'None',
     who: {
@@ -202,6 +203,8 @@ export const reports = both(
     span: (from: string, until: string) => `Del ${from} al ${until}`,
     comparedWith: (from: string, until: string) =>
       `Comparado con los días del ${from} al ${until}.`,
+    countedUntil: (moment: string) =>
+      `Contado hasta: ${moment}. Los cambios más nuevos aparecerán después.`,
     before: (value: string) => `Antes: ${value}`,
     none: 'Nada',
     who: {

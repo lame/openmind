@@ -6,9 +6,10 @@ use std::collections::BTreeSet;
 use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::auto_email::next_morning;
-use openmind_core::id::{Id, Pass, Session};
+use openmind_core::id::{Id, Merchant, Pass, Session};
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
+use openmind_ports::apart::AsksCopy;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::jobs::{JobName, JobRow};
 use openmind_ports::repos::schedule::SeriesRow;
@@ -21,7 +22,7 @@ use crate::booking::Place;
 use crate::booking::later::pay_due;
 use crate::booking::settle::settle;
 use crate::booking::waitlist::fill;
-use crate::books::check_next;
+use crate::books::{keep_checks, next_to_check};
 use crate::checkout::balance::read_all;
 use crate::checkout::in_box;
 use crate::fees::make_due;
@@ -34,6 +35,7 @@ use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
 use crate::pieces::at_once;
 use crate::plan::check_free;
+use crate::reports::questions::{self, Books, Compared};
 use crate::series::{horizon, on_day};
 use crate::sites::builds;
 use crate::substitutes;
@@ -60,6 +62,8 @@ const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
 /// Of a day.
 const QUARTER: SignedDuration = SignedDuration::from_hours(6);
+/// Until the copy for reports is asked again.
+const COPY_WAITS: SignedDuration = SignedDuration::from_mins(10);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Then once a day is enough, because time alone will not repair it.
 const QUICK_TRIES: u32 = 5;
@@ -71,11 +75,13 @@ const RECEIPTS_KEPT: SignedDuration = SignedDuration::from_hours(24 * 30);
 pub async fn run_due(
     store: &dyn Store,
     ask: &Ask<'_>,
+    among: &[JobName],
+    copy: Option<&dyn AsksCopy>,
     breathe: impl AsyncFn(Timestamp) -> Timestamp,
 ) -> Result<Timestamp, DbFault> {
     let mut due = Vec::new();
     store.look(&mut |repos| {
-        due = repos.jobs().due(&JobName::INSIDE, ask.now)?;
+        due = repos.jobs().due(among, ask.now)?;
         Ok(())
     })?;
     let mut ask = *ask;
@@ -86,18 +92,23 @@ pub async fn run_due(
             continue;
         };
         // One that cannot even be noted as failed does not stop the others.
-        went = went.and(run(job, store, &ask));
+        let ran = if job.name == JobName::CheckBooks {
+            check_books(job, store, &ask, copy).await
+        } else {
+            run(job, store, &ask)
+        };
+        went = went.and(ran);
         ask.now = breathe(ask.now).await;
     }
     went?;
     // Also of those that were not due, such as an offer that is over in some minutes.
-    Ok(next(store, &JobName::INSIDE, ask.now)?.min(after(ask.now, HOUR)))
+    Ok(next(store, among, ask.now)?.min(after(ask.now, HOUR)))
 }
 
 /// The same without letting anyone in.
 #[cfg(test)]
 pub fn run_at_once(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
-    let done = run_due(store, ask, async |now| now);
+    let done = run_due(store, ask, &JobName::INSIDE, None, async |now| now);
     futures_util::FutureExt::now_or_never(done).unwrap_or(Err(DbFault::Unavailable))
 }
 
@@ -151,7 +162,6 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     read_all(repos, ask)?;
                     after(ask.now, QUARTER)
                 }
-                JobName::CheckBooks => check_books(repos, ask)?,
                 JobName::ChangeFlags => plans::make_due(repos, ask)?,
                 JobName::WatchForSites => builds::watch(repos, ask)?,
                 JobName::WatchFlagTests => watching::watch_all(repos, ask)?,
@@ -160,20 +170,29 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.
-                JobName::NoteErased | JobName::BackUp | JobName::TryBackup | JobName::BringOver => {
-                    after(ask.now, HOUR)
-                }
+                JobName::CheckBooks
+                | JobName::NoteErased
+                | JobName::BackUp
+                | JobName::TryBackup
+                | JobName::BringOver
+                | JobName::TendReports => after(ask.now, HOUR),
             };
             repos.jobs().went_well(job.name, ask.now, next)?;
             Ok(Ending::Keep)
         })
     });
-    let Err(fault) = went else {
-        return Ok(());
-    };
+    went.or_else(|fault| note_fault(job, &fault, store, ask))
+}
+
+fn note_fault(
+    job: JobRow,
+    fault: &DbFault,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
     let next = after(ask.now, wait(job.faults_in_a_row));
     store.change(&mut |repos| {
-        repos.jobs().failed(job.name, &fault, next)?;
+        repos.jobs().failed(job.name, fault, next)?;
         Ok(Ending::Keep)
     })
 }
@@ -297,15 +316,72 @@ fn next_look(more: bool, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, 
 }
 
 /// Merchant by merchant, and again the next night.
-fn check_books(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+async fn check_books(
+    job: JobRow,
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    copy: Option<&dyn AsksCopy>,
+) -> Result<(), DbFault> {
+    let went = check_next(store, ask, copy).await;
+    went.or_else(|fault| note_fault(job, &fault, store, ask))
+}
+
+/// It reads all the books, so the copy does it. While that one cannot, it has to wait.
+async fn check_next(
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    copy: Option<&dyn AsksCopy>,
+) -> Result<(), DbFault> {
     let job = JobName::CheckBooks;
-    let last = repos.jobs().cursor(job)?.filter(|last| !last.is_empty());
-    let done = check_next(last.as_deref(), repos, ask)?;
-    let cursor = done.as_ref().map_or("", Id::as_str);
-    repos.jobs().set_cursor(job, cursor, ask.now)?;
-    if done.is_some() {
-        return Ok(after(ask.now, PAUSE));
-    }
+    let mut next = None;
+    store.look(&mut |repos| {
+        let last = repos.jobs().cursor(job)?.filter(|last| !last.is_empty());
+        next = next_to_check(last.as_deref(), repos)?;
+        Ok(())
+    })?;
+    let compared = match (&next, copy) {
+        (Some((merchant, _)), Some(copy)) => {
+            let merchant = merchant.clone();
+            questions::ask_copy(&Books { merchant }, copy).await?
+        }
+        (Some((merchant, _)), None) => Some(count_here(merchant, store)?),
+        (None, _) => None,
+    };
+    let has_to_wait = next.is_some() && compared.is_none();
+    store.change(&mut |repos| {
+        if has_to_wait {
+            // Once may be because it is filled just now. If it goes on, someone has to hear of it.
+            let later = after(ask.now, COPY_WAITS);
+            repos.jobs().failed(job, &DbFault::Unavailable, later)?;
+            return Ok(Ending::Keep);
+        }
+        if let Some(((merchant, _), compared)) = next.as_ref().zip(compared.as_ref()) {
+            keep_checks(merchant, compared, repos, ask.now)?;
+        }
+        let more = next.as_ref().filter(|(_, more)| *more);
+        let cursor = more.map_or("", |(merchant, _)| merchant.as_str());
+        repos.jobs().set_cursor(job, cursor, ask.now)?;
+        let at = if more.is_some() {
+            after(ask.now, PAUSE)
+        } else {
+            tonight(repos, ask)?
+        };
+        repos.jobs().went_well(job, ask.now, at)?;
+        Ok(Ending::Keep)
+    })
+}
+
+fn count_here(merchant: &Id<Merchant>, store: &dyn Store) -> Result<Compared, DbFault> {
+    let mut checks = Vec::new();
+    store.look(&mut |repos| {
+        checks = repos.books().compare(merchant)?;
+        Ok(())
+    })?;
+    let stood_at = None;
+    Ok(Compared { checks, stood_at })
+}
+
+fn tonight(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     let company = repos.company().get()?;
     let zone = company.map(|_| repos.company().time_zone()).transpose()?;
     let night = zone.and_then(|zone| zone.next_night(ask.now));

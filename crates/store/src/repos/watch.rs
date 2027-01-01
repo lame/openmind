@@ -2,12 +2,16 @@
 
 use jiff::Timestamp;
 use openmind_ports::database::{DbFault, Sql};
-use openmind_ports::repos::watch::{JobFault, JobLook, SendingLook, WatchRepo};
+use openmind_ports::repos::watch::{JobFault, JobLook, LedgerLook, SendingLook, WatchRepo};
 
 use super::{STANDS_STILL, SqlRepos};
 use crate::columns::{at, chosen, first, maybe_json, maybe_time, number, time};
 
 impl<S: Sql> WatchRepo for SqlRepos<'_, S> {
+    fn ledger(&self) -> Result<Option<LedgerLook>, DbFault> {
+        crate::ledger::look(self.0)
+    }
+
     fn jobs_now(&self) -> Result<Vec<JobLook>, DbFault> {
         self.0.rows(
             "SELECT job, next_at, next_at >= ? AS stands_still,

@@ -127,6 +127,39 @@ groups:
             Nothing stops yet. At 100% nothing can be saved. See in the dashboard how fast it grows, and plan
             the move to more room before then.
 
+      - alert: LedgerLate
+        expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="ledger_late"}[11m])) > 0
+        for: 5m
+        labels: { severity: today }
+        annotations:
+          summary: "{{ .Labels.service_name }}: changes do not reach the copy with the other company"
+          do: >-
+            Nothing is lost and bookings go on, but for now the only newest copy is the database itself. Run
+            `npx openmind-host doctor`. Most often the key there is over or may not list the bucket, or the
+            bucket has another name. What waits goes out by itself.
+
+      - alert: LedgerCopyLate
+        expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="ledger_copy_late"}[11m])) > 0
+        for: 30m
+        labels: { severity: today }
+        annotations:
+          summary: "{{ .Labels.service_name }}: no new full copy with the other company"
+          do: >-
+            Every change gets there. But if there never was a full copy, nothing could be rebuilt from there
+            yet, and with an old one it takes longer. It is made from a backup: if BackupOld is on too, begin
+            there. If not, look under Faults for "full copy".
+
+      - alert: LedgerOff
+        expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="ledger_off"}[11m])) > 0
+        for: 5m
+        labels: { severity: today }
+        annotations:
+          summary: "{{ .Labels.service_name }}: changes are no longer copied to another company"
+          do: >-
+            The LEDGER settings of the Worker were taken away or can't be right. Changes from now on are only
+            in the database and the nightly backup. Run `npx openmind-host doctor`. Once they are right, a new
+            copy begins by itself. If you turned it off on purpose, this ends after 30 days.
+
       - alert: CertificateEnds
         expr: min by (http_url) (last_over_time(httpcheck_tls_cert_remaining_seconds[2h])) < 7 * 86400
         for: 6h

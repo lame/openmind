@@ -6,6 +6,7 @@ use crate::made_up_cards::NowOrLater;
 use crate::records::Records;
 use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
+use openmind_adapters::amazon::storage::{AmazonS3, StorageAccount};
 use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
@@ -47,6 +48,32 @@ pub fn said(env: &Env, name: &str) -> Option<String> {
     // A variable and a secret are read in the same way.
     let text = env.var(name).ok().map(|text| text.to_string());
     text.filter(|text| !text.is_empty())
+}
+
+/// The regions that Cloudflare knows. `deploy/src/near.ts` has them too.
+const REGIONS: [&str; 11] = [
+    "enam", "wnam", "sam", "weur", "eeur", "apac", "apac-ne", "apac-se", "oc", "afr", "me",
+];
+
+/// Where the one object is made. It counts only for the very first request, and nobody can move the
+/// object later. Without it, whoever opens the address first decides, and that may be a stranger's
+/// program on another continent. So a region that is there and not understood is an error, also an
+/// empty one, and nothing is made before it is right. `None` is an instance from before there was one.
+pub fn near(env: &Env) -> Result<Option<&'static str>, NoSuchRegion> {
+    match env.var("NEAR") {
+        Ok(wanted) => region(&wanted.to_string()).map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
+#[derive(Debug)]
+pub struct NoSuchRegion;
+
+/// A person typed it into a form at Cloudflare.
+fn region(wanted: &str) -> Result<&'static str, NoSuchRegion> {
+    let wanted = wanted.trim().to_ascii_lowercase();
+    let found = REGIONS.into_iter().find(|region| *region == wanted);
+    found.ok_or(NoSuchRegion)
 }
 
 /// Whether everything outside is made up. The database has to say so too.
@@ -309,4 +336,47 @@ pub fn archive(env: &Env) -> BucketArchive {
     BucketArchive {
         bucket: env.bucket("FILES").ok(),
     }
+}
+
+/// Whether every change is copied to another company.
+#[derive(Clone, Copy, Debug)]
+pub enum LedgerSetting<L> {
+    /// Nothing of it is set, or this is a try-out or a deployment for tests.
+    Off,
+    /// Something is missing or can't be right.
+    Wrong,
+    On(L),
+}
+
+/// Only whoever can change the Worker sets this, and no role in the app: nobody who takes over an
+/// owner's account can turn it off or send it elsewhere.
+pub fn ledger(env: &Env) -> LedgerSetting<AmazonS3> {
+    if is_try_out(env) || said(env, "TEST_OF").is_some() {
+        return LedgerSetting::Off;
+    }
+    let names = [
+        "LEDGER_BUCKET",
+        "LEDGER_REGION",
+        "LEDGER_KEY_ID",
+        "LEDGER_KEY",
+    ];
+    let said_there = names.map(|name| said(env, name));
+    if said_there.iter().all(Option::is_none) {
+        return LedgerSetting::Off;
+    }
+    let account = match said_there {
+        [Some(bucket), Some(region), Some(key_id), Some(key)] => {
+            let keys = (Secret::new(key_id), Secret::new(key));
+            let endpoint = said(env, "LEDGER_ENDPOINT");
+            StorageAccount::read(keys, (&region, &bucket), endpoint.as_deref())
+        }
+        _ => None,
+    };
+    let Some(account) = account.filter(|_| root(env).is_some()) else {
+        worker::console_error!(
+            "the settings of the ledger are not whole, so nothing is sent there"
+        );
+        return LedgerSetting::Wrong;
+    };
+    LedgerSetting::On(AmazonS3::new(outside(env), account))
 }

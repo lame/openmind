@@ -14,7 +14,7 @@ import { MANIFEST } from '../../deploy/src/release.ts';
 import type { Files } from '../../deploy/src/tar.ts';
 import { notWrittenDown } from '../gates/steps.ts';
 import { DATABASES, stepsIn } from '../upgrades/steps.ts';
-import { SETTINGS, schemaVersion, sha256Hex, workerSettings } from './parts.ts';
+import { leftovers, SETTINGS, schemaVersion, sha256Hex, workerSettings } from './parts.ts';
 
 interface PackArgs {
   readonly version: string;
@@ -95,6 +95,12 @@ function readWorker(root: string): Map<string, Uint8Array> {
       continue;
     }
     files.set(`worker/${entry.name}`, readFileSync(join(folder, entry.name)));
+  }
+  const left = leftovers(files);
+  if (left.length > 0) {
+    throw new BrokenRelease(
+      `target/release-worker has files of an earlier build: ${left.join(', ')}. Delete that folder, and run npm run release:build again.`,
+    );
   }
   return files;
 }

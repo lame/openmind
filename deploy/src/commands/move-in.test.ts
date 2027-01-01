@@ -39,7 +39,16 @@ function fakeFor(release: BuiltRelease, withOld = true): FakeCloudflare {
 }
 
 function args(extra: readonly string[] = []): readonly string[] {
-  return ['move-in', '--release', 'release.tar.gz', '--trust', 'trust.txt', ...extra];
+  return [
+    'move-in',
+    '--near',
+    'enam',
+    '--release',
+    'release.tar.gz',
+    '--trust',
+    'trust.txt',
+    ...extra,
+  ];
 }
 
 function said(fake: FakeCloudflare): string {

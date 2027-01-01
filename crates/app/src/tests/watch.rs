@@ -2,8 +2,10 @@
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::health::Health;
+use openmind_contract::upkeep::LedgerSet;
 use openmind_core::sign_in::after;
 use openmind_core::watch::Trouble;
+use openmind_ports::ledger::LedgerBook as _;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Repos, Store};
 
@@ -180,4 +182,72 @@ fn a_missed_night_is_trouble_and_the_numbers_say_so_too() {
     assert_eq!(of("openmind.trouble", Some("backup_old")), Some(1));
     assert_eq!(of("openmind.trouble", Some("work_late")), Some(0));
     assert_eq!(of("openmind.job.late", Some("back_up")), Some(0));
+}
+
+/// A ledger that began an hour ago.
+fn sends_changes(studio: &Studio, what: &'static str) -> Vec<Trouble> {
+    let long_ago = after(now(), SignedDuration::from_hours(-1));
+    let generation = "gen_00000000010000000000000000".parse().unwrap();
+    studio.store.begin(&generation, long_ago).unwrap();
+    studio.script(what);
+    health(studio).troubles
+}
+
+#[test]
+fn changes_that_do_not_reach_the_ledger_are_trouble_after_five_minutes() {
+    for (what, troubles) in [
+        (
+            "UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T13:00:00Z') * 1000",
+            vec![],
+        ),
+        (
+            "UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T12:54:00Z') * 1000",
+            vec![Trouble::LedgerLate],
+        ),
+        (
+            "UPDATE _ledger_sender SET begun_at = begun_at - 360000",
+            vec![Trouble::LedgerLate],
+        ),
+        (
+            "UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T14:00:00Z') * 1000,
+               begun_at = unixepoch('2027-01-03T13:00:00Z') * 1000",
+            vec![Trouble::LedgerCopyLate],
+        ),
+        (
+            "UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T14:00:00Z') * 1000,
+               begun_at = 1, copied_at = unixepoch('2026-12-28T14:00:00Z') * 1000",
+            vec![],
+        ),
+        (
+            "UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T14:00:00Z') * 1000,
+               off_at = unixepoch('2026-12-07T14:00:00Z') * 1000",
+            vec![Trouble::LedgerOff],
+        ),
+        (
+            "UPDATE _ledger_sender SET off_at = unixepoch('2026-12-05T14:00:00Z') * 1000",
+            vec![],
+        ),
+        ("DELETE FROM _ledger_sender", vec![]),
+        (
+            "DELETE FROM _ledger_sender; INSERT INTO _ledger_wrong VALUES (1, 1)",
+            vec![Trouble::LedgerOff],
+        ),
+    ] {
+        assert_eq!(sends_changes(&well(), what), troubles, "{what}");
+    }
+}
+
+#[test]
+fn a_change_that_waits_is_late_by_its_own_time() {
+    let studio = well();
+    let what = "UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T14:00:00Z') * 1000";
+    assert_eq!(sends_changes(&studio, what), []);
+    studio.script("INSERT INTO _ledger (kind, at, mark) VALUES ('end', unixepoch('2027-01-05T13:54:00Z') * 1000, 'ab')");
+    assert_eq!(health(&studio).troubles, [Trouble::LedgerLate]);
+    let facts = crate::upkeep::ledger(&studio.store, LedgerSet::On, now()).unwrap();
+    assert!(facts.is_late && !facts.is_copy_late);
+    assert_eq!(facts.arrived_at, Some(now()));
+    let gauges = gauges(&looked(&studio), now());
+    let late = gauges.iter().find(|one| one.name == "openmind.ledger.late");
+    assert_eq!(late.unwrap().value, 360);
 }

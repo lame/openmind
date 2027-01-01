@@ -20,7 +20,12 @@ use super::receipts::price;
 use super::sending::recipient;
 use crate::action::Stop;
 use crate::jobs::fault;
-use crate::reports::{Reader, Wanted, attendance, retention, sales};
+use crate::pieces::Pieces;
+use crate::reports::attendance::HowMany;
+use crate::reports::questions::ask;
+use crate::reports::retention::Sums;
+use crate::reports::sales::{self, WhatSold};
+use crate::reports::{Reader, Wanted};
 use crate::sign_in::recovery;
 
 /// What this person may see of these days, now that it is sent. `None` if that is nothing.
@@ -41,18 +46,25 @@ enum Money {
 }
 
 impl Money {
-    fn read(money: &Wanted<'_>, visits: &Wanted<'_>, repos: &dyn Repos) -> Result<Self, DbFault> {
-        let report = match sales::report(money, repos) {
+    fn read(
+        wanted: Wanted,
+        visits: &Wanted,
+        repos: &dyn Repos,
+        pieces: Option<&Pieces>,
+    ) -> Result<Self, DbFault> {
+        let currency = match sales::currency(&wanted, repos) {
             Err(Stop::Refused(why)) if why.code == ProblemCode::TwoCurrencies => {
                 return Ok(Self::TwoCurrencies);
             }
-            report => report.map_err(fault)?,
+            currency => currency.map_err(fault)?,
         };
+        let is_of_fewer = wanted.has_fewer_studios_than(visits);
+        let report = ask(&WhatSold { wanted, currency }, repos, pieces)?;
         let currency = report.currency.parse();
         Ok(Self::Sums {
             currency: currency.map_err(|_| DbFault::Corrupt { column: "currency" })?,
             report: Box::new(report),
-            is_of_fewer: money.has_fewer_studios_than(visits),
+            is_of_fewer,
         })
     }
 }
@@ -72,6 +84,7 @@ impl Numbers {
         days: Days,
         repos: &dyn Repos,
         reader: Reader<'_>,
+        pieces: Option<&Pieces>,
     ) -> Result<Option<Self>, DbFault> {
         let wanted = |needed: &[Permission]| {
             let days = (days.from(), days.until());
@@ -81,11 +94,16 @@ impl Numbers {
             return Ok(None);
         };
         let money = allowed(wanted(&sales::NEEDED))?;
-        let money = money.map(|money| Money::read(&money, &visits, repos));
+        let sales = money.map(|money| Money::read(money, &visits, repos, pieces));
+        let sales = sales.transpose()?;
+        let wanted = visits;
+        let attendance = HowMany {
+            wanted: wanted.clone(),
+        };
         Ok(Some(Self {
-            attendance: attendance::report(&visits, repos).map_err(fault)?,
-            retention: retention::sums(&visits, repos).map_err(fault)?,
-            sales: money.transpose()?,
+            attendance: ask(&attendance, repos, pieces)?,
+            retention: ask(&Sums { wanted }, repos, pieces)?,
+            sales,
         }))
     }
 }
@@ -236,7 +254,7 @@ pub(crate) fn letter(
     repos: &dyn Repos,
     person: &Id<Person>,
     until: Date,
-    now: Timestamp,
+    (now, pieces): (Timestamp, Option<&Pieces>),
 ) -> Result<Option<OutgoingMessage>, DbFault> {
     let row = repos.report_emails().of(person)?;
     let next = until.tomorrow().ok();
@@ -253,12 +271,8 @@ pub(crate) fn letter(
         held_back: Vec::new(),
         strength: Strength::Usual,
     };
-    let reader = Reader {
-        actor: &actor,
-        now,
-        pieces: None,
-    };
-    let Some(numbers) = Numbers::read(&row, days, repos, reader)? else {
+    let reader = Reader { actor: &actor, now };
+    let Some(numbers) = Numbers::read(&row, days, repos, reader, pieces)? else {
         return Ok(None);
     };
     let to = recipient(person, repos)?.filter(|to| to.person == *person);

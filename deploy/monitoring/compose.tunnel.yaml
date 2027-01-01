@@ -1,0 +1,16 @@
+# Cloudflare Tunnel leads an address of yours to http://collector:4318, with no open port here. In a file
+# of its own, because not every version of Podman's compose knows profiles.
+#   docker compose -f compose.yaml -f compose.tunnel.yaml up -d
+services:
+  tunnel:
+    image: docker.io/cloudflare/cloudflared:2025.11.1
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?the token that Cloudflare shows for your tunnel}
+      # Refuses a connection that is not post-quantum.
+      TUNNEL_POST_QUANTUM: "true"
+    cpus: ${CPUS:-0.5}
+    cpu_shares: 16
+    mem_limit: ${TUNNEL_MEMORY:-96}m
+    memswap_limit: ${TUNNEL_MEMORY:-96}m
+    restart: always

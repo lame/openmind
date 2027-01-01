@@ -244,6 +244,30 @@ impl Table {
         numbered
     }
 
+    /// The same rows with only these of its columns, in this order, for a copy, where they point to
+    /// nothing. `None` if it lacks one. What says
+    /// where a row is kept is always among them, or a copy could not be told which row is meant.
+    #[must_use]
+    pub fn only(&self, columns: &[&str]) -> Option<Self> {
+        let here = self.numbered();
+        let has = |wanted: &str| here.columns.iter().any(|column| column == wanted);
+        let keys = || self.order.iter().map(String::as_str);
+        if !columns.iter().all(|column| has(column)) || !keys().all(|key| columns.contains(&key)) {
+            return None;
+        }
+        let columns: Vec<_> = columns.iter().map(|&column| column.to_owned()).collect();
+        Some(Self {
+            texts: here
+                .texts
+                .into_iter()
+                .filter(|text| columns.contains(text))
+                .collect(),
+            columns,
+            parents: Vec::new(),
+            ..self.clone()
+        })
+    }
+
     /// Where its rows are gathered before they are put in their place. It has no rules but the
     /// key, so what is not whole yet may lie there.
     #[must_use]

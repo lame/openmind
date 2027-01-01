@@ -23,7 +23,7 @@ export function HealthSettings() {
 function Found({ health }: { health: Health }) {
   const texts = useMessages().healthPage;
   const language = useLanguage();
-  const { backup_at, database_bytes, database_percent, work } = health;
+  const { backup_at, ledger_at, database_bytes, database_percent, work } = health;
   const { sending_waits, sending_late_minutes, sending_failed } = health;
   return (
     <>
@@ -37,6 +37,9 @@ function Found({ health }: { health: Health }) {
             texts.facts.backup,
             backup_at == null ? texts.noBackup : momentText(backup_at, language),
           ],
+          ...(ledger_at == null
+            ? []
+            : [[texts.facts.ledger, momentText(ledger_at, language)] as const]),
           [texts.facts.waits, texts.waiting(sending_waits, sending_late_minutes)],
           [texts.facts.failed, String(sending_failed)],
           [texts.facts.database, texts.full(sizeText(database_bytes, language), database_percent)],

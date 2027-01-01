@@ -26,7 +26,7 @@ There are two ways. The browser way is first, and it works for most people. The 
 
 1. Open the Openmind keys page, and save the **recovery sheet** it shows. Print it or put it in your password manager **now**.
 2. Press the **Deploy to Cloudflare** button on the small public Openmind repository.
-3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page.
+3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page. For `NEAR`, type the region where most of the studio's people are, such as `enam` for the east of North America, `wnam` for the west, or `weur` for western Europe. It cannot be changed later.
 4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
 5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
 6. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
@@ -38,10 +38,12 @@ There are two ways. The browser way is first, and it works for most people. The 
 2. Run this, with your own address:
 
    ```
-   npx openmind-host create --domain book.yourstudio.com
+   npx openmind-host create --near enam --domain book.yourstudio.com
    ```
 
-   Leave `--domain …` away if you have none.
+   After `--near` comes the region where most of the studio's people are. The database is made there, and it cannot be moved later: far away, every page is slow. `enam` is the east of North America, `wnam` the west, `weur` western Europe. Run the command without `--near` to see all of them.
+
+   Leave `--domain …` away if you have none. If the address leads somewhere already, the installer stops and says so, because it would replace what is there.
 3. Your browser opens, and Cloudflare asks whether the installer may work in your account. Agree.
 4. Wait. A new address can take a few minutes. If the installer says that the address does not answer yet, run the same command again later. It goes on where it stopped, and never makes anything twice.
 5. The installer prints a **recovery sheet**. Print it or put it in your password manager **now**. It is shown once.
@@ -184,10 +186,10 @@ You need:
 2. Here, run the command, with your own address if you have one:
 
    ```
-   npx openmind-host move-in --domain book.yourstudio.com
+   npx openmind-host move-in --near enam --domain book.yourstudio.com
    ```
 
-   Leave `--domain …` away if you have none.
+   Leave `--domain …` away if you have none. Do not give the address where the old studio works now: it would be gone before the move. The installer stops if the address leads somewhere already.
 3. When the installer asks, paste the ticket. It is never shown again or kept.
 4. The installer prints a **recovery sheet**. It holds the same root secret as before the move, with the new address. Keep it somewhere safe.
 5. When it asks, give the address that emails will come from, or leave the line empty if the studio sends none. That domain has to be set up for sending in this Cloudflare account. The owner who made the ticket gets a test email with a code.
@@ -236,7 +238,7 @@ With the recovery sheet and a downloaded backup you can begin again in a new acc
 3. Run:
 
    ```
-   npx openmind-host create --root-secret root.txt
+   npx openmind-host create --near enam --root-secret root.txt
    npx openmind-host restore
    ```
 4. Restore the backup as above. Then delete `root.txt`.
@@ -248,6 +250,7 @@ With the recovery sheet and a downloaded backup you can begin again in a new acc
 | The page does not open | Run `doctor`. If the instance does not answer, run `create` again: it installs the same release once more and touches no data |
 | `doctor` says that the database was refused | Run `go-back`, or `upgrade` if a newer release is out. Add `--without-backup` if the installer asks for it: the data is still there, but no new backup can be made of it |
 | `upgrade` says that the signature is not right | Stop. Do not install that file. Tell us |
+| A new instance made with the button says that it is not available | Look at Cloudflare under the Worker, **Settings**, **Variables**. `NEAR` has to be one of `enam`, `wnam`, `sam`, `weur`, `eeur`, `apac`, `apac-ne`, `apac-se`, `oc`, `afr`, `me`. Correct it there and in `wrangler.jsonc` of your copy |
 | A command stopped half way | Run it again |
 | You have several Cloudflare accounts | Add `--account <id>`. The installer lists the ids |
 | You lost the recovery sheet, and Openmind still runs | Nothing is lost yet. But Cloudflare does not show a secret again, so a backup will not open in a new account. Use **Settings**, then **Export**, for a copy of your data without that lock, and keep it safe |
