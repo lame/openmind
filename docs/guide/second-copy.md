@@ -42,6 +42,9 @@ Until the first hour is over, Amazon may send a warning that nothing arrives. It
 - What a newer, proven copy has replaced is deleted there 90 days later. So a deleted client is gone from there after about 15 weeks, and after a restore up to 20.
 - Amazon writes to you when nothing has arrived for four hours, and when more than one full copy was marked as replaced within a day.
 
+- Pictures, clips and files of an import arrive there within about an hour after someone added them. Videos do not, so keep the originals.
+- If a file is missing in your bucket at Cloudflare, it comes back from there by itself. If one is there but damaged, delete it in the bucket: then the good one comes back.
+
 **Once a year,** and after each change of the bucket, try the rules again: `npx openmind-host ledger-on`.
 
 ## Get everything back
@@ -67,7 +70,7 @@ It makes a backup of that moment and shows what it would bring back. Nothing of 
 
    For `--near`, take the region where most of the studio's people are, as in [Host it yourself](host-it-yourself.md). It can't be changed later. For the key, make a new one as in step 7 above, and delete the old one there.
 3. Restore the backup, with the command that `rebuild` names. Then delete `root.txt`.
-4. Pictures and files that people uploaded are not copied there yet.
+4. Pictures, clips and files of an import come back by themselves. That begins within an hour or so after the restore, and many large clips take longer. **System health** says so after three days if one is missing.
 
 ## Turn it off
 

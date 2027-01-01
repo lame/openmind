@@ -147,6 +147,28 @@ pub fn copy_folder(generation: &Id<Generation>, backup: &Id<Backup>) -> String {
 /// Where the notes are kept of who was deleted. They belong to no generation.
 pub const NOTES: &str = "erasures/";
 
+/// Where the uploaded files of a company are kept, each part under the name that it has in our own
+/// bucket. They belong to no generation either, because they never change.
+pub fn files_folder(company: &str) -> String {
+    format!("files/{company}/")
+}
+
+/// Seals a part of an uploaded file. It opens only under this name.
+pub fn close_part(
+    root: &RootKey,
+    name: &str,
+    bytes: &[u8],
+    nonce: [u8; NONCE_BYTES],
+) -> Result<Vec<u8>, BrokenBackup> {
+    let sealed = root.seal_bytes(Purpose::Ledger, name, bytes, nonce);
+    sealed.map_err(|_| BrokenBackup)
+}
+
+pub fn open_part(root: &RootKey, name: &str, sealed: &[u8]) -> Result<Vec<u8>, BrokenBackup> {
+    let bytes = root.open_bytes(Purpose::Ledger, name, sealed);
+    bytes.map_err(|_| BrokenBackup)
+}
+
 /// The generation that a file belongs to. `None` if it is one of none, such as a note.
 pub fn generation_of(name: &str) -> Option<Id<Generation>> {
     name.split_once('/')?.0.parse().ok()

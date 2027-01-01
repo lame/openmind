@@ -174,7 +174,16 @@ A page and the changes are written in the order in which they were read. So whoe
 
 The form of the copy has the number 2. The one before had none, and is refused: no release was ever made with it, so no studio has such a backup.
 
-**Files** that people upload (pictures, clips, files of an import) are copied there too, sealed. One that is removed in the app, or belongs to a deleted client, is marked as replaced there at once. The old events that [section 3](03-data-model.md) moves out of the database into our bucket go to the ledger as such files too. The weekly proof also compares the list of files. Videos are not copied at first, because they are large: a studio keeps its originals.
+**Files** that people upload (pictures, clips, files of an import) go there too, each part sealed, as `files/<company>/<file>/<number>`. The part of the name after the company is the one in our own bucket. They belong to no generation, because a file never changes. Each hour the list in the database, the one of our bucket and the one over there are compared:
+
+| The database wants it | Our bucket | The other company | What happens |
+|---|---|---|---|
+| Yes | There | Missing | It is sent, so a file leaves within about an hour |
+| Yes | Missing | There, or only marked as replaced | It comes back into our bucket, from the oldest writing that opens. So nobody has to do anything after a rebuild |
+| Yes | Missing | Missing | It is lost. The log names it, and after three days the health page, the alerts and the email to the owners say so. Not for a file of an import that was read, because all that was in it is in the database |
+| No: it was removed, or was about a client who was deleted | | There | It is marked as replaced, and goes for good 90 days later. Not while a failed proof waits for a person, and not within 30 days after another generation wrote there, which may be a rehearsal of a rebuild |
+
+Only files in the folder of our own company are ever marked. One run brings files for a minute, and the next one goes on after the last of them, so one that can't be brought holds up no other. Every 45 days all of them get another 90 days of lock. Then each name with more than one writing is opened as well: if somebody marked the good one and wrote something else over it, that is marked too, the good one is sent again, and the log and the health page say so. One that is in our own bucket but was damaged there is not noticed; whoever deletes it there gets the good one back. The old events that [section 3](03-data-model.md) is to move out of the database into our bucket will go the same way. Videos are not copied, because they are large: a studio keeps its originals.
 
 ## Does a booking wait for it?
 
@@ -199,7 +208,7 @@ Before a booking is confirmed, Cloudflare already has it on a majority of severa
 
 - **The lock.** Every file is locked for 90 days when it is written, in the mode that nobody can undo, the owner of the account included ("compliance"). What is needed for longer than 45 days gets another 90. So the newest good copy of the present generation always has one, also when new copies fail for months.
 - **Marking is not deleting.** In a bucket that keeps versions, a request to delete without a version only puts a mark on the name. What is marked stays there and can be read for 90 more days. So a thief can at most start a clock, and everyone has 90 days to notice.
-- **One bucket is for one installation.** If two write there all the same, neither marks what the other wrote: only a generation that opens with the own root key and was silent for 30 days counts as over, and a rebuild passes over those of another root key, and says so.
+- **One bucket is for one installation.** If two write there all the same, neither marks what the other wrote: only a generation that opens with the own root key and was silent for 30 days counts as over. Nor does either mark an uploaded file, until the other was silent for 30 days. And a rebuild passes over those of another root key, and says so.
 - **False entries can be passed over.** A thief can add entries that say "all was deleted". Then we rebuild to the moment before. A rebuild looks at every version of a name. Where more than one fits the chain, it takes the oldest by the storage company's own clock, and shows that there were more.
 - **A person looks from outside, each month.** Whoever has the whole app in hand also has its weekly proof in hand, and could show a false one. So the owner is asked once a month to open the newest copy on their own computer, without Cloudflare, and to compare a few numbers with what they know: clients, bookings of the week, sales of the month. In the managed service we do that.
 - **Something outside watches.** A thief inside Openmind could also turn its warnings off. So the storage account itself writes to the owner when no sign of life came for some hours, or when more was marked or replaced than one week's worth. In the managed service the control plane watches as well.
@@ -249,7 +258,7 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 
 ## How we know that it works
 
-- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table: the same rows, with a hash over all that is in them. It runs in the empty database for trials, from files read back from the other company. If one row differs or a file is missing, nothing is marked as replaced, and the health page, `doctor`, the alerts and the email to the owners say so. They also do if no proof came to an end for 15 days, or if for three days what was replaced could not be marked or a note of a deleted client could not be sent. This finds triggers that someone took away. It is tried again each day, because a newer copy may be there.
+- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table: the same rows, with a hash over all that is in them. It runs in the empty database for trials, from files read back from the other company. If one row differs or a file is missing, nothing is marked as replaced, and the health page, `doctor`, the alerts and the email to the owners say so. They also do if no proof came to an end for 15 days, or if for three days what was replaced could not be marked, a note of a deleted client could not be sent, or an uploaded file is missing in one of the two places. This finds triggers that someone took away. It is tried again each day, because a newer copy may be there.
 - **When a person has found out why,** `openmind-host ledger-anew --yes` begins a new generation with a full copy. The old one stays until the new one has passed a proof and the old one was silent for 30 days, and then for 90 days more. Its locks are not made longer meanwhile, so if the new one never passes a proof, the old one is there but no longer locked. The health page says after 15 days that no proof came to an end.
 - **In the tests:** every test of `app` ends with such a rebuild, as in the trial. And in Cloudflare's runtime: the object ends between the commit and the sending; an answer is lost; the same file twice; a database that went back in time; the other company down for an hour; a deleted client; a restore.
 - **Before the first studio relies on it, and then once a year, by hand:** delete a practice installation with its bucket, and bring it back in another account with only the sheet and the ledger.
@@ -263,7 +272,7 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 | 3 | **Built:** rebuild, weekly proof, marking as replaced, longer locks for what is still needed, deleted clients | 2, #117 |
 | 4 | **Built, not yet tried at Amazon:** set-up of the storage account with its rules (also one that clears marks with nothing left behind them) and warnings, recovery sheet, guide | 2, an account at the storage company |
 | 5 | Back to a moment inside Cloudflare | The Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) |
-| 6 | Uploaded files | 2 |
+| 6 | **Built:** uploaded files | 2 |
 
 Migrations 0231 to 0234, of which pieces 1 and 2 use none: the tables of the ledger are made in code, because they have to be there before any migration runs. Ryan decided on 2027-01-01 that it is built before v0.1, that what was replaced goes after 90 days, and that no booking waits for it.
 

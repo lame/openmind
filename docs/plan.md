@@ -272,7 +272,7 @@ of two years of a large studio, 1.5 GB, in which only the names of the large tab
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
 - [#219](https://github.com/lame/openmind/issues/219) v0.1: keep a copy of every change outside Cloudflare, to rebuild the database at any moment. Its first piece is
-  built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. The set-up at the storage company is built too, with a [guide](guide/second-copy.md), and not yet tried there. Left are a look from outside each month with the recovery sheet alone, going back inside Cloudflare, and uploaded files. To prove it takes an account at Cloudflare and one at the storage company
+  built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. The set-up at the storage company is built too, with a [guide](guide/second-copy.md), and not yet tried there. Uploaded files go there as well, and come back by themselves. Left are a look from outside each month with the recovery sheet alone, and going back inside Cloudflare. To prove it takes an account at Cloudflare and one at the storage company
 
 **Later:**
 

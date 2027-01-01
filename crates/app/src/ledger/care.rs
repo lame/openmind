@@ -1,6 +1,6 @@
 //! What is done for the files that are there already (`docs/design/31-ledger.md`): each week the
 //! full copies are compared, what a proven one replaced is marked, and what is still needed stays
-//! locked. Nothing is marked before something newer was proven.
+//! locked. Nothing is marked before something newer was proven. Uploaded files are in `files`.
 
 use std::fmt;
 
@@ -19,7 +19,7 @@ use openmind_ports::repos::erasing::KeptNote;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 
-use super::{Tools, all_names};
+use super::{Tools, all_names, files};
 use crate::backups::{Stuck, company_of};
 use crate::moving::old::is_shut_store;
 use crate::rebuild::{
@@ -32,16 +32,18 @@ const HOUR: SignedDuration = SignedDuration::from_hours(1);
 const SOON: SignedDuration = SignedDuration::from_mins(1);
 /// How long one run marks or locks. A timed task has 15 minutes for everything.
 const RUNS_FOR: SignedDuration = SignedDuration::from_mins(2);
+/// How long all of it may take. The proof can need 8 minutes.
+const ALL_OF_IT: SignedDuration = SignedDuration::from_mins(13);
 /// A proof that did not fit is tried again, because a new copy may be there.
 const PROVE_AGAIN: SignedDuration = SignedDuration::from_hours(24);
 /// What is needed longer than half of its lock gets a new one.
-const LOCK_AGAIN: SignedDuration = SignedDuration::from_hours(45 * 24);
+pub(super) const LOCK_AGAIN: SignedDuration = SignedDuration::from_hours(45 * 24);
 /// The other company takes no more in one request.
-const MARKED_AT_ONCE: usize = 1_000;
+pub(super) const MARKED_AT_ONCE: usize = 1_000;
 /// Requests that are on their way at once.
-const AT_ONCE: usize = 6;
+pub(super) const AT_ONCE: usize = 6;
 /// Each living generation has a file at least each hour.
-const SILENT_FOR: SignedDuration = SignedDuration::from_hours(-30 * 24);
+pub(super) const SILENT_FOR: SignedDuration = SignedDuration::from_hours(-30 * 24);
 const NOTES_AT_ONCE: u32 = 100;
 
 #[derive(Clone, Copy)]
@@ -105,21 +107,25 @@ pub async fn tend(tools: Tools<'_>, with: CareTools<'_>) -> Result<Tended, Stuck
     };
     let locked = lock(tools, &mut care, until).await;
     tools.book.keep_care(&care)?;
+    let (brought, troubles) = files::tend(tools, with, &mut care).await;
+    tools.book.keep_care(&care)?;
     let proved = prove(tools, with, &mut care).await;
     // A restore or a person may have begun anew meanwhile. Then this is about what is over.
     if !tools.book.keep_care(&care)? {
         return Ok(Tended::at(after(tools.clock.now(), SOON)));
     }
-    let until = after(tools.clock.now(), RUNS_FOR);
+    let until = after(tools.clock.now(), RUNS_FOR).min(after(now, ALL_OF_IT));
     let marked = mark((tools, with.store), &mut care, until).await;
     tools.book.keep_care(&care)?;
-    let went = [sent, locked, proved.map(|()| true), marked];
+    let went = [sent, locked, Ok(brought), proved.map(|()| true), marked];
     let is_cut_short = went.iter().any(|one| matches!(one, Ok(false)));
-    let faults: Vec<_> = went.into_iter().filter_map(Result::err).collect();
+    let mut faults: Vec<_> = went.into_iter().filter_map(Result::err).collect();
     if is_cut_short && faults.is_empty() {
         care.next_at = after(tools.clock.now(), SOON);
         tools.book.keep_care(&care)?;
     }
+    // They hold up nothing, but somebody has to know.
+    faults.extend(troubles);
     Ok(Tended {
         next_at: care.next_at,
         faults,
@@ -378,18 +384,23 @@ async fn lock(tools: Tools<'_>, care: &mut Care, until: Timestamp) -> Result<boo
             Some(place) => place >= care.needed_from,
             None => *name >= base,
         });
-        // Later than that of any file in the list, because nobody can make a lock shorter.
-        let locked_until = after(tools.clock.now(), LOCKED_FOR);
-        for some in names.chunks(AT_ONCE) {
-            let all = some
-                .iter()
-                .map(|name| tools.ledger.lock(name, locked_until));
-            try_join_all(all).await?;
-        }
+        lock_all(tools, &names).await?;
         care.locked_after = Some(last);
         tools.book.keep_care(care)?;
         if tools.clock.now() >= until {
             return Ok(false);
         }
     }
+}
+
+/// Later than that of any file in the list, because nobody can make a lock shorter.
+pub(super) async fn lock_all(tools: Tools<'_>, names: &[String]) -> Result<(), ServiceFault> {
+    let locked_until = after(tools.clock.now(), LOCKED_FOR);
+    for some in names.chunks(AT_ONCE) {
+        let all = some
+            .iter()
+            .map(|name| tools.ledger.lock(name, locked_until));
+        try_join_all(all).await?;
+    }
+    Ok(())
 }

@@ -185,6 +185,7 @@ to change **before** the first studio.
 - What a new full copy replaced there is marked only after the weekly comparison has found it equal, table by table. While a comparison fails, nothing goes, and a person decides when a new line begins.
 - The bucket of that copy comes from one template, which a person uploads at the other company. We never get a key there that could change its rules. The installer then tries each rule, and turns the copy on only with the root secret from the recovery sheet ([31](design/31-ledger.md#the-bucket)).
 - The tests also run against MiniStack, a local copy of Amazon that others wrote, with fixed versions and hashes. It is never part of a release ([31](design/31-ledger.md#the-bucket)).
+- Uploaded files go to that other company too, and the database alone says which there have to be. So what our bucket lacks comes back by itself, also after everything was rebuilt ([31](design/31-ledger.md)). Videos do not go: a studio keeps its originals.
 - A new installation sends nothing there before it is set up, so its empty state can't stand in front of the one that is to come back.
 - Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.

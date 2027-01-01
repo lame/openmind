@@ -56,7 +56,7 @@ impl RebuildRoom for Line {
 
 impl Line {
     /// As the timed task does it: again and again while there is more to do.
-    fn tends(&self) -> Care {
+    pub(super) fn tends(&self) -> Care {
         let root = secrets().root;
         let store = &self.studio.store;
         let care = CareTools {
@@ -78,7 +78,7 @@ impl Line {
     }
 
     /// Once, and it may fail.
-    fn tries_to_tend(&self) -> Care {
+    pub(super) fn tries_to_tend(&self) -> Care {
         let root = secrets().root;
         let store = &self.studio.store;
         let care = CareTools {
@@ -106,7 +106,7 @@ impl Line {
             .count()
     }
 
-    fn lives_on(&self) -> Id<Backup> {
+    pub(super) fn lives_on(&self) -> Id<Backup> {
         self.vault.now.set(self.clock.now());
         self.changes();
         self.sends();
@@ -123,7 +123,7 @@ impl Line {
         self.vault.kept.borrow_mut().insert(name, file);
     }
 
-    fn marked(&self) -> Vec<String> {
+    pub(super) fn marked(&self) -> Vec<String> {
         let marked = self.vault.marked.borrow();
         marked.iter().map(|(name, _)| name.clone()).collect()
     }

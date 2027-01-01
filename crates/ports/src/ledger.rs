@@ -110,6 +110,21 @@ pub struct Care {
     pub marks_since: Option<Timestamp>,
     /// Since when a note of a deleted client can't be sent.
     pub notes_since: Option<Timestamp>,
+    /// Since when an uploaded file is missing in one of the two places.
+    #[serde(default)]
+    pub files_since: Option<Timestamp>,
+    /// The last part that was brought to where it was missing, if there are more.
+    #[serde(default)]
+    pub files_after: Option<String>,
+    /// One of those before it could not be.
+    #[serde(default)]
+    pub files_went_wrong: bool,
+    /// When all uploaded files last got a longer lock.
+    #[serde(default)]
+    pub files_locked_at: Option<Timestamp>,
+    /// The last one that did, if there is more to do.
+    #[serde(default)]
+    pub files_locked_after: Option<String>,
     /// When all that is needed last got a longer lock.
     pub locked_at: Option<Timestamp>,
     /// The last name that did, if there is more to do.
@@ -130,7 +145,11 @@ impl Care {
     /// `last`: what was known of the generation before this one.
     pub fn new(generation: Id<Generation>, last: Option<Self>) -> Self {
         let (mut before, mut failed) = (Vec::new(), None);
+        let (mut files_since, mut files_locked_at) = (None, None);
         if let Some(last) = last {
+            // The uploaded files belong to no generation.
+            files_since = last.files_since;
+            files_locked_at = last.files_locked_at;
             before = last.before;
             before.push(last.generation);
             // A fault that no person has seen yet stays, and with it all that is older.
@@ -147,6 +166,11 @@ impl Care {
             // The first copy is not proven, so it replaces nothing.
             marks_since: None,
             notes_since: None,
+            files_since,
+            files_after: None,
+            files_went_wrong: false,
+            files_locked_at,
+            files_locked_after: None,
             locked_at: None,
             locked_after: None,
             next_at: Timestamp::MIN,

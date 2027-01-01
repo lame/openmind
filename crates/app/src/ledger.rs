@@ -26,6 +26,7 @@ use crate::moving::old::is_shut_store;
 use crate::upkeep::ask_for_backup;
 
 mod care;
+mod files;
 pub use care::{CareTools, begin_anew, tend};
 
 /// How long one run goes on, before it lets the next one begin.

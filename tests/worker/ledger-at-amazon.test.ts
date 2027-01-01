@@ -1,16 +1,34 @@
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hasLocalAmazon, openLocalAmazon } from './local-amazon.ts';
+import { longPicture } from './picture.ts';
 import { serve } from './server.ts';
 import { at, openStudio, type Owner, textAt } from './studio.ts';
 
 const KEY = 'K'.repeat(43);
 
 interface Env extends Record<string, unknown> {
-  readonly FILES: { put(name: string, value: string): Promise<unknown> };
+  readonly FILES: {
+    put(name: string, value: string): Promise<unknown>;
+    get(name: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+    list(asked: { prefix: string }): Promise<{ objects: { key: string }[] }>;
+  };
 }
 
 type Server = ReturnType<typeof serve>;
+
+/** What people uploaded, as it lies in the bucket of this installation. */
+async function uploads(server: Server): Promise<[string, string][]> {
+  const { FILES } = await server.getWorker<Env>().getEnv();
+  const { objects } = await FILES.list({ prefix: 'fil_' });
+  return await Promise.all(
+    objects.map(async ({ key }): Promise<[string, string]> => {
+      const bytes = await (await FILES.get(key))?.arrayBuffer();
+      const sum = createHash('sha256').update(new Uint8Array(bytes ?? new ArrayBuffer(0)));
+      return [key, sum.digest('hex')];
+    }),
+  );
+}
 
 async function open(vars: Readonly<Record<string, string>>): Promise<Server> {
   const server = serve('crates/api/wrangler.jsonc', vars);
@@ -62,6 +80,16 @@ describe.skipIf(!hasLocalAmazon() && process.env['CI'] === undefined)(
 
     it('brings everything there, and a new installation gets it back', async () => {
       await owner.post('/api/v1/tags/create', { name: 'Regulars', color: '#336699' });
+      const sent = await server.fetch('/api/v1/marketing/media/file?title=Light', {
+        method: 'POST',
+        headers: { cookie: owner.cookie(), Origin: owner.origin },
+        body: new Uint8Array(longPicture()),
+      });
+      expect(sent.status).toBe(200);
+      const pictures = await uploads(server);
+      expect(pictures).toHaveLength(1);
+      // Otherwise the picture would wait for up to an hour.
+      await ask(server, 'ledger/anew');
       const copied = async () => at(await ask(server, 'state', 'GET'), ['ledger', 'copied_at']);
       await expect.poll(copied, { timeout: 110_000, interval: 1_000 }).toBeTypeOf('string');
       await owner.post('/api/v1/tags/create', { name: 'After the copy', color: '#336699' });
@@ -83,9 +111,13 @@ describe.skipIf(!hasLocalAmazon() && process.env['CI'] === undefined)(
         const done = await ask(other, `restore?backup=${id}&without_backup=yes`);
         expect(done).toMatchObject({ outcome: 'restored' });
         expect(at(await ask(other, 'state', 'GET'), ['is_set_up'])).toBe(true);
+        // Nobody asked for the picture. It comes by itself.
+        await expect
+          .poll(async () => await uploads(other), { timeout: 90_000, interval: 2_000 })
+          .toEqual(pictures);
       } finally {
         await other.close();
       }
-    }, 180_000);
+    }, 270_000);
   },
 );
