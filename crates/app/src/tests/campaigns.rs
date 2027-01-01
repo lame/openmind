@@ -727,6 +727,84 @@ fn a_long_list_goes_out_in_batches_and_one_address_gets_it_once() {
     assert_eq!(office.campaign().state, CampaignState::Sent);
 }
 
+/// More than are looked at in one go. Each address belongs to two, far from one another.
+fn with_a_crowd() -> Office {
+    let office = scene();
+    office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 200)
+         SELECT printf('per_1%025d', value), 'P', 'Q', 'active', 0, 0 FROM n;
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
+         SELECT 'cnt_' || substr(person_id, 5), person_id, 'email',
+           'p' || (CAST(substr(person_id, 6) AS INTEGER) % 100) || '@example.com', 1
+         FROM people WHERE given_name = 'P';
+         INSERT INTO consents
+         SELECT person_id, 'email', 'marketing', 'granted', 'import', 0 FROM people WHERE given_name = 'P';",
+    );
+    office.writes_to(everyone());
+    assert!(office.sends(ANA, None).is_ok());
+    office
+}
+
+#[test]
+fn a_crowd_is_put_in_line_some_at_a_time_and_then_each_address_gets_it_once() {
+    let office = with_a_crowd();
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    assert_eq!(reached(&mail).len(), 0, "others get their turn first");
+    let campaign = office.campaign();
+    assert_eq!(campaign.state, CampaignState::Sending);
+    assert!(campaign.people.waiting > 0);
+    assert!(campaign.people.waiting < 100);
+    for minutes in 1..5 {
+        office.post_in(minutes, &mail);
+    }
+    let to = reached(&mail);
+    let once: std::collections::BTreeSet<_> = to.iter().collect();
+    assert_eq!((to.len(), once.len()), (100, 100));
+    assert_eq!(office.campaign().state, CampaignState::Sent);
+}
+
+/// A restore holds it, and whoever lets it go gives it another day.
+#[test]
+fn a_crowd_gets_what_was_let_go_long_after_its_time() {
+    let office = with_a_crowd();
+    let mail = Mailbox::default();
+    let let_go = 3 * 24 * 60;
+    let until = office
+        .now
+        .checked_add(SignedDuration::from_mins(let_go + 24 * 60))
+        .unwrap();
+    let values = [until.as_millisecond().into()];
+    let given = office.studio.store.0.transact(|tx| {
+        tx.run(
+            "UPDATE effects SET give_up_at = ? WHERE kind = 'SendCampaign'",
+            &values,
+        )
+    });
+    assert_eq!(given, Ok(1));
+    for minutes in 0..5 {
+        office.post_in(let_go + minutes, &mail);
+    }
+    assert_eq!(reached(&mail).len(), 100);
+    assert_eq!(office.campaign().people.failed, 0);
+}
+
+#[test]
+fn one_cancelled_while_people_are_put_in_line_reaches_nobody() {
+    let office = with_a_crowd();
+    let mail = Mailbox::default();
+    office.post_in(0, &mail);
+    assert!(office.cancels().is_ok());
+    for minutes in 1..4 {
+        office.post_in(minutes, &mail);
+    }
+    assert_eq!(reached(&mail).len(), 0);
+    let campaign = office.campaign();
+    assert_eq!(campaign.state, CampaignState::Cancelled);
+    assert_eq!(campaign.people.waiting, 0);
+}
+
 #[test]
 fn the_link_in_an_email_stops_them_for_everyone_who_reads_there() {
     let office = scene();

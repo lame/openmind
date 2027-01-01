@@ -425,6 +425,10 @@ pub const ALL: &[Migration] = &[
         name: "service_troubles",
         sql: include_str!("../migrations/0245_service_troubles.sql"),
     },
+    Migration {
+        name: "short_reads",
+        sql: include_str!("../migrations/0240_short_reads.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
@@ -434,7 +438,7 @@ pub const ALL: &[Migration] = &[
 ///
 /// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
 /// must not open this database, or it would wake it.
-pub const READABLE_FROM: i64 = 102;
+pub const READABLE_FROM: i64 = 103;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
@@ -504,6 +508,29 @@ impl From<DbFault> for MigrateFault {
     fn from(fault: DbFault) -> Self {
         Self::Db(fault)
     }
+}
+
+/// The tables in which the steps are noted.
+pub(crate) fn is_own(table: &str) -> bool {
+    table == "schema_steps" || table == "schema_readers"
+}
+
+/// The steps that a database of this version has seen.
+pub(crate) fn until(version: u32) -> Result<&'static [Migration], MigrateFault> {
+    let steps = usize::try_from(version).unwrap_or(usize::MAX);
+    let newer = MigrateFault::NewerDatabase {
+        version: version.into(),
+    };
+    ALL.get(..steps).ok_or(newer)
+}
+
+/// Notes that these steps ran, where their tables came from elsewhere.
+pub(crate) fn stand_at(tx: &impl Sql, steps: &[Migration], now: Timestamp) -> Result<(), DbFault> {
+    tx.script(STEPS_TABLE)?;
+    for (version, step) in (1_i64..).zip(steps) {
+        note(tx, version, step, &hash(step.sql), now)?;
+    }
+    Ok(())
 }
 
 /// Runs the steps that the database of a company lacks, all in one transaction. Whoever opens the
@@ -654,6 +681,18 @@ fn run(
 ) -> Result<(), MigrateFault> {
     tx.script(step.sql)
         .map_err(|fault| MigrateFault::Failed { version, fault })?;
+    note(tx, version, step, hash, now)?;
+    ledger::note_step(tx, step.name, hash)?;
+    Ok(())
+}
+
+fn note(
+    tx: &impl Sql,
+    version: i64,
+    step: &Migration,
+    hash: &str,
+    now: Timestamp,
+) -> Result<(), DbFault> {
     tx.run(
         "INSERT INTO schema_steps (version, name, sha256, applied_at) VALUES (?, ?, ?, ?)",
         &[
@@ -662,9 +701,8 @@ fn run(
             hash.into(),
             now.as_millisecond().into(),
         ],
-    )?;
-    ledger::note_step(tx, step.name, hash)?;
-    Ok(())
+    )
+    .map(drop)
 }
 
 fn hash(sql: &str) -> String {

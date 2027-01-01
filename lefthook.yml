@@ -27,9 +27,9 @@ pre-commit:
     - name: lint web
       glob: "**/*.{ts,tsx,js,json}"
       run: npx --no-install eslint --max-warnings 0 .
-      # It needs more than the 2 GB that Node allows itself on a machine with 8 GB.
+      # It needs almost 3 GB. Node allows itself 2 GB on a machine with 8 GB.
       env:
-        NODE_OPTIONS: --max-old-space-size=3072
+        NODE_OPTIONS: --max-old-space-size=4096
     - name: tests web
       tags: [tests]
       run: npx --no-install vitest run --project unit --project web

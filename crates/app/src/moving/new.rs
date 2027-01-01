@@ -16,6 +16,7 @@ use openmind_core::moving::{
 };
 use openmind_core::sign_in::after;
 use openmind_ports::ambient::{Clock, Entropy, IdSource};
+use openmind_ports::backups::Shape;
 use openmind_ports::backups::{Archive, Breath, BucketObjects, Copier, Replacer, TrialRestore};
 use openmind_ports::database::DbFault;
 use openmind_ports::moving::{OldFault, OldInstance, OldInstances, OldRefusal};
@@ -331,7 +332,7 @@ async fn rehearsal_try(
         }
     }
     let copied = backup::copy(world, old, &side).await?;
-    let tried = backup::trial(world, &side, &copied.manifest, now).await?;
+    let (tried, _) = backup::trial(world, &side, &copied.manifest, now).await?;
     let report = backup::report_of(&tried, &copied.manifest, &old_state);
     let next = tried
         .rehearsed(report, now)
@@ -460,8 +461,8 @@ async fn copying_try(
         }
     }
     let copied = backup::copy(world, old, &side).await?;
-    let tried = backup::trial(world, &side, &copied.manifest, now).await?;
-    finish_copying(world, &tried, &copied, &side, now).await?;
+    let (tried, shape) = backup::trial(world, &side, &copied.manifest, now).await?;
+    finish_copying(world, &tried, (&copied, &shape), &side, now).await?;
     Ok(Some(now))
 }
 
@@ -579,7 +580,7 @@ fn retry_arrived(
 async fn finish_copying(
     world: &World<'_>,
     tried: &NewSide,
-    copied: &backup::Copied,
+    (copied, shape): (&backup::Copied, &Shape),
     side: &NewSide,
     now: Timestamp,
 ) -> Result<(), Stuck> {
@@ -594,7 +595,7 @@ async fn finish_copying(
     arrived.report = Some(report);
     let keep = copied.manifest.backup_id.clone();
     backup::remove_other_backups(world, &keep).await?;
-    backup::replace_move(world, &arrived, &copied.manifest, now).await?;
+    backup::replace_move(world, &arrived, (&copied.manifest, shape), now).await?;
     Ok(())
 }
 

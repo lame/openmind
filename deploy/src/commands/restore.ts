@@ -36,6 +36,8 @@ export interface HeldOptions {
 }
 
 const WHY_NOT: Readonly<Record<string, string>> = {
+  running:
+    'Another restore is running, or a backup is being tried, so this one did not start. Wait a few minutes, and look at the data before you restore again.',
   not_there:
     'There is no backup with this id. Run npx openmind-host restore to see those there are.',
   not_open:
@@ -80,6 +82,7 @@ const KINDS: Readonly<Record<string, string>> = {
   SendText: 'text messages',
   TellOfBookings: 'emails about bookings',
   TellOfBill: 'bills of private sessions',
+  TellOfTrouble: 'emails to owners about the installation',
   TellOfRequest: 'emails about requests for private sessions',
   RemindOfVisit: 'reminders of a visit',
   FollowPayment: 'card payments that were on their way',

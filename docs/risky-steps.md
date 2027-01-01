@@ -71,3 +71,6 @@ anything that had to be kept.
 | `crates/store/migrations/0205_who_opens.sql` | changes rows of `payment_customers` | Before the first release |
 | `crates/store/migrations/0205_who_opens.sql` | reads all of `form_answers` | Before the first release |
 | `crates/store/migrations/0230_replaced_lines.sql` | reads all of `time_lines` | Takes 38 milliseconds with 100,000 lines. Without it, a restore of as many would take minutes |
+| `crates/store/migrations/0240_short_reads.sql` | reads all of `booking_orders` | All of 0240 takes 28 milliseconds in the tenth of the largest database, so about 0.3 seconds in all of it. Without it each payment of a booking read all of them |
+| `crates/store/migrations/0240_short_reads.sql` | reads all of `command_receipts` | All of 0240 takes 28 milliseconds in the tenth of the largest database, so about 0.3 seconds in all of it. Without it the old ones are found only by reading all |
+| `crates/store/migrations/0240_short_reads.sql` | reads all of `auto_email_people` | All of 0240 takes 28 milliseconds in the tenth of the largest database, so about 0.3 seconds in all of it. Without it each of these emails read all that were ever sent |

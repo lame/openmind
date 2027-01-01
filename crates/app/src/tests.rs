@@ -105,6 +105,7 @@ mod tax_rates;
 mod telling;
 mod texts;
 mod time_cards;
+mod trouble_emails;
 mod try_out;
 mod upkeep;
 mod variables;
@@ -143,6 +144,7 @@ fn secrets() -> Secrets {
         .collect(),
         given: Values::default(),
         is_test: false,
+        is_monitored: false,
     }
 }
 
@@ -882,7 +884,7 @@ mod mcp {
             name,
             body: &body,
         };
-        let Reply { status, body } = reply(&studio.store, &studio.ask(&Actor::Visitor), post);
+        let Reply { status, body, .. } = reply(&studio.store, &studio.ask(&Actor::Visitor), post);
         let body = body.map(|body| serde_json::from_str(&body).unwrap());
         (status, body.unwrap_or_default())
     }
@@ -916,6 +918,42 @@ mod mcp {
         assert_eq!((status, &body["result"]["isError"]), (200, &json!(true)));
         let text = body["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("unreadable_request"));
+    }
+
+    /// The log and the alerts go by the cause, and the agent knows only the reference to it.
+    #[test]
+    fn what_broke_comes_with_the_reference_that_the_agent_was_told() {
+        let studio = Studio::set_up();
+        studio.script("ALTER TABLE company RENAME TO gone");
+        let ask = studio.ask(&Actor::Visitor);
+        for body in [
+            request("tools/call", json!({ "name": "get_instance" })),
+            json!({
+                "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                "params": { "name": "run_action", "arguments": { "name": "get_instance" } },
+            }),
+        ] {
+            let is_new = body["params"]["_meta"].is_object();
+            let post = Post {
+                version: NOW.filter(|_| is_new),
+                method: Some("tools/call"),
+                name: Some("get_instance"),
+                body: &body.to_string(),
+            };
+            let Reply {
+                status,
+                body,
+                fault,
+            } = reply(&studio.store, &ask, post);
+            let fault = fault.unwrap();
+            let told: Value = serde_json::from_str(&body.unwrap()).unwrap();
+            let told = told["result"]["content"][0]["text"].as_str().unwrap();
+            let told: Value = serde_json::from_str(told).unwrap();
+            assert_eq!(status, 200);
+            assert_eq!(told["code"], json!("unavailable"));
+            assert_eq!(told["reference"], json!(fault.reference));
+            assert!(!told.to_string().contains(&fault.cause.to_string()));
+        }
     }
 
     #[test]

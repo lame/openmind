@@ -1,13 +1,16 @@
 //! Plans the emails that send themselves once a day, and sends each if it is still true.
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
+use jiff::tz::Offset;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::auto_email::{
     AskedOn, AutoOffer, LATELY, Occasion, days_from, due, good_time, is_due, once_key, page_token,
 };
 use openmind_core::campaign::{DeliveryState, in_language, is_same_tongue, may_hand_over_again};
 use openmind_core::consent::Agreed;
-use openmind_core::id::{AutoEmail, Id, Merchant, Studio};
+use openmind_core::id::{AutoEmail, Id, Merchant, Person, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
@@ -20,7 +23,9 @@ use openmind_ports::repos::auto_emails::{
     AmongClients, AutoEmailRow, AutoEmailToOne, Near, NearClient,
 };
 use openmind_ports::repos::books::MerchantRow;
+use openmind_ports::repos::jobs::JobName;
 use openmind_ports::service::{IdempotencyKey, ServiceFault};
+use serde::{Deserialize, Serialize};
 
 use super::auto_emails::{rewards_friends, still_gives};
 use super::sending::{
@@ -38,6 +43,7 @@ pub const PAUSE_PAGE: &str = "/pause/";
 pub(super) const LETTER_PAGE: &str = "/hello/";
 /// Long enough for one that did not get through in the evening to go out the next morning.
 const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(30);
+const EVERYONE: u32 = u32::MAX;
 
 /// Whose clients, and when.
 #[derive(Clone, Copy, Debug)]
@@ -80,31 +86,36 @@ fn window((occasion, number): (Occasion, u16), asked: AskedOn) -> (Date, Date) {
     (days_from(asked.today, first), days_from(asked.today, last))
 }
 
-fn wider(one: Option<(Date, Date)>, other: (Date, Date)) -> (Date, Date) {
-    one.map_or(other, |one| (one.0.min(other.0), one.1.max(other.1)))
+/// Whose visits or passes make it worth a look whether this one is due.
+fn near((occasion, number): (Occasion, u16), asked: AskedOn) -> Near {
+    let (from, until) = window((occasion, number), asked);
+    match occasion {
+        Occasion::FirstVisit => Near::First(from, until),
+        Occasion::StayedAway | Occasion::FreeClass => Near::Last(from, until),
+        Occasion::PassEndsSoon | Occasion::PassEndsLast => Near::PassEnds(from, until),
+        Occasion::BringFriend | Occasion::Review => Near::Visits(number),
+    }
 }
 
-/// The clients for whom one of these may be due.
-pub(super) fn near(
+/// Everyone for whom it may be true.
+pub(super) fn all_near(
     asking: Asking<'_>,
-    turned_on: &[(Occasion, u16)],
+    one: (Occasion, u16),
     repos: &dyn Repos,
-) -> Result<Vec<NearClient>, DbFault> {
-    let mut near = Near::default();
-    for one in turned_on {
-        let days = window(*one, asking.asked);
-        match one.0 {
-            Occasion::FirstVisit => near.first = Some(wider(near.first, days)),
-            Occasion::StayedAway | Occasion::FreeClass => near.last = Some(wider(near.last, days)),
-            Occasion::PassEndsSoon | Occasion::PassEndsLast => {
-                near.pass_ends = Some(wider(near.pass_ends, days));
-            }
-            Occasion::BringFriend | Occasion::Review => {
-                near.visits = Some(near.visits.map_or(one.1, |fewest| fewest.min(one.1)));
-            }
-        }
-    }
-    repos.auto_emails().near(asking.among(), near)
+) -> Result<Vec<Id<Person>>, DbFault> {
+    let near = near(one, asking.asked);
+    repos
+        .auto_emails()
+        .near(asking.among(), near, None, EVERYONE)
+}
+
+/// What is true of one of them now.
+pub(super) fn client(
+    asking: Asking<'_>,
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<Option<NearClient>, DbFault> {
+    repos.auto_emails().client(asking.among(), person)
 }
 
 /// A studio of a merchant, with what it has turned on.
@@ -160,72 +171,143 @@ fn asked_at(zone: &Zone, merchant: &MerchantRow, now: Timestamp) -> Option<Asked
     })
 }
 
-/// Plans what is due today. Whether there may be more: those that were planned are not found again.
+/// What one step looks at: who may be due for one email of one merchant, from someone on.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+struct Step {
+    merchant: Id<Merchant>,
+    occasion: Occasion,
+    number: u16,
+    /// Whoever comes after them has not been looked at.
+    after: Option<Id<Person>>,
+}
+
+/// Where the morning's look stopped. The next morning begins from the start, also if it never ended.
+#[derive(Debug, Serialize, Deserialize)]
+struct Stopped {
+    day: Date,
+    step: Step,
+}
+
+/// Each that sells something, with its studios that write.
+type Writers = Vec<(MerchantRow, Vec<Writes>)>;
+
+/// Who writes, and each email that is turned on there, once for all studios with the same number.
+fn steps(
+    settings: &[AutoEmailRow],
+    repos: &dyn Repos,
+) -> Result<(Writers, BTreeSet<Step>), DbFault> {
+    let mut all = Writers::new();
+    let mut steps = BTreeSet::new();
+    for merchant in repos.books().merchants()? {
+        let studios = studios_that_write(&merchant.id, settings, repos)?;
+        let turned_on = studios.iter().flat_map(|studio| studio.turned_on.iter());
+        steps.extend(turned_on.map(|(occasion, number)| Step {
+            merchant: merchant.id.clone(),
+            occasion: *occasion,
+            number: *number,
+            after: None,
+        }));
+        all.push((merchant, studios));
+    }
+    Ok((all, steps))
+}
+
+/// Looks at some of those for whom something may be due today, from where the last step stopped, and
+/// plans it. Whether there are more.
 pub(crate) fn plan(most: u32, repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    let job = JobName::WriteToClients;
     let settings = repos.auto_emails().settings()?;
     if !ask.sends_marketing || !settings.iter().any(|row| row.is_on) {
         return Ok(false);
     }
-    let mut left = most;
-    for merchant in repos.books().merchants()? {
-        let studios = studios_that_write(&merchant.id, &settings, repos)?;
-        left = plan_for((&merchant, &studios), left, repos, ask)?;
-    }
-    Ok(left == 0)
+    let today = Offset::UTC.to_datetime(ask.now).date();
+    let cursor = repos.jobs().cursor(job)?;
+    // One that can't be read is from an older version, or there is none.
+    let stopped = cursor.and_then(|text| serde_json::from_str::<Stopped>(&text).ok());
+    let stopped = stopped.filter(|stopped| stopped.day == today);
+    let (merchants, steps) = steps(&settings, repos)?;
+    let step = match stopped {
+        // Also where it was turned off since. Then nobody is found due for it.
+        Some(stopped) => Some(stopped.step),
+        None => steps.first().cloned(),
+    };
+    let next = match &step {
+        Some(step) => {
+            let last = look((most, step), &merchants, repos, ask)?;
+            let same = last.map(|last| Step {
+                after: Some(last),
+                ..step.clone()
+            });
+            let is_later = |other: &&Step| {
+                (&other.merchant, other.occasion, other.number)
+                    > (&step.merchant, step.occasion, step.number)
+            };
+            same.or_else(|| steps.iter().find(is_later).cloned())
+        }
+        None => None,
+    };
+    let is_more = next.is_some();
+    let cursor = next.map(|step| serde_json::to_string(&Stopped { day: today, step }));
+    let cursor = cursor.transpose().map_err(|_| DbFault::TooLarge)?;
+    let cursor = cursor.unwrap_or_default();
+    repos.jobs().set_cursor(job, &cursor, ask.now)?;
+    Ok(is_more)
 }
 
-/// How many more may be planned now.
-fn plan_for(
-    (merchant, studios): (&MerchantRow, &[Writes]),
-    most: u32,
+/// The last one it looked at, if there may be more.
+fn look(
+    (most, step): (u32, &Step),
+    merchants: &[(MerchantRow, Vec<Writes>)],
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<u32, DbFault> {
-    let Some(asked) = asked_at(&merchant.zone, merchant, ask.now) else {
-        return Ok(most);
+) -> Result<Option<Id<Person>>, DbFault> {
+    let mut merchants = merchants.iter();
+    let Some((merchant, studios)) = merchants.find(|(one, _)| one.id == step.merchant) else {
+        return Ok(None);
     };
-    if studios.is_empty() || most == 0 {
-        return Ok(most);
-    }
+    let Some(asked) = asked_at(&merchant.zone, merchant, ask.now) else {
+        return Ok(None);
+    };
     let asking = Asking {
         merchant: &merchant.id,
         now: ask.now,
         asked,
     };
-    let all = studios.iter().flat_map(|studio| studio.turned_on.iter());
-    let all: Vec<_> = all.copied().collect();
-    let mut left = most;
-    for client in near(asking, &all, repos)? {
-        if left == 0 {
-            break;
-        }
+    let near = near((step.occasion, step.number), asked);
+    let after = step.after.as_ref();
+    let people = repos
+        .auto_emails()
+        .near(asking.among(), near, after, most)?;
+    for person in &people {
+        let Some(client) = client(asking, person, repos)? else {
+            continue;
+        };
         let mut own = studios.iter();
         let own = own.find(|studio| Some(&studio.studio) == client.studio.as_ref());
-        if let Some(studio) = own
-            && plan_one(&client, (merchant, studio), repos, ask)?
-        {
-            left = left.saturating_sub(1);
+        if let Some(studio) = own {
+            plan_one(&client, (merchant, studio), repos, ask)?;
         }
     }
-    Ok(left)
+    let is_full = people.len() >= usize::try_from(most).unwrap_or(usize::MAX);
+    Ok(people.into_iter().next_back().filter(|_| is_full))
 }
 
-/// Whether there is one for them.
+/// Plans the most pressing one that is due for them, if there is one.
 fn plan_one(
     client: &NearClient,
     (merchant, studio): (&MerchantRow, &Writes),
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<bool, DbFault> {
+) -> Result<(), DbFault> {
     let Some(asked) = asked_at(&studio.zone, merchant, ask.now) else {
-        return Ok(false);
+        return Ok(());
     };
     if !client.has_mailbox {
-        return Ok(false);
+        return Ok(());
     }
     let had = repos.auto_emails().had(&client.person, None)?;
     let Some(occasion) = due(&studio.turned_on, &client.facts, &had, asked) else {
-        return Ok(false);
+        return Ok(());
     };
     let pass = client.facts.pass.as_ref().map(|pass| pass.pass.clone());
     let one = AutoEmailToOne {
@@ -240,7 +322,7 @@ fn plan_one(
     };
     let once_key = once_key(occasion, &one.person, one.pass.as_ref(), one.on);
     if !repos.auto_emails().add(&one, &once_key, ask.now)? {
-        return Ok(false);
+        return Ok(());
     }
     let run_after = good_time(&studio.zone, ask.now);
     let effect = NewEffect {
@@ -255,7 +337,7 @@ fn plan_one(
         give_up_at: after(run_after, GIVE_UP_AFTER),
     };
     repos.effects().add(&effect, ask.now)?;
-    Ok(true)
+    Ok(())
 }
 
 /// What there is to know right before one goes out.
@@ -294,7 +376,7 @@ fn still(one: AutoEmailToOne, repos: &dyn Repos, now: Timestamp) -> Result<Optio
         now,
         asked,
     };
-    let client = repos.auto_emails().client(asking.among(), &one.person)?;
+    let client = client(asking, &one.person, repos)?;
     let had = repos.auto_emails().had(&one.person, Some(&one.id))?;
     let is_due = |client: &NearClient| {
         client.has_mailbox && is_due(*number, &client.facts, &had, asked) && is_same(&one, client)

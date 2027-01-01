@@ -10,7 +10,7 @@ A studio can't work while Openmind is down, and the first to notice should not b
 2. **Nobody waits for it.** It goes out after the answer, once and never again if that fails. Without a receiver, or with one that is down, everything works as before.
 3. **Nothing about a person can be in it,** because the types have no place for it. A test proves it with marked values.
 4. **Any receiver of OpenTelemetry over HTTP will do.** One made of free programs is in `deploy/monitoring`, with the dashboards and alerts as files.
-5. **It is optional.** An installation without it still has the health page, which goes by the same limits.
+5. **It is optional.** An installation without it still has the health page, which goes by the same limits, and writes to its owners itself ([below](#without-a-monitoring)).
 
 ## What is sent
 
@@ -69,7 +69,7 @@ They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, 
 | Bookings are slow | One in twenty takes over 2 seconds, and at least two of half an hour's bookings | 5 minutes |
 | No numbers came | Timed work stands still, or the receiver can't be reached | 22 minutes |
 | No backup from last night | The newest good one is older than 36 hours | 30 minutes |
-| Timed work does not run, or keeps failing | Over 15 minutes late, or 3 faults in a row | 10 minutes |
+| Timed work does not run, keeps failing, or waits since a restore | Over 15 minutes late, 3 faults in a row, or nobody has used `held` yet | 10 minutes |
 | Messages or payments are stuck, or were given up | Over 15 minutes late or 7 tries; 5 given up in a day, or one that needs a person | 15 minutes |
 | The database fills up | 70% | An hour |
 | The certificate ends | In less than 7 days | 6 hours |
@@ -78,6 +78,20 @@ They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, 
 The first four are told at once and again every two hours, the others twice a day.
 
 **Who watches the monitoring?** It sends a heartbeat every five minutes. A service elsewhere that expects it can tell a person when it stops. Without one, a broken computer with the monitoring on it is noticed only by looking.
+
+## Without a monitoring
+
+Then the installation writes to its owners by email when something needs a person, and once more when all is well again ([#227](https://github.com/lame/openmind/issues/227)). `Vigil` in `crates/core/src/watch.rs` decides, `crates/app/src/watch/telling.rs` writes.
+
+- **What:** the troubles of the health page, each with what to do. Nothing about a client is in it.
+- **When:** something has been wrong for an hour, and the same for its end. It looks each hour, and each quarter of an hour while something is on. So the email comes one to two hours after the fault.
+- **How often:** each trouble once, however long it lasts, and never more than one email a day. An end, or another trouble, waits until the day is over. One that was gone for an hour and comes back is told again. An email that reached no owner counts for nothing, and comes again after a day.
+- **An end** is told when nothing is wrong any more. Of what was given up or waits for a person it says only that nothing more went wrong, because that counts for a day.
+- **To whom:** everyone with the role of an owner who may sign in, in their own language.
+- **Not** where `OTEL_EXPORTER_OTLP_ENDPOINT` is set, because then the monitoring tells someone. Nor in a try-out or a test deployment, nor without an address to send from.
+- **After a restore** it goes on while other messages and timed work wait, and begins anew. That they wait is a trouble too, until someone runs `held`.
+
+**It doesn't replace the look from outside.** If the emails are what is broken, if timed work stands still or if the site is down, no email comes. The guide says so to whoever relies on it.
 
 ## The dashboard
 
@@ -91,4 +105,4 @@ The first four are told at once and again every two hours, the others twice a da
 - What was given up, or needs a person, counts for a day. After that the alert ends, also if nobody did anything.
 - Within one alarm the jobs are not told apart in the counts of rows. A job that fails is named.
 - What is sent in the last second before the Worker is taken down is lost.
-- A self-hosted installation does not email its owner by itself yet when something is wrong. The health page shows it.
+- The emails to the owners come only while emails and timed work go. An installation that is down says nothing by itself.

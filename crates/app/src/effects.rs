@@ -47,6 +47,7 @@ use crate::telling::{self, sending};
 use crate::texts::planning::Beside;
 use crate::texts::sending::{self as sending_texts, Wanted};
 use crate::videos;
+use crate::watch;
 use crate::webhooks::sending as sending_news;
 use crate::words;
 
@@ -293,7 +294,7 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
 async fn send_marketing(
     outside: Outside<'_>,
     claimed: &ClaimedEffect,
-) -> Result<Option<EffectResult>, DbFault> {
+) -> Result<Option<(EffectResult, Says)>, DbFault> {
     if let Effect::SendCampaign {
         campaign,
         at,
@@ -304,18 +305,21 @@ async fn send_marketing(
             campaign,
             at: *at,
             number: *batch,
+            give_up_at: claimed.give_up_at,
         };
         return sending_marketing::send(outside, batch, claimed)
             .await
             .map(Some);
     }
-    if let Effect::SendAutoEmail(id) = &claimed.effect {
-        return auto_sending::send(outside, id, claimed).await.map(Some);
-    }
-    if let Effect::SendTestEmail { .. } = &claimed.effect {
-        return test_emails::send(outside, claimed).await.map(Some);
-    }
-    Ok(None)
+    let result = if let Effect::SendAutoEmail(id) = &claimed.effect {
+        auto_sending::send(outside, id, claimed).await?
+    } else if let Effect::SendTestEmail { .. } = &claimed.effect {
+        test_emails::send(outside, claimed).await?
+    } else {
+        return Ok(None);
+    };
+    let says = Says::of(&result);
+    Ok(Some((result, says)))
 }
 
 /// What is asked about a payment or a refund. Most of these plan the next question themselves.
@@ -354,15 +358,15 @@ async fn run(
     if let Some(asked) = ask_of_money(outside, claimed).await? {
         return Ok(asked);
     }
+    if let Some(sent) = send_marketing(outside, claimed).await? {
+        return Ok(sent);
+    }
     let result = carry_out(outside, claimed).await?;
     let says = Says::of(&result);
     Ok((result, says))
 }
 
 async fn carry_out(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
-    if let Some(sent) = send_marketing(outside, claimed).await? {
-        return Ok(sent);
-    }
     if let Effect::SendText {
         person,
         merchant,
@@ -466,6 +470,7 @@ fn write(
         Effect::SendNumbers { person, until } => {
             telling::numbers::letter(repos, person, *until, now)
         }
+        Effect::TellOfTrouble { person, at } => watch::telling::letter(repos, person, *at, now),
         Effect::SendTaskDay { .. }
         | Effect::SendTeamWeek { .. }
         | Effect::TellOfPutOff { .. }
@@ -571,6 +576,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfLongWeek { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendNumbers { .. }
+        | Effect::TellOfTrouble { .. }
         | Effect::SendReceipt { .. }
         | Effect::SendTestEmail { .. } => true,
         Effect::SendSignInCode(_)
@@ -647,6 +653,7 @@ async fn act_outside(
         | Effect::TellOfBill { .. }
         | Effect::RemindOfCard { .. }
         | Effect::SendNumbers { .. }
+        | Effect::TellOfTrouble { .. }
         | Effect::SendReceipt { .. }
         | Effect::SendTaskDay { .. }
         | Effect::SendTeamWeek { .. }

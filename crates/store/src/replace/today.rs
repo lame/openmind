@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use jiff::Timestamp;
 use openmind_core::id::{Id, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
+use openmind_ports::two_texts;
 
 use crate::level::{Turn, compare_books, level_books};
 use crate::repos::SqlRepos;
@@ -30,7 +31,35 @@ struct Carry {
 }
 
 impl Carry {
-    fn put(&self, tx: &impl Sql, rows: &Rows) -> Result<(), DbFault> {
+    fn rows(&self, tx: &impl Sql, bounds: &[SqlValue; 2]) -> Result<Rows, DbFault> {
+        self.each(tx, bounds, |row| row)
+    }
+
+    /// `?1` is long before the copy, for what may have changed since. `?2` is the copy itself, for
+    /// what is only ever added.
+    fn each<T>(
+        &self,
+        tx: &impl Sql,
+        bounds: &[SqlValue; 2],
+        take: impl Fn(Vec<SqlValue>) -> T,
+    ) -> Result<Vec<T>, DbFault> {
+        let count = match self.read {
+            read if read.contains("?2") => 2,
+            read if read.contains("?1") => 1,
+            _ => 0,
+        };
+        let bound = bounds.get(..count).unwrap_or_default();
+        tx.rows(self.read, bound, |row| {
+            let values: Result<_, _> = self.columns.iter().map(|one| value(row, one)).collect();
+            values.map(&take)
+        })
+    }
+
+    fn put<'a>(
+        &self,
+        tx: &impl Sql,
+        rows: impl IntoIterator<Item = &'a Vec<SqlValue>>,
+    ) -> Result<(), DbFault> {
         for row in rows {
             for write in self.write {
                 tx.run(write, row)?;
@@ -210,21 +239,47 @@ const RETURNED: Carry = Carry {
     write: &["INSERT INTO returned_mail (address, since) VALUES (?1, ?2) ON CONFLICT DO NOTHING"],
 };
 
+/// For many people at once.
+macro_rules! clear_for {
+    ($table:literal) => {
+        clear_for!($table, "person_id")
+    };
+    ($table:literal, $person:literal) => {
+        two_texts!(
+            sqlite: concat!(
+                "DELETE FROM ", $table, " WHERE ", $person, " IN (SELECT value FROM json_each(?1))"
+            ),
+            postgres: concat!(
+                "DELETE FROM ", $table, " WHERE ", $person,
+                " IN (SELECT json_array_elements_text(?1::json))"
+            ),
+        )
+    };
+}
+
 /// How each person signs in is as today: a key of a stolen phone stays away. This comes first and
 /// clears it, and the next ones write it.
 /// Not of who was erased: what the copy has under their addresses is found by those at the end.
+/// Everyone waits meanwhile, so about a thousandth of the people goes at once.
 const PEOPLE: Carry = Carry {
-    read: "SELECT person_id FROM people WHERE person_id NOT IN (SELECT person_id FROM erasures)",
-    columns: &[Text("person_id")],
+    read: two_texts!(
+        sqlite: "SELECT json_group_array(person_id) AS people FROM people
+                 WHERE person_id NOT IN (SELECT person_id FROM erasures)
+                 GROUP BY substr(person_id, 29, 2)",
+        postgres: "SELECT json_agg(person_id) AS people FROM people
+                   WHERE person_id NOT IN (SELECT person_id FROM erasures)
+                   GROUP BY substr(person_id, 29, 2)",
+    ),
+    columns: &[Text("people")],
     write: &[
-        "DELETE FROM passwords WHERE person_id = ?1",
-        "DELETE FROM passkeys WHERE person_id = ?1",
-        "DELETE FROM authenticators WHERE person_id = ?1",
-        "DELETE FROM recovery_codes WHERE person_id = ?1",
-        "DELETE FROM outside_identities WHERE person_id = ?1",
-        "DELETE FROM sign_in_blocks WHERE person_id = ?1",
-        "DELETE FROM contact_points WHERE person_id = ?1",
-        "DELETE FROM guardianships WHERE guardian_id = ?1",
+        clear_for!("passwords"),
+        clear_for!("passkeys"),
+        clear_for!("authenticators"),
+        clear_for!("recovery_codes"),
+        clear_for!("outside_identities"),
+        clear_for!("sign_in_blocks"),
+        clear_for!("contact_points"),
+        clear_for!("guardianships", "guardian_id"),
     ],
 };
 
@@ -650,6 +705,10 @@ const ERASURE_ERRANDS: Carry = Carry {
     ],
 };
 
+/// Of these there are many, and the copy has nearly all of them as they are. For such a row their
+/// statements would change nothing, and each of them takes its time while everyone waits.
+const MANY: [&str; 3] = [MESSAGES.read, access::PAYERS.read, access::ARCHIVED.read];
+
 fn all() -> impl Iterator<Item = &'static Carry> {
     let more = access::CARRIES.iter().chain(money::CARRIES);
     CARRIES.iter().chain(more).copied()
@@ -659,6 +718,7 @@ type Rows = Vec<Vec<SqlValue>>;
 
 pub(super) struct Today {
     company: String,
+    bounds: [SqlValue; 2],
     rows: Vec<Rows>,
 }
 
@@ -712,23 +772,32 @@ impl Today {
         let Some(company) = company(tx)? else {
             return Ok(None);
         };
-        // `?1` is long before the copy, for what may have changed since. `?2` is the copy itself, for
-        // what is only ever added.
         let since = copy_made_at.saturating_sub(LOOKS_BACK_MS);
         let bounds: [SqlValue; 2] = [since.into(), copy_made_at.into()];
         let mut rows = Vec::new();
         for carry in all() {
-            let count = match carry.read {
-                read if read.contains("?2") => 2,
-                read if read.contains("?1") => 1,
-                _ => 0,
-            };
-            let bound = bounds.get(..count).unwrap_or_default();
-            rows.push(tx.rows(carry.read, bound, |row| {
-                carry.columns.iter().map(|one| value(row, one)).collect()
-            })?);
+            rows.push(carry.rows(tx, &bounds)?);
         }
-        Ok(Some(Self { company, rows }))
+        Ok(Some(Self {
+            company,
+            bounds,
+            rows,
+        }))
+    }
+
+    /// Those that the copy does not have. Its own are never all in memory.
+    fn new_ones<'a>(
+        &self,
+        tx: &impl Sql,
+        carry: &Carry,
+        rows: &'a Rows,
+    ) -> Result<Vec<&'a Vec<SqlValue>>, DbFault> {
+        let places: BTreeMap<_, _> = rows.iter().zip(0_usize..).collect();
+        let there = carry.each(tx, &self.bounds, |row| places.get(&row).copied())?;
+        let there: BTreeSet<_> = there.into_iter().flatten().collect();
+        let new = rows.iter().zip(0_usize..);
+        let new = new.filter(|(_, place)| !there.contains(place));
+        Ok(new.map(|(row, _)| row).collect())
     }
 
     /// `false` when the copy is of another company, so that nothing of today is about it.
@@ -741,7 +810,11 @@ impl Today {
         tx.run("DELETE FROM restores", &[])?;
         tx.run("DELETE FROM old_answer_keys", &[])?;
         for (carry, rows) in all().zip(&self.rows) {
-            carry.put(tx, rows)?;
+            if MANY.contains(&carry.read) {
+                carry.put(tx, self.new_ones(tx, carry, rows)?)?;
+            } else {
+                carry.put(tx, rows)?;
+            }
         }
         write_words(tx, &people)?;
         level_books(tx, &books, (now, Turn::Carried))?;

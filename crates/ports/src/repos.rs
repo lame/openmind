@@ -1027,6 +1027,6 @@ pub struct ReceiptKey {
 pub trait ReceiptRepo {
     fn find(&self, key: &ReceiptKey) -> Result<Option<Receipt>, DbFault>;
     fn keep(&self, key: &ReceiptKey, receipt: &Receipt, at: Timestamp) -> Result<(), DbFault>;
-    /// Deletes some of the answers older than this, because they may name people. How many there were.
+    /// Deletes the answers older than this, because they may name people.
     fn forget(&self, before: Timestamp, most: u32) -> Result<u64, DbFault>;
 }

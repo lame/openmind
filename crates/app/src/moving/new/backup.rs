@@ -10,7 +10,7 @@ use openmind_core::keys::Purpose;
 use openmind_core::moving::{MoveFault, MoveReport, NewSide};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::after;
-use openmind_ports::backups::{How, MovedHere, ReplaceFault};
+use openmind_ports::backups::{How, MovedHere, ReplaceFault, Shape};
 use openmind_ports::database::DbFault;
 use openmind_ports::moving::{OldFault, OldInstance, OldObject};
 
@@ -134,7 +134,7 @@ pub(crate) async fn trial(
     side: &NewSide,
     manifest: &Manifest,
     now: Timestamp,
-) -> Result<NewSide, Stuck> {
+) -> Result<(NewSide, Shape), Stuck> {
     let tools = Tools {
         store: world.store,
         copier: world.copier,
@@ -143,17 +143,15 @@ pub(crate) async fn trial(
         breath: world.breath,
     };
     let started = world.clock.now();
-    let is_equal = restores(tools, world.root, manifest)
+    let shape = restores(tools, world.root, manifest)
         .await
-        .map_err(Stuck::Service)?;
-    if !is_equal {
-        return Err(Stuck::Fault(MoveFault::TablesDiffer));
-    }
+        .map_err(Stuck::Service)?
+        .ok_or(Stuck::Fault(MoveFault::TablesDiffer))?;
     let took = seconds_between(started, world.clock.now());
     let mut next = side.clone();
     next.trial_seconds = Some(took);
     next.last_seen_at = now;
-    Ok(next)
+    Ok((next, shape))
 }
 
 pub(crate) fn report_of(side: &NewSide, manifest: &Manifest, old: &MoveState) -> MoveReport {
@@ -260,7 +258,7 @@ fn seal_email_from(
 pub(crate) async fn replace_move(
     world: &World<'_>,
     side: &NewSide,
-    manifest: &Manifest,
+    (manifest, shape): (&Manifest, &Shape),
     now: Timestamp,
 ) -> Result<(), Stuck> {
     let email_from = seal_email_from(world, side.email_from.as_ref())?;
@@ -272,7 +270,7 @@ pub(crate) async fn replace_move(
     let went = replace(
         (world.archive, world.breath),
         world.replacer,
-        (world.root, manifest),
+        (world.root, manifest, shape),
         (&|| now, how, &[]),
     )
     .await;

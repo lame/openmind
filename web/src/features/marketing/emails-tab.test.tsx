@@ -4,7 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { film, hub, mats } from '../../testing/harbour-posts.ts';
 import { bay } from '../../testing/harbour-week.ts';
-import { ana, LOST, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
+import { ana, LOST, NEVER, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -230,6 +230,28 @@ it('says how many would get it before someone approves it', async () => {
   await press('Approve and send');
   await waitFor(() => {
     expect(sent.at(-1)?.input).toMatchObject({ send_at: '2027-01-08T14:00:00.000Z' });
+  });
+});
+
+it.each([
+  ['the number', { [at('audience')]: NEVER }],
+  ['the pictures', { '/api/v1/marketing/media': NEVER }],
+])('offers to send only once %s came, so that the button stays', async (_, answers) => {
+  show([{ ...draft, pictures: ['med_4'] }], answers);
+  await press('Approve and send: Spring');
+  const dialog = within(await screen.findByRole('dialog'));
+  await new Promise((done) => setTimeout(done, 50));
+  expect(dialog.queryByRole('button', { name: 'Approve and send' })).toBeNull();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+});
+
+it('takes the keyboard along, and can send also when the number cannot be told', async () => {
+  show([draft], { [at('audience')]: refused('not_allowed') });
+  await press('Approve and send: Spring');
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByRole('button', { name: 'Approve and send' })).toBeTruthy();
+  await waitFor(() => {
+    expect(document.activeElement).toBe(dialog.getByLabelText('When'));
   });
 });
 

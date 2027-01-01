@@ -12,7 +12,7 @@ use openmind_ports::backups::{Archive, Breath, Copier, Each, Feed, Found, Replac
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
-use openmind_store::backup::settle;
+use openmind_store::exchange::settle;
 use openmind_testkit::archive::Shelf;
 
 use super::office::{ANA, Office};
@@ -59,11 +59,13 @@ pub(super) async fn restored(
         Err(Stuck::Service(fault)) => return Err(fault),
         Err(Stuck::Db(_) | Stuck::Broken) => return Ok(None),
     };
-    if settle(&store.0, manifest, Timestamp::UNIX_EPOCH).is_err() {
+    let now = || Timestamp::UNIX_EPOCH;
+    let settled = settle(&store.0, manifest.schema_version, (&now, &NoBreath));
+    let Ok(shape) = settled.await else {
         return Ok(None);
-    }
+    };
     let tables = brought.tally.finish().ok();
-    Ok(tables.map(|tables| Found { tables }))
+    Ok(tables.map(|tables| Found { tables, shape }))
 }
 
 /// But for the first row, if it is to be lost.

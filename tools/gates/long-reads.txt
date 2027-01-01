@@ -1,0 +1,83 @@
+repos::accounts::count_accounts | auth_sessions | scan of auth_sessions_person
+repos::accounts::count_accounts | contact_points | scan of sqlite_autoindex_contact_points_2
+repos::accounts::count_accounts | people | scan
+repos::accounts::recent | auth_sessions | scan of auth_sessions_person
+repos::accounts::recent | people | scan
+repos::audience::news_people | people | scan
+repos::bookings::with_line | bookings | scan of bookings_waiting
+repos::bookings::with_line | sessions | state=?
+repos::books::COUNTED | credit_moves | scan
+repos::books::COUNTED | entitlements | scan
+repos::books::COUNTED | entitlements | scan of sqlite_autoindex_entitlements_1
+repos::books::COUNTED | memberships | scan
+repos::books::COUNTED | orders | merchant_id=?
+repos::books::first_and_last | journal_entries | merchant_id=?
+repos::books::unequal | journal_entries | merchant_id=?
+repos::card_payments::open_of | payments | scan of one_open_payment
+repos::card_refunds::given_up | payments | scan of payments_sent_back
+repos::card_refunds::unused_money | payments | scan of payments_sent_back
+repos::change_sets::mark | sessions | state=?
+repos::codes::SALES | discount_uses | scan
+repos::consents::forget_returned | contact_points | kind=?
+repos::directory::list | people | scan of people_name
+repos::effects::claim_due | effects | state=?
+repos::effects::how_many_run | effects | state=?
+repos::effects::next_due | effects | state=?
+repos::erasing::ERASES | command_receipts | scan
+repos::erasing::ERASES | effects | scan
+repos::erasing::ERASES | effects | state=?
+repos::erasing::ERASES | import_rows | import_id=?
+repos::erasing::ERASES | import_rows | import_id=? AND part=?
+repos::erasing::ERASES | import_rows | scan
+repos::erasing::ERASES | memberships | scan
+repos::erasing::ERASES | sessions | scan
+repos::erasing::SETTLES | order_lines | scan
+repos::erasing::SETTLES | sessions | scan
+repos::erasing::forget_client | import_rows | import_id=?
+repos::erasing::forget_client | import_rows | import_id=? AND part=?
+repos::exports::SALES_BEFORE | past_sales | import_id=?
+repos::exports::VISITS_BEFORE | past_visits | import_id=?
+repos::imports::COMPARED | import_rows | import_id=? AND part=?
+repos::imports::across | import_rows | import_id=? AND part=?
+repos::imports::clear_membership | entitlements | scan
+repos::imports::clear_uses | import_rows | import_id=? AND part=?
+repos::imports::counts | import_rows | import_id=?
+repos::imports::counts | past_sales | import_id=?
+repos::imports::counts | past_visits | import_id=?
+repos::imports::end_past_uses | import_rows | import_id=? AND part=?
+repos::imports::forget | import_rows | import_id=?
+repos::imports::forget_wholly | import_names | import_id=?
+repos::imports::forget_wholly | import_rows | import_id=?
+repos::imports::forget_wholly | import_rows | import_id=? AND part=?
+repos::imports::give_up | past_sales | import_id=?
+repos::imports::give_up | past_visits | import_id=?
+repos::imports::memberships | import_rows | import_id=? AND part=?
+repos::imports::names | import_names | import_id=?
+repos::imports::people_rows | import_rows | import_id=? AND part=?
+repos::imports::release_bills | import_rows | import_id=? AND part=?
+repos::imports::remove_named | entitlements | product_id=?
+repos::imports::remove_named | memberships | product_id=?
+repos::imports::remove_named | order_lines | product_id=?
+repos::imports::take_over | bookings | scan
+repos::imports::take_over | entitlements | scan
+repos::imports::take_over | import_rows | import_id=? AND part=?
+repos::imports::take_over | sessions | scan
+repos::imports::take_over_rest | import_rows | import_id=? AND part=?
+repos::imports::to_pay | import_rows | import_id=? AND part=?
+repos::imports::without_card | import_rows | import_id=? AND part=?
+repos::joining::MOVES | discount_uses | scan
+repos::joining::SAME_ADDRESS | contact_points | scan of sqlite_autoindex_contact_points_2
+repos::joining::SAME_NAME | people | scan of sqlite_autoindex_people_1
+repos::moves::passkey_only_people | people | scan
+repos::orders::drop_old | orders | scan of orders_owed
+repos::orders::drop_old | payments | scan of one_open_payment
+repos::orders::owed_to | orders | studio_id=?
+repos::places::add_studio | memberships | studio_id=?
+repos::places::add_studio | sessions | studio_id=?
+repos::products::is_sold | entitlements | product_id=?
+repos::products::is_sold | order_lines | product_id=?
+repos::referrals::SUMS | orders | scan
+repos::report_sales::WORTH | booking_orders | scan
+repos::standing::standing_unpaid | sessions | state=?
+repos::substitutes::live_substitutions | sessions | studio_id=?
+repos::watch::sending_now | effects | state=?

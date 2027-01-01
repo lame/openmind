@@ -1,7 +1,9 @@
 //! When something about an installation needs a person. The health page and the alerts both go by
 //! this, so they never say different things.
 
-use jiff::SignedDuration;
+use std::collections::{BTreeMap, BTreeSet};
+
+use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -21,6 +23,13 @@ pub const MOST_BYTES: u64 = 10_000_000_000;
 /// Time enough to act before it is full.
 const FULL_ABOVE_PERCENT: u64 = 70;
 
+/// What is over sooner than this needed nobody. An end counts only after this time too.
+pub const LASTS: SignedDuration = SignedDuration::from_hours(1);
+/// Much longer than between two looks.
+const SLEPT: SignedDuration = SignedDuration::from_mins(90);
+/// Between two emails to the same owner.
+pub const TELLS_EVERY: SignedDuration = SignedDuration::from_hours(24);
+
 /// What a person has to look at.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -39,16 +48,19 @@ pub enum Trouble {
     /// Some of them were given up, or need a person to sign in to the service again.
     SendingFailed,
     DatabaseFills,
+    /// A backup was put back, and bills, reminders and old messages wait for a word.
+    WorkHeld,
 }
 
 impl Trouble {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::BackupOld,
         Self::WorkLate,
         Self::WorkFails,
         Self::SendingStuck,
         Self::SendingFailed,
         Self::DatabaseFills,
+        Self::WorkHeld,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -59,6 +71,7 @@ impl Trouble {
             Self::SendingStuck => "sending_stuck",
             Self::SendingFailed => "sending_failed",
             Self::DatabaseFills => "database_fills",
+            Self::WorkHeld => "work_held",
         }
     }
 }
@@ -81,6 +94,8 @@ pub struct Seen {
     /// Within a day.
     pub needs_person: u64,
     pub database_bytes: u64,
+    /// Timed work stands still until a person lets it go on, as after a restore.
+    pub work_held: bool,
 }
 
 pub fn percent_full(bytes: u64) -> u64 {
@@ -99,13 +114,272 @@ pub fn troubles(seen: &Seen) -> Vec<Trouble> {
         Trouble::SendingStuck => seen.sending_late > LATE_WORK || seen.many_tries > 0,
         Trouble::SendingFailed => seen.needs_person > 0 || seen.failed >= FAILED_IN_A_DAY,
         Trouble::DatabaseFills => percent_full(seen.database_bytes) >= FULL_ABOVE_PERCENT,
+        Trouble::WorkHeld => seen.work_held,
     };
     Trouble::ALL.into_iter().filter(is).collect()
+}
+
+/// What the owners were told last.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Told {
+    pub at: Timestamp,
+    pub troubles: Vec<Trouble>,
+    /// When the first of them began. For an end, when they were told of them.
+    pub since: Timestamp,
+    pub is_over: bool,
+}
+
+/// What is remembered from one look to the next, so that the owners hear of a trouble once, and of
+/// its end once.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Vigil {
+    /// What is wrong, and when that was first seen.
+    since: BTreeMap<Trouble, Timestamp>,
+    /// They were told of these. With the time since when one is gone, if it is.
+    known: BTreeMap<Trouble, Option<Timestamp>>,
+    /// An email about these arrived, and they have not heard of an end.
+    owed: BTreeSet<Trouble>,
+    /// Whether the last email arrived, as far as anyone can know.
+    has_arrived: bool,
+    /// When the last email about a trouble went out that arrived.
+    told_at: Option<Timestamp>,
+    looked_at: Option<Timestamp>,
+    pub last: Option<Told>,
+}
+
+fn lasts(since: Timestamp, now: Timestamp) -> bool {
+    now.duration_since(since) >= LASTS
+}
+
+impl Vigil {
+    /// Whether nothing is on, so that the next look has time.
+    pub fn is_calm(&self) -> bool {
+        self.since.is_empty() && self.known.is_empty() && self.owed.is_empty() && self.is_settled()
+    }
+
+    fn is_settled(&self) -> bool {
+        self.has_arrived || self.last.is_none()
+    }
+
+    /// The last email, while nobody knows whether it arrived.
+    pub fn unsure(&self) -> Option<&Told> {
+        self.last.as_ref().filter(|_| !self.has_arrived)
+    }
+
+    /// At least one owner got the last email.
+    pub fn arrived(&mut self) {
+        self.has_arrived = true;
+        if let Some(last) = &self.last {
+            if last.is_over {
+                self.owed.clear();
+            } else {
+                self.owed.extend(&last.troubles);
+                self.told_at = Some(last.at);
+            }
+        }
+    }
+
+    fn take(&mut self, here: &[Trouble], now: Timestamp) {
+        let before = self.looked_at.replace(now);
+        if before.is_some_and(|before| now.duration_since(before) > SLEPT) {
+            // Nobody knows how it was meanwhile, and what was late is about to be done.
+            self.since.remove(&Trouble::WorkLate);
+            self.since.remove(&Trouble::SendingStuck);
+        }
+        self.since.retain(|trouble, _| here.contains(trouble));
+        for trouble in here {
+            self.since.entry(*trouble).or_insert(now);
+        }
+        for (trouble, gone) in &mut self.known {
+            *gone = (!here.contains(trouble)).then_some(gone.unwrap_or(now));
+        }
+        self.known
+            .retain(|_, gone| !gone.is_some_and(|gone| lasts(gone, now)));
+    }
+
+    /// Takes what is wrong now, and says what the owners have to hear.
+    pub fn look(&mut self, here: &[Trouble], now: Timestamp) -> Option<&Told> {
+        self.take(here, now);
+        // A time still to come is from a clock that was wrong.
+        let day = SignedDuration::ZERO..TELLS_EVERY;
+        let last = self.last.as_ref();
+        if last.is_some_and(|last| day.contains(&now.duration_since(last.at))) {
+            return None;
+        }
+        if let Some(lost) = self.unsure().cloned() {
+            // It was given up by now, so they don't know.
+            self.known
+                .retain(|trouble, _| !lost.troubles.contains(trouble));
+        }
+        let told = self.trouble(now).or_else(|| self.end(now))?;
+        self.has_arrived = false;
+        Some(self.last.insert(told))
+    }
+
+    fn trouble(&mut self, now: Timestamp) -> Option<Told> {
+        let long = self.since.iter().filter(|(_, since)| lasts(**since, now));
+        let long: BTreeMap<_, _> = long.map(|(trouble, since)| (*trouble, *since)).collect();
+        if long.keys().all(|trouble| self.known.contains_key(trouble)) {
+            return None;
+        }
+        self.known
+            .extend(long.keys().map(|trouble| (*trouble, None)));
+        Some(Told {
+            at: now,
+            since: long.values().min().copied()?,
+            troubles: long.into_keys().collect(),
+            is_over: false,
+        })
+    }
+
+    fn end(&self, now: Timestamp) -> Option<Told> {
+        let is_well = self.since.is_empty() && self.known.is_empty();
+        if !is_well || self.owed.is_empty() {
+            return None;
+        }
+        Some(Told {
+            at: now,
+            troubles: self.owed.iter().copied().collect(),
+            since: self.told_at?,
+            is_over: true,
+        })
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    type Heard = (i64, Vec<Trouble>, bool);
+
+    const HOUR: i64 = 4;
+    const DAY: i64 = 24 * HOUR;
+
+    fn at(quarter: i64) -> Timestamp {
+        Timestamp::from_second(quarter.saturating_mul(900)).unwrap()
+    }
+
+    /// Looks each quarter of an hour for a month, and answers what was told in which quarter.
+    fn told(here: impl Fn(i64) -> Vec<Trouble>) -> Vec<Heard> {
+        told_if(here, |_| true)
+    }
+
+    /// The same where emails go through only in some quarters.
+    fn told_if(here: impl Fn(i64) -> Vec<Trouble>, works: impl Fn(i64) -> bool) -> Vec<Heard> {
+        let mut kept = serde_json::to_string(&Vigil::default()).unwrap();
+        let mut all = Vec::new();
+        for quarter in 0..30 * DAY {
+            let mut vigil: Vigil = serde_json::from_str(&kept).unwrap();
+            let told = vigil.look(&here(quarter), at(quarter));
+            all.extend(told.map(|told| (quarter, told.troubles.clone(), told.is_over)));
+            if vigil.unsure().is_some() && works(quarter) {
+                vigil.arrived();
+            }
+            kept = serde_json::to_string(&vigil).unwrap();
+        }
+        all
+    }
+
+    /// What is wrong if this holds.
+    fn only_if(holds: bool, trouble: Trouble) -> Vec<Trouble> {
+        holds.then_some(trouble).into_iter().collect()
+    }
+
+    #[test]
+    fn a_trouble_is_told_once_however_long_it_stays() {
+        let old = vec![Trouble::BackupOld];
+        assert_eq!(told(|_| old.clone()), [(HOUR, old, false)]);
+    }
+
+    #[test]
+    fn its_end_is_told_once_and_not_on_the_same_day() {
+        let old = vec![Trouble::BackupOld];
+        for (ends, end_told) in [(2 * HOUR, HOUR + DAY), (5 * DAY, 5 * DAY + HOUR)] {
+            let found = told(|quarter| only_if(quarter < ends, Trouble::BackupOld));
+            let expected = [(HOUR, old.clone(), false), (end_told, old.clone(), true)];
+            assert_eq!(found, expected);
+        }
+    }
+
+    #[test]
+    fn what_comes_and_goes_within_an_hour_is_not_told() {
+        let stuck = Trouble::SendingStuck;
+        assert_eq!(told(|quarter| only_if(quarter % 4 != 3, stuck)), []);
+        // Nor is a short good time in between an end.
+        let found = told(|quarter| only_if(quarter % 20 < 17, stuck));
+        assert_eq!(found, [(HOUR, vec![stuck], false)]);
+    }
+
+    #[test]
+    fn another_trouble_is_told_too_but_not_on_the_same_day() {
+        let (old, fills) = (Trouble::BackupOld, Trouble::DatabaseFills);
+        let found = told(|quarter| {
+            let later = only_if(quarter >= 3 * HOUR, fills);
+            [vec![old], later].concat()
+        });
+        let expected = [
+            (HOUR, vec![old], false),
+            (HOUR + DAY, vec![old, fills], false),
+        ];
+        assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn one_that_comes_back_is_told_again_while_another_stays() {
+        let (old, fills) = (Trouble::BackupOld, Trouble::DatabaseFills);
+        let is_old = |quarter| !(2 * DAY..10 * DAY).contains(&quarter);
+        let found = told(|quarter| [vec![fills], only_if(is_old(quarter), old)].concat());
+        let both = vec![old, fills];
+        let expected = [(HOUR, both.clone(), false), (10 * DAY + HOUR, both, false)];
+        assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn what_did_not_arrive_is_told_again_and_has_no_end() {
+        let old = vec![Trouble::BackupOld];
+        let found = told_if(|_| old.clone(), |quarter| quarter > DAY + 2 * HOUR);
+        let again = |days: i64| (HOUR + days * DAY, old.clone(), false);
+        assert_eq!(found, [again(0), again(1)]);
+        // Nobody heard of it, so nobody hears that it is over.
+        let gone = |quarter| only_if(quarter < 2 * HOUR, Trouble::BackupOld);
+        assert_eq!(told_if(gone, |_| false), [again(0)]);
+        // An end that got lost comes again too.
+        let found = told_if(gone, |quarter| !(2 * HOUR..2 * DAY).contains(&quarter));
+        let over = |days: i64| (HOUR + days * DAY, old.clone(), true);
+        assert_eq!(found, [again(0), over(1)]);
+    }
+
+    #[test]
+    fn what_was_late_after_a_long_sleep_has_an_hour_to_be_done() {
+        let mut vigil = Vigil::default();
+        let late = [Trouble::WorkLate, Trouble::BackupOld];
+        assert_eq!(vigil.look(&late, at(0)), None);
+        let told = vigil.look(&late, at(6 * HOUR)).unwrap();
+        assert_eq!(told.troubles, [Trouble::BackupOld]);
+    }
+
+    #[test]
+    fn a_clock_that_was_wrong_silences_nobody() {
+        let mut vigil = Vigil::default();
+        let old = [Trouble::BackupOld];
+        for quarter in [30 * DAY, 31 * DAY] {
+            vigil.look(&old, at(quarter));
+        }
+        vigil.look(&[], at(HOUR));
+        vigil.look(&[], at(2 * HOUR));
+        vigil.look(&old, at(3 * HOUR));
+        assert!(vigil.look(&old, at(4 * HOUR)).is_some());
+    }
+
+    #[test]
+    fn it_looks_again_soon_while_something_is_on() {
+        let mut vigil = Vigil::default();
+        assert!(vigil.is_calm());
+        vigil.look(&[Trouble::WorkLate], at(0));
+        assert!(!vigil.is_calm());
+        vigil.look(&[], at(1));
+        assert!(vigil.is_calm());
+    }
 
     const WELL: Seen = Seen {
         backup_age: SignedDuration::from_hours(25),
@@ -116,6 +390,7 @@ mod tests {
         failed: 2,
         needs_person: 0,
         database_bytes: 3_000_000_000,
+        work_held: false,
     };
 
     #[test]
@@ -125,59 +400,25 @@ mod tests {
 
     #[test]
     fn each_fault_is_told_by_itself() {
-        let long = SignedDuration::from_hours(37);
-        for (seen, trouble) in [
+        type Happens = fn(&mut Seen);
+        const LONG: SignedDuration = SignedDuration::from_hours(37);
+        let faults: [(Happens, Trouble); 9] = [
+            (|seen| seen.backup_age = LONG, Trouble::BackupOld),
+            (|seen| seen.work_late = LONG, Trouble::WorkLate),
+            (|seen| seen.most_faults = 3, Trouble::WorkFails),
+            (|seen| seen.sending_late = LONG, Trouble::SendingStuck),
+            (|seen| seen.many_tries = 1, Trouble::SendingStuck),
+            (|seen| seen.failed = 5, Trouble::SendingFailed),
+            (|seen| seen.needs_person = 1, Trouble::SendingFailed),
             (
-                Seen {
-                    backup_age: long,
-                    ..WELL
-                },
-                Trouble::BackupOld,
-            ),
-            (
-                Seen {
-                    work_late: long,
-                    ..WELL
-                },
-                Trouble::WorkLate,
-            ),
-            (
-                Seen {
-                    most_faults: 3,
-                    ..WELL
-                },
-                Trouble::WorkFails,
-            ),
-            (
-                Seen {
-                    sending_late: long,
-                    ..WELL
-                },
-                Trouble::SendingStuck,
-            ),
-            (
-                Seen {
-                    many_tries: 1,
-                    ..WELL
-                },
-                Trouble::SendingStuck,
-            ),
-            (Seen { failed: 5, ..WELL }, Trouble::SendingFailed),
-            (
-                Seen {
-                    needs_person: 1,
-                    ..WELL
-                },
-                Trouble::SendingFailed,
-            ),
-            (
-                Seen {
-                    database_bytes: 7_000_000_000,
-                    ..WELL
-                },
+                |seen| seen.database_bytes = 7_000_000_000,
                 Trouble::DatabaseFills,
             ),
-        ] {
+            (|seen| seen.work_held = true, Trouble::WorkHeld),
+        ];
+        for (happens, trouble) in faults {
+            let mut seen = WELL;
+            happens(&mut seen);
             assert_eq!(troubles(&seen), [trouble], "{seen:?}");
         }
     }

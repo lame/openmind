@@ -44,6 +44,8 @@ pub struct Secrets {
     pub given: Values,
     /// It gets its variables from the live deployment, and changes none.
     pub is_test: bool,
+    /// Its numbers go to a monitoring, which tells someone when it needs a person.
+    pub is_monitored: bool,
 }
 
 /// What another service said, asked before the change began.

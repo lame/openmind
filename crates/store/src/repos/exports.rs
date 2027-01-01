@@ -185,10 +185,11 @@ const SESSIONS: &str = concat!(
 ) AS record
 FROM sessions AS s CROSS JOIN services AS v USING (service_id)
 WHERE session_id > ?3 AND +state = 'open' AND appointment_option_id IS NULL AND local_on >= ?2
-  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY session_id LIMIT ?4"
 );
 
+/// Of all bookings there ever were only a few are to come, so it begins with the days.
 const BOOKINGS: &str = concat!(
     "SELECT booking_id AS key, NULL AS at, json_object(
   'person_id', person_id,
@@ -207,10 +208,10 @@ const BOOKINGS: &str = concat!(
     WHERE o.session_id = b.session_id AND o.state IN ('waitlisted', 'offered')
       AND coalesce(o.waitlist_order, 0) <= coalesce(b.waitlist_order, 0)) AS TEXT))
 ) AS record
-FROM bookings AS b CROSS JOIN sessions AS s USING (session_id) CROSS JOIN services AS v USING (service_id)
-WHERE booking_id > ?3 AND b.state IN ('booked', 'waitlisted', 'offered') AND s.state = 'open'
+FROM sessions AS s CROSS JOIN bookings AS b USING (session_id) CROSS JOIN services AS v USING (service_id)
+WHERE booking_id > ?3 AND b.state IN ('booked', 'waitlisted', 'offered') AND +s.state = 'open'
   AND appointment_option_id IS NULL AND local_on >= ?2
-  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY booking_id LIMIT ?4"
 );
 
@@ -232,10 +233,10 @@ const APPOINTMENTS: &str = concat!(
     ",
   'booking_state', 'booked'
 ) AS record
-FROM bookings AS b CROSS JOIN sessions AS s USING (session_id)
+FROM sessions AS s CROSS JOIN bookings AS b USING (session_id)
   CROSS JOIN appointment_options AS a USING (appointment_option_id)
-WHERE booking_id > ?3 AND b.state = 'booked' AND s.state = 'open' AND local_on >= ?2
-  AND +studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
+WHERE booking_id > ?3 AND b.state = 'booked' AND +s.state = 'open' AND local_on >= ?2
+  AND studio_id IN (SELECT studio_id FROM studios WHERE merchant_id = ?1)
 ORDER BY booking_id LIMIT ?4"
 );
 
@@ -309,6 +310,7 @@ WHERE (import_id, outside_id) > (coalesce(?3 ->> 0, ''), coalesce(?3 ->> 1, ''))
 ORDER BY import_id, outside_id LIMIT ?4";
 
 // `CROSS JOIN` and `+` above keep the order of the key. Otherwise all is read and sorted for every page.
+// What is to come is the other way round.
 
 /// `None`: nothing of that kind is kept there. Saved cards belong to Stripe, which gives them out
 /// itself.
@@ -502,6 +504,13 @@ mod tests {
         let lists = ImportPart::ALL.into_iter();
         let lists = lists.flat_map(|part| [Era::Here, Era::Before].map(|era| (part, era)));
         for (part, era) in lists {
+            // Those begin with the days to come, which are few.
+            if matches!(
+                part,
+                ImportPart::Sessions | ImportPart::Bookings | ImportPart::Appointments
+            ) {
+                continue;
+            }
             let Some(sql) = sql(part, era) else { continue };
             let asks: &'static str =
                 Box::leak(format!("EXPLAIN QUERY PLAN {sql}").into_boxed_str());

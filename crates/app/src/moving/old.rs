@@ -1,7 +1,7 @@
 //! What the old instance decides for a move: where it stands, its ticket, and the requests of the
 //! new side.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_contract::moving::{
@@ -11,7 +11,7 @@ use openmind_contract::moving::{
 use openmind_contract::problem::{Param, ProblemCode};
 use openmind_contract::upkeep::{BackupAsked, BackupState, MovingInfo};
 use openmind_core::access::{Actor, HeldRole, OwnWork, Role, RoleAt, Scope};
-use openmind_core::id::{Id, Person};
+use openmind_core::id::Id;
 use openmind_core::keys::{RootKey, same, token_hash};
 use openmind_core::moving::{
     CLAIM_LASTS, No, OldSide, OldState, Question, TICKET_LASTS, is_good_origin, prove_other,
@@ -894,14 +894,7 @@ pub(crate) fn tell_owners(
     ask: &Ask<'_>,
     notice: &Notice,
 ) -> Result<(), DbFault> {
-    let owners: BTreeSet<Id<Person>> = repos
-        .team()
-        .grants()?
-        .into_iter()
-        .filter(|grant| grant.held.role == HeldRole::Named(Role::Owner))
-        .map(|grant| grant.person)
-        .collect();
-    for owner in owners {
+    for owner in crate::team::owners(repos)? {
         tell(&owner, notice.clone(), repos, ask)?;
     }
     Ok(())

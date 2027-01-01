@@ -20,6 +20,7 @@ use worker::{Env, Request, State, Storage};
 
 use crate::records::{Db, Records};
 use crate::settings::{self, ForTests, KeptMail, Mail};
+use crate::telemetry::Telemetry;
 
 /// How long a test deployment goes on with what it got.
 const GOOD_FOR: SignedDuration = SignedDuration::from_mins(5);
@@ -198,6 +199,7 @@ impl InUse {
                 variables,
                 given,
                 is_test,
+                is_monitored: Telemetry::of(&self.env).is_some(),
             },
         })
     }

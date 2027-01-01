@@ -12,7 +12,7 @@ pub const MAX_INT: i64 = (1 << 53) - 1;
 /// The platform's limit on `?` in one statement. Longer lists are passed as one JSON array.
 pub const MAX_VALUES: usize = 100;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SqlValue {
     Null,
     Int(i64),
@@ -251,6 +251,68 @@ impl Table {
         let mut staged = self.clone();
         staged.name = format!("_staged_{}", self.name);
         staged
+    }
+
+    /// Where a restore builds it whole, with all its rules, before it takes the place of the live one.
+    #[must_use]
+    pub fn beside(&self) -> Self {
+        let mut beside = self.clone();
+        beside.name = format!("{NEXT}{}", self.name);
+        beside
+    }
+
+    /// The columns that say where a row is kept, in the order of this table.
+    fn places(&self) -> String {
+        let of = |column: &String| format!("\"{}\".\"{column}\"", self.name);
+        let columns: Vec<_> = self.order.iter().map(of).collect();
+        columns.join(", ")
+    }
+
+    /// The same of a place that is the value `?{number}`.
+    fn place_in(&self, number: usize) -> String {
+        let keys = (0..self.order.len()).map(|at| format!("?{number} ->> {at}"));
+        keys.collect::<Vec<_>>().join(", ")
+    }
+
+    /// Where the row is kept that comes `?2` rows after the place `?1`.
+    pub fn place(&self, is_first: bool) -> String {
+        let (order, name) = (self.places(), &self.name);
+        let after = if is_first {
+            "?1 IS NULL".to_owned()
+        } else {
+            format!("({order}) > ({})", self.place_in(1))
+        };
+        format!(
+            "SELECT json_array({order}) AS place FROM \"{name}\" WHERE {after}
+             ORDER BY {order} LIMIT 1 OFFSET ?2 - 1"
+        )
+    }
+
+    /// Adds the rows after `?1` until `?2` that were gathered in [`Self::staged`] to
+    /// [`Self::beside`]. Without the one or the other it begins at the first, or goes to the last.
+    pub fn build(&self, is_first: bool, is_last: bool) -> String {
+        let (from, to) = (self.staged(), self.beside().name);
+        let order = from.places();
+        let after = if is_first {
+            "?1 IS NULL".to_owned()
+        } else {
+            format!("({order}) > ({})", self.place_in(1))
+        };
+        let until = if is_last {
+            "?2 IS NULL".to_owned()
+        } else {
+            format!("({order}) <= ({})", self.place_in(2))
+        };
+        let columns = self.columns.iter();
+        let columns: Vec<_> = columns
+            .map(|column| format!("\"{}\".\"{column}\"", from.name))
+            .collect();
+        format!(
+            "INSERT INTO \"{to}\" ({}) SELECT {} FROM \"{}\" WHERE {after} AND {until} ORDER BY {order}",
+            quoted(&self.columns),
+            columns.join(", "),
+            from.name
+        )
     }
 
     /// Makes such a table.
@@ -625,6 +687,31 @@ pub trait Sql {
         )
     }
 
+    /// Everything of ours and what made it, tables first. The triggers that write in `_ledger` are not
+    /// in it.
+    fn made(&self) -> Result<Vec<Made>, DbFault> {
+        self.rows(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master
+             WHERE sql IS NOT NULL AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_*'
+               AND tbl_name NOT GLOB '_*'
+             ORDER BY type <> 'table', rowid",
+            &[],
+            made,
+        )
+    }
+
+    /// What a restore built beside the live tables, or put away for it, and has not cleared yet.
+    fn aside_of_live(&self) -> Result<Vec<Made>, DbFault> {
+        self.rows(
+            "SELECT type, name, tbl_name, sql FROM sqlite_master
+             WHERE sql IS NOT NULL AND type IN ('table', 'index')
+               AND (tbl_name GLOB '_old_*' OR tbl_name GLOB '_next_*' OR name GLOB '_next_*')
+             ORDER BY rowid",
+            &[],
+            made,
+        )
+    }
+
     /// Our triggers that write in `_ledger`, by name.
     fn recorders(&self) -> Result<Vec<String>, DbFault> {
         self.rows(
@@ -633,6 +720,23 @@ pub trait Sql {
             |row| row.text("name"),
         )
     }
+
+    /// Where the row is kept that comes `rows` rows after a place, as in [`Page::last`]. `None` if
+    /// there are not as many.
+    fn place(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        rows: u32,
+    ) -> Result<Option<String>, DbFault>;
+
+    /// Adds the rows of [`Table::staged`] to [`Table::beside`] that come after the one place, until
+    /// the other.
+    fn build(&self, table: &Table, after: Option<&str>, until: Option<&str>)
+    -> Result<(), DbFault>;
+
+    /// Makes something again, or gives a table another name. Only a restore does that.
+    fn lay(&self, what: Laid<'_>) -> Result<(), DbFault>;
 
     /// Takes a table away with all its rows, or a view. Only a restore does that.
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault>;
@@ -683,6 +787,8 @@ pub enum Dropped<'a> {
     View(&'a str),
     /// A trigger that writes in `_ledger`.
     Recorder(&'a str),
+    /// Any other thing, by what made it.
+    Made(&'a Made),
 }
 
 impl Dropped<'_> {
@@ -692,8 +798,160 @@ impl Dropped<'_> {
             Self::Staged(name) => format!("DROP TABLE \"{name}\""),
             Self::View(name) => format!("DROP VIEW \"{name}\""),
             Self::Recorder(name) => format!("DROP TRIGGER \"{name}\""),
+            Self::Made(made) => format!("DROP {} \"{}\"", made.kind.word(), made.name),
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MadeKind {
+    Table,
+    Index,
+    Trigger,
+    View,
+}
+
+impl MadeKind {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Table => "TABLE",
+            Self::Index => "INDEX",
+            Self::Trigger => "TRIGGER",
+            Self::View => "VIEW",
+        }
+    }
+}
+
+/// A table, index, trigger or view with the statement that makes it. That comes from the database's
+/// own list, so it is one of a migration.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Made {
+    pub kind: MadeKind,
+    pub name: String,
+    /// The table that an index or a trigger belongs to.
+    pub table: String,
+    sql: String,
+}
+
+fn made(row: &dyn Row) -> Result<Made, DbFault> {
+    let kind = match row.text("type")?.as_str() {
+        "table" => MadeKind::Table,
+        "index" => MadeKind::Index,
+        "trigger" => MadeKind::Trigger,
+        "view" => MadeKind::View,
+        _ => return Err(DbFault::Corrupt { column: "type" }),
+    };
+    Ok(Made {
+        kind,
+        name: row.text("name")?,
+        table: row.text("tbl_name")?,
+        sql: row.text("sql")?,
+    })
+}
+
+/// How the names begin of what a restore builds beside the live tables.
+const NEXT: &str = "_next_";
+/// And of the tables that made room for it.
+const OLD: &str = "_old_";
+const POINTS_TO: &str = "REFERENCES ";
+
+impl Made {
+    /// The tables that the rows of this one point to, itself too if they do.
+    pub fn parents(&self) -> Vec<&str> {
+        let after = self.sql.split(POINTS_TO).skip(1);
+        after.map(|rest| first_name(rest).1).collect()
+    }
+
+    /// Its name without what a restore put before it.
+    pub fn true_name(&self) -> &str {
+        let name = self.name.strip_prefix(NEXT);
+        name.or_else(|| self.name.strip_prefix(OLD))
+            .unwrap_or(&self.name)
+    }
+
+    pub fn is_next(&self) -> bool {
+        self.name.starts_with(NEXT)
+    }
+
+    /// The statement that makes the same under a name that begins with `_next_`. A table then points
+    /// to others with such names.
+    fn beside(&self) -> Option<String> {
+        match self.kind {
+            MadeKind::Table => {
+                let mut parts = self.sql.split(POINTS_TO);
+                let mut sql = renamed(parts.next()?, "TABLE ", |name| format!("{NEXT}{name}"))?;
+                for rest in parts {
+                    let (before, name, after) = first_name(rest);
+                    let name = format!("\"{NEXT}{name}\"");
+                    sql.extend([POINTS_TO, before, &name, after]);
+                }
+                Some(sql)
+            }
+            MadeKind::Index => {
+                let sql = renamed(&self.sql, "INDEX ", |name| format!("{NEXT}{name}"))?;
+                renamed(&sql, " ON ", |name| format!("{NEXT}{name}"))
+            }
+            MadeKind::Trigger | MadeKind::View => None,
+        }
+    }
+
+    /// The statement that makes an index under its true name.
+    fn truly_named(&self) -> Option<String> {
+        match self.kind {
+            MadeKind::Index => renamed(&self.sql, "INDEX ", |_| self.true_name().to_owned()),
+            MadeKind::Table | MadeKind::Trigger | MadeKind::View => Some(self.sql.clone()),
+        }
+    }
+}
+
+/// Gives the first name after a word another form.
+fn renamed(sql: &str, word: &str, change: impl FnOnce(&str) -> String) -> Option<String> {
+    let (head, rest) = sql.split_once(word)?;
+    let (before, name, after) = first_name(rest);
+    Some(format!("{head}{word}{before}\"{}\"{after}", change(name)))
+}
+
+/// What is before the first name, the name without its quotes, and what is after it.
+fn first_name(text: &str) -> (&str, &str, &str) {
+    let is_part = |letter: char| letter.is_alphanumeric() || letter == '_';
+    let start = text.find(|letter| is_part(letter) || letter == '"');
+    let (before, rest) = text.split_at(start.unwrap_or(text.len()));
+    if let Some((name, after)) = rest.strip_prefix('"').and_then(|rest| rest.split_once('"')) {
+        return (before, name, after);
+    }
+    let end = rest.find(|letter| !is_part(letter));
+    let (name, after) = rest.split_at(end.unwrap_or(rest.len()));
+    (before, name, after)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Laid<'a> {
+    /// Under a name that begins with `_next_`, as is its table.
+    Beside(&'a Made),
+    /// Under its true name.
+    Truly(&'a Made),
+    /// A live table makes room.
+    Away(&'a Table),
+    /// What was built takes its name.
+    In(&'a Table),
+}
+
+impl Laid<'_> {
+    pub fn sql(&self) -> Result<String, DbFault> {
+        let sql = match self {
+            Self::Beside(made) => made.beside(),
+            Self::Truly(made) => made.truly_named(),
+            Self::Away(table) => Some(renaming(&table.name, &format!("{OLD}{}", table.name))),
+            Self::In(table) => Some(renaming(&table.beside().name, &table.name)),
+        };
+        sql.ok_or(DbFault::Corrupt { column: "sql" })
+    }
+}
+
+/// Whoever points to the table points to its new name then.
+fn renaming(from: &str, to: &str) -> String {
+    format!("ALTER TABLE \"{from}\" RENAME TO \"{to}\"")
 }
 
 pub trait Database {

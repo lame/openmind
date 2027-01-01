@@ -291,6 +291,9 @@ pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
         body: &body,
     };
     let reply = in_pieces(ask, |ask| mcp::reply(store, ask, post)).await;
+    if let Some(mcp::Fault { reference, cause }) = reply.fault {
+        crate::trouble::log_known(&reference, &cause);
+    }
     match reply.body {
         None => Ok(Response::empty()?.with_status(reply.status)),
         Some(body) => json(reply.status, body),

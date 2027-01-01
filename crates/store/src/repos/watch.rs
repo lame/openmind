@@ -4,21 +4,22 @@ use jiff::Timestamp;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::watch::{JobFault, JobLook, SendingLook, WatchRepo};
 
-use super::SqlRepos;
+use super::{STANDS_STILL, SqlRepos};
 use crate::columns::{at, chosen, first, maybe_json, maybe_time, number, time};
 
 impl<S: Sql> WatchRepo for SqlRepos<'_, S> {
     fn jobs_now(&self) -> Result<Vec<JobLook>, DbFault> {
         self.0.rows(
-            "SELECT job, next_at,
+            "SELECT job, next_at, next_at >= ? AS stands_still,
                CASE WHEN running_until IS NULL THEN faults_in_a_row ELSE faults_in_a_row - 1 END
                AS faults, last_fault_json
              FROM jobs ORDER BY job",
-            &[],
+            &[STANDS_STILL.into()],
             |row| {
                 Ok(JobLook {
                     name: chosen(row, "job")?,
                     next_at: time(row, "next_at")?,
+                    stands_still: row.int("stands_still")? == 1,
                     faults_in_a_row: number(row, "faults")?,
                     last_fault: maybe_json(row, "last_fault_json")?.map(JobFault),
                 })

@@ -226,7 +226,8 @@ impl<S: Sql> PaymentBoxRepo for SqlRepos<'_, S> {
             .run("DELETE FROM card_declines WHERE at <= ?", &[at(before)])?;
         self.0.run(
             "UPDATE box_payments SET network_hash = NULL WHERE network_hash IS NOT NULL
-               AND payment_id IN (SELECT payment_id FROM payments WHERE created_at <= ?)",
+               AND EXISTS (SELECT 1 FROM payments AS p
+                 WHERE p.payment_id = box_payments.payment_id AND p.created_at <= ?)",
             &[at(before)],
         )?;
         Ok(())

@@ -1211,21 +1211,23 @@ fn many_old_receipts_go_in_several_short_runs() {
     let office = Office::open();
     office.studio.script(
         "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 2500)
-         INSERT INTO command_receipts SELECT 'an-actor', 'old-' || n, 'some_command', 'rh', '{}', 0
+         INSERT INTO command_receipts SELECT 'an-actor', 'old-' || n, 'some_command', 'rh', '{}', n
            FROM c;
          INSERT OR REPLACE INTO jobs (job, next_at) VALUES ('forget_arrivals', 0);",
     );
-    let left = "SELECT count(*) AS n FROM command_receipts WHERE at = 0";
+    let left = "SELECT count(*) AS n FROM command_receipts WHERE at <= 2500";
     office.run_jobs();
-    assert_eq!(office.studio.count(left), 500);
+    assert_eq!(office.studio.count(left), 1_700);
     let now = office.now.as_millisecond();
     let next = "SELECT next_at AS n FROM jobs WHERE job = 'forget_arrivals'";
     assert_eq!(office.studio.count(next), now.saturating_add(5_000));
-    office
-        .studio
-        .script("UPDATE jobs SET next_at = 0 WHERE job = 'forget_arrivals'");
-    office.run_jobs();
-    assert_eq!(office.studio.count(left), 0);
+    for more in [900, 100, 0] {
+        office
+            .studio
+            .script("UPDATE jobs SET next_at = 0 WHERE job = 'forget_arrivals'");
+        office.run_jobs();
+        assert_eq!(office.studio.count(left), more);
+    }
 }
 
 #[test]
