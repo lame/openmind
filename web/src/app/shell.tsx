@@ -1,14 +1,14 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
 import { Suspense, useEffect, useState } from 'react';
 import type { Failure, Instance, Outcome } from '../api/client.ts';
-import { useRead } from '../api/hooks.ts';
-import { SEES_SALES } from '../parts/rights.ts';
+import { useAside, useRead } from '../api/hooks.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
-import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
-import { useOffer } from '../parts/company.ts';
-import { can, canFor, useMe } from '../parts/me.ts';
+import { type Destination, destinationsFor } from '../parts/destinations.ts';
+import { useHas } from '../parts/has.ts';
+import { useMe } from '../parts/me.ts';
 import { OutagesAtWork } from '../parts/outages.tsx';
+import { ToDestination } from '../parts/to-destination.tsx';
 import { TryOut } from '../parts/try-out.tsx';
 import { Links } from '../ui/links.tsx';
 import { Guard } from '../ui/not-loaded.tsx';
@@ -29,121 +29,28 @@ import style from './shell.module.css';
 /** Leads to what someone proposed, while it waits for an answer. */
 function ToDecide() {
   const messages = useMessages();
-  const { outcome } = useRead('/api/v1/change-sets');
+  const { outcome } = useAside(true, '/api/v1/change-sets');
   const items = outcome?.type === 'ok' ? outcome.value.items : [];
   const open = items.filter(({ state }) => state === 'open').length;
   return open === 0 ? null : <Link to="/proposals">{messages.proposalsPage.link(open)}</Link>;
 }
 
-/** Not shown where nobody gives private sessions. */
-function ToPrivate() {
-  const messages = useMessages();
-  const { outcome } = useRead('/api/v1/appointments/options/office');
-  const hasSome = outcome?.type === 'ok' && outcome.value.items.length > 0;
-  return hasSome ? <Link to="/private">{messages.deskPage.private}</Link> : null;
-}
-
-/** Not shown where nothing is joined as a whole. */
-function ToCourses() {
-  const messages = useMessages();
-  const { services } = useOffer();
-  const hasSome = services.some(({ kind }) => kind === 'course' || kind === 'workshop');
-  return hasSome ? <Link to="/courses">{messages.coursesPage.title}</Link> : null;
-}
-
-/**
- * A page that shows what comes from another address has rules of its own for that. They count from
- * when it is loaded, so the way there is a plain link.
- */
-function ToAnew({ to, children }: { to: string; children: string }) {
-  const { pathname } = useLocation();
-  return (
-    <a href={to} aria-current={pathname === to ? 'page' : undefined}>
-      {children}
-    </a>
-  );
-}
-
-/** Videos and webinars, where the account for them is set up. */
-function ToWatch() {
-  const { videosPage, webinarsPage } = useMessages();
-  const me = useMe();
-  const { outcome } = useRead('/api/instance');
-  const features = outcome?.type === 'ok' ? outcome.value.features : [];
-  const isStaff = (me?.permissions.length ?? 0) > 0;
-  return (
-    <>
-      {(features.includes('videos') || canFor(me, 'offer.edit', null)) && (
-        <ToAnew to="/videos">{videosPage.title}</ToAnew>
-      )}
-      {features.includes('webinars') && !isStaff && (
-        <Link to="/webinars">{webinarsPage.title}</Link>
-      )}
-    </>
-  );
-}
-
-/** Selling at the desk, and what was sold. */
-function ToSales() {
-  const messages = useMessages();
-  const texts = messages.salesPage;
-  const me = useMe();
-  return (
-    <>
-      {can(me, 'sales.create') && <Link to="/sell">{texts.sell}</Link>}
-      {SEES_SALES.some((one) => can(me, one)) && <Link to="/sales">{texts.title}</Link>}
-      {canFor(me, 'money.view', null) && <Link to="/books">{messages.booksPage.title}</Link>}
-    </>
-  );
-}
-
-/** Clients, tasks, hours, pay, reports and marketing. */
-function ToWork() {
-  const { clientsPage, boardPage, timePage, staffPayPage, marketingPage, reportsPage } =
-    useMessages();
-  const me = useMe();
-  return (
-    <>
-      {can(me, 'people.view') && <Link to="/clients">{clientsPage.title}</Link>}
-      {can(me, 'tasks.edit') && <Link to="/board">{boardPage.title}</Link>}
-      {(can(me, 'tasks.edit') || can(me, 'team.view')) && <Link to="/hours">{timePage.title}</Link>}
-      {(can(me, 'tasks.edit') || can(me, 'pay.view')) && (
-        <Link to="/staff-pay">{staffPayPage.title}</Link>
-      )}
-      {can(me, 'reports.view') && <Link to="/reports">{reportsPage.title}</Link>}
-      {can(me, 'marketing.edit') && <Link to="/marketing">{marketingPage.title}</Link>}
-    </>
-  );
-}
-
 /** Where only the staff may go. Its words come with their screens, and nobody else loads them. */
-function StaffMenu() {
-  const messages = useMessages();
-  const me = useMe();
-  return (
-    <>
-      {can(me, 'schedule.view') && (
-        <>
-          <Link to="/today">{messages.deskPage.title}</Link>
-          <ToPrivate />
-          <Link to="/calendar">{messages.schedulePage.title}</Link>
-          <Link to="/substitutes">{messages.substitutesPage.title}</Link>
-          <ToCourses />
-        </>
-      )}
-      {can(me, 'schedule.edit') && <Link to="/online">{messages.onlinePage.title}</Link>}
-      <ToSales />
-      <ToWork />
-      {settingsFor(me).length > 0 && <Link to="/settings">{messages.settingsPage.title}</Link>}
-    </>
-  );
+function StaffMenu({ all }: { all: readonly Destination[] }) {
+  return all
+    .filter(({ group, key }) => group !== 'mine' && key !== 'proposals')
+    .map((one) => <ToDestination key={one.key} one={one} />);
 }
 
 /** Where this person may go. */
 function Menu() {
   const messages = useMessages();
   const me = useMe();
+  const has = useHas();
   const { pathname, href } = useLocation();
+  // The details of a page are on that page.
+  const all = destinationsFor(me, has).filter((one) => one.under === undefined);
+  const mine = all.filter(({ group }) => group === 'mine');
   // Where one arrives by itself, or already is.
   const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
   return (
@@ -151,19 +58,25 @@ function Menu() {
       {/* Without the texts of the staff, the links of everyone still stand. */}
       <Guard instead={() => null}>
         <Suspense fallback={null}>
-          {(me?.permissions.length ?? 0) > 0 && <StaffMenu />}
+          {(me?.permissions.length ?? 0) > 0 && <StaffMenu all={all} />}
           {me != null && <ToDecide />}
         </Suspense>
       </Guard>
-      {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
-      <Link to="/prices">{messages.shopPage.title}</Link>
-      <ToWatch />
+      {mine
+        .filter(({ key }) => key !== 'account')
+        .map((one) => (
+          <ToDestination key={one.key} one={one} />
+        ))}
       {me === null && (
         <Link to="/sign-in" search={isHere ? {} : { to: href }}>
           {messages.signIn}
         </Link>
       )}
-      {me != null && <Link to="/account">{messages.account}</Link>}
+      {mine
+        .filter(({ key }) => key === 'account')
+        .map((one) => (
+          <ToDestination key={one.key} one={one} />
+        ))}
     </>
   );
 }

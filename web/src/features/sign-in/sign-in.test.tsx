@@ -378,3 +378,13 @@ it('goes on where someone was before, and never to another site', async () => {
     expect(leave).toHaveBeenCalledWith('/pay/ord_1');
   });
 });
+
+it('loads the page with the videos anew after a sign-in, because of its own rules', async () => {
+  const leave = vi.fn();
+  open('/sign-in?to=%2Fvideos%2Fmanage', { '/api/v1/auth/password/sign-in': signedIn }, { leave });
+  await withPassword();
+  // The player is refused otherwise, so it has to be loaded anew.
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/videos/manage');
+  });
+});

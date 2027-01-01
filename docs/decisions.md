@@ -197,6 +197,7 @@ to change **before** the first studio.
 
 ### Tools
 
+- Every page that someone goes to by itself stands once in `web/src/parts/destinations.ts`. Its key is kept for favorites, so it never changes. After an action, a button waits for what the page shows, not for the menu around it.
 - Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
   value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to
   the browser through the API description, and add no crate to the Worker.

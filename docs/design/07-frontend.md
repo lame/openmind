@@ -81,6 +81,12 @@ export interface Api {
 
 Server data lives in TanStack Query only. Filters and open tabs live in the address. Form state is local. There is no global store. A live-update message only marks queries as old. Booking shows its result after the server answers, never before: a seat is not ours to promise.
 
+After each action everything on the screen is read again, and its button is busy until the page shows the result. It does not wait for what stands around the page: such a part, like a count in the menu, reads with `useAside`.
+
+## Where one can go
+
+`parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the tabs of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
+
 ## Three areas, one app
 
 | Area | For | Notes |

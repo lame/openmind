@@ -35,6 +35,7 @@ import { ShowSecond } from '../features/sign-in/again.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
+import { isForStaff, loadsAnew } from '../parts/destinations.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
 import { NotLoaded } from '../ui/not-loaded.tsx';
@@ -1062,7 +1063,7 @@ function useGoOn(): (address: string) => void {
   const { history } = useRouter();
   const { leave } = usePlatform();
   return (address) => {
-    if (address.startsWith('/pay/')) {
+    if (loadsAnew(address)) {
       leave(address);
     } else {
       history.replace(address);
@@ -1188,11 +1189,21 @@ const staffSide = createRoute({
   component: function StaffSideRoute() {
     const { searchStr } = useLocation();
     const { origin } = usePlatform();
+    const { history } = useRouter();
     const goOn = useGoOn();
+    const target = staffSideTarget(searchStr, origin);
     const goTo = () => {
-      goOn(staffSideTarget(searchStr, origin));
+      goOn(target);
     };
-    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={goTo} />;
+    const later = () => {
+      // Loaded anew, a page of the staff would not know that they were led here, and do it again.
+      if (isForStaff(target.split(/[?#]/)[0] ?? '')) {
+        history.replace(target);
+      } else {
+        goTo();
+      }
+    };
+    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={later} />;
   },
 });
 
