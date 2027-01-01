@@ -15,6 +15,7 @@ const FEW_VALUES = new Set([
   'kind',
   'merchant_id',
   'part',
+  'product_id',
   'purpose',
   'source',
   'state',
@@ -25,16 +26,25 @@ const STANDS_STILL = 'replace::';
 
 // A word after the name of a table is another name for it, if it is none of these.
 const NAMED =
-  /\b(?:from|join|update|into)\s+(\w+)(?:\s+(?:as\s+)?(?!(?:as|cross|group|inner|join|left|limit|natural|not|on|order|set|union|using|where)\b)(\w+))?|,\s*(\w+)\s+as\s+(\w+)/gi;
+  /\b(?:from|join|update|into)\s+(\w+)(?:\s+(?:as\s+)?(?!(?:as|cross|from|group|inner|into|join|left|limit|natural|not|on|order|set|union|update|using|where)\b)(\w+))?|,\s*(\w+)(?:\s+(?:as\s+)?(?!(?:as|cross|from|group|inner|into|join|left|limit|natural|not|on|order|set|union|update|using|where)\b)(\w+))?/gi;
 const READ = /^(SCAN|SEARCH) (\w+)(.*)$/;
 
 export class Plans {
   private readonly database = new DatabaseSync(':memory:');
 
+  /** To which table each index belongs. */
+  private readonly owners: ReadonlyMap<string, string>;
+
   constructor(steps: readonly Step[]) {
     for (const { sql } of steps) {
       this.database.exec(sql);
     }
+    const indexes = this.database.prepare(
+      "SELECT name, tbl_name FROM sqlite_master WHERE type = 'index'",
+    );
+    this.owners = new Map(
+      indexes.all().map((row) => [String(row['name']), String(row['tbl_name'])]),
+    );
   }
 
   close(): void {
@@ -58,14 +68,24 @@ export class Plans {
     const plan = this.database.prepare(`EXPLAIN QUERY PLAN ${sql}`).all();
     return plan.flatMap(({ detail }) => {
       const [, way, name = '', rest = ''] = READ.exec(String(detail)) ?? [];
-      const table = tables.get(name.toLowerCase());
+      const table = this.tableOf(name, rest, tables);
       const how = way === undefined ? null : longWay(way, rest);
       return table === undefined || how === null ? [] : [`${table} | ${how}`];
     });
   }
+
+  /** Where two have the same name in a statement, the index tells which it is. */
+  private tableOf(name: string, rest: string, tables: ReadonlyMap<string, string>) {
+    const index = /\bINDEX (\w+)/.exec(rest)?.[1] ?? '';
+    const owner = this.owners.get(index) ?? tables.get(name.toLowerCase());
+    return owner !== undefined && Object.hasOwn(LARGE, owner) ? owner : undefined;
+  }
 }
 
-/** The large tables of a statement, by the names it gives them. */
+/**
+ * The large tables of a statement, by the names it gives them. If one name stands for two things in a
+ * statement, it may be taken for the large one. Then give it another name.
+ */
 function tablesIn(sql: string): ReadonlyMap<string, string> {
   const tables = new Map<string, string>();
   for (const [, first, firstName, second, secondName] of sql.toLowerCase().matchAll(NAMED)) {
@@ -83,6 +103,10 @@ function longWay(way: string, rest: string): string | null {
   if (way === 'SCAN') {
     const index = /\bINDEX (\w+)/.exec(rest)?.[1];
     return index === undefined ? 'scan' : `scan of ${index}`;
+  }
+  // It makes an index for this one time, and reads everything for it.
+  if (rest.includes('AUTOMATIC')) {
+    return 'scan for an index';
   }
   const looksFor = /\((.*)\)$/.exec(rest)?.[1];
   const columns = looksFor?.split(' AND ') ?? [];

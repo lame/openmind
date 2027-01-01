@@ -189,15 +189,17 @@ fn reward(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
 }
 
 fn forget_arrivals(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let before = ask.now.checked_sub(RECEIPTS_KEPT).unwrap_or(ask.now);
+    let most = at_once(ask.pieces);
+    if repos.receipts().forget(before, most)? >= u64::from(most) {
+        // The rest is done once a day, after the last of them.
+        return Ok(after(ask.now, PAUSE));
+    }
     results::forget_old(repos, ask.now)?;
     in_box::forget_old(repos, ask)?;
     repos.consents().forget_returned()?;
-    let before = ask.now.checked_sub(RECEIPTS_KEPT).unwrap_or(ask.now);
-    let most = at_once(ask.pieces);
-    let forgotten = repos.receipts().forget(before, most)?;
     crate::erasing::plan_errands(repos, ask)?;
-    let more = forgotten >= u64::from(most);
-    Ok(after(ask.now, if more { PAUSE } else { DAY }))
+    Ok(after(ask.now, DAY))
 }
 
 fn plan_numbers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {

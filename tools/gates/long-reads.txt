@@ -33,7 +33,6 @@ repos::erasing::ERASES | memberships | scan
 repos::erasing::ERASES | sessions | scan
 repos::erasing::SETTLES | order_lines | scan
 repos::erasing::SETTLES | sessions | scan
-repos::erasing::UNSETTLED | entitlements | scan of enrolment_once
 repos::erasing::forget_client | import_rows | import_id=?
 repos::erasing::forget_client | import_rows | import_id=? AND part=?
 repos::exports::SALES_BEFORE | past_sales | import_id=?
@@ -56,6 +55,9 @@ repos::imports::memberships | import_rows | import_id=? AND part=?
 repos::imports::names | import_names | import_id=?
 repos::imports::people_rows | import_rows | import_id=? AND part=?
 repos::imports::release_bills | import_rows | import_id=? AND part=?
+repos::imports::remove_named | entitlements | product_id=?
+repos::imports::remove_named | memberships | product_id=?
+repos::imports::remove_named | order_lines | product_id=?
 repos::imports::take_over | bookings | scan
 repos::imports::take_over | entitlements | scan
 repos::imports::take_over | import_rows | import_id=? AND part=?
@@ -63,7 +65,6 @@ repos::imports::take_over | sessions | scan
 repos::imports::take_over_rest | import_rows | import_id=? AND part=?
 repos::imports::to_pay | import_rows | import_id=? AND part=?
 repos::imports::without_card | import_rows | import_id=? AND part=?
-repos::joining::COMPARED | bookings | scan of enrolment_once
 repos::joining::MOVES | discount_uses | scan
 repos::joining::SAME_ADDRESS | contact_points | scan of sqlite_autoindex_contact_points_2
 repos::joining::SAME_NAME | people | scan of sqlite_autoindex_people_1
@@ -71,6 +72,10 @@ repos::moves::passkey_only_people | people | scan
 repos::orders::drop_old | orders | scan of orders_owed
 repos::orders::drop_old | payments | scan of one_open_payment
 repos::orders::owed_to | orders | studio_id=?
+repos::places::add_studio | memberships | studio_id=?
+repos::places::add_studio | sessions | studio_id=?
+repos::products::is_sold | entitlements | product_id=?
+repos::products::is_sold | order_lines | product_id=?
 repos::referrals::SUMS | orders | scan
 repos::report_sales::WORTH | booking_orders | scan
 repos::standing::standing_unpaid | sessions | state=?

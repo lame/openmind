@@ -226,7 +226,7 @@ fn takes_a_step(office: &Office) {
 fn what_stops_after_each_client_goes_on_there_and_begins_anew_the_next_day() {
     let mut office = studio();
     office.all_agree();
-    for client in [IDA, JON, KAI, LEA] {
+    for client in [JON, KAI, LEA, MIA] {
         office.came(client, &[1]);
     }
     office.turns_all_on();
@@ -241,10 +241,10 @@ fn what_stops_after_each_client_goes_on_there_and_begins_anew_the_next_day() {
     office.looks();
     assert_eq!(office.waiting(), in_steps, "nobody was left out");
 
-    // The next day another one is due, and the day before had stopped in the middle.
+    // The day before stopped behind Jon. Ida comes before him, and is due the next day.
     takes_a_step(&office);
     office.a_day_later();
-    office.came(MIA, &[1]);
+    office.came(IDA, &[1]);
     for _ in 0..40 {
         takes_a_step(&office);
     }
