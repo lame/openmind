@@ -294,8 +294,9 @@ async fn restore(company: &CompanyStore, request: &Request) -> Result<Response> 
     };
     let needs_fresh = said(request, "without_backup")?.as_deref() != Some("yes");
     let other_side_is_gone = said(request, "other_side")?.as_deref() == Some("gone");
+    let origin = request.url()?.origin().ascii_serialization();
     let answer = company
-        .restore((&root, &id), needs_fresh, other_side_is_gone)
+        .restore((&root, &id, origin), needs_fresh, other_side_is_gone)
         .await;
     match answer {
         Ok(answer) => routes::json(200, serde_json::to_string(&answer)?),

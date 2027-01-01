@@ -61,6 +61,7 @@ const COMPANY: &str = "INSERT INTO company
   VALUES ('cmp_00000000010000000000000000', 'stu_00000000010000000000000000', 'Spring',
   '{}', '{}', 'scheduled', 4102444800000, 'https://old.example.com',
   'per_00000000010000000000000000', 'per_00000000010000000000000000', 0, 1);
+ INSERT INTO own_address (one, origin) VALUES (1, 'https://old.example.com');
  INSERT INTO auto_emails (studio_id, occasion, is_on, number, letters_json, origin, approved_by,
   version)
   VALUES ('stu_00000000010000000000000000', 'birthday', 1, 1, '{}', 'https://old.example.com',
@@ -311,6 +312,8 @@ fn a_move_writes_its_own_address_and_leaves_the_rest_in_place() {
     let auto = "SELECT origin AS v FROM auto_emails";
     compared(&after, &moved, campaign, Some(OLD), Some(NEW));
     compared(&after, &moved, auto, Some(OLD), Some(NEW));
+    let own = "SELECT origin AS v FROM own_address";
+    compared(&after, &moved, own, Some(OLD), Some(NEW));
     let card = "SELECT json_extract(effect_json, '$.about.address') AS v FROM effects
                 WHERE effect_id = 'eff_00000000030000000000000000'";
     compared(

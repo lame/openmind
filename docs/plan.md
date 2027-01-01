@@ -169,7 +169,9 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 
 **Done:** People, families, tags, places and services ([#11](https://github.com/lame/openmind/pull/11), [#14](https://github.com/lame/openmind/pull/14)), the schedule ([#17](https://github.com/lame/openmind/pull/17)), booking, waitlist and check-in
 ([#23](https://github.com/lame/openmind/pull/23)), private sessions, requests, standing times and home visits ([#26](https://github.com/lame/openmind/pull/26), [#29](https://github.com/lame/openmind/pull/29), [#31](https://github.com/lame/openmind/pull/31), [#33](https://github.com/lame/openmind/pull/33)), forms and waivers ([#34](https://github.com/lame/openmind/pull/34)),
-courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)).
+courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)). What came up when a day was played at phone size: links in
+emails ([#260](https://github.com/lame/openmind/issues/260)), prices where no cards are taken ([#261](https://github.com/lame/openmind/issues/261)), who hears of a class that is called off
+([#262](https://github.com/lame/openmind/issues/262)), and five small things ([#263](https://github.com/lame/openmind/issues/263)).
 
 **For v0.1:**
 
@@ -433,6 +435,8 @@ Each piece of work takes a range, so that two never use the same number.
 | 0235 to 0239 | Monitoring | None needed |
 | 0240 | Slow tasks beside bookings. 0241 to 0244 are free again: the copy for reports has tables of its own | 0240 |
 | 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
-| **From 0250** | **The next work. Write your range here** | |
+| 0250 to 0259 | Work on other branches | |
+| 0260 | Where the pages are, for links in emails | 0260 |
+| **From 0261** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

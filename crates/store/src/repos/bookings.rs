@@ -85,6 +85,8 @@ macro_rules! filled_columns {
              ('booked', 'attended', 'no_show') OR b.hold_expires_at > ?1)) AS in_person,
          count(*) FILTER (WHERE b.attendance_mode = 'online' AND (b.state IN
              ('booked', 'attended', 'no_show') OR b.hold_expires_at > ?1)) AS online,
+         count(*) FILTER (WHERE b.state IN ('held', 'offered')
+             AND b.hold_expires_at > ?1) AS kept,
          count(*) FILTER (WHERE b.state = 'waitlisted') AS waiting"
     };
 }
@@ -125,6 +127,7 @@ fn filled(row: &dyn Row) -> Result<Filled, DbFault> {
             in_person: number(row, "in_person")?,
             online: number(row, "online")?,
         },
+        kept: number(row, "kept")?,
         waiting: number(row, "waiting")?,
     })
 }

@@ -1417,8 +1417,8 @@ export interface components {
             /** @description Whether a later cancel still uses up the visit. */
             readonly late_cancel_costs_visit: boolean;
             /**
-             * @description Whoever has to pay now, or has a place kept until they do: what is for sale that gives a
-             *     pass for it. Their prices are in the list of products.
+             * @description Whoever has to pay now, has a place kept until they do, or needs a pass first: what they can
+             *     buy by card that gives a pass for it. Their prices are in the list of products.
              */
             readonly offers: readonly string[];
             /** @description The first moment to book, when it is too early now. */
@@ -1826,6 +1826,11 @@ export interface components {
         /** @description What can be bought today, as a website shows it. */
         readonly ForSale: {
             readonly items: readonly components["schemas"]["Offer"][];
+            /**
+             * @description Whether clients can pay by card online. If not, they can only buy what a code or their credit
+             *     pays in full.
+             */
+            readonly takes_cards: boolean;
         };
         readonly FreeTimeInfo: {
             /** @description Who it would be with, if the company shows them. */

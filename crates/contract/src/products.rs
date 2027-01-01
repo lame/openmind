@@ -116,6 +116,9 @@ impl CoverageLine {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ForSale {
     pub items: Vec<Offer>,
+    /// Whether clients can pay by card online. If not, they can only buy what a code or their credit
+    /// pays in full.
+    pub takes_cards: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

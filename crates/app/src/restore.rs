@@ -202,6 +202,8 @@ pub struct Restoring {
     pub needs_fresh: bool,
     /// The move as it stood when the caller verified that the other side is gone.
     pub after_move: Option<MoveStood>,
+    /// Where it is restored, such as `https://studio.example`. The copy may be of another address.
+    pub origin: String,
 }
 
 fn place_fits(restoring: &Restoring, moment: &RestoreMoment) -> bool {
@@ -274,6 +276,7 @@ pub async fn restore(
     };
     tools.store.change(&mut |repos| {
         crate::imports::erased::forget_staged(repos, root)?;
+        repos.company().set_address(&restoring.origin)?;
         Ok(Ending::Keep)
     })?;
     Ok(RestoreAnswer::Restored {

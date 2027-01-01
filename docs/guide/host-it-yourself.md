@@ -16,7 +16,7 @@ Openmind then runs in your own Cloudflare account. You pay Cloudflare directly, 
 | [Node.js](https://nodejs.org) 22.20 or newer, or 24.5 or newer, on your computer | Runs the installer | Free |
 | A [Stripe](https://stripe.com) account | Only to take cards | Stripe's fees |
 
-Without a domain you get an address that ends in `workers.dev`. You can add a domain later.
+Without a domain you get an address that ends in `workers.dev`. You can add a domain later. Then open Openmind there and change or save anything as an owner, and the links in emails lead to the new address.
 
 ## Install it
 

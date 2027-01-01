@@ -9,7 +9,7 @@ import type { Messages } from '../i18n/messages.ts';
 import { usePlatform } from '../platform/platform.ts';
 import { Item, List, Note } from '../ui/page.tsx';
 import { ActButton } from './act.tsx';
-import { useOwnLanguage } from './company.ts';
+import { useOffer, useOwnLanguage } from './company.ts';
 import { Shown } from './shown.tsx';
 
 type Offer = Schemas['Offer'];
@@ -93,21 +93,43 @@ const useCopy = () => {
   return (offer: Offer) => inLanguage(offer.copy, language, own);
 };
 
-/** What the studio calls it, in the reader's language. */
+/** Prices of private sessions often share a name, such as "One hour". This is what they are for. */
+function usePrivateService(): (offer: Offer, name: string) => string {
+  const { services, nameOf } = useOffer();
+  return ({ coverage }, name) => {
+    const covered = coverage.map(({ service_id }) =>
+      services.find((service) => service.service_id === service_id),
+    );
+    const [first] = covered;
+    const isForOne =
+      first?.kind === 'appointment' &&
+      covered.every((service) => service?.service_id === first.service_id);
+    const service = isForOne ? nameOf(first.service_id) : '';
+    return name.toLowerCase().includes(service.toLowerCase()) ? '' : service;
+  };
+}
+
+/** What the studio calls it, in the reader's language, such as "Massage, one hour". */
 export const useOfferName = () => {
   const copyOf = useCopy();
-  return (offer: Offer): string => copyOf(offer)?.name ?? '';
+  const serviceOf = usePrivateService();
+  return (offer: Offer): string => {
+    const name = copyOf(offer)?.name ?? '';
+    const service = serviceOf(offer, name);
+    return service === '' ? name : `${service}, ${name}`;
+  };
 };
 
 /** What it is, what it costs and what someone agrees to. */
 export function AboutOffer({ offer }: { offer: Offer }) {
   const texts = useMessages().shopPage;
   const copy = useCopy()(offer);
+  const name = useOfferName()(offer);
   const { money, price, more } = usePrice(offer);
   const facts = [...factsOf(offer.terms, money, texts), ...more].filter((fact) => fact !== '');
   return (
     <>
-      <strong>{copy?.name ?? ''}</strong>
+      <strong>{name}</strong>
       {price !== '' && ` · ${price}`}
       {copy?.summary != null && copy.summary !== '' && <p>{copy.summary}</p>}
       {facts.length > 0 && <Note>{facts.join(' · ')}</Note>}

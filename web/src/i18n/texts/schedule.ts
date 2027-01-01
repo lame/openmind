@@ -54,6 +54,25 @@ export const schedule = both(
     open: 'Show it to everyone',
     cancelOne: 'Cancel this one',
     reason: 'Reason, for staff',
+    calledOff: {
+      nobody: 'Nobody has a place, so no client has to be told.',
+      booked: (people: number) =>
+        people === 1 ? 'One person has a place.' : `${people} people have a place.`,
+      waiting: (people: number) =>
+        people === 1
+          ? 'One person is waiting for a place.'
+          : `${people} people are waiting for a place.`,
+      emails:
+        'They get an email that it is cancelled. Please tell anyone who has no email address here yourself.',
+      noEmails: 'No email about it goes to clients, so please tell them yourself.',
+      visitBack: 'Whoever used a visit for it gets it back on their pass.',
+      instructor: 'Whoever teaches it gets no email about this, so please tell them too.',
+      reasonStays: 'Only staff can read it. It is not in the email.',
+      series:
+        'Whoever booked one of the times after that day gets an email that it is cancelled, and if they used a visit, it goes back on their pass.',
+      seriesUntold:
+        'The times after that day that somebody booked are cancelled. No email about it goes to clients yet, so please tell them yourself.',
+    },
     goBack: 'Go back',
   },
   {
@@ -109,6 +128,25 @@ export const schedule = both(
     open: 'Mostrarla a todos',
     cancelOne: 'Cancelar esta',
     reason: 'Motivo, para el equipo',
+    calledOff: {
+      nobody: 'Nadie tiene un lugar, así que no hay que avisar a ningún cliente.',
+      booked: (people) =>
+        people === 1 ? 'Una persona tiene un lugar.' : `${people} personas tienen un lugar.`,
+      waiting: (people) =>
+        people === 1
+          ? 'Una persona está en la lista de espera.'
+          : `${people} personas están en la lista de espera.`,
+      emails:
+        'Reciben un correo que dice que se canceló. Avisa tú a quien no tenga aquí un correo electrónico.',
+      noEmails: 'No sale ningún correo para los clientes sobre esto, así que avísales tú.',
+      visitBack: 'Quien usó una visita la recupera en su pase.',
+      instructor: 'Quien la da no recibe ningún correo sobre esto, así que avísale también.',
+      reasonStays: 'Solo la ve el equipo. No va en el correo.',
+      series:
+        'Quien reservó una de las fechas después de ese día recibe un correo que dice que se canceló, y si usó una visita, vuelve a su pase.',
+      seriesUntold:
+        'Las fechas después de ese día que alguien reservó se cancelan. Todavía no sale ningún correo para los clientes, así que avísales tú.',
+    },
     goBack: 'Volver',
   },
 );

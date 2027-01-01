@@ -2,8 +2,9 @@
 
 use openmind_contract::problem::{FieldProblem, Problem, ProblemCode};
 use openmind_contract::typed;
-use openmind_core::access::{Actor, Denied, Need};
+use openmind_core::access::{Actor, Denied, Need, Scope};
 use openmind_core::keys::Purpose;
+use openmind_core::role::Permission;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::{Ending, Receipt, ReceiptKey, Repos, Store};
 use serde::Serialize;
@@ -139,11 +140,26 @@ fn execute_ready(
                 });
             }
             let answer = permitted(command, repos, ask)?;
+            note_address(repos, ask)?;
             once.keep(repos, &answer.body, ask)?;
             Ok(answer)
         })
     };
     run_it().map_err(|stop| failed(stop, ask))
+}
+
+/// Keeps where our pages are, for the links of what is sent later. Whoever may change the company
+/// says so by working there, so it follows when the domain changes.
+fn note_address(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let runs_it = Need::Can(Permission::CompanyEdit, Scope::Company);
+    let is_here = matches!(ask.actor, Actor::Person { .. }) && !ask.is_from_elsewhere();
+    if !is_here || require(ask.actor, &runs_it).is_err() {
+        return Ok(());
+    }
+    if repos.company().address()?.as_deref() == Some(ask.origin) {
+        return Ok(());
+    }
+    repos.company().set_address(ask.origin)
 }
 
 /// What the command would answer. Nothing is kept, and the same rules and permissions apply.

@@ -141,6 +141,12 @@ to change **before** the first studio.
 - Automatic emails are off until a person turns them on. Those after a first visit and before a pass ends go to everyone who has not said no; the others need a yes.
 - An assistant can't say that the people in a picture agreed.
 - The email always goes; a text is an extra. A limit of 1,000 parts a month to begin with.
+- Links in emails about bookings, bills and roles lead to the address where an owner or admin last did something in Openmind, which the
+  database keeps (`own_address`). So it follows by itself when the domain changes, after a restore at another address, and after a
+  move. Until an owner has done something, an email has no link. A setting would be one more thing to fill in, and would be wrong after
+  each change until somebody remembers it. Codes to sign in stay without a link, so that nobody learns to press one there.
+- Whoever calls a class off reads before the button how many people get an email. It counts who has a place, not who has an email address
+  here, and says so. The reason stays with the staff, because it may be about someone's health.
 - A link counts for 30 days. The plan of a code beats the last link.
 - Bringing a friend counts only for people who are new, and brings credit a day after the friend's first visit.
 - Prices are never tested.

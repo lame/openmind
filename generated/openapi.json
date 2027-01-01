@@ -3415,7 +3415,7 @@
             "type": "boolean"
           },
           "offers": {
-            "description": "Whoever has to pay now, or has a place kept until they do: what is for sale that gives a\npass for it. Their prices are in the list of products.",
+            "description": "Whoever has to pay now, has a place kept until they do, or needs a pass first: what they can\nbuy by card that gives a pass for it. Their prices are in the list of products.",
             "items": {
               "pattern": "^prd_[0-9a-z]{26}$",
               "type": "string"
@@ -13279,10 +13279,15 @@
               "$ref": "#/components/schemas/Offer"
             },
             "type": "array"
+          },
+          "takes_cards": {
+            "description": "Whether clients can pay by card online. If not, they can only buy what a code or their credit\npays in full.",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "takes_cards"
         ],
         "type": "object"
       },
@@ -20414,12 +20419,22 @@
               "null"
             ]
           },
+          "clients_are_told": {
+            "description": "Whether clients get an email if it is changed or cancelled now: the business is live, and it is\nnot over.",
+            "type": "boolean"
+          },
           "course_run_id": {
             "pattern": "^crn_[0-9a-z]{26}$",
             "type": [
               "string",
               "null"
             ]
+          },
+          "kept": {
+            "description": "Of these, how many places are only kept for a while: until they are paid, or until whoever\nwaited takes one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -20464,7 +20479,9 @@
           "plan",
           "state",
           "booked",
+          "kept",
           "waiting",
+          "clients_are_told",
           "changed",
           "version"
         ],

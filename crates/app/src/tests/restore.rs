@@ -166,6 +166,7 @@ impl Past {
                 Restoring {
                     needs_fresh,
                     after_move: None,
+                    origin: "https://studio.example".to_owned(),
                 },
             )
             .now_or_never()
@@ -237,6 +238,26 @@ fn an_old_backup_comes_back_and_what_was_refused_since_stays_refused() {
     assert_eq!(past.count(PEOPLE), people);
     assert_eq!((past.count(REFUSED), past.count(SIGNED_IN)), (1, 0));
     assert_eq!(past.count("SELECT count(*) AS n FROM returned_mail"), 1);
+}
+
+/// It may be a new installation, and emails lead to where it is now.
+#[test]
+fn a_restore_notes_the_address_where_it_was_done() {
+    const ADDRESS: &str = "SELECT count(*) AS n FROM own_address
+         WHERE origin = 'https://studio.example'";
+    let mut past = Past::new();
+    assert!(past.office.act(ANA, &MakeBackup {}).is_ok());
+    assert_eq!(past.count(ADDRESS), 1);
+    past.office
+        .studio
+        .script("UPDATE own_address SET origin = 'https://old.example'");
+    let done = past.with(|tools, ask| run_due(tools, ask).now_or_never());
+    done.unwrap().unwrap();
+    let old = past.kept()[0].backup_id.clone();
+    past.go_to("2027-01-08T14:00:00Z");
+    assert_eq!(past.count(ADDRESS), 0);
+    assert_eq!(past.refusal(&old, false), None);
+    assert_eq!(past.count(ADDRESS), 1);
 }
 
 /// They joined two records and let emails send themselves after the copy was made.
@@ -864,6 +885,7 @@ fn it_says_so_when_a_trial_is_running() {
         let how = Restoring {
             needs_fresh: false,
             after_move: None,
+            origin: "https://studio.example".to_owned(),
         };
         restore((tools, store), (&ask.secrets.root, clock), &old, how).now_or_never()
     });

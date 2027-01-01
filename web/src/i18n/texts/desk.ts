@@ -33,6 +33,7 @@ export const desk = both(
     nothing: 'Nothing is planned on this day.',
     nothingYours: 'You have no sessions on this day.',
     booked: (booked: number, places: number) => `${booked} of ${places} booked`,
+    kept: (kept: number) => `${kept} kept until they pay or say yes`,
     waiting: (waiting: number) => `${waiting} waiting`,
     whoComes: 'Who comes',
     toDay: 'Back to the day',
@@ -120,6 +121,10 @@ export const desk = both(
     nothing: 'No hay nada planeado este día.',
     nothingYours: 'Este día no tienes sesiones.',
     booked: (booked, places) => `${booked} de ${places} reservados`,
+    kept: (kept) =>
+      kept === 1
+        ? '1 guardado hasta que pague o acepte'
+        : `${kept} guardados hasta que paguen o acepten`,
     waiting: (waiting) => `${waiting} en espera`,
     whoComes: 'Quién viene',
     toDay: 'Volver al día',

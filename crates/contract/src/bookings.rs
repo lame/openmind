@@ -140,8 +140,8 @@ pub struct BookingOptions {
     /// Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the
     /// time in which a cancel is not free any more, they are asked first.
     pub waitlist_books: bool,
-    /// Whoever has to pay now, or has a place kept until they do: what is for sale that gives a
-    /// pass for it. Their prices are in the list of products.
+    /// Whoever has to pay now, has a place kept until they do, or needs a pass first: what they can
+    /// buy by card that gives a pass for it. Their prices are in the list of products.
     pub offers: Vec<Id<Product>>,
 }
 

@@ -48,6 +48,8 @@ pub struct BookingRow {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Filled {
     pub taken: Places,
+    /// Of these, how many are only kept for a while: until they are paid, or someone takes them.
+    pub kept: u32,
     pub waiting: u32,
 }
 

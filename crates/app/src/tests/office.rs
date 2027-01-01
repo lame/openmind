@@ -7,6 +7,7 @@ use openmind_contract::me::Me;
 use openmind_contract::problem::Problem;
 use openmind_contract::sites::SiteAllows;
 use openmind_contract::team::{GiveRole, RoleChoice};
+use openmind_contract::telling::SetMyReminders;
 use openmind_core::access::OwnWork;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::sites::SiteRow;
@@ -297,4 +298,39 @@ pub fn give(to: u8, role: RoleChoice, studio: Option<u8>) -> GiveRole {
 pub fn wrong(outcome: Outcome) -> Vec<(String, FieldCode)> {
     let Problem { fields, .. } = outcome.unwrap_err().problem;
     fields.into_iter().map(|it| (it.field, it.code)).collect()
+}
+
+/// The links in emails lead to where those who run the studio work, also after the domain changed.
+#[test]
+fn the_address_follows_whoever_runs_the_studio() {
+    let office = Office::open();
+    let address = || {
+        let mut found = None;
+        let looked = office.studio.store.look(&mut |repos| {
+            found = repos.company().address()?;
+            Ok(())
+        });
+        looked.unwrap();
+        found
+    };
+    let acts_at = |person: u8, origin: &str| {
+        let actor = office.person(person);
+        let ask = Ask {
+            origin,
+            ..office.studio.ask(&actor)
+        };
+        let input = serde_json::to_string(&SetMyReminders::example()).unwrap();
+        let sent = Sent {
+            input: Input::Json(&input),
+            idempotency_key: Some(&format!("press-at-{person}-{origin}")),
+        };
+        assert!(execute::<SetMyReminders>(&office.studio.store, &ask, sent).is_ok());
+    };
+    acts_at(CY, "https://elsewhere.example");
+    assert_eq!(address(), None, "the front desk does not run it");
+    acts_at(ANA, "https://first.example");
+    assert_eq!(address().as_deref(), Some("https://first.example"));
+    acts_at(ANA, "https://second.example");
+    acts_at(CY, "https://first.example");
+    assert_eq!(address().as_deref(), Some("https://second.example"));
 }

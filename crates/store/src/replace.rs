@@ -652,6 +652,11 @@ fn after_move(
     end_sessions(tx, now)?;
     let new_address = moved.new_side.address.clone();
     rewrite_own_address(tx, &moved.old_address, &new_address)?;
+    // Whatever the old side had here, such as a second address of its own, is not where we are.
+    tx.run(
+        "UPDATE own_address SET origin = ?",
+        &[new_address.as_str().into()],
+    )?;
     write_own_row(tx, manifest, size_bytes)?;
     tx.run(
         "DELETE FROM backups WHERE backup_id <> ?",

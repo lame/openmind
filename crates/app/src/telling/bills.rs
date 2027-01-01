@@ -114,12 +114,16 @@ pub(crate) fn letter(
     // Only who pays has it in their account, and not whoever else reads for a child.
     let is_theirs = order.buyer.as_ref() == Some(&reader.person);
     let by_card = is_theirs && takes_cards(&order, repos)?;
+    // The card is asked for there, and not before someone presses the button.
+    let page = is_theirs.then(|| header.link(("Your account", "Tu cuenta"), "/account"));
     let parts = [
-        format!("{title}\n{}", paper.head()),
-        lines.join("\n"),
-        sums(&paper)?.join("\n"),
-        how(&paper, order.pay_by, by_card),
+        Some(format!("{title}\n{}", paper.head())),
+        Some(lines.join("\n")),
+        Some(sums(&paper)?.join("\n")),
+        Some(how(&paper, order.pay_by, by_card)),
+        page.flatten(),
     ];
+    let parts: Vec<_> = parts.into_iter().flatten().collect();
     let subject = format!("{}: {title}, {}", header.company, paper.price(order.total));
     let letter = header.letter(subject, &parts);
     Ok(Some(reader.message(letter, None)))

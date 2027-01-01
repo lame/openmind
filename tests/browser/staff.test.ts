@@ -183,6 +183,9 @@ test('a manager calls a class off and gives money back', async ({ desk }) => {
   await hands.press(button(page, /Evening flow/));
   await check('a class, for a manager');
   await hands.press(button(page, 'Cancel this one'));
+  await expect(
+    page.getByText(/One person has a place. They get an email that it is cancelled/),
+  ).toBeVisible();
   await hands.type(page.getByLabel('Reason, for staff'), 'The heating is broken');
   await check('calling a class off');
   await hands.press(button(page, 'Cancel this one'));

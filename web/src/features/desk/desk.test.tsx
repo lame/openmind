@@ -105,6 +105,15 @@ it('shows the day in order, and who comes', async () => {
   expect(await screen.findByRole('heading', { name: 'Wednesday, January 6' })).toBeTruthy();
 });
 
+it('does not count a place as booked that is only kept', async () => {
+  const kept = { ...tuesday, plan: { ...tuesday.plan, capacity: 1 }, booked: 1, kept: 1 };
+  open('/today', {
+    ...answers,
+    '/api/v1/schedule/office': { items: [kept], time_zone: 'America/New_York' },
+  });
+  expect(await screen.findByText(/0 of 1 booked · 1 kept until they pay or say yes/)).toBeTruthy();
+});
+
 it('checks people in, and takes it back', async () => {
   const there = { items: [{ ...eve, state: 'attended' }], check_in_open: true };
   const sent = open(AT, {

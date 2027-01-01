@@ -76,7 +76,9 @@ export const tuesday: Schemas['OfficeSession'] = {
   },
   plan,
   booked: 0,
+  kept: 0,
   waiting: 0,
+  clients_are_told: true,
   version: 1,
 };
 
