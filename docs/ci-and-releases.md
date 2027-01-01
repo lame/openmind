@@ -126,8 +126,8 @@ It can't see what a package carries inside its own files. The meeting kit is suc
   on the page, so open the last one that ran.
 - **It is not one of the six,** and `main` does not wait for it. Whoever joins a batch looks at it before the merge, and mends
   what it found first.
-- **Measured on 2026-12-31** with two processors: 10.5 minutes with an empty cache. 3 of them are the tests, and 6 compile the
-  Worker and the tool that builds it.
+- **Measured on 2027-01-01** with two processors: 17 minutes with an empty cache. 10 of them are the tests, and 6 compile
+  the Worker and the tool that builds it. The cache is kept only after a run that passed.
 
 ### Where they run
 

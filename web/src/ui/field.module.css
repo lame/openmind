@@ -131,17 +131,12 @@
   outline-offset: 2px;
 }
 
-/* In Safari a long choice, or the name of a group, makes what is around it wider. */
-select.input {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-legend.name {
-  box-sizing: border-box;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  white-space: normal;
+/* In Safari a choice longer than the list makes what is around it wider. The sides leave room for the
+   line around it that shows where the keyboard is. */
+.field:has(> select) {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  overflow-x: clip;
 }
 
 .input:focus-visible {
