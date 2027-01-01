@@ -20,7 +20,7 @@ use super::schedule::{cancel, pairs};
 use super::second_factor::read;
 use super::*;
 use crate::forms::ListForms;
-use crate::jobs::run_due;
+use crate::jobs::run_at_once;
 
 const SECRET: &str = "A sore marked knee";
 
@@ -440,7 +440,7 @@ fn answers_are_forgotten_two_years_after_the_last_visit() {
             now: office.now,
             ..office.studio.ask(&actor)
         };
-        run_due(&office.studio.store, &ask).unwrap();
+        run_at_once(&office.studio.store, &ask).unwrap();
         office.studio.count(kept)
     };
     let came = CheckIn {

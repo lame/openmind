@@ -41,6 +41,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | PostgreSQL support is built after v0.1. Only the check of new SQL comes before | Replaces a choice from earlier that day to build all of it first, with a line of its own in the finish line. Instead, backups of large databases and long reports are mended first. [plan.md](plan.md#the-finish-line-for-v01) |
 | 2026-12-31 | We plan nothing against an outage of Cloudflare itself | Most of the internet is down with it |
 | 2026-12-31 | Monitoring with OpenTelemetry, alerts and dashboards is part of v0.1, and no slow task may hold up a studio | [#220](https://github.com/lame/openmind/issues/220), [#214](https://github.com/lame/openmind/issues/214) |
+| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. When the copy is built is not decided yet. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
 
 ## Chosen while building, open to change
 
@@ -195,5 +196,10 @@ to change **before** the first studio.
   macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
 - The standard for accessibility is the guide of `modern-web-guidance` (Ryan, 2026-12-31). Where it names no level, WCAG 2.2 AA.
+- Monitoring is in v0.1, with alerts and dashboards. Ryan asked for it on 2026-12-31. Nothing is planned for the case that Cloudflare itself is down.
+- We write OpenTelemetry ourselves, and leave Cloudflare's own traces off: those hold whole addresses, with what someone searched for.
+- Measurements are sent once, after the answer, and are lost if that fails. A booking never waits for them.
+- Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
+- The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

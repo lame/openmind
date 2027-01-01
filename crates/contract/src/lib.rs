@@ -29,6 +29,7 @@ pub mod flag_tests;
 pub mod flags;
 pub mod forms;
 pub mod gift_cards;
+pub mod health;
 pub mod history;
 pub mod homes;
 pub mod imports;

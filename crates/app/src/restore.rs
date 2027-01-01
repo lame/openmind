@@ -45,6 +45,15 @@ impl From<ServiceFault> for RestoreFault {
     }
 }
 
+impl openmind_core::telemetry::Plain for RestoreFault {
+    fn words(&self) -> String {
+        match self {
+            Self::Db(fault) => fault.words(),
+            Self::Service(fault) => fault.words(),
+        }
+    }
+}
+
 impl fmt::Display for RestoreFault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

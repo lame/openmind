@@ -1,5 +1,6 @@
 //! What the control Worker must be given, and the names it logs when one is missing.
 
+use openmind_cloud::cloudflare::Monitoring;
 use openmind_cloud::package::TrustedKey;
 use openmind_core::offline::SealingKey;
 use openmind_core::secret::Secret;
@@ -34,6 +35,7 @@ pub struct Settings {
     pub cloudflare_api: Url,
     pub token: Secret,
     pub operators: Vec<Operator>,
+    pub monitoring: Option<Monitoring>,
 }
 
 impl Settings {
@@ -63,8 +65,20 @@ impl Settings {
             cloudflare_api,
             token,
             operators,
+            monitoring: monitoring(env)?,
         })
     }
+}
+
+/// Each instance gets it with its next release.
+fn monitoring(env: &Env) -> Result<Option<Monitoring>, &'static str> {
+    const ENDPOINT: &str = "OTEL_EXPORTER_OTLP_ENDPOINT";
+    let Some(endpoint) = optional_said(env, ENDPOINT) else {
+        return Ok(None);
+    };
+    Url::parse(&endpoint).ok_or(ENDPOINT)?;
+    let headers = optional_said(env, "OTEL_EXPORTER_OTLP_HEADERS").map(Secret::new);
+    Ok(Some(Monitoring { endpoint, headers }))
 }
 
 fn check_bindings(env: &Env) -> Result<(), &'static str> {

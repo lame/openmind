@@ -54,7 +54,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 - A statement binds at most 100 values (a platform limit), so lists are passed as one JSON array and read with `json_each`.
 - A statement joins at most five selects with `UNION`, also a platform limit. More obstacles or counts go into one row with a column for each. The database of the fast tests has the same limits, so a statement that Cloudflare would refuse fails there too.
 - Lists use a cursor, `(sort value, id)`, and return at most 100 rows.
-- A test runs `EXPLAIN QUERY PLAN` on every statement in the store and fails on a full scan of a table marked as large.
+- A test runs the actions and timed jobs on a small studio and on one of double the size, counts SQLite's steps, and fails when something would hold a large studio up for long ([section 32](32-slow-work.md#the-check)).
 
 ## Changing the schema
 
@@ -122,7 +122,7 @@ An owner or admin of the company erases a client with `POST /people/erase`, and 
 
 Reports are counted from the bookings, passes, memberships and orders each time someone asks. No sums are kept, so a correction shows at once, and nothing has to be rebuilt.
 
-This was measured in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 19 ms, a year of new clients 43 ms and the passes that ended 0.2 seconds, also with 2 million visits brought over from the system used before. For 20 studios with 1.3 million bookings and 117,000 passes together, it is 0.5, 1 and 3.5 seconds. What was sold and what visits were worth take 0.4 and 1.3 seconds there, with 292,000 orders in the year. Bookings wait for that long, so a company of that size needs sums by day. They can be kept without changing what the reports answer. PostgreSQL, the other choice for such a company, does not count faster, but lets bookings go on meanwhile ([section 29](29-data-store.md)). A report covers at most a year.
+This was measured in SQLite on a machine with 4 cores. For a studio with 63,000 bookings in two years, a year of attendance takes 19 ms, a year of new clients 43 ms and the passes that ended 0.2 seconds, also with 2 million visits brought over from the system used before. For 20 studios with 1.3 million bookings and 117,000 passes together, it is 0.5, 1 and 3.5 seconds. What was sold and what visits were worth take 0.4 and 1.3 seconds there, with 292,000 orders in the year. These are the times of the whole reading. It is done in short pieces with pauses, so bookings go on meanwhile, and the answer takes about twice as long ([section 32](32-slow-work.md)). A company of that size needs sums by day to get it quicker. They can be kept without changing what the reports answer. PostgreSQL, the other choice for such a company, does not count faster ([section 29](29-data-store.md)). A report covers at most a year. Section 32 also plans a copy for reports.
 
 When a pass was over is counted too, because the last day of some passes only follows from their first visit. For that, this one statement reads from `terms_json` how long a pass lasts. If that value gets a new shape, the statement changes with it.
 

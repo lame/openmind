@@ -1,11 +1,15 @@
 //! The books are counted a second time: by the job each night, and here after every test.
 
+use std::cell::Cell;
+
+use futures_util::FutureExt;
 use openmind_contract::books::{BooksCheck, MoneyStatement};
 use openmind_core::access::OwnWork;
 use openmind_core::books::{CheckedPart, Mismatch, mismatches};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
-use openmind_ports::repos::{Repos, Store};
+use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::{Ending, Repos, Store, Work};
 
 use super::office::{ANA, BO, Office};
 use super::products::shop;
@@ -13,7 +17,7 @@ use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
 use crate::books::GetMoneyStatement;
-use crate::jobs::run_due;
+use crate::jobs::{run_at_once, run_due};
 
 /// Tests put passes there that nobody bought, so no sale of them is in the books.
 const NEVER_SOLD: &str = "SELECT coalesce(sum(value_cents), 0) AS n
@@ -79,7 +83,7 @@ fn night(office: &Office) {
         ..office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
     };
     office.studio.script("DELETE FROM jobs;");
-    assert!(run_due(&office.studio.store, &ask).is_ok());
+    assert!(run_at_once(&office.studio.store, &ask).is_ok());
 }
 
 #[test]
@@ -114,6 +118,75 @@ fn what_differs_is_shown_and_left_as_it_is() {
     }
 }
 
+/// Cannot keep what the first job did, nor that it failed.
+struct FullAtFirst<'a> {
+    store: &'a dyn Store,
+    left: Cell<u8>,
+}
+
+impl Store for FullAtFirst<'_> {
+    fn change(&self, work: Work<'_, Ending>) -> Result<(), DbFault> {
+        match self.left.replace(self.left.get().saturating_sub(1)) {
+            0 => self.store.change(work),
+            _ => Err(DbFault::Unavailable),
+        }
+    }
+
+    fn look(&self, work: Work<'_, ()>) -> Result<(), DbFault> {
+        self.store.look(work)
+    }
+}
+
+#[test]
+fn a_job_that_fails_altogether_does_not_stop_the_others_and_is_told() {
+    let office = shop();
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
+    };
+    office.studio.script("DELETE FROM jobs;");
+    let store = FullAtFirst {
+        store: &office.studio.store,
+        left: Cell::new(2),
+    };
+    let breaths = Cell::new(0_usize);
+    let done = run_due(&store, &ask, async |now| {
+        breaths.set(breaths.get().saturating_add(1));
+        now
+    });
+    let went = done.now_or_never().unwrap();
+    assert_eq!(went, Err(DbFault::Unavailable));
+    let all = JobName::INSIDE.len();
+    assert_eq!(breaths.get(), all, "others get in after each");
+    let noted = office.studio.count("SELECT count(*) AS n FROM jobs");
+    assert_eq!(usize::try_from(noted).unwrap().checked_add(1), Some(all));
+}
+
+#[test]
+fn a_restore_between_two_jobs_makes_the_others_stand_still() {
+    let office = shop();
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
+    };
+    office.studio.script("DELETE FROM jobs;");
+    let breaths = Cell::new(0_usize);
+    let done = run_due(&office.studio.store, &ask, async |now| {
+        breaths.set(breaths.get().saturating_add(1));
+        // As a restore leaves them: nothing runs until a person says so.
+        for job in JobName::INSIDE {
+            let sql = "INSERT INTO jobs (job, next_at) VALUES (?1, 9000000000000)
+                       ON CONFLICT (job) DO UPDATE SET next_at = excluded.next_at";
+            let job = serde_json::to_value(job).unwrap();
+            let run = |tx: &_| Sql::run(tx, sql, &[job.as_str().into()]);
+            office.studio.store.0.transact(run).unwrap();
+        }
+        now
+    });
+    assert!(done.now_or_never().unwrap().is_ok());
+    assert_eq!(breaths.get(), 1);
+}
+
 #[test]
 fn each_owner_has_a_turn_and_then_the_next_night_comes() {
     let mut office = shop();
@@ -127,7 +200,7 @@ fn each_owner_has_a_turn_and_then_the_next_night_comes() {
             now: office.now,
             ..office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
-        assert!(run_due(&office.studio.store, &ask).is_ok());
+        assert!(run_at_once(&office.studio.store, &ask).is_ok());
         office.studio.count(counted)
     };
     let mut seen = Vec::new();

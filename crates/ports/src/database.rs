@@ -86,6 +86,7 @@ impl fmt::Display for DbFault {
 }
 
 impl std::error::Error for DbFault {}
+impl openmind_core::telemetry::Plain for DbFault {}
 
 /// Refuses what the platform would refuse or change, so a test on rusqlite says the same.
 pub fn check_values(values: &[SqlValue]) -> Result<(), DbFault> {
@@ -218,6 +219,9 @@ pub trait Sql {
         values: &[SqlValue],
         read: impl Fn(&dyn Row) -> Result<T, DbFault>,
     ) -> Result<Vec<T>, DbFault>;
+
+    /// How much room the whole database takes.
+    fn size_bytes(&self) -> Result<u64, DbFault>;
 
     /// Runs the statements of a migration, one after the other.
     fn script(&self, sql: &'static str) -> Result<(), DbFault>;

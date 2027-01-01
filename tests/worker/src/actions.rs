@@ -83,6 +83,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
     actions::visit(&mut examples);
     let ask = Ask {
         page: None,
+        pieces: None,
         connection: Connection::Unknown,
         network: "",
         at_box: None,

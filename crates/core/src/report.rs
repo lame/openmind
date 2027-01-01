@@ -1,5 +1,7 @@
 //! What reports count, and how one stretch of days is held against another.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use jiff::{Span, Unit};
 use schemars::JsonSchema;
@@ -8,6 +10,7 @@ use serde::{Deserialize, Serialize};
 /// Someone came back if they came again on a later day, at most this many days after their first.
 pub const COMES_BACK_WITHIN: i32 = 30;
 const LONGEST: i32 = 366;
+const LONGEST_PART: i32 = 31;
 
 /// Some days in a row. Both ends count.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +63,41 @@ impl Days {
                 until
             },
         ))
+    }
+}
+
+/// Some days that are read in one go, and how much there is to read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub days: Days,
+    pub size: u32,
+}
+
+/// Cuts days into parts of at most `most`, by how much there is on each day. A busier day is a part of
+/// its own, and none is longer than a month.
+pub fn cut(from: Date, until: Date, busy: &BTreeMap<Date, u32>, most: u32) -> Vec<Part> {
+    let mut parts: Vec<Part> = Vec::new();
+    let mut day = Some(from).filter(|from| *from <= until);
+    while let Some(this) = day {
+        let size = busy.get(&this).copied().unwrap_or_default();
+        let last = parts.last_mut().filter(|part| part.takes(this, size, most));
+        if let Some(part) = last {
+            part.days.until = this;
+            part.size = part.size.saturating_add(size);
+        } else {
+            let (from, until) = (this, this);
+            let days = Days { from, until };
+            parts.push(Part { days, size });
+        }
+        day = this.tomorrow().ok().filter(|next| *next <= until);
+    }
+    parts
+}
+
+impl Part {
+    fn takes(&self, day: Date, size: u32, most: u32) -> bool {
+        self.size.saturating_add(size) <= most
+            && days_between(self.days.from, day).is_some_and(|days| days < LONGEST_PART)
     }
 }
 
@@ -292,6 +330,35 @@ mod tests {
         assert_eq!(Days::new(first, date(2027, 12, 31)), None);
         assert_eq!(Days::new(Date::MIN, Date::MAX), None);
         assert_eq!(Days::new(Date::MIN, Date::MIN).unwrap().before(), None);
+    }
+
+    #[test]
+    fn days_are_cut_where_there_is_much_and_none_is_lost() {
+        let day = |day| date(2027, 1, day);
+        let busy = BTreeMap::from([
+            (day(2), 6),
+            (day(3), 4),
+            (day(4), 1),
+            (day(6), 50),
+            (day(7), 1),
+        ]);
+        let parts = cut(day(1), day(9), &busy, 10);
+        let parts: Vec<_> = parts
+            .iter()
+            .map(|part| (part.days.from().day(), part.days.until().day(), part.size))
+            .collect();
+        assert_eq!(parts, [(1, 3, 10), (4, 5, 1), (6, 6, 50), (7, 9, 1)]);
+        let quiet = cut(date(2027, 1, 1), date(2027, 12, 31), &BTreeMap::new(), 10);
+        assert_eq!(quiet.len(), 12);
+        for pair in quiet.windows(2) {
+            assert_eq!(
+                pair[0].days.until().tomorrow().unwrap(),
+                pair[1].days.from()
+            );
+        }
+        assert_eq!(quiet[11].days.until(), date(2027, 12, 31));
+        assert_eq!(cut(day(2), day(1), &busy, 10), []);
+        assert_eq!(cut(Date::MAX, Date::MAX, &busy, 10).len(), 1);
     }
 
     #[test]

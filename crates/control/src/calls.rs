@@ -708,6 +708,7 @@ pub(crate) fn bound_host<'a>(
             namespace: settings.namespace.clone(),
             token: settings.token.clone(),
             api: settings.cloudflare_api.clone(),
+            monitoring: settings.monitoring.clone(),
         },
         http: &WorkerHttp,
         inside,

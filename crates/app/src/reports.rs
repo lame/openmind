@@ -1,28 +1,65 @@
 //! Reports: how many came, who comes back, and who is behind each number.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, Need, Permission, Scope};
-use openmind_core::id::{Id, Studio};
-use openmind_core::report::Days;
+use openmind_core::id::{Id, Person, Studio};
+use openmind_core::report::{Days, Part, cut};
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::reports::Asked;
+use openmind_ports::repos::reports::{Asked, Holders, HoldersUntil};
 
 use crate::about;
 use crate::action::{Ask, Refusal, Risk, Stop};
 use crate::form::Form;
+use crate::pieces::{LOOK, Pieces, at_once, piece, room, walk};
 
 pub mod attendance;
 pub mod email;
 pub mod people;
 pub mod retention;
 pub mod sales;
+
+/// The last person who was counted.
+type LastPerson = Option<Id<Person>>;
+
+/// What is read by day, and how many times as long as usual a session takes there.
+#[derive(Clone, Copy)]
+struct What<'a> {
+    name: &'a str,
+    days: Days,
+    times: u32,
+}
+
+impl<'a> What<'a> {
+    fn of(name: &'a str, days: Days) -> Self {
+        let times = 1;
+        Self { name, days, times }
+    }
+
+    /// First visits. Each asks for everything that client did before and after, so the days are cut
+    /// much smaller: in the first weeks of a studio every client is new.
+    fn of_first_visits(name: &'a str, days: Days) -> Self {
+        let times = 4;
+        Self { name, days, times }
+    }
+}
+
+/// How many sessions there are on each day.
+type Busy = BTreeMap<Date, u32>;
+
+/// How far we are, and what it came to.
+#[derive(Default)]
+struct Through<At, T> {
+    at: At,
+    sum: T,
+}
 
 /// What every report needs. Which studios it is about is checked by [`Wanted::read`].
 fn sees_reports() -> Need {
@@ -34,26 +71,31 @@ fn sees_reports() -> Need {
 pub(crate) struct Reader<'a> {
     pub actor: &'a Actor,
     pub now: Timestamp,
+    pub pieces: Option<&'a Pieces>,
 }
 
 impl<'a> Reader<'a> {
     fn of(ask: &Ask<'a>) -> Self {
-        let (actor, now) = (ask.actor, ask.now);
-        Self { actor, now }
+        Self {
+            actor: ask.actor,
+            now: ask.now,
+            pieces: ask.pieces,
+        }
     }
 }
 
 /// What was asked for, after it was checked.
-pub(crate) struct Wanted {
+pub(crate) struct Wanted<'a> {
     studios: Vec<Id<Studio>>,
     zones: Vec<Zone>,
     now: Timestamp,
     days: Days,
     today: Date,
     ahead_ms: i64,
+    pieces: Option<&'a Pieces>,
 }
 
-impl Wanted {
+impl<'a> Wanted<'a> {
     /// `studio` or, without one, every studio where the caller may do all of `needed`. Days that are
     /// still to come are left out.
     pub(crate) fn read(
@@ -61,7 +103,7 @@ impl Wanted {
         (from, until): (Date, Date),
         needed: &[Permission],
         repos: &dyn Repos,
-        reader: Reader<'_>,
+        reader: Reader<'a>,
     ) -> Result<Self, Stop> {
         let studios = studios(studio, needed, repos, reader.actor)?;
         let days_there = studios
@@ -83,6 +125,7 @@ impl Wanted {
             today,
             ahead_ms: zone.ahead_ms(reader.now),
             now: reader.now,
+            pieces: reader.pieces,
             studios: studios.iter().map(|here| here.id.clone()).collect(),
             zones: studios.into_iter().map(|here| here.zone).collect(),
         })
@@ -98,8 +141,90 @@ impl Wanted {
         }
     }
 
+    /// One part of what a report is about. `what` is for its name.
+    fn piece<T: 'static>(
+        &self,
+        what: &str,
+        days: Days,
+        size: u32,
+        read: impl FnOnce(Asked<'_>) -> Result<T, DbFault>,
+    ) -> Result<Rc<T>, DbFault> {
+        let name = format!("{what} {} {}", days.from(), days.until());
+        piece(self.pieces, name, size, || read(self.asked(days)))
+    }
+
+    /// How much there is on each day, counted month by month, so that no count is long.
+    fn busy(&self, days: Days, repos: &dyn Repos) -> Result<Rc<Through<usize, Busy>>, DbFault> {
+        let months = cut(days.from(), days.until(), &BTreeMap::new(), 1);
+        let name = format!("busy days {} {}", days.from(), days.until());
+        walk(self.pieces, &name, |so_far: &mut Through<usize, Busy>| {
+            let Some(month) = months.get(so_far.at) else {
+                return Ok(false);
+            };
+            room(self.pieces, LOOK)?;
+            let reports = repos.reports();
+            let more = reports.busy_days(&self.studios, month.days)?;
+            so_far.sum.extend(more);
+            so_far.at = so_far.at.saturating_add(1);
+            Ok(true)
+        })
+    }
+
+    /// What `read` finds in all these days, part by part, and `add` puts together. Only for what can be
+    /// added up by day.
+    fn by_parts<T: Default + 'static, P, E: From<DbFault>>(
+        &self,
+        what: What<'_>,
+        repos: &dyn Repos,
+        read: impl Fn(Days) -> Result<P, E>,
+        add: impl Fn(&mut T, P) -> Result<(), E>,
+    ) -> Result<Rc<Through<usize, T>>, E> {
+        let What { name, days, times } = what;
+        let busy = self.busy(days, repos)?;
+        let most = at_once(self.pieces).div_ceil(times);
+        let parts = cut(days.from(), days.until(), &busy.sum, most);
+        let name = format!("{name} {} {}", days.from(), days.until());
+        walk(self.pieces, &name, |so_far: &mut Through<usize, T>| {
+            let Some(Part { days, size }) = parts.get(so_far.at) else {
+                return Ok(false);
+            };
+            room(self.pieces, size.saturating_mul(times))?;
+            add(&mut so_far.sum, read(*days)?)?;
+            so_far.at = so_far.at.saturating_add(1);
+            Ok(true)
+        })
+    }
+
+    /// The same for what is counted by person: whoever had a pass, some at a time.
+    fn by_holders<T: Default + 'static, P>(
+        &self,
+        name: &str,
+        repos: &dyn Repos,
+        read: impl Fn(Asked<'_>, Holders<'_>) -> Result<P, DbFault>,
+        add: impl Fn(&mut T, P),
+    ) -> Result<Rc<Through<LastPerson, T>>, DbFault> {
+        let some = at_once(self.pieces);
+        walk(self.pieces, name, |so_far: &mut Through<LastPerson, T>| {
+            let after = so_far.at.as_ref();
+            // To find where they end is quick beside reading them.
+            let end = format!("end of {name} {}", after.map_or("", Id::as_str));
+            let end = piece(self.pieces, end, 0, || {
+                repos.reports().some_holders(after, some)
+            })?;
+            let Some(HoldersUntil { person, passes }) = end.as_ref() else {
+                return Ok(false);
+            };
+            room(self.pieces, *passes)?;
+            let until = Some(person);
+            let holders = Holders { after, until };
+            add(&mut so_far.sum, read(self.asked(self.days), holders)?);
+            so_far.at = Some(person.clone());
+            Ok(true)
+        })
+    }
+
     /// Whether the other is about more studios.
-    pub(crate) fn has_fewer_studios_than(&self, other: &Self) -> bool {
+    pub(crate) fn has_fewer_studios_than(&self, other: &Wanted<'_>) -> bool {
         self.studios.len() < other.studios.len()
     }
 

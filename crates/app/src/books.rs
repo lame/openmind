@@ -1,5 +1,8 @@
 //! The books: writing what happened to money, the statement, and closing a month.
 
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::books::{BookOwner, BooksCheck, CloseMonth, MoneyStatement, StatementLine};
@@ -12,14 +15,18 @@ use openmind_core::books::{
 use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
+use openmind_core::report::{Part, cut};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::books::{Checked, EntryRow, LastEntry, MerchantRow, Source, Standing};
+use openmind_ports::repos::books::{
+    BookRepo, Checked, EntryRow, LastEntry, MerchantRow, Source, Standing,
+};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
+use crate::pieces::{Pieces, at_once, piece};
 
 /// Something that happened to money.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -269,7 +276,7 @@ impl Query for GetMoneyStatement {
         for_the_company(Permission::MoneyView)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<MoneyStatement, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MoneyStatement, Stop> {
         let mut form = Form::default();
         form.check("until", self.from <= self.until);
         form.finish()?;
@@ -279,11 +286,10 @@ impl Query for GetMoneyStatement {
             merchant_id: row.id,
             name: row.name,
         });
-        let earned = books.totals(&merchant.id, Some(self.from), self.until)?;
+        let (earned, standing) = totals(repos, ask.pieces, &merchant.id, (self.from, self.until))?;
         let earned = lines(&earned, |group| {
             matches!(group, Group::Income | Group::Cost)
         });
-        let standing = books.totals(&merchant.id, None, self.until)?;
         let standing = lines(&standing, |group| matches!(group, Group::Has | Group::Owes));
         let income = sum(&earned, Group::Income)?;
         let costs = sum(&earned, Group::Cost)?;
@@ -302,6 +308,91 @@ impl Query for GetMoneyStatement {
             merchants: merchants.collect(),
         })
     }
+}
+
+/// Four entries are read as fast as one session with its bookings.
+const ENTRIES: u32 = 4;
+/// What it costs to count the entries of each day of a month.
+const COUNTED: u32 = 50;
+
+/// The word of an account, and the other merchant it is about.
+type AccountKey = (&'static str, Option<Id<Merchant>>);
+
+/// Each account once, in the order of their words.
+#[derive(Default)]
+struct Totals(BTreeMap<AccountKey, Line>);
+
+impl Totals {
+    fn add(&mut self, lines: &[Line]) -> Result<(), DbFault> {
+        for line in lines {
+            let other = line.account.other_merchant().cloned();
+            let sum = self.0.entry((line.account.word(), other));
+            let sum = sum.or_insert_with(|| Line {
+                account: line.account.clone(),
+                amount: Cents::ZERO,
+            });
+            sum.amount = sum
+                .amount
+                .plus(line.amount)
+                .map_err(|_| DbFault::TooLarge)?;
+        }
+        Ok(())
+    }
+
+    fn lines(self) -> Vec<Line> {
+        let lines = self.0.into_values();
+        lines.filter(|line| line.amount != Cents::ZERO).collect()
+    }
+}
+
+/// The sums of these days, and those of all days up to the last of them.
+fn totals(
+    repos: &dyn Repos,
+    pieces: Option<&Pieces>,
+    merchant: &Id<Merchant>,
+    (from, until): (Date, Date),
+) -> Result<(Vec<Line>, Vec<Line>), DbFault> {
+    let books = repos.books();
+    let (mut in_days, mut all) = (Totals::default(), Totals::default());
+    let Some((first, last)) = books.first_and_last(merchant)? else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    let some = at_once(pieces).saturating_mul(ENTRIES);
+    let mut busy = BTreeMap::new();
+    // Months, so that no count is long.
+    for month in cut(first, until.min(last), &BTreeMap::new(), some) {
+        let name = format!("entries of {}", month.days.from());
+        let days = piece(pieces, name, COUNTED, || {
+            books.busy_days(merchant, month.days)
+        })?;
+        busy.extend(days.iter());
+    }
+    let before = from.yesterday().ok();
+    let before = before.map(|day| cut(first, day.min(until).min(last), &busy, some));
+    for part in before.unwrap_or_default() {
+        all.add(&read_part(books, pieces, merchant, part)?)?;
+    }
+    for part in cut(from.max(first), until.min(last), &busy, some) {
+        let lines = read_part(books, pieces, merchant, part)?;
+        in_days.add(&lines)?;
+        all.add(&lines)?;
+    }
+    Ok((in_days.lines(), all.lines()))
+}
+
+fn read_part(
+    books: &dyn BookRepo,
+    pieces: Option<&Pieces>,
+    merchant: &Id<Merchant>,
+    part: Part,
+) -> Result<Rc<Vec<Line>>, DbFault> {
+    let (from, until) = (part.days.from(), part.days.until());
+    piece(
+        pieces,
+        format!("{from} {until}"),
+        part.size.div_ceil(ENTRIES),
+        || books.totals(merchant, Some(from), until),
+    )
 }
 
 fn lines(totals: &[Line], wanted: fn(Group) -> bool) -> Vec<StatementLine> {

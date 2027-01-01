@@ -382,22 +382,11 @@ repos::report_sales::statement | 7e4a465523ed | json_each takes no list there
 repos::report_sales::statement | 94e17ffbae90 | json_each takes no list there
 repos::report_sales::statement | e621aaaa6ad3 | json_each takes no list there
 repos::report_sales::statement | f366ce0f3b17 | json_each takes no list there
-repos::reports::ATTENDANCE | 9036acd29d81 | json_each takes no list there
 repos::reports::BROUGHT | 7af466f08075 | json_each takes no list there
-repos::reports::FIRST_VISITS | 8232366656c9 | json_each takes no list there
 repos::reports::MEMBERS | 0dfd14d27e00 | json_each takes no list there
-repos::reports::OF_PASSES | 24848cfda7d5 | json_each takes no list there
-repos::reports::WITHOUT_A_PASS | 1b07c9247294 | json_each takes no list there
-repos::reports::statement | 00073c9d3590 | json_each takes no list there
 repos::reports::statement | 176493227ce7 | json_each takes no list there
-repos::reports::statement | 17acc754d576 | json_each takes no list there
 repos::reports::statement | 3faa9200f196 | json_each takes no list there
-repos::reports::statement | 54c59c9c8b4b | json_each takes no list there
-repos::reports::statement | 5a165f16f49c | json_each takes no list there
 repos::reports::statement | 8b1c1eb72d7d | json_each takes no list there
-repos::reports::statement | 8c5cd3f061d2 | json_each takes no list there
-repos::reports::statement | bf7e10ceb1c6 | json_each takes no list there
-repos::reports::statement | dd6748defa13 | json_each takes no list there
 repos::reports::statement | f19a4628f95b | json_each takes no list there
 repos::saved_cards::of | 709e06e25bb7 | column "rowid" does not exist
 repos::schedule::is_used | 031cf11cfa32 | function max(text, text) does not exist

@@ -609,7 +609,7 @@ fn more_passes_than_fit_in_one_round_all_end() {
            'prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'order', NULL, 1, 100,
            '2027-01-01', '2027-01-31', 'active', 0 FROM n;",
     );
-    for minute in 10..14 {
+    for minute in 10..22 {
         desk.works_at(&format!("2027-02-04T12:{minute}:00Z"));
     }
     let open = "SELECT count(*) AS n FROM entitlements WHERE state = 'active'";

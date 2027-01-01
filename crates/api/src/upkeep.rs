@@ -78,7 +78,7 @@ async fn allowed(env: &Env, request: &Request) -> Result<bool> {
 }
 
 fn trouble(fault: &DbFault) -> Result<Response> {
-    worker::console_error!("upkeep: {fault}");
+    crate::trouble::log("upkeep", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 
@@ -151,7 +151,7 @@ async fn way_back_of(company: &CompanyStore) -> Option<WayBack> {
     let seen = migrations::seen(&company.database()).ok()?;
     let last = way_back::of_last_change(company.archive(), seen).await;
     last.unwrap_or_else(|fault| {
-        worker::console_error!("upkeep: {fault}");
+        crate::trouble::log_platform("upkeep", &fault);
         None
     })
 }
@@ -193,7 +193,7 @@ async fn backup(company: &CompanyStore) -> Result<Response> {
         return trouble(&fault);
     }
     let Ok(with) = company.in_use.now(store).await else {
-        worker::console_error!("upkeep: variables");
+        crate::trouble::log("upkeep", &"the variables could not be read");
         return routes::problem(ProblemCode::Unavailable);
     };
     drop(company.wake_for_next(store, &with).await?);
@@ -214,7 +214,7 @@ fn shown(held: Held) -> Option<HeldBack> {
 }
 
 fn stuck(fault: &RestoreFault) -> Result<Response> {
-    worker::console_error!("restore: {fault}");
+    crate::trouble::log("restore", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 

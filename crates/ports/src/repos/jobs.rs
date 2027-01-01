@@ -1,6 +1,7 @@
 //! Timed work of our own.
 
 use jiff::Timestamp;
+use openmind_core::telemetry::Plain;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -154,5 +155,5 @@ pub trait JobRepo {
     /// Where it has come to, as JSON of its own.
     fn cursor(&self, job: JobName) -> Result<Option<String>, DbFault>;
     fn set_cursor(&self, job: JobName, cursor: &str, now: Timestamp) -> Result<(), DbFault>;
-    fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault>;
+    fn failed(&self, job: JobName, fault: &dyn Plain, next: Timestamp) -> Result<(), DbFault>;
 }

@@ -8,4 +8,5 @@ pub mod files;
 pub mod http;
 pub mod messages;
 pub mod moments;
+pub mod recording;
 pub mod waking;

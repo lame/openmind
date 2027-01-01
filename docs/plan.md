@@ -1,6 +1,6 @@
 # Work plan
 
-The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-31.
+The epics, the finish line of v0.1, the order, and how to take up work. As of 2027-01-01.
 
 - **Each open piece of work is one [issue](https://github.com/lame/openmind/issues),** and its state is only there: branch,
   next step, traps, when it is done. This file links to the issues and does not repeat them.
@@ -110,8 +110,8 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
-   Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108)), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214)), monitoring
-   ([#220](https://github.com/lame/openmind/issues/220)), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
+   Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108)), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
+   ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -140,21 +140,24 @@ public lists of known vulnerabilities ([#206](https://github.com/lame/openmind/i
 hooks no longer run all other tests inside them, which took most of an hour. A test of a large studio's busiest day
 ([#211](https://github.com/lame/openmind/issues/211)): [section 30](design/30-busiest-day.md).
 Typed fields, and mistakes said while people type ([#195](https://github.com/lame/openmind/issues/195)). The few
-fields without a type have their reason in [untyped-fields.md](untyped-fields.md).
+fields without a type have their reason in [untyped-fields.md](untyped-fields.md). Long reports are read in short parts, timed
+jobs pause ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
+([#114](https://github.com/lame/openmind/issues/114)): [section 32](design/32-slow-work.md). Measurements, alerts and dashboards, and
+the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
 
 **For v0.1:**
 
 - [#108](https://github.com/lame/openmind/issues/108) v0.1: back up a database that is larger than 64 MB packed.
   A large studio reaches that after about 110,000 bookings, nine months ([section 30](design/30-busiest-day.md))
-- [#214](https://github.com/lame/openmind/issues/214) v0.1: no slow task holds up bookings, beginning with long reports
-- [#220](https://github.com/lame/openmind/issues/220) v0.1: monitoring with OpenTelemetry, alerts and dashboards
+- [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long
 
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and the other roles in a browser
+- [#231](https://github.com/lame/openmind/issues/231) A copy for reports, apart from bookings. Ryan decides if it comes in v0.1 or right after
 
-**Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
+**Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
 
 ### 1. The studio's day
 
@@ -181,10 +184,10 @@ booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), o
 
 **Later:**
 
+- [#233](https://github.com/lame/openmind/issues/233) Keep a studio working while payments, email or texts are down
 - [#111](https://github.com/lame/openmind/issues/111) Try the card reader at the desk with a real reader
 - [#112](https://github.com/lame/openmind/issues/112) Pay a membership from a bank account
 - [#113](https://github.com/lame/openmind/issues/113) Franchise: hide buttons for passes that another owner sold
-- [#114](https://github.com/lame/openmind/issues/114) One failing job should not stop the others that are due
 
 **Design:** [2](design/02-domain.md), [5](design/05-integrations.md)
 
@@ -415,8 +418,10 @@ Each piece of work takes a range, so that two never use the same number.
 | 0220 to 0229 | Records in a PostgreSQL hosted elsewhere | |
 | 0230 | Safe upgrades of the database | 0230 |
 | 0231 to 0234 | Backups of large databases, and a copy of every change | |
-| 0235 to 0239 | Monitoring | |
+| 0235 to 0239 | Monitoring | None needed |
 | 0240 to 0244 | Slow tasks beside bookings | |
-| **From 0245** | **The next work. Write your range here** | |
+| 0245 to 0249 | Outages of services for payments, email and texts | |
+| 0250 to 0254 | Staff work in real browsers | |
+| **From 0255** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

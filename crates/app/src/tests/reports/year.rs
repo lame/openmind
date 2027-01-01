@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::ToSpan;
 use jiff::civil::{Date, date};
+use openmind_contract::reports::GetSalesReport;
 use openmind_core::id::{Import, Membership, Person, Service, id_text};
 use openmind_core::report::{Days, FirstVisitCounts};
 use openmind_ports::database::SqlValue;
@@ -620,6 +621,42 @@ fn the_reports_match_a_count_by_hand() {
             check_attendance(&year, &office, studios, days);
             check_retention(&year, &office, studios, days);
             check_sales(&year, &office, studios, days);
+        }
+    }
+}
+
+fn the_same<Q: Query>(office: &Office, asked: &str) {
+    let whole = office.ask::<Q>(ANA, pairs(asked)).unwrap().body;
+    for at_once in [1, 40, 1_000_000] {
+        let (answer, rounds) = office.ask_in_pieces::<Q>(ANA, pairs(asked), at_once);
+        assert_eq!(answer.unwrap().body, whole, "{asked}, {at_once} at once");
+        assert_eq!(rounds > 1, at_once < 1000, "{asked}, {rounds} rounds");
+    }
+}
+
+#[test]
+fn a_report_that_is_read_in_pieces_says_the_same() {
+    let year = made_up();
+    let office = year.office();
+    for range in [
+        (date(2027, 1, 1), date(2027, 12, 31)),
+        (date(2027, 12, 20), date(2028, 1, 3)),
+    ] {
+        let days = Days::new(range.0, range.1).unwrap();
+        for studios in [&STUDIOS[..], &STUDIOS[1..]] {
+            let asked = asked_of(studios, days);
+            the_same::<GetAttendance>(&office, &asked);
+            the_same::<GetRetention>(&office, &asked);
+            the_same::<GetSalesReport>(&office, &asked);
+            for number in [
+                "new_clients",
+                "came_back",
+                "did_not_come_back",
+                "still_open",
+                "pass_ended",
+            ] {
+                the_same::<ListReportPeople>(&office, &format!("number={number}&{asked}"));
+            }
         }
     }
 }

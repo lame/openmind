@@ -370,7 +370,7 @@ impl Scene {
             now,
             ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
-        crate::jobs::run_due(&studio.store, &ask).unwrap();
+        crate::jobs::run_at_once(&studio.store, &ask).unwrap();
     }
 }
 

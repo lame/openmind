@@ -86,7 +86,7 @@ impl Club {
             ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
         studio.script("DELETE FROM jobs;");
-        assert!(crate::jobs::run_due(&studio.store, &ask).is_ok());
+        assert!(crate::jobs::run_at_once(&studio.store, &ask).is_ok());
         let faults = "SELECT count(*) AS n FROM jobs WHERE faults_in_a_row > 0";
         assert_eq!(self.till.office.studio.count(faults), 0);
     }

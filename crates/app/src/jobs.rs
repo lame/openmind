@@ -47,7 +47,8 @@ const LINES_AT_ONCE: u32 = 200;
 const SETTLED_AT_ONCE: u32 = 20;
 const BILLED_AT_ONCE: u32 = 20;
 const EARNED_AT_ONCE: u32 = 200;
-const PASSES_AT_ONCE: u32 = 200;
+/// Each takes long: its use, its day and its books.
+const PASSES_AT_ONCE: u32 = 50;
 const ANSWERS_AT_ONCE: u32 = 200;
 const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
@@ -63,30 +64,50 @@ const QUICK_TRIES: u32 = 5;
 /// Answers to commands can name people, so they are not kept for long.
 const RECEIPTS_KEPT: SignedDuration = SignedDuration::from_hours(24 * 30);
 
-/// Runs what is due, and answers when to come back.
-pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+/// Runs what is due, and answers when to come back. After each job it lets others in with `breathe`,
+/// which takes when the job began and answers what time it is now.
+pub async fn run_due(
+    store: &dyn Store,
+    ask: &Ask<'_>,
+    breathe: impl AsyncFn(Timestamp) -> Timestamp,
+) -> Result<Timestamp, DbFault> {
     let mut due = Vec::new();
     store.look(&mut |repos| {
         due = repos.jobs().due(&JobName::INSIDE, ask.now)?;
         Ok(())
     })?;
+    let mut ask = *ask;
+    let mut went = Ok(());
     for job in due {
-        if work_stopped(store)? {
-            break;
-        }
-        run(job, store, ask)?;
+        // A move or a restore can come while the others are let in, and both make work stand still.
+        let Some(job) = still_due(store, job.name, ask.now)? else {
+            continue;
+        };
+        // One that cannot even be noted as failed does not stop the others.
+        went = went.and(run(job, store, &ask));
+        ask.now = breathe(ask.now).await;
     }
+    went?;
     // Also of those that were not due, such as an offer that is over in some minutes.
     Ok(next(store, &JobName::INSIDE, ask.now)?.min(after(ask.now, HOUR)))
 }
 
-fn work_stopped(store: &dyn Store) -> Result<bool, DbFault> {
-    let mut stopped = false;
+/// The same without letting anyone in.
+#[cfg(test)]
+pub fn run_at_once(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    let done = run_due(store, ask, async |now| now);
+    futures_util::FutureExt::now_or_never(done).unwrap_or(Err(DbFault::Unavailable))
+}
+
+fn still_due(store: &dyn Store, job: JobName, now: Timestamp) -> Result<Option<JobRow>, DbFault> {
+    let mut due = None;
     store.look(&mut |repos| {
-        stopped = crate::moving::old::is_shut(repos)?;
+        if !crate::moving::old::is_shut(repos)? {
+            due = repos.jobs().due(&[job], now)?.pop();
+        }
         Ok(())
     })?;
-    Ok(stopped)
+    Ok(due)
 }
 
 /// Its work and its next time are kept together.
@@ -149,7 +170,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
     };
     let next = after(ask.now, wait(job.faults_in_a_row));
     store.change(&mut |repos| {
-        repos.jobs().failed(job.name, &fault.to_string(), next)?;
+        repos.jobs().failed(job.name, &fault, next)?;
         Ok(Ending::Keep)
     })
 }

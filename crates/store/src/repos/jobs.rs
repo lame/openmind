@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
+use openmind_core::telemetry::Plain;
 use openmind_ports::database::{DbFault, Sql};
 use openmind_ports::repos::jobs::{JobName, JobRepo, JobRow};
 
@@ -95,14 +96,19 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn failed(&self, job: JobName, fault: &str, next: Timestamp) -> Result<(), DbFault> {
+    fn failed(&self, job: JobName, fault: &dyn Plain, next: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO jobs (job, next_at, last_fault_json, faults_in_a_row)
              VALUES (?1, ?2, json_quote(?3), 1)
              ON CONFLICT DO UPDATE SET next_at = ?2, last_fault_json = json_quote(?3),
                faults_in_a_row = faults_in_a_row + (running_until IS NULL), running_until = NULL
              WHERE next_at < ?4",
-            &[word(&job)?, at(next), fault.into(), STANDS_STILL.into()],
+            &[
+                word(&job)?,
+                at(next),
+                fault.words().as_str().into(),
+                STANDS_STILL.into(),
+            ],
         )?;
         Ok(())
     }
