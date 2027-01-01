@@ -431,8 +431,8 @@ fn a_stranger_who_asks_for_codes_does_not_keep_the_person_out() {
         }
         assert_eq!(code(desk.start("bea@example.com")), too_many);
     }
-    // The same household has many of the newer addresses.
-    desk.network.set("2001:db8:1:2::2");
+    // Whoever has one of the newer addresses can have a whole range of them.
+    desk.network.set("2001:db8:1:3::2");
     assert_eq!(code(desk.start("bea@example.com")), too_many);
 
     desk.network.set("192.0.2.1");

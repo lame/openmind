@@ -8,7 +8,7 @@ use openmind_core::contact::Email;
 use openmind_core::id::{Id, Person};
 use openmind_core::keys::Purpose;
 use openmind_core::locale::Locale;
-use openmind_core::network::household_of;
+use openmind_core::network::range_of;
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{
     CODE_LASTS, CODES_WITHIN, Client, CodeCheck, CodesSent, Proof, TRIES, after, check_code, code,
@@ -118,7 +118,7 @@ pub fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
 /// The address together with the network that asks. It tells nothing of the network by itself, not
 /// even that two addresses were tried from the same one.
 pub(super) fn from_hash(email: &Email, ask: &Ask<'_>) -> String {
-    let about = format!("{} {}", household_of(ask.network), email.as_str());
+    let about = format!("{} {}", range_of(ask.network), email.as_str());
     ask.secrets.root.mark_text(Purpose::NetworkHash, &about)
 }
 

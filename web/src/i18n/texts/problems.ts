@@ -35,7 +35,7 @@ export const problems = both<Texts>(
     too_many_requests: 'That was tried too often. Please try again in {minutes} min.',
     wrong_password: 'The email or the password is not right.',
     shown_once: 'This was done, and its answer was shown only once.',
-    use_email_code: 'Please sign in with a code by email this time.',
+    use_email_code: 'Please sign in with a code by email.',
     already_there: 'There is one already.',
     too_many_addresses: 'You have as many addresses as fit here. Remove one first.',
     address_taken:
@@ -132,7 +132,7 @@ export const problems = both<Texts>(
     too_many_requests: 'Se intentó demasiadas veces. Inténtalo de nuevo en {minutes} min.',
     wrong_password: 'El correo o la contraseña no es correcta.',
     shown_once: 'Ya se hizo, y la respuesta se mostró una sola vez.',
-    use_email_code: 'Esta vez entra con un código por correo.',
+    use_email_code: 'Entra con un código por correo.',
     already_there: 'Ya hay uno.',
     too_many_addresses: 'Ya tienes todos los correos que caben aquí. Quita uno primero.',
     address_taken:
