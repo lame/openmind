@@ -213,7 +213,7 @@ export const useSendTable = (importId: string) =>
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>
   failure.type === 'offline' ||
-  ['changed_meanwhile', 'wrong_moment', 'not_found'].includes(failure.problem.code);
+  ['changed_meanwhile', 'wrong_moment', 'not_found', 'not_settled'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
   readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
@@ -236,6 +236,10 @@ function lostIn(queries: QueryClient): Map<string, string> {
 
 /** Where one comes in and goes out. */
 const SIGNING = '/api/v1/auth/';
+
+/** Calls that end the session too, like erasing one's own record. */
+const endsSession = (path: string): boolean =>
+  path.startsWith(SIGNING) || path === '/api/v1/me/erase';
 
 /** One button's worth of change. After it, everything on the screen is read again. */
 export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
@@ -260,7 +264,7 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
       lost.delete(text);
     }
     if (outcome.type === 'ok') {
-      if (path.startsWith(SIGNING)) {
+      if (endsSession(path)) {
         forget(queries);
       }
       await queries.invalidateQueries();

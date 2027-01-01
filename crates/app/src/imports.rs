@@ -35,6 +35,7 @@ mod bring;
 mod cards;
 mod check;
 pub mod direct;
+pub(crate) mod erased;
 pub mod files;
 pub mod heard;
 pub mod job;

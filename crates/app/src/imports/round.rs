@@ -1,5 +1,8 @@
 //! What each step of an import needs to know, and how one row finds the others that it names.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use openmind_core::id::{Id, Kind, Person};
 use openmind_core::import::columns::Field;
@@ -71,6 +74,8 @@ pub(super) struct Round<'a> {
     pub seller: MerchantRow,
     pub repos: &'a dyn Repos,
     pub ask: &'a Ask<'a>,
+    /// Every mark of a person who was erased, by the mark.
+    pub erased: RefCell<BTreeMap<String, Id<Person>>>,
 }
 
 impl<'a> Round<'a> {
@@ -98,6 +103,7 @@ impl<'a> Round<'a> {
             seller,
             repos,
             ask,
+            erased: RefCell::new(repos.erasing().marks()?),
         })
     }
 

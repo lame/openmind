@@ -23,13 +23,17 @@ const NEVER_SOLD: &str = "SELECT coalesce(sum(value_cents), 0) AS n
 impl Office {
     /// Also in the middle of a test.
     pub fn books_agree(&self) {
-        let mut found = Vec::new();
-        let read = self.studio.store.look(&mut |repos| {
-            found = off(repos)?;
-            Ok(())
-        });
-        assert_eq!((read, found), (Ok(()), vec![]));
+        books_agree(&self.studio);
     }
+}
+
+pub fn books_agree(studio: &Studio) {
+    let mut found = Vec::new();
+    let read = studio.store.look(&mut |repos| {
+        found = off(repos)?;
+        Ok(())
+    });
+    assert_eq!((read, found), (Ok(()), vec![]));
 }
 
 fn off(repos: &dyn Repos) -> Result<Vec<Mismatch>, DbFault> {

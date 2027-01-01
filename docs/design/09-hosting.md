@@ -142,7 +142,7 @@ An instance without a bucket makes no backups, and the settings page says that t
 
 *The wrong backup, and then the right one:* a restore forgets what is newer than its backup, also that it was paid back. So a backup from between that one and the moment of the restore is refused until the newest one from before that moment has come back (`restores`). `--without-backup` goes on anyway.
 
-When a person can be erased, `erasures` stays too, and the erasures run again.
+Who was erased stays erased: `erasures` stays, and the last step of a restore erases them in the copy again. The bucket says it too, in `erasures/`, so this holds also when today's data is lost ([section 3](03-data-model.md#forgetting-a-person)).
 
 *What is held,* so that nothing is sent or charged twice:
 

@@ -301,7 +301,7 @@ pub enum Effect {
     SendLastNotice { person: Id<Person>, address: Sealed, language: Option<Locale>, notice: Notice }, // to the address from before
     PublishPost(Id<SocialPost>), ReplyToComment(Id<SocialReply>), RefreshFeed(Id<SocialFeed>),
     TellServer(Id<WebhookTarget>), RebuildSite(Id<Site>),
-    ForgetOutside { connection: Id<Connection>, person: Id<Person> },
+    EraseOutside { person: Id<Person> }, // each thing other companies hold is a row in erasure_errands
 }
 
 pub struct NewEffect {
@@ -357,7 +357,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends, WriteToClients,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, CompareApps, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
-                   Playbooks, Recipes, BackUp, TryBackup, Retention, Erase, ImportStep }
+                   Playbooks, Recipes, BackUp, TryBackup, NoteErased, Retention, ImportStep }
 
 pub enum Next { At(Timestamp), Again }          // Again: more to do, continue with the saved cursor
 pub struct JobStep { pub next: Next, pub did: Counts }

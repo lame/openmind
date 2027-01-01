@@ -1,6 +1,7 @@
 //! Puts a backup in the place of today's data. It is tried in an empty database first, and what
 //! may have been done since it was made is held until a person has looked.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
@@ -13,8 +14,8 @@ use openmind_core::keys::RootKey;
 use openmind_ports::ambient::Clock;
 use openmind_ports::backups::{Archive, How, ReplaceFault, Replacement, Replacer};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::Store;
 use openmind_ports::repos::moves::MoveStood;
+use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 
 use crate::backups::{Tools, all, fetch, look, place, restores};
@@ -225,6 +226,8 @@ pub async fn restore(
     if !restores(tools, root, &manifest).await? {
         return Ok(refused(RestoreRefusal::Different));
     }
+    let erased =
+        crate::erasing::notes::read((tools.archive, root), &BTreeSet::new(), clock.now()).await?;
     let seal = Seal { root, backup: id };
     let parts = fetch(tools.archive, seal, manifest.parts).await?;
     let size = parts.iter().map(Vec::len).sum::<usize>();
@@ -236,6 +239,7 @@ pub async fn restore(
         clock.now(),
         Replacement {
             how: How::AfterAccident(moment.stood),
+            erased: &erased,
             feed: &mut |each| {
                 let mut unpacker = Unpacker::default();
                 for part in &parts {
@@ -249,6 +253,10 @@ pub async fn restore(
         Err(ReplaceFault::Moving) => return Ok(refused(RestoreRefusal::Moving)),
         Err(ReplaceFault::Db(fault)) => return Err(RestoreFault::Db(fault)),
     };
+    tools.store.change(&mut |repos| {
+        crate::imports::erased::forget_staged(repos, root)?;
+        Ok(Ending::Keep)
+    })?;
     Ok(RestoreAnswer::Restored {
         memberships_held: done.memberships_held,
         knows_today: done.knows_today,

@@ -108,6 +108,7 @@ impl ProblemCode {
             | Self::NotSetUpHere
             | Self::NoRoomForVideo
             | Self::CannotJoin
+            | Self::NotSettled
             | Self::TwoCurrencies
             | Self::OldConnection => Next::GiveUp,
         }

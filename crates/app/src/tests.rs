@@ -46,6 +46,7 @@ mod deposits;
 mod desk;
 mod discounts;
 mod due;
+mod erasing;
 mod expenses;
 mod experiments;
 mod exports;

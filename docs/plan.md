@@ -41,7 +41,7 @@ was seen to work for real.
 | 6 | Was the first studio's real data brought over in a rehearsal, with every balance right or explained, and did a second run change nothing? | No. Built | [#125](https://github.com/lame/openmind/issues/125) |
 | 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. Built, also what brings it the bookings and cancels. Not tried with a real studio | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
-| 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
+| 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. Built, and tried only with made-up data | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Both halves are reviewed, but for the second factor of [#116](https://github.com/lame/openmind/issues/116), and fixes are being made | [#118](https://github.com/lame/openmind/issues/118) |
 
 The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
@@ -50,7 +50,7 @@ They find mistakes early, and they answer none of these lines.
 The [progress board](../tools/board) counts the first words of "Today", so keep them exact: "Yes" is proven, "No. Built" is built
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
-So two things are still to build (8 and 9), and one to make (a signed release). Beside these lines, support for a PostgreSQL hosted
+So one thing is still to build (8), and one to make (a signed release). Beside these lines, support for a PostgreSQL hosted
 elsewhere is to be built before v0.1, as Ryan chose on 2026-12-31. The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
@@ -108,7 +108,7 @@ The first studio is chosen.
 Points 1, 3 and 6 were decided, and that PostgreSQL comes before v0.1. The rest of the order is a proposal.
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
-2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
+2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
    Then a PostgreSQL hosted elsewhere, in this order: the check of new SQL ([#199](https://github.com/lame/openmind/issues/199)), the trial at Cloudflare ([#200](https://github.com/lame/openmind/issues/200), waits for an account),
    tables and statements ([#201](https://github.com/lame/openmind/issues/201)), the booking promises ([#202](https://github.com/lame/openmind/issues/202)), backup and restore ([#203](https://github.com/lame/openmind/issues/203)), then set-up ([#204](https://github.com/lame/openmind/issues/204)) and
    moving between the two ([#205](https://github.com/lame/openmind/issues/205)). The check comes before other features, because it gets harder with each.
@@ -178,12 +178,12 @@ booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)).
 
 **Done:** Sign-in by code, password, Google, Apple, passkey and authenticator ([#8](https://github.com/lame/openmind/pull/8), [#9](https://github.com/lame/openmind/pull/9), [#10](https://github.com/lame/openmind/pull/10)), roles ([#11](https://github.com/lame/openmind/pull/11)). Websites
 sign people in with Openmind, and staff manage accounts ([#87](https://github.com/lame/openmind/pull/87)). The rules in Cedar beside the present check ([#90](https://github.com/lame/openmind/pull/90)). Every action says what it is about
-and is compared with the rules ([#174](https://github.com/lame/openmind/pull/174)).
+and is compared with the rules ([#174](https://github.com/lame/openmind/pull/174)). A client can be erased, by an owner or by themself, also at connected services, and stays
+erased after a restore and an import ([#117](https://github.com/lame/openmind/issues/117)).
 
 **For v0.1:**
 
 - [#116](https://github.com/lame/openmind/issues/116) v0.1: ask every member of staff for a second factor
-- [#117](https://github.com/lame/openmind/issues/117) v0.1: delete a client's data when they ask
 - [#118](https://github.com/lame/openmind/issues/118) v0.1: have sign-in, money and access reviewed as a whole
 
 **Later:**
@@ -388,7 +388,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0155 to 0159 | Board | 0155 to 0158 |
 | 0160 to 0169 | Permissions | |
 | 0170 to 0174 | Marketing emails | 0170 |
-| 0180 to 0184 | Deleting a client's data | |
+| 0180 to 0184 | Deleting a client's data | 0180 |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
 | 0190 to 0194 | Old browsers and cryptography | 0190 |
 | 0195 to 0199 | Second factor for all staff | |

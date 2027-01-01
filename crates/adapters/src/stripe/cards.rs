@@ -6,11 +6,13 @@ use openmind_ports::http::Method;
 use openmind_ports::payments::{MethodKind, MethodSeen, ProviderCustomer, ProviderMethod};
 use openmind_ports::service::{FaultKind, IdempotencyKey, Resend, ServiceFault, Step, Written};
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use super::wire::List;
 use super::{ONLY_KINDS, PAGE, Stripe, changed};
 
 const CUSTOMER: Step = Step("stripe.create_customer");
+const REMOVE_CUSTOMER: Step = Step("stripe.remove_customer");
 const SAVE: Step = Step("stripe.save_method");
 const METHODS: Step = Step("stripe.list_methods");
 const DETACH: Step = Step("stripe.remove_method");
@@ -149,6 +151,28 @@ impl Stripe {
             }
             Written::Not(fault) => Written::Not(fault),
             Written::Maybe(fault) => Written::Maybe(fault),
+        }
+    }
+
+    /// A customer that is gone already is what we wanted.
+    pub(super) async fn remove_customer(&self, customer: &ProviderCustomer) -> Written<()> {
+        let url = self
+            .address
+            .clone()
+            .step("customers")
+            .step(customer.as_str());
+        let request = self.request(Method::Delete, url);
+        let gone: Written<IgnoredAny> = self
+            .client
+            .write(REMOVE_CUSTOMER, request, Resend::SameResult)
+            .await;
+        match gone {
+            Written::Done(_) => Written::Done(()),
+            Written::Maybe(fault) | Written::Not(fault) if fault.kind == FaultKind::NotFound => {
+                Written::Done(())
+            }
+            Written::Maybe(fault) => Written::Maybe(fault),
+            Written::Not(fault) => Written::Not(fault),
         }
     }
 }

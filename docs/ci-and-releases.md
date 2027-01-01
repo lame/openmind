@@ -18,7 +18,9 @@ batch, by feature where that is possible, and only the batch is marked ready.
   hand: take either side, then `npm run gen`.
 - **What has bitten us:** `READABLE_FROM` in `crates/store/src/migrations.rs` is the number of steps. Lists with a count, or
   that need a line for each new thing: `repos/jobs.rs`, `Variable::ALL`, `CARRIES` in `replace/today.rs` and its two parts, `LATER` in
-  `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, and `MOVES` and `STAY` in `repos/joining.rs`.
+  `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, `MOVES` and `STAY` in `repos/joining.rs`, and `ERASES`
+  in `repos/erasing.rs`: a new table that names a person needs a line there. In `after_accident` in `replace.rs`, erasing comes last, after all that
+  a restore carries over.
   An effect that sends is named Send…, Tell… or Remind…. What works without a session has to ask `sign_in::may_sign_in`,
   because someone who is kept out keeps their role. The limit for the size of the Worker is in `tools/gates/check-size.ts`.
 - **The fresh review of the batch** covers how the parts were joined. The parts had theirs.

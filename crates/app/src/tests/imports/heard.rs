@@ -274,7 +274,13 @@ fn event_data(class: u32, booking: u32, client: &str) -> Value {
     })
 }
 
-fn created(message: &str, at: &str, class: u32, booking: u32, client: &str) -> (String, Vec<u8>) {
+pub(crate) fn created(
+    message: &str,
+    at: &str,
+    class: u32,
+    booking: u32,
+    client: &str,
+) -> (String, Vec<u8>) {
     signed_notice(
         message,
         "classRosterBooking.created",
@@ -303,7 +309,7 @@ fn status(
     signed_notice(message, "classRosterBookingStatus.updated", at, data)
 }
 
-fn connection(moving: &Moving) -> String {
+pub(crate) fn connection(moving: &Moving) -> String {
     let address = moving.view().account.unwrap().notices.address;
     address.rsplit('/').next().unwrap().to_owned()
 }
@@ -331,7 +337,7 @@ fn signed(moving: &Moving, name: &str, signature: Option<&str>, body: &[u8]) -> 
     .unwrap()
 }
 
-fn deliver(moving: &Moving, name: &str, notice: &(String, Vec<u8>)) -> News {
+pub(crate) fn deliver(moving: &Moving, name: &str, notice: &(String, Vec<u8>)) -> News {
     signed(moving, name, Some(notice.0.as_str()), &notice.1)
 }
 
@@ -346,11 +352,11 @@ fn paste(moving: &Moving, key: Option<&str>) -> Outcome {
     moving.office.act(ANA, &hear_command(moving, key))
 }
 
-fn put_key(moving: &Moving, key: &str) {
+pub(crate) fn put_key(moving: &Moving, key: &str) {
     paste(moving, Some(key)).unwrap();
 }
 
-fn kept_notices(moving: &Moving) -> usize {
+pub(crate) fn kept_notices(moving: &Moving) -> usize {
     moving.all().get("old_notices").map_or(0, Vec::len)
 }
 

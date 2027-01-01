@@ -142,7 +142,7 @@ A yoga or prenatal studio's notes can say a lot about a person's health. So:
 - Logs hold ids, codes and times. `Email`, `Phone` and `Secret` print as their type name, and a test sends marked values through nearly every action, and through an import, and searches the logs for them.
 - A private session and a client's home address never appear on a public route, in a message or in a calendar (section 18).
 - Children have no sign-in, no marketing and no public name.
-- A person can download and erase their data without asking anyone.
+- A person can download and erase their data without asking anyone, once nothing is open between them and the studio. An owner or admin can erase a client ([section 3](03-data-model.md#forgetting-a-person)).
 - The managed service's list of processors, a data agreement and a breach plan are needed before the first outside customer. A lawyer must check them. Openmind makes no claim to be a HIPAA product.
 
 ## Where client data lies
@@ -154,10 +154,11 @@ secret too.** So the account itself is the innermost wall, and [the checklist](.
 
 | Where | What | Sealed by us | Who can read it | How long, and how it goes |
 |---|---|---|---|---|
-| Database (a Durable Object) | Everything: people, bookings, money, notes, guests of webinars, messages that wait, and the answers to requests, kept so that a repeated one does nothing twice | Only answers to forms, home addresses, credentials, codes and gift card codes. Names, emails, phone numbers and notes are not, because we search and sort by them | Staff by role. Whoever may edit Workers in the account | Until deleted; guests of webinars 90 days. Cloudflare can bring back any moment of the last 30 days, so what was deleted is gone for good only after that |
+| Database (a Durable Object) | Everything: people, bookings, money, notes, guests of webinars, messages that wait, and the answers to requests, kept so that a repeated one does nothing twice | Only answers to forms, home addresses, credentials, codes and gift card codes. Names, emails, phone numbers and notes are not, because we search and sort by them | Staff by role. Whoever may edit Workers in the account | Until the client is erased; guests of webinars 90 days, answers to requests 30 days. Cloudflare can bring back any moment of the last 30 days, so what was deleted is gone for good only after that |
 | Bucket, `<file>/<number>` | Files of an import: a studio's whole list of clients | **Yes,** each part for its place | Only the import. No route gives them out again | Deleted when a person takes the file away, when a newer one took its place, when the import is taken back, or 60 days after the change over, and then not before the first bills of the memberships that came over were let go. Without any of these they stay |
 | Database, tables of the import | The same rows, translated, and what the old system said | No | Owners and admins. Past visits also everyone who may see clients, and programs that such a person let read them | As the files |
-| Bucket, `backups/` | A copy of the whole database, each night | **Yes** | Who has the root secret and the bucket | 30 days, the first of a month a year. What was deleted in the app stays in them that long |
+| Bucket, `backups/` | A copy of the whole database, each night | **Yes** | Who has the root secret and the bucket | 30 days, the first of a month a year. What was deleted in the app stays in them that long. A restore erases again who was erased |
+| Bucket, `erasures/` | For each client who was erased: their id here, the day, and keyed hashes of their addresses and of their number in the old system | **Yes** | Who has the root secret and the bucket, and even they find no address in it | For good, or an old backup could bring them back |
 | Bucket, `<file>/<number>` | Pictures and clips that staff upload | No, they are made to be shown | Staff, and everyone once published. The bucket has no public address, and `doctor` looks for one | Until deleted |
 | Bucket, `upkeep/door/` | The hash of the installer's key | It is a hash | Of no use to a reader. **Whoever can write into the bucket can make such a key at any time,** and has the installer's rights with it, which include a restore | A key works for an hour. The installer deletes it after each visit |
 | The empty database for trials of backups | A whole backup, opened | No | Who may edit Workers in the account | Wiped after each trial, and by an alarm after an hour if one breaks off. Whether Cloudflare can bring it back for 30 days, as it can the other one, is not proven |
@@ -171,7 +172,7 @@ secret too.** So the account itself is the innermost wall, and [the checklist](.
 | Test deployments | A database and a bucket of their own, with nothing from the live one | As above | As above | They must never get real data |
 | A move to another host | The bucket as it is, so pictures unsealed, and a backup. The root key goes along | The files of an import and the backup: **yes** | The new side, once an owner made a ticket ([section 28](28-moving.md)) | The old side stays 90 days, then a person deletes it |
 | Assistants and the command line tool | What the person who let them in may see. The tool keeps its key in a file that only that person's account on the computer can read | No | Who has that key, and whoever runs the assistant | Until the person ends the access |
-| Services that the studio connects | What each needs: an address for an email, a name for a payment, a video for Stream, the guests of a room for Realtime | Over HTTPS | That service, and for an email whoever has the mailbox | By its rules. None is connected at first |
+| Services that the studio connects | What each needs: an address for an email, a name for a payment, a video for Stream, the guests of a room for Realtime | Over HTTPS | That service, and for an email whoever has the mailbox | By its rules. None is connected at first. Who is erased here is deleted at Stripe, Mailchimp and Twilio too, while they are connected. Not at the service that sends emails, in the old system, or at a service that was disconnected before: a person does that there |
 
 **Not proven until it runs at Cloudflare:** what deleting a Worker does with its database, how long logs stay on the plan in
 use, and Cloudflare Access before an Openmind.

@@ -27,6 +27,7 @@ pub mod csv;
 pub mod day_blocks;
 pub mod desk;
 pub mod discount;
+pub mod erasing;
 pub mod expense;
 pub mod experiment;
 pub mod export;

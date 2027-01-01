@@ -119,6 +119,8 @@ pub enum ProblemCode {
     InUse,
     /// Something stands in the way of joining two records. Comparing them says what.
     CannotJoin,
+    /// Something has to be settled first, such as a membership or an order.
+    NotSettled,
     /// Something else is in the room then. `day` says when.
     RoomTaken,
     /// The instructor does something else then. `day` says when.
@@ -245,6 +247,7 @@ impl ProblemCode {
             | Self::NeedsRobotCheck
             | Self::InUse
             | Self::CannotJoin
+            | Self::NotSettled
             | Self::RoomTaken
             | Self::InstructorTaken
             | Self::NotOpen

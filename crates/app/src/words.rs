@@ -28,6 +28,14 @@ pub(crate) fn language(locale: &Locale) -> Language {
     }
 }
 
+/// What stands in the place of the name of a client who was erased.
+pub fn erased_client(locale: &Locale) -> &'static str {
+    match language(locale) {
+        Language::English => "Erased client",
+        Language::Spanish => "Cliente borrado",
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Letter {
     pub subject: String,

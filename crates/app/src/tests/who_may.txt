@@ -636,6 +636,7 @@ agents: never
   change_studio
   open_studio
   close_studio
+  erase_person
   connect_texts
   disconnect_texts *
   go_live
@@ -675,6 +676,8 @@ agents: never
   list_roles
   list_card_accounts
   list_connections
+  look_at_erasure
+  list_erasures
   list_text_accounts
   check_texts *
   set_text_limit *
@@ -819,6 +822,7 @@ agents: never
   remove_passkey *
   renew_recovery_codes *
   remove_authenticator *
+  erase_me *
 
 people: anyone signed in
 sign-in: usual
@@ -830,6 +834,7 @@ agents: never
   list_sessions
   end_session *
   sign_out_elsewhere
+  look_at_my_erasure
   list_my_emails
   sign_out *
   get_site_visitor *

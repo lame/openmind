@@ -20,6 +20,7 @@ pub mod consents;
 pub mod courses;
 pub mod credit;
 pub mod discounts;
+pub mod erasing;
 pub mod expenses;
 pub mod experiments;
 pub mod exports;

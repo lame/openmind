@@ -142,6 +142,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             Ok(Ending::Keep)
         })?;
         let went = match job.name {
+            JobName::NoteErased => crate::erasing::notes::keep(tools, ask).await,
             JobName::BackUp => back_up(tools, ask).await,
             JobName::TryBackup => {
                 if job.faults_in_a_row > 0 {
@@ -197,6 +198,7 @@ async fn back_up(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     };
     // Also shows that the bucket is there, before the studio waits for a copy.
     clear_unfinished(tools).await?;
+    crate::erasing::notes::put_back(tools, ask).await?;
     let_go(tools, ask, &zone).await?;
     let id: Id<Backup> = ask.new_id()?;
     let version = tools.copier.schema_version()?;

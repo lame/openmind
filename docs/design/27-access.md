@@ -69,7 +69,7 @@ A rule asks whether a permission is held at one of the places of an action. So a
 - *May book* means: book and cancel for the child, also with the child's own passes, and see the child's schedule and forms.
 - *May pay* means: buy for the child with one's own card. A saved card is only ever used by the person it belongs to.
 - A guardian can end their own link. Only the desk ends another's.
-- If the last guardian is archived or erased, nobody can book for the child, and the desk gets a task to find who looks after them.
+- If the last guardian is archived, nobody can book for the child, and the desk gets a task to find who looks after them. The last guardian cannot be erased before someone else looks after the child.
 
 On the 18th birthday, in the studio's time zone, the link ends and the guardians are told. **No address on the child's record opens a sign-in by itself,** because it was often a parent's. If the record has an address that no guardian uses, an invitation goes there, and the young adult confirms their name and birth date. Five wrong tries end it. If it is a guardian's address, or there is none, the desk gets a task to ask for the right one. The age is a setting, because it differs by country. Without a birth date nothing ends by itself, and the desk sees a task once a year.
 

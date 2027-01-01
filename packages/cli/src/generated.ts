@@ -27,6 +27,7 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   daily_limit: "The network takes no more posts in 24 hours.",
   in_use: "Someone still has it, or something is still planned with it.",
   cannot_join: "Something stands in the way of joining two records. Comparing them says what.",
+  not_settled: "Something has to be settled first, such as a membership or an order.",
   room_taken: "Something else is in the room then. `day` says when.",
   instructor_taken: "The instructor does something else then. `day` says when.",
   clock_change: "The clocks change on `day`, and this time is skipped or comes twice.",

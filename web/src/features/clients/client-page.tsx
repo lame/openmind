@@ -20,6 +20,7 @@ import { PurchasesOf } from './purchases.tsx';
 import { DetailFields, readDetails } from './details.tsx';
 import { HistoryOf } from './history.tsx';
 import { Family } from './family.tsx';
+import { EraseClient } from './erasing.tsx';
 import { JoinWith, type OnJoined } from './joining.tsx';
 import { SignInOf } from './sign-in-of.tsx';
 import { BookingsOf, FormsOf, PastVisitsOf } from './visits.tsx';
@@ -30,7 +31,15 @@ export interface About {
   readonly canEdit: boolean;
 }
 
-export function ClientPage({ personId, onJoined }: { personId: string; onJoined: OnJoined }) {
+export function ClientPage({
+  personId,
+  onJoined,
+  onErased,
+}: {
+  personId: string;
+  onJoined: OnJoined;
+  onErased: () => void;
+}) {
   const canEdit = can(useMe(), 'people.edit');
   const reading = useRead('/api/v1/people/one', { person_id: personId });
   const { outcome } = reading;
@@ -59,6 +68,7 @@ export function ClientPage({ personId, onJoined }: { personId: string; onJoined:
             <HistoryOf person={person.person_id} />
             {canEdit && <JoinWith person={person.person_id} onJoined={onJoined} />}
             {canEdit && <PutAway person={person} />}
+            <EraseClient person={person} onErased={onErased} />
           </>
         )}
       </Shown>

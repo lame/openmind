@@ -213,6 +213,9 @@ pub trait Audience {
     async fn stop(&self, list: OurAudience<'_>, address: &str) -> Written<Option<Timestamp>>;
     /// Takes them out without a no, such as an address that is no longer theirs.
     async fn remove(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
+    /// Deletes them there for good, so that no record of them stays. [`Audience::remove`] only puts
+    /// them away, where the studio can still find them.
+    async fn erase(&self, list: OurAudience<'_>, address: &str) -> Written<()>;
 }
 
 /// A folder of our own in someone's account.

@@ -16,6 +16,7 @@ use openmind_ports::texts::{
     AccountSeen, OTHER_ACCOUNT, OutgoingText, TextAccount, TextTaken, Texting,
 };
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
@@ -26,6 +27,7 @@ const LOOK: Step = Step("twilio.look_service");
 const REGISTERED: Step = Step("twilio.look_registration");
 const HEAR: Step = Step("twilio.set_answers_address");
 const SEND: Step = Step("twilio.send");
+const REMOVE: Step = Step("twilio.remove_message");
 
 /// Twilio, for every studio that brings keys of its own.
 #[derive(Clone, Debug)]
@@ -199,6 +201,37 @@ impl TextAccount for Twilio {
             .await
         {
             Written::Done(taken) => Written::Done(TextTaken { id: taken.sid }),
+            Written::Maybe(fault) => Written::Maybe(fault),
+            Written::Not(fault) => Written::Not(fault),
+        }
+    }
+
+    async fn remove(&self, id: &str) -> Written<()> {
+        // The id becomes part of an address, so it may be nothing else.
+        let plain = !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
+        if !plain {
+            let kind = FaultKind::Refused;
+            return Written::Not(ServiceFault {
+                service: Service::Twilio,
+                step: REMOVE,
+                kind,
+                status: None,
+                code: None,
+                retry_after: None,
+            });
+        }
+        let url = Url::fixed(MESSAGES).step(&self.keys.account);
+        let url = url.step("Messages").step(&format!("{id}.json"));
+        let request = self.request(Method::Delete, url);
+        let gone = self
+            .client
+            .write::<Option<IgnoredAny>>(REMOVE, request, Resend::SameResult)
+            .await;
+        match gone {
+            Written::Done(_) => Written::Done(()),
+            Written::Maybe(fault) | Written::Not(fault) if fault.kind == FaultKind::NotFound => {
+                Written::Done(())
+            }
             Written::Maybe(fault) => Written::Maybe(fault),
             Written::Not(fault) => Written::Not(fault),
         }

@@ -17,6 +17,10 @@ pub struct Network {
     pub sent: RefCell<Vec<OutgoingText>>,
     /// What becomes of the next ones. After that they all go out.
     pub outcomes: RefCell<VecDeque<Written<TextTaken>>>,
+    /// The ids of the messages that were deleted.
+    pub deleted: RefCell<Vec<String>>,
+    /// What becomes of the next deletions. After that they all go.
+    pub remove_outcomes: RefCell<VecDeque<Written<()>>>,
     /// Why the account cannot be looked at.
     pub closed: RefCell<Option<FaultKind>>,
     /// The numbers belong to another account than the one that was typed.
@@ -70,5 +74,13 @@ impl TextAccount for Phones {
         }
         let id = format!("SM{}", self.0.sent.borrow().len());
         outcome.unwrap_or(Written::Done(TextTaken { id }))
+    }
+
+    async fn remove(&self, id: &str) -> Written<()> {
+        let outcome = self.0.remove_outcomes.borrow_mut().pop_front();
+        if !matches!(outcome, Some(Written::Not(_))) {
+            self.0.deleted.borrow_mut().push(id.to_owned());
+        }
+        outcome.unwrap_or(Written::Done(()))
     }
 }

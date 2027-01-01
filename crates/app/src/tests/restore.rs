@@ -55,9 +55,16 @@ impl Studio {
         });
         let feed: Feed<'_> = &mut |each| lines.clone().try_for_each(each);
         let how = How::AfterAccident(MoveStood::Works);
-        let done = self
-            .store
-            .replace(&manifest, 1, now, Replacement { how, feed });
+        let done = self.store.replace(
+            &manifest,
+            1,
+            now,
+            Replacement {
+                how,
+                erased: &[],
+                feed,
+            },
+        );
         assert!(done.unwrap().knows_today);
     }
 }

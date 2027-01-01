@@ -280,6 +280,7 @@ const client = createRoute({
         key={person}
         personId={person}
         onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
+        onErased={() => void navigate({ to: '/clients' })}
       />
     );
   },

@@ -403,6 +403,10 @@ pub const ALL: &[Migration] = &[
         name: "who_opens",
         sql: include_str!("../migrations/0205_who_opens.sql"),
     },
+    Migration {
+        name: "erasures",
+        sql: include_str!("../migrations/0180_erasures.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
@@ -412,7 +416,7 @@ pub const ALL: &[Migration] = &[
 ///
 /// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
 /// must not open this database, or it would wake it.
-pub const READABLE_FROM: i64 = 97;
+pub const READABLE_FROM: i64 = 98;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
@@ -792,9 +796,10 @@ mod tests {
         let built = Sqlite::new().unwrap();
         migrate(&built, ALL, NOW).unwrap();
         let design = Sqlite::new().unwrap();
-        design
-            .transact(|tx| tx.script(include_str!("../../../docs/design/schema.sql")))
-            .unwrap();
+        // The whole file is longer than the platform takes at once, so each part goes alone.
+        for part in include_str!("../../../docs/design/schema.sql").split_inclusive(";\n\n") {
+            design.transact(|tx| tx.script(part)).unwrap();
+        }
         let design = shape(&design);
         for (name, sql) in shape(&built) {
             let wanted = design.iter().find(|(other, _)| *other == name);

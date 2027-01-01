@@ -183,6 +183,10 @@ pub enum Effect {
         connection: Id<Connection>,
         provider: AppProvider,
     },
+    /// Asks every service that still holds something of an erased person to delete it.
+    EraseOutside {
+        person: Id<Person>,
+    },
     /// Asks the provider to forget a card.
     RemoveCard(Id<PaymentMethod>),
     /// Starts the build of a website, because something changed that it shows.
@@ -413,6 +417,7 @@ impl Effect {
             Self::TellOldSide { .. } => "TellOldSide",
             Self::ReadBalance(_) => "ReadBalance",
             Self::ReadCards { .. } => "ReadCards",
+            Self::EraseOutside { .. } => "EraseOutside",
             Self::RemoveCard(_) => "RemoveCard",
             Self::RebuildSite(_) => "RebuildSite",
             Self::CatchUpApp(_) => "CatchUpApp",

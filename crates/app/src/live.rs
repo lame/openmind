@@ -87,7 +87,7 @@ fn sort(happened: &Happened, news: &mut News) {
             return;
         }
         // The new roles count from the next time they come in.
-        ("RoleGiven" | "RoleTaken" | "PersonArchived", _) => {
+        ("RoleGiven" | "RoleTaken" | "PersonArchived" | "PersonErased", _) => {
             news.close.insert(of_person(id));
         }
         // Neither of the two is who they were.

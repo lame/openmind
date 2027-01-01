@@ -603,7 +603,7 @@
             "items": {
               "$ref": "#/components/schemas/PublicEventKind"
             },
-            "maxItems": 5,
+            "maxItems": 6,
             "minItems": 1,
             "type": "array"
           }
@@ -10121,6 +10121,104 @@
           }
         ]
       },
+      "EraseMe": {
+        "additionalProperties": false,
+        "description": "Erases oneself. It cannot be undone.",
+        "properties": {
+          "typed_name": {
+            "description": "The name on the record, typed again to be sure.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "typed_name"
+        ],
+        "type": "object"
+      },
+      "ErasePerson": {
+        "additionalProperties": false,
+        "description": "Erases a client. It cannot be undone.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "typed_name": {
+            "description": "The name on the record, typed again to be sure.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "typed_name"
+        ],
+        "type": "object"
+      },
+      "ErasureInfo": {
+        "properties": {
+          "erased_at": {
+            "type": "string"
+          },
+          "is_kept": {
+            "description": "Whether the bucket of the backups says so too. Until then, a restore of a lost database could\nbring them back.",
+            "type": "boolean"
+          },
+          "open_at": {
+            "description": "The services that still have an errand to do for them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "erased_at",
+          "open_at",
+          "is_kept"
+        ],
+        "type": "object"
+      },
+      "ErasureLook": {
+        "properties": {
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Mention"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unsettled",
+          "mentions"
+        ],
+        "type": "object"
+      },
+      "Erasures": {
+        "properties": {
+          "items": {
+            "description": "The newest first, and at most a hundred.",
+            "items": {
+              "$ref": "#/components/schemas/ErasureInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Every": {
         "description": "How often someone gets the numbers by email.",
         "enum": [
@@ -14121,6 +14219,7 @@
               "form_signed",
               "archived",
               "restored",
+              "erased",
               "booked",
               "waitlisted",
               "place_offered",
@@ -17412,6 +17511,47 @@
         ],
         "type": "object"
       },
+      "Mention": {
+        "properties": {
+          "about": {
+            "description": "Where the name stands, such as the title of a task or the person of a note.",
+            "type": "string"
+          },
+          "in": {
+            "$ref": "#/components/schemas/MentionIn"
+          }
+        },
+        "required": [
+          "in",
+          "about"
+        ],
+        "type": "object"
+      },
+      "MentionIn": {
+        "description": "Where the name of a client still stands in text that staff look at.",
+        "oneOf": [
+          {
+            "const": "task",
+            "description": "The title or notes of a task.",
+            "type": "string"
+          },
+          {
+            "const": "note",
+            "description": "A note about someone else.",
+            "type": "string"
+          },
+          {
+            "const": "pay",
+            "description": "What someone is paid extra, or why it is held.",
+            "type": "string"
+          },
+          {
+            "const": "expense",
+            "description": "The payee or note of an expense.",
+            "type": "string"
+          }
+        ]
+      },
       "MerchantCards": {
         "properties": {
           "account": {
@@ -18417,6 +18557,20 @@
         "required": [
           "items",
           "services"
+        ],
+        "type": "object"
+      },
+      "MyErasureLook": {
+        "properties": {
+          "unsettled": {
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unsettled"
         ],
         "type": "object"
       },
@@ -24641,6 +24795,11 @@
             "type": "string"
           },
           {
+            "const": "not_settled",
+            "description": "Something has to be settled first, such as a membership or an order.",
+            "type": "string"
+          },
+          {
             "const": "room_taken",
             "description": "Something else is in the room then. `day` says when.",
             "type": "string"
@@ -25588,6 +25747,11 @@
           {
             "const": "offer.changed",
             "description": "What a website shows of the offer: products, prices, services, instructors, studios.",
+            "type": "string"
+          },
+          {
+            "const": "person.erased",
+            "description": "A client was erased. Whoever keeps something about this `person_id` deletes it too.",
             "type": "string"
           }
         ]
@@ -34214,6 +34378,66 @@
           "pass_id"
         ],
         "type": "object"
+      },
+      "Unsettled": {
+        "description": "What has to be settled first, before a record can be erased.",
+        "oneOf": [
+          {
+            "const": "works_here",
+            "description": "They have or had a role, taught or were paid. What staff did stays under their name.",
+            "type": "string"
+          },
+          {
+            "const": "membership",
+            "description": "A membership that has not ended, as the member or as the payer.",
+            "type": "string"
+          },
+          {
+            "const": "coming",
+            "description": "A place, a wait or a hold in a session that is not over, or in a course that is not over.",
+            "type": "string"
+          },
+          {
+            "const": "standing_time",
+            "description": "A standing time that has not ended.",
+            "type": "string"
+          },
+          {
+            "const": "request",
+            "description": "An open appointment request.",
+            "type": "string"
+          },
+          {
+            "const": "unpaid",
+            "description": "An order that waits for payment or is open, a fee that is due, or a payment that the bank\ntook back and nobody settled.",
+            "type": "string"
+          },
+          {
+            "const": "payment_under_way",
+            "description": "A payment or a refund is not settled, or a card is being saved.",
+            "type": "string"
+          },
+          {
+            "const": "pass",
+            "description": "A pass that is active or paused.",
+            "type": "string"
+          },
+          {
+            "const": "credit",
+            "description": "The credit at a merchant is not zero.",
+            "type": "string"
+          },
+          {
+            "const": "only_guardian",
+            "description": "They look after someone who has no other guardian.",
+            "type": "string"
+          },
+          {
+            "const": "import",
+            "description": "An import still has work to do, or a file that was not read yet.",
+            "type": "string"
+          }
+        ]
       },
       "UntagPerson": {
         "additionalProperties": false,
@@ -43997,9 +44221,39 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/erasures": {
+      "get": {
+        "description": "The last clients whose records were erased, the newest first, and the services that still hold them.",
+        "operationId": "list_erasures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erasures"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who was erased",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/events": {
       "get": {
-        "description": "What happened after a number, the oldest first: bookings, classes, orders and the offer, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
+        "description": "What happened after a number, the oldest first: bookings, classes, orders, the offer and erased clients, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
         "operationId": "list_events",
         "parameters": [
           {
@@ -52720,6 +52974,92 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/me/erase": {
+      "post": {
+        "description": "Removes all that names the person who asks, while the books stay and point to a record without details. It cannot be undone.",
+        "operationId": "erase_me",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "typed_name": "Ana Diaz"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EraseMe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Erase my record",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/erasure": {
+      "get": {
+        "description": "What a client still has to settle before they can erase their own record.",
+        "operationId": "look_at_my_erasure",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyErasureLook"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What stands in the way of erasing me",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/family": {
       "get": {
         "description": "The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.",
@@ -57518,6 +57858,104 @@
           }
         },
         "summary": "Say that two records are of different people",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/erase": {
+      "post": {
+        "description": "Removes all that names a client, while the books stay and point to a record without details. It cannot be undone.",
+        "operationId": "erase_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "typed_name": "Ana Diaz"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ErasePerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Erase a client",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/erasure": {
+      "get": {
+        "description": "What still has to be settled, and where their name stands in text that staff look at, before a client can be erased. It cannot be undone.",
+        "operationId": "look_at_erasure",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureLook"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What stands in the way of erasing a client",
         "x-studio-sites": false
       }
     },

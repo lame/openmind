@@ -123,7 +123,7 @@ impl Query for ListEvents {
         name: "list_events",
         path: "/api/v1/events",
         title: "What happened",
-        description: "What happened after a number, the oldest first: bookings, classes, orders and the offer, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
+        description: "What happened after a number, the oldest first: bookings, classes, orders, the offer and erased clients, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadPeople),
     };

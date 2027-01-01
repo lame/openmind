@@ -11,7 +11,7 @@ use super::SqlRepos;
 use crate::columns::{as_json, json, maybe_at, maybe_json, maybe_time, number, parsed, time};
 
 /// Our own events, and what the outside knows of them. The rest is nobody's business there.
-const TOLD: [(&str, PublicEventKind); 21] = [
+const TOLD: [(&str, PublicEventKind); 22] = [
     ("BookingMoved", PublicEventKind::BookingChanged),
     ("SessionPlanned", PublicEventKind::ClassChanged),
     ("SessionChanged", PublicEventKind::ClassChanged),
@@ -33,6 +33,7 @@ const TOLD: [(&str, PublicEventKind); 21] = [
     ("StudioOpened", PublicEventKind::OfferChanged),
     ("StudioClosed", PublicEventKind::OfferChanged),
     ("CompanyChanged", PublicEventKind::OfferChanged),
+    ("PersonErased", PublicEventKind::PersonErased),
 ];
 
 fn kind(row: &dyn Row) -> Result<PublicEventKind, DbFault> {

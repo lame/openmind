@@ -138,6 +138,9 @@ to change **before** the first studio.
 
 - Nothing is recorded. Guests come in with microphone and camera off. Their names are deleted after 90 days.
 - A new video is for nobody until staff choose, also after a restore.
+- Erasing a client needs an owner or admin, a strong sign-in and the typed name, and first everything open has to be settled. Never an agent. The books stay and point to a record without a name.
+- Who was erased is written into the bucket too, as an id with keyed hashes, and stays there for good. Otherwise a restore of an old backup, or an import, could bring them back.
+- A signed waiver is erased with the client. A studio that must keep it prints it first, and the screen says so.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.

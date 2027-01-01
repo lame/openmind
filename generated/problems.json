@@ -223,6 +223,12 @@
       "status": 409
     },
     {
+      "code": "not_settled",
+      "means": "Something has to be settled first, such as a membership or an order.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "room_taken",
       "means": "Something else is in the room then. `day` says when.",
       "next": "give_up",

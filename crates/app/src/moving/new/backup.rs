@@ -309,6 +309,7 @@ pub(crate) async fn replace_move(
             now,
             Replacement {
                 how,
+                erased: &[],
                 feed: &mut feed,
             },
         )

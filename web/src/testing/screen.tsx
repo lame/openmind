@@ -76,6 +76,7 @@ export const device: Platform = {
   cardForm: () => Promise.resolve(null),
   shrink: () => Promise.resolve(null),
   saveCode: () => Promise.resolve(false),
+  saveFile: () => undefined,
   saveText: () => undefined,
   timeZone: 'America/New_York',
   now: () => new Date('2027-01-05T14:00:00Z'),

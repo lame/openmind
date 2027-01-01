@@ -418,6 +418,15 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         self.0.rows(sql, &about, staged)
     }
 
+    fn people_rows(&self, id: &Id<Import>) -> Result<Vec<StagedRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM import_rows WHERE import_id = ? AND part = 'people'
+             ORDER BY outside_id",
+            &[id.as_str().into()],
+            staged,
+        )
+    }
+
     fn has_of(&self, id: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT 1 AS n FROM import_rows INDEXED BY import_rows_who

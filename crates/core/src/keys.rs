@@ -106,6 +106,8 @@ pub enum Purpose {
     MoveEmailCode,
     /// Shows the other side of a move that both have the same root key.
     MoveOther,
+    /// Keyed hashes of what an erased client had, so another system cannot bring them back.
+    Erased,
 }
 
 impl Purpose {
@@ -157,6 +159,7 @@ impl Purpose {
             Self::MoveClaim => "move claim",
             Self::MoveEmailCode => "move email code",
             Self::MoveOther => "move other",
+            Self::Erased => "erased",
         }
     }
 }

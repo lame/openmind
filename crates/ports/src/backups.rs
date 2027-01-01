@@ -8,11 +8,12 @@ use futures_util::Stream;
 use jiff::Timestamp;
 use openmind_core::access::Actor;
 use openmind_core::backup::{Line, Manifest, TableSum};
-use openmind_core::id::{EffectRow, Id};
+use openmind_core::id::{EffectRow, Id, Person};
 use openmind_core::moving::NewSide;
 
 use crate::database::DbFault;
 use crate::repos::Repos;
+use crate::repos::erasing::Erasure;
 use crate::repos::moves::{KeptNo, MoveStood};
 use crate::service::ServiceFault;
 
@@ -160,6 +161,8 @@ pub struct MovedHere {
 /// The lines of a copy, and how they take the place of what is there now.
 pub struct Replacement<'a> {
     pub how: How,
+    /// Who the bucket of the backups says was erased, with what stands for them.
+    pub erased: &'a [(Id<Person>, Erasure)],
     pub feed: Feed<'a>,
 }
 

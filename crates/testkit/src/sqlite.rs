@@ -12,6 +12,17 @@ use openmind_ports::database::{
 /// The platform takes no longer text or row.
 const LONGEST_TEXT: i32 = 2_000_000;
 
+/// What the platform allows a statement, so that one it would refuse fails in the fast tests too.
+const LIMITS: [(Limit, i32); 7] = [
+    (Limit::SQLITE_LIMIT_LENGTH, LONGEST_TEXT),
+    (Limit::SQLITE_LIMIT_SQL_LENGTH, 100_000),
+    (Limit::SQLITE_LIMIT_COLUMN, 100),
+    (Limit::SQLITE_LIMIT_EXPR_DEPTH, 100),
+    (Limit::SQLITE_LIMIT_COMPOUND_SELECT, 5),
+    (Limit::SQLITE_LIMIT_LIKE_PATTERN_LENGTH, 50),
+    (Limit::SQLITE_LIMIT_VARIABLE_NUMBER, 100),
+];
+
 /// A database in memory. It is gone when this value is dropped.
 #[derive(Debug)]
 pub struct Sqlite(Statements);
@@ -33,9 +44,11 @@ impl Sqlite {
         let connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
         let database = Self(Statements(connection));
         let connection = &database.0.0;
-        connection
-            .set_limit(Limit::SQLITE_LIMIT_LENGTH, LONGEST_TEXT)
-            .map_err(|error| fault(&error))?;
+        for (limit, most) in LIMITS {
+            connection
+                .set_limit(limit, most)
+                .map_err(|error| fault(&error))?;
+        }
         database.0.script("PRAGMA foreign_keys = ON")?;
         Ok(database)
     }

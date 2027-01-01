@@ -157,6 +157,7 @@ fn replace_at(
             at,
             Replacement {
                 how,
+                erased: &[],
                 feed: &mut |each| feed_lines(lines, each),
             },
         )
@@ -182,6 +183,7 @@ fn restore_after(
             now(),
             Replacement {
                 how: How::AfterAccident(MoveStood::Works),
+                erased: &[],
                 feed: &mut |each| feed_lines(lines, each),
             },
         )

@@ -2920,6 +2920,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/erasures": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who was erased
+         * @description The last clients whose records were erased, the newest first, and the services that still hold them.
+         */
+        readonly get: operations["list_erasures"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/events": {
         readonly parameters: {
             readonly query?: never;
@@ -2929,7 +2949,7 @@ export interface paths {
         };
         /**
          * What happened
-         * @description What happened after a number, the oldest first: bookings, classes, orders and the offer, by their ids. For a server that missed something it should have been told, or that asks instead of being told.
+         * @description What happened after a number, the oldest first: bookings, classes, orders, the offer and erased clients, by their ids. For a server that missed something it should have been told, or that asks instead of being told.
          */
         readonly get: operations["list_events"];
         readonly put?: never;
@@ -6100,6 +6120,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/erase": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Erase my record
+         * @description Removes all that names the person who asks, while the books stay and point to a record without details. It cannot be undone.
+         */
+        readonly post: operations["erase_me"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/erasure": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What stands in the way of erasing me
+         * @description What a client still has to settle before they can erase their own record.
+         */
+        readonly get: operations["look_at_my_erasure"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/family": {
         readonly parameters: {
             readonly query?: never;
@@ -7894,6 +7954,46 @@ export interface paths {
          * @description Leaves a pair out of the list of records that look alike.
          */
         readonly post: operations["keep_apart"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/erase": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Erase a client
+         * @description Removes all that names a client, while the books stay and point to a record without details. It cannot be undone.
+         */
+        readonly post: operations["erase_person"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/erasure": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What stands in the way of erasing a client
+         * @description What still has to be settled, and where their name stands in text that staff look at, before a client can be erased. It cannot be undone.
+         */
+        readonly get: operations["look_at_erasure"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -14494,6 +14594,36 @@ export interface components {
         readonly EntryKind: "sale" | "payment" | "fee" | "refund" | "dispute" | "payout" | "revenue_earned" | "breakage" | "gift_issued" | "credit_change" | "instructor_pay" | "expense" | "opening_balance" | "reversal" | "adjustment";
         /** @description Where a flag is set. What is tried out in one never shows in the other. */
         readonly Environment: "live" | "test";
+        /** @description Erases oneself. It cannot be undone. */
+        readonly EraseMe: {
+            /** @description The name on the record, typed again to be sure. */
+            readonly typed_name: string;
+        };
+        /** @description Erases a client. It cannot be undone. */
+        readonly ErasePerson: {
+            readonly person_id: string;
+            /** @description The name on the record, typed again to be sure. */
+            readonly typed_name: string;
+        };
+        readonly ErasureInfo: {
+            readonly erased_at: string;
+            /**
+             * @description Whether the bucket of the backups says so too. Until then, a restore of a lost database could
+             *     bring them back.
+             */
+            readonly is_kept: boolean;
+            /** @description The services that still have an errand to do for them. */
+            readonly open_at: readonly string[];
+            readonly person_id: string;
+        };
+        readonly ErasureLook: {
+            readonly mentions: readonly components["schemas"]["Mention"][];
+            readonly unsettled: readonly components["schemas"]["Unsettled"][];
+        };
+        readonly Erasures: {
+            /** @description The newest first, and at most a hundred. */
+            readonly items: readonly components["schemas"]["ErasureInfo"][];
+        };
         /**
          * @description How often someone gets the numbers by email.
          * @enum {string}
@@ -15566,7 +15696,7 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
-        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "dispute_settled" | "sent_campaign";
+        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "erased" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "dispute_settled" | "sent_campaign";
         readonly HistoryLine: {
             readonly at: string;
             /** @description Who did it. Missing when Openmind did it by itself. */
@@ -16458,6 +16588,13 @@ export interface components {
             readonly items: readonly components["schemas"]["MembershipInfo"][];
         };
         readonly MembershipState: ("active" | "frozen" | "ended") | "pending" | "past_due" | "ending";
+        readonly Mention: {
+            /** @description Where the name stands, such as the title of a task or the person of a note. */
+            readonly about: string;
+            readonly in: components["schemas"]["MentionIn"];
+        };
+        /** @description Where the name of a client still stands in text that staff look at. */
+        readonly MentionIn: "task" | "note" | "pay" | "expense";
         readonly MerchantCards: {
             readonly account?: components["schemas"]["CardAccount"] | null;
             readonly merchant_id: string;
@@ -16731,6 +16868,9 @@ export interface components {
             readonly items: readonly components["schemas"]["Contact"][];
             /** @description Other services that sign them in too, whatever address stands there. */
             readonly services: readonly components["schemas"]["Provider"][];
+        };
+        readonly MyErasureLook: {
+            readonly unsettled: readonly components["schemas"]["Unsettled"][];
         };
         readonly MyForms: {
             /** @description The newest first. */
@@ -18403,7 +18543,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "not_settled" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -18622,7 +18762,7 @@ export interface components {
             readonly state?: string | null;
         };
         /** @description More may come. A receiver passes over a kind that it does not know. */
-        readonly PublicEventKind: "order.paid" | "booking.changed" | "class.changed" | "order.refunded" | "offer.changed";
+        readonly PublicEventKind: "order.paid" | "booking.changed" | "class.changed" | "order.refunded" | "offer.changed" | "person.erased";
         readonly PublicEvents: {
             /** @description By `seq`, 100 at most. If there are 100, ask again after the last one. */
             readonly items: readonly components["schemas"]["PublicEvent"][];
@@ -21377,6 +21517,8 @@ export interface components {
         readonly UnfreezePass: {
             readonly pass_id: string;
         };
+        /** @description What has to be settled first, before a record can be erased. */
+        readonly Unsettled: "works_here" | "membership" | "coming" | "standing_time" | "request" | "unpaid" | "payment_under_way" | "pass" | "credit" | "only_guardian" | "import";
         readonly UntagPerson: {
             readonly person_id: string;
             readonly tag_id: string;
@@ -27724,6 +27866,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["DiscountCreated"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_erasures: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Erasures"];
                 };
             };
             /** @description A problem */
@@ -34254,6 +34425,76 @@ export interface operations {
             };
         };
     };
+    readonly erase_me: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "typed_name": "Ana Diaz"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EraseMe"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly look_at_my_erasure: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyErasureLook"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly get_my_family: {
         readonly parameters: {
             readonly query?: never;
@@ -37690,6 +37931,79 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly erase_person: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "typed_name": "Ana Diaz"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ErasePerson"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly look_at_erasure: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErasureLook"];
                 };
             };
             /** @description A problem */
