@@ -88,6 +88,15 @@ impl From<Stopped<DbFault>> for Stuck {
     }
 }
 
+impl openmind_core::telemetry::Plain for Stuck {
+    fn words(&self) -> String {
+        match self {
+            Self::Service(fault) => fault.words(),
+            Self::Db(_) | Self::Broken => self.to_string(),
+        }
+    }
+}
+
 impl fmt::Display for Stuck {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -179,7 +188,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
         };
         note(tools.store, ask, |repos| match &went {
             Ok(next) => repos.jobs().went_well(job.name, ask.now, *next),
-            Err(stuck) => repos.jobs().failed(job.name, &stuck.to_string(), pause),
+            Err(stuck) => repos.jobs().failed(job.name, stuck, pause),
         })?;
     }
     let latest = after(ask.now, HOUR);

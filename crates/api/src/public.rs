@@ -49,7 +49,7 @@ pub async fn kept(request: Request, env: Env, ctx: &Context) -> Result<Response>
     match cache.get(&address, false).await {
         Ok(Some(found)) => return Ok(found),
         Ok(None) => {}
-        Err(fault) => worker::console_error!("not read from the cache: {fault}"),
+        Err(fault) => crate::trouble::log_platform("not read from the cache", &fault),
     }
     let mut response = crate::answer(request, env).await?;
     let says = response.headers().get("Cache-Control")?.unwrap_or_default();
@@ -58,7 +58,7 @@ pub async fn kept(request: Request, env: Env, ctx: &Context) -> Result<Response>
         let copy = response.cloned()?;
         ctx.wait_until(async move {
             if let Err(fault) = cache.put(address, copy).await {
-                worker::console_error!("not kept: {fault}");
+                crate::trouble::log_platform("not kept", &fault);
             }
         });
     }

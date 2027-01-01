@@ -187,7 +187,10 @@ impl ControlRoom {
                 .await
                 .map_err(|fault| fault.to_string())
         };
-        self.store.once(keep, || self.open(Before::Kept)).await;
+        let went = self.store.once(keep, || self.open(Before::Kept)).await;
+        if let Err(fault) = went {
+            worker::console_error!("before an upgrade: {fault}");
+        }
     }
 
     async fn keep_way_back(&self) -> std::result::Result<(), NoWayBack> {

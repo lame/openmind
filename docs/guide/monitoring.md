@@ -1,0 +1,75 @@
+# Be told when something breaks
+
+Openmind can send measurements to a place of yours, which shows them and tells you when a person is needed. You don't have to: **Settings**, then **System health**, always shows how your installation does. But that page can't call you.
+
+What is sent is about the program, never about people: no names, no addresses, nothing that someone typed. The whole list is in [the design](../design/33-monitoring.md#what-is-sent).
+
+There are two ways. Either way you set three values at Cloudflare [at the end](#connect-openmind).
+
+| | Your own computer | A service |
+|---|---|---|
+| What you need | A computer that is always on, with Docker, 2 GB of free memory and about 20 GB of disk | An account at a service that takes OpenTelemetry over HTTP, as JSON |
+| Dashboard and alerts | Come with it | You bring them in, or make your own |
+| Who has the measurements | Only you | That service too |
+
+Use another computer and another network than the one you open Openmind with. Something that is down can't say so.
+
+## On your own computer
+
+1. Copy the folder `deploy/monitoring` of this repository there, and go into it.
+2. Make a file `.env` in it. Only you may read it (`chmod 600 .env`):
+
+   ```
+   RECEIVER_KEY=<openssl rand -hex 32>
+   DASHBOARD_PASSWORD=<openssl rand -hex 16>
+   SITES=[https://book.example.com/api/health]
+   ```
+
+   Several sites go between the brackets, with a comma and a space between. Each ends with `/api/health`.
+3. Copy `settings/alertmanager.example.yaml` to `settings/alertmanager.yaml`, and write in it who is told and through which mail server. The password of the mail server goes alone into `settings/mail-password`. For a phone, use any service that takes a webhook: put its address into `settings/phone-address`, and take the `#` away before the line with that name. Take away only the `#`, because the spaces count.
+4. Give it an address. Either way, only HTTPS may reach it.
+   - **With Cloudflare Tunnel,** no port has to be open. At Cloudflare, under **Zero Trust**, **Networks**, **Tunnels**, make a tunnel, and lead an address such as `otel.example.com` to `http://collector:4318`. Put its token as `TUNNEL_TOKEN` into `.env`. This tunnel refuses a connection that a quantum computer could open later.
+   - **With a web server of your own** that has a certificate, lead the address to `http://127.0.0.1:4318`. It should offer `X25519MLKEM768`, as current versions of Caddy and nginx can.
+5. Start it: `docker compose --profile tunnel up -d`, or without `--profile tunnel` if you have your own web server.
+6. Open `http://localhost:3000` on that computer. The name is `admin`, the password is the one from `.env`. Don't lead a public address to this page. From elsewhere, use a VPN or `ssh -L 3000:localhost:3000`. Then set `DASHBOARD_URL` to the address that you open, because the alerts link to it.
+
+**After each change** to one of these files, run the command of step 5 with `--force-recreate` at its end. Without that, the old one stays in use. Then look at `docker compose ps -a`: all lines have to say `Up`. If `alertmanager` keeps restarting, nobody is told anything, and `docker compose logs alertmanager` names the line that is wrong.
+
+**Try it once,** and again when you changed who is told. Add an address that does not exist to `SITES`, such as `https://nobody.example.com/api/health`, and start it again as above. Within five minutes you should be told. Then take it out.
+
+**How long it is kept:** numbers 180 days, traces 14 days, faults 30 days. `KEEP_NUMBERS`, `KEEP_TRACES` and `KEEP_FAULTS` in `.env` change that, as `180d`, `336h` and `720h`.
+
+**If that computer breaks,** nobody tells you about your site either. A service that expects a sign of life can: put the address it gives you into `settings/heartbeat-address`, and take the `#` away before the line with that name in `alertmanager.yaml`. It gets a call every five minutes.
+
+**To update it,** take the folder of a newer release, and run the command of step 5 with `--force-recreate`. Your `.env` and the other files in `settings` stay.
+
+## With a service
+
+Look there for the address for **OTLP over HTTP** and for the header with its key. These headers work: `authorization`, `api-key`, `x-api-key`, `dd-api-key`, `x-honeycomb-team`, `x-honeycomb-dataset`, `x-axiom-dataset`, `x-scope-orgid`, `x-sentry-auth` and `signoz-ingestion-key`.
+
+- A service with Prometheus rules can take `rules/openmind.yaml`. It needs the counts that our collector makes from the traces, as the metrics generators of most services do under other names. Alerts that go by `openmind_trouble` and `openmind_database_ready` work without that.
+- One with Grafana can take `grafana/dashboards/overview.json`.
+- Have it look at `https://book.example.com/api/health` every minute from outside. That is the most important alert.
+- Say there how long it may keep the data, and add it to your list of services that work for you.
+
+## Connect Openmind
+
+At Cloudflare, open **Workers & Pages**, your Openmind, **Settings**, then **Variables and Secrets**, and add:
+
+| Name | Type | Value |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Text | The address of your receiver, such as `https://otel.example.com` |
+| `OTEL_EXPORTER_OTLP_HEADERS` | Secret | For your own computer `authorization=Bearer%20` and then the `RECEIVER_KEY`. For a service `name=value` as it says, with `%20` for a space, and a comma between two |
+| `OTEL_SERVICE_NAME` | Text | The address of your installation without `https://`, such as `book.example.com` |
+
+They stay when you install a new release. Open a page of Openmind: it shows in the dashboard within a minute. The first numbers come within five.
+
+Turn off **Traces** and the export of logs in Cloudflare's own **Observability**: those would hold whole addresses.
+
+**What it costs at Cloudflare:** your Openmind wakes up every five minutes, and makes a few more calls for each request. Calls that a Worker makes are not charged. The wakes are about 9,000 a month, far within what the plan includes.
+
+**To turn it off,** take the three values away.
+
+## When an alert comes
+
+Each says what to do. To find the cause, open the dashboard and go from top to bottom. If a client read out a reference, type it in at the top: it finds the fault.

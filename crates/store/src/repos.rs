@@ -86,6 +86,7 @@ use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::try_out::TryOutRepo;
 use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::videos::VideoRepo;
+use openmind_ports::repos::watch::WatchRepo;
 use openmind_ports::repos::webhooks::WebhookRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
@@ -182,6 +183,7 @@ mod time_cards;
 mod try_out;
 mod variables;
 mod videos;
+mod watch;
 mod webhooks;
 mod words;
 
@@ -478,6 +480,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn watch(&self) -> &dyn WatchRepo {
+        self
+    }
     fn webhooks(&self) -> &dyn WebhookRepo {
         self
     }

@@ -90,7 +90,7 @@ impl MadeUpCards {
     fn hears(&self, request: &Request) -> Result<Answer, NoAnswer> {
         let answer = self.stripe.hears(request);
         if let Err(fault) = self.keep() {
-            worker::console_error!("made-up cards: {fault}");
+            crate::trouble::log("made-up cards", &fault);
             return Err(NoAnswer::ConnectionLost);
         }
         if is_late(request) {

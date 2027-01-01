@@ -18,6 +18,7 @@ mod buckets;
 mod failing;
 mod fake;
 mod limits;
+mod monitoring;
 mod overlap;
 mod packages;
 
@@ -50,6 +51,7 @@ fn account() -> Account {
         namespace: "openmind-cloud".to_owned(),
         token: Secret::new("cloudflare-token-made-up".to_owned()),
         api: Url::parse("https://api.cloudflare.test").unwrap(),
+        monitoring: None,
     }
 }
 

@@ -57,15 +57,20 @@ impl<T> Waking<T> {
     }
 
     /// Does `first`, and then `open` without a pause. One does it for all who come meanwhile. If
-    /// `first` fails they all hear so, and whoever comes after that tries again.
-    pub async fn once(&self, first: impl Future<Output = Result<(), String>>, open: impl FnOnce()) {
+    /// `first` fails they all hear so, and whoever comes after that tries again. Only the one who did
+    /// it is told here why it failed, so that it is noted once.
+    pub async fn once(
+        &self,
+        first: impl Future<Output = Result<(), String>>,
+        open: impl FnOnce(),
+    ) -> Result<(), String> {
         if self.settled.get().is_some() {
-            return;
+            return Ok(());
         }
         let before = self.tries.get();
         let _turn = self.turn.lock().await;
         if self.settled.get().is_some() || self.tries.get() != before {
-            return;
+            return Ok(());
         }
         let went = match select(Box::pin(first), Delay::from(LONGEST)).await {
             Either::Left((went, _)) => went,
@@ -73,10 +78,13 @@ impl<T> Waking<T> {
         };
         self.tries.set(before.wrapping_add(1));
         match went {
-            Ok(()) => open(),
+            Ok(()) => {
+                open();
+                Ok(())
+            }
             Err(fault) => {
-                worker::console_error!("before an upgrade: {fault}");
-                self.wait_for(fault);
+                self.wait_for(fault.clone());
+                Err(fault)
             }
         }
     }

@@ -58,6 +58,7 @@ mod flags;
 mod forms;
 mod gift_cards;
 mod history;
+mod holding;
 mod homes;
 mod imports;
 mod joining;
@@ -108,6 +109,7 @@ mod try_out;
 mod upkeep;
 mod variables;
 mod videos;
+mod watch;
 mod webhooks;
 
 const KEY: &str = "a-key-of-one-press";
@@ -249,6 +251,7 @@ impl Studio {
             secrets: &self.secrets,
             sends_marketing: true,
             outside: None,
+            pieces: None,
         }
     }
 

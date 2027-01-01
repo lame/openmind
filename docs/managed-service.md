@@ -28,6 +28,8 @@ npx wrangler secret put OPERATORS          # one line for each operator: name, a
 
 6. Deploy both, the control plane first: `npx wrangler deploy` in `crates/control`, then in `crates/front`.
 
+To be told when something is wrong, set up [a monitoring](guide/monitoring.md), list each company's address in its `SITES`, and give the control plane `OTEL_EXPORTER_OTLP_ENDPOINT` in `wrangler.jsonc` and `OTEL_EXPORTER_OTLP_HEADERS` as a secret. Each company's Worker gets both with its next release, under the name of its Worker.
+
 The token needs to edit Workers scripts and R2 storage, and to read Account Analytics. It can change every company's Worker, so it belongs nowhere else.
 
 An operator's key, and what goes into `OPERATORS`:

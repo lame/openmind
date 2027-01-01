@@ -83,7 +83,7 @@ pub async fn run_due(
             }
             Err(fault) => {
                 let pause = after(ask.now, wait(job.faults_in_a_row));
-                repos.jobs().failed(job.name, &fault.to_string(), pause)?;
+                repos.jobs().failed(job.name, fault, pause)?;
                 tell_of(fault, repos)
             }
         })?;

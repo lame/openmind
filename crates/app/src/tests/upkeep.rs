@@ -43,7 +43,7 @@ fn failing(studio: &Studio, job: JobName, at: Timestamp) {
     studio
         .store
         .change(&mut |repos| {
-            repos.jobs().failed(job, "down", at)?;
+            repos.jobs().failed(job, &"down", at)?;
             Ok(Ending::Keep)
         })
         .unwrap();

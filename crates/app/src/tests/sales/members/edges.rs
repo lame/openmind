@@ -501,7 +501,7 @@ fn one_that_cannot_be_read_does_not_stop_the_others() {
         ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
     };
     studio.script("DELETE FROM jobs;");
-    assert!(crate::jobs::run_due(&studio.store, &ask).is_ok());
+    assert!(crate::jobs::run_at_once(&studio.store, &ask).is_ok());
     let billed = "SELECT count(*) AS n FROM orders WHERE channel = 'billing'";
     assert_eq!(count(&club, billed), 1);
     let held = "SELECT count(*) AS n FROM memberships WHERE billing_hold = 'staff'";

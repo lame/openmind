@@ -125,6 +125,10 @@ fn execute_ready(
     ask: &Ask<'_>,
     key: Option<&str>,
 ) -> Outcome {
+    let ask = &Ask {
+        pieces: None,
+        ..*ask
+    };
     let run_it = || {
         let once = Once::of(command, ask, key)?;
         change(store, Ending::Keep, &|repos| {
@@ -151,6 +155,10 @@ pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Out
 }
 
 fn preview_ready(command: &dyn Ready, store: &dyn Store, ask: &Ask<'_>) -> Outcome {
+    let ask = &Ask {
+        pieces: None,
+        ..*ask
+    };
     let tried = change(store, Ending::Undo, &|repos| {
         Ok(Answer {
             session: SessionChange::None,

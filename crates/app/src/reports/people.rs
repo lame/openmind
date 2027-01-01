@@ -1,15 +1,18 @@
 //! The clients behind a number.
 
+use std::collections::BTreeSet;
+
 use jiff::civil::Date;
 use openmind_contract::problem::FieldCode;
 use openmind_contract::reports::{ListReportPeople, ReportPeople, ReportPerson};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::report::PeopleBehind;
+use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::reports::{Behind, BehindRow};
+use openmind_ports::repos::reports::{Behind, BehindRow, Holders};
 
-use super::{Reader, Wanted, about_report, sees_reports};
+use super::{Reader, Wanted, What, about_report, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
 
 const PAGE: u32 = 100;
@@ -60,6 +63,58 @@ fn check(asked: &ListReportPeople) -> Result<(), Refusal> {
         Ok(())
     } else {
         Err(Refusal::fields(&wrong))
+    }
+}
+
+/// The latest of all, and each person once. Someone may be in two parts if a visit was marked anew while
+/// they were read.
+fn add_latest(all: &mut Vec<BehindRow>, more: Vec<BehindRow>, most: u32) {
+    all.extend(more);
+    all.sort_by(|one, other| (other.on_day, &other.person).cmp(&(one.on_day, &one.person)));
+    let mut seen = BTreeSet::new();
+    all.retain(|row| seen.insert(row.person.clone()));
+    all.truncate(usize::try_from(most).unwrap_or(usize::MAX));
+}
+
+fn rows(
+    wanted: &Wanted<'_>,
+    behind: Behind<'_>,
+    repos: &dyn Repos,
+) -> Result<Vec<BehindRow>, DbFault> {
+    let reports = repos.reports();
+    match behind.number {
+        PeopleBehind::PassEnded => {
+            let all = wanted.by_holders(
+                "passes",
+                repos,
+                |asked, holders| reports.people(asked, Behind { holders, ..behind }),
+                |all: &mut Vec<_>, more| add_latest(all, more, behind.most),
+            )?;
+            Ok(all.sum.clone())
+        }
+        PeopleBehind::NewClients
+        | PeopleBehind::CameBack
+        | PeopleBehind::DidNotComeBack
+        | PeopleBehind::StillOpen => {
+            let all = wanted.by_parts(
+                What::of_first_visits("new", wanted.days),
+                repos,
+                |days| reports.people(wanted.asked(days), behind),
+                |all: &mut Vec<_>, more| {
+                    add_latest(all, more, behind.most);
+                    Ok::<_, DbFault>(())
+                },
+            )?;
+            Ok(all.sum.clone())
+        }
+        // Each of these may be there more than once, and is shown once.
+        PeopleBehind::Visits
+        | PeopleBehind::ClassVisits
+        | PeopleBehind::PrivateVisits
+        | PeopleBehind::NoShows
+        | PeopleBehind::LateCancels
+        | PeopleBehind::MembersJoined
+        | PeopleBehind::MembersLeft => reports.people(wanted.asked(wanted.days), behind),
     }
 }
 
@@ -115,9 +170,9 @@ impl Query for ListReportPeople {
             instructor: self.instructor_id.as_ref(),
             after: self.after_day.zip(self.after_person_id.as_ref()),
             most: PAGE.saturating_add(1),
+            holders: Holders::default(),
         };
-        let asked = wanted.asked(wanted.days);
-        let rows = repos.reports().people(asked, behind)?;
+        let rows = rows(&wanted, behind, repos)?;
         let page = usize::try_from(PAGE).unwrap_or(usize::MAX);
         Ok(ReportPeople {
             has_more: rows.len() > page,

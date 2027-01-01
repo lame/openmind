@@ -30,6 +30,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::checkout::robots::Seen;
+use crate::pieces::Pieces;
 
 /// What the installer gave this instance.
 #[derive(Clone, Debug)]
@@ -138,6 +139,8 @@ pub struct Ask<'a> {
     pub sends_marketing: bool,
     /// What another service said, asked before the change began.
     pub outside: Option<&'a Said>,
+    /// Where a question keeps what it read, when it may be asked again. A change is made in one go.
+    pub pieces: Option<&'a Pieces>,
 }
 
 impl Ask<'_> {

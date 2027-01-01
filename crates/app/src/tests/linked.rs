@@ -323,7 +323,7 @@ impl Rig {
             now: self.clock.now(),
             ..studio.ask(&actor)
         };
-        jobs::run_due(&studio.store, &ask).unwrap();
+        jobs::run_at_once(&studio.store, &ask).unwrap();
         self.does_effects();
     }
 
@@ -724,7 +724,7 @@ fn apps_have_a_runner_of_their_own() {
         now,
         ..studio.ask(&actor)
     };
-    jobs::run_due(&studio.store, &ask).unwrap();
+    jobs::run_at_once(&studio.store, &ask).unwrap();
     let mut taken = Vec::new();
     let change = studio.store.change(&mut |repos| {
         for lanes in [Lanes::AllOthers, Lanes::Apps] {

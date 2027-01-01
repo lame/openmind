@@ -11,7 +11,7 @@ use openmind_ports::repos::{Ending, Repos, Store};
 use super::office::{ANA, BO, Office, wrong};
 use super::second_factor::read;
 use super::*;
-use crate::books::{Happened, correct, write};
+use crate::books::{GetMoneyStatement, Happened, correct, write};
 
 pub(super) fn cents(amount: i64) -> Cents {
     Cents::new(amount).unwrap()
@@ -71,7 +71,10 @@ impl Office {
             input: Input::Pairs(&pairs),
             idempotency_key: None,
         };
-        read(self.ask::<crate::books::GetMoneyStatement>(ANA, sent))
+        let whole = self.ask::<GetMoneyStatement>(ANA, sent).unwrap();
+        let (in_pieces, _) = self.ask_in_pieces::<GetMoneyStatement>(ANA, sent, 1);
+        assert_eq!(in_pieces.unwrap().body, whole.body, "{pairs}");
+        read(Ok(whole))
     }
 
     fn entries(&self) -> i64 {

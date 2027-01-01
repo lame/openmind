@@ -1,6 +1,7 @@
 //! A month of the books next to others, and what to look at before it is closed.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -23,6 +24,7 @@ use crate::books::{for_the_company, merchant_or_first};
 use crate::credit::studios_of;
 use crate::pay::unreleased;
 use crate::payouts::reading_of;
+use crate::pieces::{Pieces, at_once, piece};
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -50,20 +52,22 @@ struct Months<'a> {
     whose: &'a MerchantRow,
     month: Date,
     repos: &'a dyn Repos,
+    pieces: Option<&'a Pieces>,
 }
 
 impl Months<'_> {
-    fn spent(&self, months_ago: i32) -> Result<Spent, DbFault> {
+    fn spent(&self, months_ago: i32) -> Result<Rc<Spent>, DbFault> {
         let (from, until) = month_before(self.month, months_ago)?;
         let (id, repos) = (&self.whose.id, self.repos);
-        Ok(Spent {
-            totals: repos.books().totals(id, Some(from), until)?,
-            on: repos
-                .expenses()
-                .sums(id, (from, until))?
-                .into_iter()
-                .collect(),
-        })
+        let read = || {
+            let sums = repos.expenses().sums(id, (from, until))?;
+            Ok(Spent {
+                totals: repos.books().totals(id, Some(from), until)?,
+                on: sums.into_iter().collect(),
+            })
+        };
+        // How much there is in a month is not known, so each has a turn of its own.
+        piece(self.pieces, from.to_string(), at_once(self.pieces), read)
     }
 
     fn has(&self, months_ago: i32) -> Result<bool, DbFault> {
@@ -73,7 +77,7 @@ impl Months<'_> {
 }
 
 /// This month, the one before, and the one a year before.
-struct Three([Spent; 3]);
+struct Three([Rc<Spent>; 3]);
 
 impl Three {
     fn compared(
@@ -175,7 +179,8 @@ fn to_do(three: &Three, months: &Months<'_>, ask: &Ask<'_>) -> Result<Vec<Before
         found.extend(of_studio(&studio, months, ask)?);
     }
     let [now, before, _] = &three.0;
-    let missing = not_written_down(now, [before, &months.spent(2)?]);
+    let older = months.spent(2)?;
+    let missing = not_written_down(now, [before, &older]);
     let missing = missing.into_iter();
     found.extend(missing.map(|expense| BeforeClosing::ExpenseMissing { expense }));
     if is_read_late(months)? {
@@ -228,6 +233,7 @@ impl Query for GetMonthReport {
             whose: &whose,
             month: self.month,
             repos,
+            pieces: ask.pieces,
         };
         let (from, until) = month_before(self.month, 0)?;
         let three = Three([months.spent(0)?, months.spent(1)?, months.spent(12)?]);

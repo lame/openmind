@@ -38,3 +38,7 @@ sealed-keys*.json
 bak_*/
 everything.jsonl
 openmind-offline-key*.txt
+
+# Who is told by the monitoring, and with what password (docs/guide/monitoring.md).
+/deploy/monitoring/settings/*
+!/deploy/monitoring/settings/alertmanager.example.yaml

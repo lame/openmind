@@ -1,0 +1,10 @@
+# Only for whoever looks after Openmind itself: hears when the weekly check of our packages is red.
+# docs/ci-and-releases.md, "Known vulnerabilities in packages". GitHub's answer is public, so no key.
+#   docker compose -f compose.yaml -f compose.repository.yaml up -d
+services:
+  collector:
+    command: ["--config=/etc/openmind/collector.yaml", "--config=/etc/openmind/repository.yaml"]
+    environment:
+      RUNS: ${RUNS:-https://api.github.com/repos/lame/openmind/actions/workflows/packages.yml/runs?event=schedule&status=completed&per_page=1}
+      RUNS_EVERY: ${RUNS_EVERY:-1h}
+    volumes: ["./collector.repository.yaml:/etc/openmind/repository.yaml:ro"]

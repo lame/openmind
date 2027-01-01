@@ -10,6 +10,7 @@ use openmind_core::id::{Id, JournalEntry, Merchant, Person, Studio};
 use openmind_core::import::plan::SignedOff;
 use openmind_core::merchant::MerchantState;
 use openmind_core::money::Cents;
+use openmind_core::report::Days;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::books::{
     BookRepo, CashCountRow, Checked, EntryRow, JournalAsked, JournalRow, LastEntry, MerchantRow,
@@ -484,6 +485,35 @@ impl<S: Sql> BookRepo for SqlRepos<'_, S> {
             |row| row.int("n"),
         )?;
         Ok(!found.is_empty())
+    }
+
+    fn first_and_last(&self, merchant: &Id<Merchant>) -> Result<Option<(Date, Date)>, DbFault> {
+        // One question for each end, because only then the index answers it at once.
+        let found = self.0.rows(
+            "SELECT (SELECT min(on_day) FROM journal_entries WHERE merchant_id = ?1) AS first,
+               (SELECT max(on_day) FROM journal_entries WHERE merchant_id = ?1) AS last",
+            &[merchant.as_str().into()],
+            |row| Ok(maybe_parsed(row, "first")?.zip(maybe_parsed(row, "last")?)),
+        )?;
+        Ok(first(found).flatten())
+    }
+
+    fn busy_days(
+        &self,
+        merchant: &Id<Merchant>,
+        days: Days,
+    ) -> Result<BTreeMap<Date, u32>, DbFault> {
+        let found = self.0.rows(
+            "SELECT on_day, count(*) AS size FROM journal_entries
+             WHERE merchant_id = ? AND on_day BETWEEN ? AND ? GROUP BY on_day",
+            &[
+                merchant.as_str().into(),
+                day(days.from()),
+                day(days.until()),
+            ],
+            |row| Ok((parsed(row, "on_day")?, number(row, "size")?)),
+        )?;
+        Ok(found.into_iter().collect())
     }
 
     fn totals(

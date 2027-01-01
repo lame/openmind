@@ -1,5 +1,7 @@
 //! The journal: entries that are added and never changed.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::books::{BalancedEntry, Check, EntryKind, Line, Mismatch, SourceKind};
@@ -9,6 +11,7 @@ use openmind_core::import::plan::SignedOff;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
 use openmind_core::money::{Cents, Currency};
 use openmind_core::order::TaxMode;
+use openmind_core::report::Days;
 use openmind_core::zone::Zone;
 
 use crate::database::DbFault;
@@ -195,6 +198,14 @@ pub trait BookRepo {
         from: Date,
         until: Date,
     ) -> Result<bool, DbFault>;
+    /// The days of the first and the last entry.
+    fn first_and_last(&self, merchant: &Id<Merchant>) -> Result<Option<(Date, Date)>, DbFault>;
+    /// How many entries each of these days has.
+    fn busy_days(
+        &self,
+        merchant: &Id<Merchant>,
+        days: Days,
+    ) -> Result<BTreeMap<Date, u32>, DbFault>;
     /// The sum of each account over some days, both included. `None`: from the start.
     fn totals(
         &self,

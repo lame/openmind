@@ -88,6 +88,8 @@ npx openmind-host doctor
 
 It checks everything, and says what to do about each thing that is `wrong`. Run it once a month, and whenever something seems off. It changes nothing in Openmind.
 
+In Openmind, **Settings**, then **System health** shows whether backups, reminders and payments go as they should. To be told when they don't, or when nobody can open the page, [set up monitoring](monitoring.md).
+
 ## Install a new release
 
 ### If you used the button
