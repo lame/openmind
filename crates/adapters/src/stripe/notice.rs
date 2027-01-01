@@ -59,6 +59,9 @@ pub fn read(
     let About { id, payment_intent } = event.data.object;
     let of = |id: Option<String>| id.and_then(|id| id.parse().ok());
     let found = match event.kind.split('.').next() {
+        Some("charge") if event.kind.starts_with("charge.dispute.") => {
+            of(payment_intent).map(PaymentNotice::Dispute)
+        }
         Some("payment_intent") => of(id).map(PaymentNotice::Payment),
         Some("charge" | "refund") => of(payment_intent).map(PaymentNotice::Reversal),
         Some(_) | None => None,

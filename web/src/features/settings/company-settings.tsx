@@ -9,6 +9,7 @@ import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, List, Note, Section } from '../../ui/page.tsx';
 import { LANGUAGES } from './languages.ts';
+import { OlderBrowsers } from './older-browsers.tsx';
 
 /** What a business looks like that has chosen no colour. */
 const USUAL_COLOR = '#2b5f5a';
@@ -30,6 +31,7 @@ export function CompanySettings() {
       <Shown reading={useRead('/api/v1/company')}>
         {({ merchants }) => <Bookings merchants={merchants} />}
       </Shown>
+      <OlderBrowsers />
       {can(me, 'connections.edit') && <SignInServices />}
     </>
   );

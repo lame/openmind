@@ -35,7 +35,7 @@ const line = {
   tax: 0,
   total: 5_000,
   refunded: 0,
-  gift_card: { gift_card_id: 'gft_1', state: 'active', last_day: null },
+  gift_card: { gift_card_id: 'gft_1', state: 'active', stopped: false, last_day: null },
 };
 const paid = {
   order_id: 'ord_1',
@@ -56,7 +56,17 @@ const paid = {
   created_at: '2027-01-05T14:00:00Z',
   paid_at: '2027-01-05T14:01:00Z',
   lines: [line],
-  payments: [{ payment_id: 'pay_1', with: 'cash', amount: 5_000, refunded: 0 }],
+  payments: [
+    {
+      payment_id: 'pay_1',
+      with: 'cash',
+      amount: 5_000,
+      refunded: 0,
+      taken_back: 0,
+      stopped: false,
+    },
+  ],
+  still_booked: 0,
   refunds: [],
 };
 const unpaid = { ...paid, state: 'open', paid_at: null, payments: [] };
@@ -152,13 +162,56 @@ it('does not pay a used gift card back, and shows no code to who only sees sales
 
 it('says that what was paid with credit is credit again, and what is still to pay back', async () => {
   const payments = [
-    { payment_id: 'pay_1', with: 'credit', amount: 2_000, refunded: 0 },
-    { payment_id: 'pay_2', with: 'cash', amount: 3_000, refunded: 0 },
+    {
+      payment_id: 'pay_1',
+      with: 'credit',
+      amount: 2_000,
+      refunded: 0,
+      taken_back: 0,
+      stopped: false,
+    },
+    {
+      payment_id: 'pay_2',
+      with: 'cash',
+      amount: 3_000,
+      refunded: 0,
+      taken_back: 0,
+      stopped: false,
+    },
   ];
   open('/sales/ord_1', { ...desk, '/api/v1/desk/sale': { ...paid, payments } });
   await press('Pay back: Gift card');
   expect(await screen.findByText(/Do not give them any money/)).toBeTruthy();
   expect(screen.getByText(/Another payment paid \$30.00 of it/)).toBeTruthy();
+  // Credit never becomes money again.
+  expect(screen.queryByRole('option', { name: 'In cash' })).toBeNull();
+});
+
+it('shows what a bank took back, and lets it count again once that is settled', async () => {
+  const [cash] = paid.payments;
+  const payments = [{ ...cash, with: 'card', taken_back: 5_000, stopped: true }];
+  const SETTLE = '/api/v1/money/dispute/settle';
+  const sale = {
+    ...desk,
+    '/api/v1/desk/sale': { ...paid, payments, still_booked: 3 },
+    [SETTLE]: paid,
+  };
+  const sent = open('/sales/ord_1', sale);
+  expect(await screen.findByText('Their bank took $50.00 back')).toBeTruthy();
+  expect(screen.getByText(/Visits to come that it already paid for: 3/)).toBeTruthy();
+  // There is nothing left of it to pay back.
+  expect(screen.queryByRole('button', { name: /Pay back/ })).toBeNull();
+  await press('Settle it');
+  await type('Why', 'Paid in cash');
+  await pressLast('Settle it');
+  expect(inputs(sent, SETTLE)).toEqual([
+    { order_id: 'ord_1', payment_id: 'pay_1', reason: 'Paid in cash' },
+  ]);
+  cleanup();
+  const viewer = { ...ana, permissions: [{ permission: 'money.view' }] };
+  open('/sales/ord_1', { ...sale, '/api/v1/me': viewer });
+  expect(await screen.findByText(/stands still until this is settled/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Settle it' })).toBeNull();
 });
 
 it('keeps the code of what was bought on the web for its buyer', async () => {

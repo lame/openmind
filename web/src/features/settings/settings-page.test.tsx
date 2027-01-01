@@ -142,6 +142,7 @@ const roles = {
   named: [
     { role: 'instructor', permissions: ['schedule.view'] },
     { role: 'manager', permissions: ['schedule.view', 'schedule.edit'] },
+    { role: 'owner', permissions: ['schedule.view', 'roles.edit'] },
   ],
   custom: [],
   can_pick: ['schedule.view', 'people.view'],
@@ -174,6 +175,7 @@ it('finds someone and gives them a role in one studio', async () => {
   await type('Name or email', 'cy');
   await press('Search');
   await press('Choose');
+  await type('The email they sign in with', 'cy@example.com');
   await type('Role', 'manager');
   await type('Where', 'stu_1');
   const dialog = await screen.findByRole('dialog');
@@ -183,7 +185,22 @@ it('finds someone and gives them a role in one studio', async () => {
     person_id: 'per_3',
     role: { type: 'named', role: 'manager' },
     studio_id: 'stu_1',
+    email: 'cy@example.com',
   });
+});
+
+it('asks nobody who works here already for their email', async () => {
+  const bo = { person_id: 'per_2', given_name: 'Bo', family_name: 'Lee', email: 'bo@example.com' };
+  open('/settings/team', { ...forTeam, '/api/v1/people': { items: [bo] } });
+  await press('Give someone a role');
+  await type('Name or email', 'bo');
+  await press('Search');
+  await press('Choose');
+  expect(await screen.findByLabelText('Role')).toBeTruthy();
+  expect(screen.queryByLabelText('The email they sign in with')).toBeNull();
+  // An owner begins with one address again.
+  await type('Role', 'owner');
+  expect(await screen.findByLabelText('The email they sign in with')).toBeTruthy();
 });
 
 it('makes a role, takes one away and says what clients read', async () => {
@@ -237,4 +254,23 @@ it('starts to take bookings, once it has said what that means', async () => {
   await waitFor(() => {
     expect(sent).toMatchObject([{ input: { merchant_id: 'mer_1' } }]);
   });
+});
+
+it('shows the share of old browsers, and refuses clients only after a second press', async () => {
+  const day = { on: '2027-01-05', of: 'client', post_quantum: 60, older: 20, unknown: 3 };
+  const sent = open('/settings/company', {
+    ...office,
+    '/api/v1/browsers': [
+      { clients: 'warn', items: [day, { ...day, on: '2027-01-04', older: 0 }] },
+      { clients: 'refuse', items: [] },
+    ],
+    '/api/v1/browsers/set': {},
+  });
+  const row = (await screen.findByRole('rowheader', { name: 'Clients' })).closest('tr');
+  expect(row?.textContent).toBe('Clients12020614.3%');
+  await press('Refuse clients too');
+  expect(sent).toEqual([]);
+  await pressLast('Refuse clients too');
+  expect(await screen.findByRole('button', { name: 'Only warn clients' })).toBeTruthy();
+  expect(sent.map(({ input }) => input)).toEqual([{ clients: 'refuse' }]);
 });

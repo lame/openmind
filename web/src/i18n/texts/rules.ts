@@ -5,6 +5,10 @@ export const rules = both(
     unitOf: (label: string) => `${label}: in`,
     units: { days: 'Days', hours: 'Hours', minutes: 'Minutes' },
     title: 'Booking rules',
+    desk: 'Sales at the desk',
+    mostOff: 'The most that the desk takes off a sale by itself, in percent',
+    mostOffWhy:
+      'More takes someone who may give passes away, such as a manager. Discount codes have their own rules.',
     countNow: 'A change counts for what is already booked too.',
     opens: 'How many days ahead classes can be booked',
     closes: 'Booking closes this long before the start',
@@ -79,6 +83,10 @@ export const rules = both(
     unitOf: (label) => `${label}: en`,
     units: { days: 'Días', hours: 'Horas', minutes: 'Minutos' },
     title: 'Reglas de reserva',
+    desk: 'Ventas en recepción',
+    mostOff: 'Lo máximo que recepción descuenta de una venta por su cuenta, en por ciento',
+    mostOffWhy:
+      'Para más hace falta alguien que pueda regalar pases, como la gestión. Los códigos de descuento tienen sus propias reglas.',
     countNow: 'Un cambio cuenta también para lo que ya está reservado.',
     opens: 'Con cuántos días de antelación se reservan las clases',
     closes: 'Las reservas cierran este tiempo antes de empezar',

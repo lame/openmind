@@ -11,6 +11,7 @@ use openmind_ports::repos::people::{
 };
 
 use super::SqlRepos;
+use super::saved_cards::{is_shut, works_here};
 use super::team::role_at;
 use crate::columns::{at, first, maybe_at, maybe_parsed, parsed};
 
@@ -114,19 +115,60 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
     }
 
     fn who_signs_in(&self, email: &Email) -> Result<Option<Id<Person>>, DbFault> {
-        // A child has a guardian and never signs in. An address that staff wrote down counts only
-        // until the person has one that is proven, or staff could sign in as anyone.
-        let found = self.0.rows(
+        // A child has a guardian and never signs in, unless they work here. An address that staff
+        // wrote down counts only until the person has one that is proven, or staff could sign in as
+        // anyone. One that was written down later counts only while there is neither a card, nor an
+        // answer to a form, nor a role.
+        let sql = concat!(
             "SELECT person_id FROM contact_points JOIN people USING (person_id)
              WHERE kind = 'email' AND value = ? AND state = 'active' AND (sign_in = 1
-               OR NOT EXISTS (SELECT 1 FROM guardianships WHERE dependent_id = person_id)
+               OR (NOT EXISTS (SELECT 1 FROM guardianships WHERE dependent_id = person_id) OR ",
+            works_here!("people.person_id"),
+            ")
                AND NOT EXISTS (SELECT 1 FROM contact_points AS proven
-                 WHERE proven.person_id = people.person_id AND proven.sign_in = 1))
-             ORDER BY sign_in DESC, is_primary DESC, created_at, person_id LIMIT 1",
-            &[email.as_str().into()],
-            |row| parsed(row, "person_id"),
-        )?;
+                 WHERE proven.person_id = people.person_id AND proven.sign_in = 1)
+               AND (added_later = 0 OR NOT ",
+            is_shut!("people.person_id"),
+            "))
+             ORDER BY sign_in DESC, ",
+            works_here!("people.person_id"),
+            " DESC, is_primary DESC, created_at, person_id LIMIT 1"
+        );
+        let found = self.0.rows(sql, &[email.as_str().into()], |row| {
+            parsed(row, "person_id")
+        })?;
         Ok(first(found))
+    }
+
+    fn is_proven_by_another(&self, person: &Id<Person>, email: &Email) -> Result<bool, DbFault> {
+        let sql = "SELECT 1 AS n FROM contact_points
+                   WHERE kind = 'email' AND value = ? AND sign_in = 1 AND person_id <> ?";
+        let values = [email.as_str().into(), person.as_str().into()];
+        Ok(!self.0.rows(sql, &values, |row| row.int("n"))?.is_empty())
+    }
+
+    fn is_shut(&self, person: &Id<Person>) -> Result<bool, DbFault> {
+        let sql = concat!("SELECT 1 AS n WHERE ", is_shut!("?1"));
+        let who = [person.as_str().into()];
+        Ok(!self.0.rows(sql, &who, |row| row.int("n"))?.is_empty())
+    }
+
+    fn waits_for_studio(&self, email: &Email) -> Result<bool, DbFault> {
+        let sql = concat!(
+            "SELECT 1 AS n FROM contact_points JOIN people USING (person_id)
+             WHERE kind = 'email' AND value = ? AND state = 'active' AND sign_in = 0
+               AND added_later = 1
+               AND (NOT EXISTS (SELECT 1 FROM guardianships WHERE dependent_id = person_id) OR ",
+            works_here!("people.person_id"),
+            ")
+               AND NOT EXISTS (SELECT 1 FROM contact_points AS proven
+                 WHERE proven.person_id = people.person_id AND proven.sign_in = 1)
+               AND ",
+            is_shut!("people.person_id"),
+            " LIMIT 1"
+        );
+        let value = [email.as_str().into()];
+        Ok(!self.0.rows(sql, &value, |row| row.int("n"))?.is_empty())
     }
 
     fn confirm_email(

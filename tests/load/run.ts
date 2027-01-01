@@ -68,7 +68,14 @@ const madeAt = performance.now() - began;
 await sleep(10_000);
 const askedAgainAt = performance.now() - began;
 await owner.post(`${LIST}/try`, { backup_id: await newest('backup_id') });
-await until(async () => (await newest('trial')) !== 'asked');
+// The stop after the first start may have cut a trial short. Then what was asked for is forgotten, and the
+// newest backup is tried anyway. Until that is over it has no trial.
+await until(() =>
+  newest('trial').then(
+    (trial) => trial !== 'asked',
+    () => false,
+  ),
+);
 const triedAt = performance.now() - began;
 const outcome = await newest('trial');
 report(await traffic, { askedAt, madeAt, askedAgainAt, triedAt }, say);

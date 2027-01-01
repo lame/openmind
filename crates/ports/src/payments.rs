@@ -278,8 +278,10 @@ pub struct PaymentOf {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PaymentNotice {
     Payment(ProviderPayment),
-    /// Refunds or disputes of this payment changed.
+    /// Refunds of this payment changed.
     Reversal(ProviderPayment),
+    /// A bank took this payment back, or gave it back.
+    Dispute(ProviderPayment),
     /// Nothing that we follow.
     Other,
 }

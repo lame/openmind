@@ -9,7 +9,7 @@ const quoted = (name: string) => `"${name}"`;
 describe('check-cryptography', () => {
   it('refuses a key that a quantum computer can break, and says where and which', () => {
     expect(check('crates/api/src/a.rs', 'use sha2::Sha256;\nuse p256::ecdsa::SigningKey;')).toEqual(
-      ['crates/api/src/a.rs:2: a quantum computer can break p256'],
+      ['crates/api/src/a.rs:2: p256 is outside the standard (docs/design/10-security-privacy.md)'],
     );
     for (const line of ['use rsa;', 'use rsa as r;', `subtle(${quoted('RSA-OAEP')})`]) {
       expect(check('crates/api/src/a.rs', line), line).toHaveLength(1);
@@ -20,6 +20,33 @@ describe('check-cryptography', () => {
     for (const name of ['createECDH(x)', 'createSign(x)', quoted('@noble/curves/p256')]) {
       expect(check('web/src/a.ts', name), name).toHaveLength(1);
     }
+  });
+
+  it('refuses short keys, old sums, and settings that take the new exchange away', () => {
+    for (const line of ['use sha1::Sha1;', 'use md5::Md5;', 'type C = Aes128Gcm;']) {
+      expect(check('crates/api/src/a.rs', line), line).toHaveLength(1);
+    }
+    const web = [
+      quoted('sha1'),
+      quoted('aes-128-gcm'),
+      `generateKeyPairSync(${quoted('ec')})`,
+      '{ ecdhCurve: x }',
+      '{ rejectUnauthorized: false }',
+      `{ namedCurve: ${quoted('P-256')} }`,
+      `{ minVersion: ${quoted('TLSv1')} }`,
+      '{ length: 128 }',
+    ];
+    for (const line of web) {
+      expect(check('web/src/a.ts', line), line).toHaveLength(1);
+      expect(check('deploy/page/a.html', line), line).toHaveLength(1);
+    }
+    expect(check('crates/api/src/a.rs', 'use {sha1, sha2};')).toHaveLength(1);
+    expect(check('.github/workflows/ci.yml', 'NODE_TLS_REJECT_UNAUTHORIZED: 0')).toHaveLength(1);
+    expect(check('packages/cli/package.json', 'node --tls-max-v1.2 a.js')).toHaveLength(1);
+    expect(check('packages/cli/package.json', `${quoted('jose')}: 1`)).toHaveLength(1);
+    expect(check('web/src/a.ts', `{ minVersion: ${quoted('TLSv1.3')} }`)).toEqual([]);
+    expect(check('Cargo.lock', `name = ${quoted('md-5')}`)).toEqual([]);
+    expect(check('crates/core/src/totp.rs', 'use md5::Md5;')).toHaveLength(1);
   });
 
   it('refuses a package for one, however it was asked for', () => {

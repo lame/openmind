@@ -17,6 +17,7 @@ use super::super::telling::{give_bo_an_address, mail};
 use super::*;
 
 mod edges;
+mod restored;
 
 /// A shop that sells a month for $100 and $20 for signing up, both with 10% tax.
 struct Club {

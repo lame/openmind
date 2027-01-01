@@ -57,6 +57,20 @@ fn plan_to_read(
     plan(effect, names, at, (repos, ask))
 }
 
+/// A bank took a payment back or gave it back. The balance says how much, once it is old enough to
+/// be read.
+pub fn read_soon(
+    account: &Id<Connection>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let at = after(
+        ask.now,
+        TOO_NEW.saturating_add(SignedDuration::from_mins(1)),
+    );
+    plan_to_read(account, at, repos, ask)
+}
+
 /// Of every merchant that takes cards and whose books are kept here.
 pub fn read_all(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     let merchants = repos.books().merchants()?;

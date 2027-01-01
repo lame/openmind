@@ -96,6 +96,7 @@ describe('restore', () => {
     ['no_fresh_backup', 'in no backup yet'],
     ['something_new', 'The instance refused: something_new'],
     ['other_side_answers', 'The other side of the move answered'],
+    ['newest_first', 'restore that one first'],
   ])('says why it was refused: %s', async (why, text) => {
     const fake = instance();
     fake.setHttp(`${RESTORE}&without_backup=no`, json({ outcome: 'refused', why }));
@@ -165,6 +166,8 @@ describe('restore', () => {
     fake.setHttp(`${RESTORE}&without_backup=no`, json({ ...DONE, knows_today: false }));
     expect(await run(['restore', '--backup', OLD, '--yes'], fake)).toBe(0);
     expect(said(fake)).toContain('may get them again');
+    expect(said(fake)).toContain('could be given once more');
+    expect(said(fake)).toContain('can sign in or act again');
   });
 
   it('knows a release from before, and an answer that it cannot read', async () => {

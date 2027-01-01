@@ -1,5 +1,7 @@
 //! Pay: what was agreed, what follows from the work, releasing it, and what the books say.
 
+mod restored;
+
 use jiff::civil::Date;
 use openmind_contract::pay::{
     AddPayExtra, AgreePay, AgreedPay, EndPayTerms, GetMyPay, GetPayStatement, HoldPay, ListPay,

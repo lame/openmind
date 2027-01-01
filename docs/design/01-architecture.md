@@ -35,7 +35,7 @@ What it costs, and why that is acceptable:
 | CPU per request | 30 s | Reports count live, at most a year at a time ([section 3](03-data-model.md#reports)); long work is cut into job steps under 200 ms so bookings never wait behind it |
 | One home region | Placed near the first request | Far-away franchise studios see the round trip. Public pages are served from the edge cache |
 
-**If a franchise outgrows one object** the split is by studio group, along `studio_id`, with people and passes staying central. We do not build this now. We keep it possible with two rules that a test enforces: every scheduling table reaches a `studio_id`, and no query outside `reports` joins sessions of two studios.
+**If a company outgrows one object,** or must keep its records elsewhere, there are two ways. The first is a PostgreSQL database in place of the object's own ([section 29](29-data-store.md)): designed, measured in part, and not built. A booking is slower there, but long reports and backups no longer hold it up, and there is room for more than 10 GB. The second is a split by studio group, along `studio_id`, with people and passes staying central. We do not build this now. We keep it possible with two rules that a test enforces: every scheduling table reaches a `studio_id`, and no query outside `reports` joins sessions of two studios.
 
 ## What is not used, on purpose
 

@@ -323,6 +323,29 @@ it('changes the booking rules of a studio, and leaves the rest as it was', async
   ]);
 });
 
+it('sets how much the desk takes off a sale by itself', async () => {
+  const SET = '/api/v1/studios/desk-rules/set';
+  const sent = open('/settings/rules', {
+    ...answers,
+    '/api/v1/me': {
+      ...ana,
+      permissions: [{ permission: 'offer.edit' }, { permission: 'passes.adjust' }],
+    },
+    '/api/v1/studios/desk-rules': { rules: { discount_most: 2_000 }, version: 5 },
+    [SET]: {},
+  });
+  expect(await screen.findByText('20%')).toBeTruthy();
+  await press('Change: Sales at the desk, Bay');
+  await pick(/^The most that the desk takes off/, '120');
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  await pick(/^The most that the desk takes off/, '12.5');
+  await press('Save');
+  expect(sent).toMatchObject([
+    { path: SET, input: { studio_id: 'stu_1', version: 5, rules: { discount_most: 1_250 } } },
+  ]);
+});
+
 it('sets a fee for a late cancel, and says who pays it', async () => {
   const withFee = { ...rules, no_show: 'fee', no_show_fee: 2_000 };
   const sent = open('/settings/rules', {

@@ -16,30 +16,33 @@ export const creditAt = (items: readonly Credit[], studio: string): Credit | und
 export function CreditList({ items }: { items: readonly Credit[] }) {
   const texts = useMessages().creditPage;
   const language = useLanguage();
-  return items.map(({ merchant_id, merchant_name, currency, time_zone, left, followed, moves }) => {
-    const money = (amount: number) => moneyText(amount, currency, language);
-    return (
-      <div key={merchant_id}>
-        <p>
-          {items.length > 1 ? texts.leftAt(money(left), merchant_name) : texts.left(money(left))}
-        </p>
-        {followed && <Note>{texts.notHereYet}</Note>}
-        <details>
-          <summary>{texts.history}</summary>
-          <List>
-            {moves.map(({ amount, reason, note, at }) => (
-              <Item key={`${at} ${reason} ${amount}`}>
-                {`${money(amount)} · ${texts.reasons[reason]}`}
-                <Note>
-                  {[momentText(at, language, time_zone), note ?? '']
-                    .filter((one) => one !== '')
-                    .join(' · ')}
-                </Note>
-              </Item>
-            ))}
-          </List>
-        </details>
-      </div>
-    );
-  });
+  return items.map(
+    ({ merchant_id, merchant_name, currency, time_zone, left, stopped, followed, moves }) => {
+      const money = (amount: number) => moneyText(amount, currency, language);
+      return (
+        <div key={merchant_id}>
+          <p>
+            {items.length > 1 ? texts.leftAt(money(left), merchant_name) : texts.left(money(left))}
+          </p>
+          {stopped > 0 && <Note>{texts.stopped(money(stopped))}</Note>}
+          {followed && <Note>{texts.notHereYet}</Note>}
+          <details>
+            <summary>{texts.history}</summary>
+            <List>
+              {moves.map(({ amount, reason, note, at }) => (
+                <Item key={`${at} ${reason} ${amount}`}>
+                  {`${money(amount)} · ${texts.reasons[reason]}`}
+                  <Note>
+                    {[momentText(at, language, time_zone), note ?? '']
+                      .filter((one) => one !== '')
+                      .join(' · ')}
+                  </Note>
+                </Item>
+              ))}
+            </List>
+          </details>
+        </div>
+      );
+    },
+  );
 }

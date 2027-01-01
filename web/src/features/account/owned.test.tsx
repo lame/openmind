@@ -206,6 +206,7 @@ it('shows the bill of a private session, with a way to pay it', async () => {
       },
     ],
     payments: [],
+    still_booked: 0,
     refunds: [],
   };
   const answers = {

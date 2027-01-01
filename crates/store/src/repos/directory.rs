@@ -4,13 +4,13 @@ use std::str::FromStr;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::id::{ContactPoint, Id, Person, Tag};
+use openmind_core::id::{ContactPoint, Id, Merchant, Person, Tag};
 use openmind_core::locale::Locale;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::directory::{
     ContactRow, Details, DirectoryLine, DirectoryRepo, DirectoryRow, GuardianRow, Page, Presence,
-    Reach,
+    Reach, Written,
 };
 use openmind_ports::repos::people::PersonName;
 
@@ -70,6 +70,7 @@ fn contact(row: &dyn Row) -> Result<ContactRow, DbFault> {
         is_main: row.int("is_primary")? == 1,
         signs_in: row.int("sign_in")? == 1,
         is_proven: row.int("is_proven")? == 1,
+        was_added_later: row.int("added_later")? == 1,
     })
 }
 
@@ -80,8 +81,22 @@ fn guardian(row: &dyn Row) -> Result<GuardianRow, DbFault> {
         name: name(row)?,
         can_book: row.int("can_book")? == 1,
         can_pay: row.int("can_pay")? == 1,
+        with_role: row.int("with_role")? == 1,
     })
 }
+
+const CLIENT_OF: &str = "SELECT 1 AS n WHERE
+  EXISTS (SELECT 1 FROM bookings AS b JOIN sessions USING (session_id) JOIN studios USING (studio_id)
+    WHERE b.person_id = ?1 AND b.state <> 'cancelled' AND studios.merchant_id = ?2)
+  OR EXISTS (SELECT 1 FROM appointment_requests AS r JOIN studios USING (studio_id)
+    WHERE r.person_id = ?1 AND studios.merchant_id = ?2)
+  OR EXISTS (SELECT 1 FROM entitlements
+    WHERE person_id = ?1 AND merchant_id = ?2 AND state <> 'void')
+  OR EXISTS (SELECT 1 FROM memberships WHERE person_id = ?1 AND merchant_id = ?2)
+  OR EXISTS (SELECT 1 FROM past_visits AS v JOIN imports USING (import_id)
+    WHERE v.person_id = ?1 AND imports.merchant_id = ?2 AND v.outcome <> 'cancelled')
+  OR EXISTS (SELECT 1 FROM credit_moves WHERE person_id = ?1 AND merchant_id = ?2)
+  OR EXISTS (SELECT 1 FROM payment_customers WHERE person_id = ?1 AND merchant_id = ?2)";
 
 /// Where the words with this start begin and end. Nothing for a start that was not given.
 fn range(start: Option<&String>) -> [SqlValue; 2] {
@@ -278,7 +293,7 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
 
     fn contacts(&self, person: &Id<Person>) -> Result<Vec<ContactRow>, DbFault> {
         self.0.rows(
-            "SELECT contact_point_id, kind, value, is_primary, sign_in,
+            "SELECT contact_point_id, kind, value, is_primary, sign_in, added_later,
                verified_at IS NOT NULL AS is_proven FROM contact_points
              WHERE person_id = ? ORDER BY kind, is_primary DESC, contact_point_id",
             &[person.as_str().into()],
@@ -291,11 +306,13 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
         person: &Id<Person>,
         id: &Id<ContactPoint>,
         reach: &Reach,
+        written: Written,
     ) -> Result<(), DbFault> {
         let (kind, value) = parts(reach);
         self.0.run(
-            "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
-             VALUES (?1, ?2, ?3, ?4, NOT EXISTS (
+            "INSERT INTO contact_points (contact_point_id, person_id, kind, value, added_later,
+               is_primary)
+             VALUES (?1, ?2, ?3, ?4, ?5, NOT EXISTS (
                SELECT 1 FROM contact_points
                WHERE person_id = ?2 AND kind = ?3 AND is_primary = 1))",
             &[
@@ -303,6 +320,7 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                 person.as_str().into(),
                 kind.into(),
                 value.into(),
+                i64::from(written == Written::Later).into(),
             ],
         )?;
         self.keep_words(person)
@@ -325,6 +343,33 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
         self.keep_words(person)
     }
 
+    fn is_client_of(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<bool, DbFault> {
+        let who = [person.as_str().into(), merchant.as_str().into()];
+        let found = self.0.rows(CLIENT_OF, &who, |row| row.int("n"))?;
+        Ok(!found.is_empty())
+    }
+
+    fn let_in(&self, person: &Id<Person>, id: &Id<ContactPoint>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE contact_points SET added_later = 0 WHERE person_id = ? AND contact_point_id = ?",
+            &[person.as_str().into(), id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn close_emails(
+        &self,
+        person: &Id<Person>,
+        but: Option<&Id<ContactPoint>>,
+    ) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE contact_points SET sign_in = 0, verified_at = NULL, added_later = 1
+             WHERE person_id = ? AND kind = 'email' AND contact_point_id IS NOT ?",
+            &[person.as_str().into(), but.map(Id::as_str).into()],
+        )?;
+        Ok(())
+    }
+
     fn make_main(&self, person: &Id<Person>, contact: &ContactRow) -> Result<(), DbFault> {
         let (kind, _) = parts(&contact.reach);
         // One after the other, because two main ones are refused even for a moment.
@@ -341,7 +386,7 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
 
     fn guardians(&self, dependent: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault> {
         self.0.rows(
-            "SELECT guardian_id, dependent_id, can_book, can_pay, given_name, family_name
+            "SELECT guardian_id, dependent_id, can_book, can_pay, with_role, given_name, family_name
              FROM guardianships JOIN people ON person_id = guardian_id
              WHERE dependent_id = ? ORDER BY guardian_id",
             &[dependent.as_str().into()],
@@ -351,7 +396,7 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
 
     fn dependents(&self, of: &Id<Person>) -> Result<Vec<GuardianRow>, DbFault> {
         self.0.rows(
-            "SELECT guardian_id, dependent_id, can_book, can_pay, given_name, family_name
+            "SELECT guardian_id, dependent_id, can_book, can_pay, with_role, given_name, family_name
              FROM guardianships JOIN people ON person_id = dependent_id
              WHERE guardian_id = ? ORDER BY dependent_id",
             &[of.as_str().into()],
@@ -361,14 +406,15 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
 
     fn set_guardian(&self, row: &GuardianRow) -> Result<(), DbFault> {
         self.0.run(
-            "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay)
-             VALUES (?, ?, ?, ?)
+            "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay, with_role)
+             VALUES (?, ?, ?, ?, ?)
              ON CONFLICT DO UPDATE SET can_book = excluded.can_book, can_pay = excluded.can_pay",
             &[
                 row.guardian.as_str().into(),
                 row.dependent.as_str().into(),
                 i64::from(row.can_book).into(),
                 i64::from(row.can_pay).into(),
+                i64::from(row.with_role).into(),
             ],
         )?;
         Ok(())

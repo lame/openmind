@@ -103,7 +103,7 @@ function FormsAt({ studio, person }: { studio: string; person: string }) {
   const own = useOwnLanguage();
   const about = { studio_id: studio, person_id: person };
   return (
-    <Shown isQuiet reading={useRead('/api/v1/people/forms', about)}>
+    <Shown isQuiet missing={null} reading={useRead('/api/v1/people/forms', about)}>
       {(forms) =>
         forms.missing.length + forms.signed.length > 0 && (
           <Section title={texts.forms}>

@@ -6,7 +6,8 @@ use openmind_contract::joining::JoinRecords;
 use openmind_contract::linked::{DisconnectApp, StartConnection};
 use openmind_contract::moving::{EndMove, GetMove, MakeMoveTicket};
 use openmind_contract::people::{
-    AddContact, ContactAddress, MakeMainContact, RemoveContact, SetGuardian,
+    AddContact, ContactAddress, LetClientIn, MakeMainContact, RemoveContact, RemoveGuardian,
+    SetGuardian,
 };
 use openmind_contract::team::{GiveRole, RoleChoice, TakeRole};
 use openmind_core::access::Role;
@@ -51,6 +52,11 @@ INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in, i
   ('cnt_00000000060000000000000000', 'per_00000000080000000000000000', 'phone', '+12025550108', 0, 1),
   ('cnt_00000000070000000000000000', 'per_00000000010000000000000000', 'email', 'ana@example.com', 0, 1),
   ('cnt_00000000080000000000000000', 'per_00000000010000000000000000', 'phone', '+12025550101', 0, 1);
+INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay) VALUES
+  ('per_00000000070000000000000000', 'per_00000000060000000000000000', 1, 1),
+  ('per_00000000070000000000000000', 'per_00000000090000000000000000', 1, 1),
+  ('per_00000000070000000000000000', 'per_00000000080000000000000000', 1, 1),
+  ('per_00000000070000000000000000', 'per_00000000010000000000000000', 1, 1);
 INSERT INTO authenticators (person_id, secret_sealed, last_step, confirmed_at) VALUES
   ('per_00000000030000000000000000', 'sealed-3', 0, 1),
   ('per_00000000090000000000000000', 'sealed-9', 0, 1),
@@ -63,6 +69,10 @@ INSERT INTO sign_in_blocks (person_id, reason, blocked_by, blocked_at) VALUES
   ('per_00000000090000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
   ('per_00000000080000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0),
   ('per_00000000010000000000000000', 'Withheld for a moment', 'per_00000000010000000000000000', 0);
+INSERT INTO payment_methods (payment_method_id, person_id, merchant_id, provider_ref, kind, brand,
+  last4, expires, is_default, state)
+VALUES ('pmt_00000000010000000000000000', 'per_00000000050000000000000000',
+  'mer_00000000010000000000000000', 'pm_1', 'card', 'visa', '4242', '2030-01', 1, 'usable');
 INSERT INTO api_clients VALUES ('app', 'Helper', 'registered', '[]',
   'per_00000000010000000000000000', 0, NULL);
 INSERT INTO api_grants VALUES
@@ -131,6 +141,13 @@ fn contacts() -> Vec<Case> {
             can_pay: true,
         }));
     }
+    for person in [6, STAFF, ADMIN, OWNER] {
+        cases.push(staff_command(&RemoveGuardian {
+            guardian_id: id(7),
+            dependent_id: id(person),
+        }));
+    }
+    cases.extend(getting_in());
     cases.push(missing(staff_command(&AddContact {
         person_id: id(99),
         address: email,
@@ -141,6 +158,10 @@ fn contacts() -> Vec<Case> {
         can_book: true,
         can_pay: true,
     })));
+    cases.push(missing(staff_command(&RemoveGuardian {
+        guardian_id: id(6),
+        dependent_id: id(99),
+    })));
     cases.push(missing(staff_command(&SetGuardian {
         guardian_id: id(6),
         dependent_id: id(99),
@@ -150,8 +171,30 @@ fn contacts() -> Vec<Case> {
     cases
 }
 
+fn getting_in() -> Vec<Case> {
+    let let_in = LetClientIn {
+        person_id: id(CLIENT),
+        contact_point_id: id(1),
+    };
+    let mut cases = vec![staff_command(&let_in)];
+    // One of those who ask names themselves.
+    for (guardian, dependent) in [(BO, CLIENT), (EVE, CLIENT), (BO, STAFF)] {
+        cases.push(staff_command(&SetGuardian {
+            guardian_id: id(guardian),
+            dependent_id: id(dependent),
+            can_book: true,
+            can_pay: false,
+        }));
+    }
+    cases
+}
+
 fn joining() -> Vec<Case> {
-    let mut cases = Vec::new();
+    // Eve has a card, so the desk alone does not do it.
+    let mut cases = vec![staff_command(&JoinRecords {
+        keep_id: id(CLIENT),
+        other_id: id(EVE),
+    })];
     for keep in [CLIENT, STAFF, ADMIN, OWNER] {
         cases.push(staff_command(&JoinRecords {
             keep_id: id(keep),
@@ -204,6 +247,7 @@ fn give_roles() -> Vec<Case> {
             person_id: id(6),
             role,
             studio_id,
+            email: Some("flo@example.com".to_owned()),
         };
         cases.push(staff_command(&give));
     }
@@ -224,6 +268,7 @@ fn give_roles() -> Vec<Case> {
             person_id: id(person),
             role,
             studio_id: studio,
+            email: Some("flo@example.com".to_owned()),
         };
         cases.push(missing(staff_command(&give)));
     }

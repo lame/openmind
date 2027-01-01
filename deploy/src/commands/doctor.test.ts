@@ -51,7 +51,7 @@ describe('doctor', () => {
   it('says ok for every check on a healthy instance and changes only the short-lived key', async () => {
     const fake = healthy(BASE);
     expect(await run(DOCTOR, fake)).toBe(0);
-    expect(fake.lines).toHaveLength(10);
+    expect(fake.lines).toHaveLength(11);
     expect(fake.lines.every((line) => line.startsWith('ok: '))).toBe(true);
     const text = fake.lines.join('\n');
     expect(text).toContain('You are signed in to Cloudflare.');
@@ -86,6 +86,26 @@ describe('doctor', () => {
     fake.setReach(reach);
     expect(await run(DOCTOR, fake)).toBe(code);
     expect(fake.lines.join('\n')).toContain(words);
+  });
+
+  it.each([
+    ['post-quantum', 0, 'ok: Connections to the instance withstand quantum computers'],
+    ['older', 1, 'wrong: The instance only takes connections that a quantum computer could open'],
+    ['unknown', 0, 'look: Whether connections to the instance withstand quantum computers could'],
+  ] as const)('says how connections agree on a key: %s', async (seen, code, words) => {
+    const fake = healthy(BASE);
+    fake.setKeyExchange(seen);
+    expect(await run(DOCTOR, fake)).toBe(code);
+    expect(fake.lines.join('\n')).toContain(words);
+  });
+
+  it('does nothing on a computer that knows only the older connections', async () => {
+    const fake = healthy(BASE);
+    fake.forgetHybrid();
+    expect(await run(DOCTOR, fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('Install the newest Node.js');
+    expect(fake.externalCalls()).toBe(0);
+    expect(await run(['--help'], fake)).toBe(0);
   });
 
   it('marks a failing backup wrong', async () => {

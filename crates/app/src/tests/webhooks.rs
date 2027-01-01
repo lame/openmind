@@ -221,3 +221,24 @@ fn whoever_missed_something_asks_for_it() {
         .map(|(field, _)| field);
     assert_eq!(fields.collect::<Vec<_>>(), ["address", "kinds"]);
 }
+
+#[test]
+fn an_agent_sees_only_the_host_of_an_address() {
+    let told = Told::of(&[PublicEventKind::OrderPaid]);
+    let office = &told.desk.classes.office;
+    let whole = AddWebhook::example().address;
+    assert_eq!(told.info().address, whole);
+    let Actor::Person { roles, .. } = office.person(ANA) else {
+        panic!("Ana is a person");
+    };
+    let agent = Actor::Agent {
+        person: id(ANA),
+        roles,
+        grant: id(1),
+        scopes: vec![ApiScope::ReadStudio],
+    };
+    let ask = office.studio.ask(&agent);
+    let listed = answer::<ListWebhooks>(&office.studio.store, &ask, pairs(""));
+    let seen = read::<Webhooks>(listed).items.remove(0);
+    assert_eq!(seen.address, "www.example.com");
+}

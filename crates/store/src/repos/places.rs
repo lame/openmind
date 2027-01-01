@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::booking::policy::BookingPolicy;
+use openmind_core::desk::DeskPolicy;
 use openmind_core::id::{Id, Location, Room, Studio};
 use openmind_core::studio::StudioState;
 use openmind_core::substitute::SubstitutePolicy;
@@ -19,6 +20,7 @@ use crate::columns::{as_json, at, chosen, first, json, number, parsed, saved, wo
 struct Policy {
     booking: BookingPolicy,
     substitutes: SubstitutePolicy,
+    desk: DeskPolicy,
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
@@ -114,6 +116,7 @@ impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
                     merchant: parsed(row, "merchant_id")?,
                     booking: policy.booking,
                     substitutes: policy.substitutes,
+                    desk: policy.desk,
                     version: number(row, "version")?,
                 })
             },
@@ -137,6 +140,15 @@ impl<S: Sql> PlaceRepo for SqlRepos<'_, S> {
         version: u32,
     ) -> Result<Saved, DbFault> {
         self.set_policy(("$.substitutes", as_json(&policy)?), studio, version)
+    }
+
+    fn set_desk_policy(
+        &self,
+        studio: &Id<Studio>,
+        policy: DeskPolicy,
+        version: u32,
+    ) -> Result<Saved, DbFault> {
+        self.set_policy(("$.desk", as_json(&policy)?), studio, version)
     }
 
     fn set_state(&self, studio: &Id<Studio>, state: StudioState) -> Result<(), DbFault> {
