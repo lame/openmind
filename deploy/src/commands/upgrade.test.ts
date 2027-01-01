@@ -80,6 +80,28 @@ describe('upgrade', () => {
     expect(fake.secretValue('openmind', 'SETUP_CODE')).toBe('long-enough-code-for-tests');
   });
 
+  it('tells where the data was before the release changed it, as long as that is of use', async () => {
+    const fake = setup(OLD, NEW);
+    expect(await run(upgradeArgs(), fake)).toBe(0);
+    const words = 'bookmark before-step-2';
+    expect(fake.lines.at(-1)).toContain(words);
+    const doctor = ['doctor', '--trust', 'trust.txt'];
+    fake.lines.length = 0;
+    await run(doctor, fake);
+    expect(fake.lines.join('\n')).toContain(words);
+    await fake.wait(31 * 24 * 60 * 60 * 1000);
+    fake.lines.length = 0;
+    await run(doctor, fake);
+    expect(fake.lines.join('\n')).not.toContain(words);
+  });
+
+  it('says nothing of it when the release has the same database', async () => {
+    const same = makeRelease({ version: '1.3.0', schema_version: 1, upgrades_from: '1.0.0' });
+    const fake = setup(OLD, same, { schema_version: 1, readable_from: 1 });
+    expect(await run(upgradeArgs(), fake)).toBe(0);
+    expect(fake.lines.join('\n')).not.toContain('bookmark');
+  });
+
   it('stops before deploying when the backup fails', async () => {
     const fake = setup(OLD, NEW, { schema_version: 2, readable_from: 2 }, 'fail');
     expect(await run(upgradeArgs(), fake)).toBe(1);

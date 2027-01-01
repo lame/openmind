@@ -46,15 +46,20 @@ use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
+use openmind_platform::moments::DurableMoments;
+use openmind_platform::waking::Waking;
 use openmind_ports::ambient::Clock;
+use openmind_ports::backups::Archive;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
+use openmind_ports::moments::Moments;
 use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::robots::RobotChecks;
-use openmind_store::migrations;
+use openmind_store::migrations::{self, Before, MigrateFault};
 use openmind_store::repos::SqlStore;
+use openmind_store::way_back::{self, Next, NoWayBack};
 use worker::js_sys::{self, Function, Reflect};
 use worker::wasm_bindgen::{JsCast, JsValue};
 use worker::{
@@ -65,7 +70,7 @@ use worker::{
 use crate::caller::{self, Brought, read};
 use crate::connection;
 use crate::files;
-use crate::made_up_cards::MadeUpCards;
+use crate::made_up_cards::{MadeUpCards, NowOrLater};
 use crate::public;
 use crate::records::{Db, Records};
 use crate::trial_restore::TrialRoom;
@@ -93,8 +98,9 @@ type Went = std::result::Result<Timestamp, DbFault>;
 pub struct CompanyStore {
     state: State,
     pub(crate) env: Env,
-    /// Only there if the database has the shape this release expects. Settled once, on waking.
-    pub(crate) store: std::result::Result<Records, String>,
+    /// Only there if the database has the shape this release expects. Settled once: on waking, or
+    /// by the first request if steps of a newer release have to run first.
+    store: Waking<Records>,
     is_try_out: bool,
     pub(crate) in_use: InUse,
     files: Rc<BucketFiles>,
@@ -102,7 +108,7 @@ pub struct CompanyStore {
     programs: DescribedPrograms,
     accounts: StripeAccounts,
     /// Only in a try-out studio.
-    made_up_cards: Option<Rc<MadeUpCards>>,
+    made_up_cards: Rc<NowOrLater>,
     websites: CalledWebsites,
     apps: AllApps,
     old_systems: AllOldSystems,
@@ -128,37 +134,19 @@ impl fmt::Debug for CompanyStore {
 
 impl DurableObject for CompanyStore {
     fn new(state: State, env: Env) -> Self {
-        let database = Db::of(&state);
-        let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
-            .map(|_| SqlStore(database))
-            .map_err(|fault| fault.to_string());
         let is_try_out = settings::is_try_out(&env);
-        let store = store.and_then(|store| {
-            let fits = try_out::settle(&store, is_try_out, WorkerClock.now());
-            fits.map(|()| store).map_err(|fault| fault.to_string())
-        });
-        let cards = store.and_then(|store| {
-            let cards = is_try_out.then(|| MadeUpCards::of(&state)).transpose();
-            let cards = cards.map_err(|fault| format!("made-up cards: {fault}"))?;
-            Ok((store, cards.map(Rc::new)))
-        });
-        let (store, made_up_cards) = match cards {
-            Ok((store, cards)) => (Ok(store), cards),
-            Err(fault) => (Err(fault), None),
-        };
-        let newest = store.as_ref().ok().map(|store| live::newest(store));
-        let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
-        Self {
-            told,
+        let made_up_cards = Rc::new(NowOrLater::default());
+        let company = Self {
+            told: Cell::new(0),
             running: Cell::new(0),
             is_try_out,
             in_use: InUse::of(env.clone(), &state),
             state,
-            store,
+            store: Waking::default(),
             files: Rc::new(settings::files(&env)),
             outside_sign_in: settings::outside_sign_in(&env),
             programs: settings::programs(&env),
-            accounts: settings::card_accounts(&env, made_up_cards.clone()),
+            accounts: settings::card_accounts(&env, is_try_out.then(|| Rc::clone(&made_up_cards))),
             made_up_cards,
             websites: settings::websites(&env),
             apps: settings::apps(&env),
@@ -171,17 +159,20 @@ impl DurableObject for CompanyStore {
             old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
             env,
-        }
+        };
+        company.open(Before::Unknown);
+        company
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
+        self.make_ready().await;
         if request.path().starts_with(crate::upkeep::FOLDER) {
             return crate::upkeep::answer(self, request).await;
         }
         if request.path().starts_with(crate::moving::FOLDER) {
             return crate::moving::answer(self, request).await;
         }
-        let store = match &self.store {
+        let store = match self.store() {
             Ok(store) => store,
             Err(fault) => {
                 worker::console_error!("cannot start: {fault}");
@@ -216,7 +207,8 @@ impl DurableObject for CompanyStore {
 
     /// Never fails, because the platform gives up on an alarm that fails six times.
     async fn alarm(&self) -> Result<Response> {
-        let Ok(store) = &self.store else {
+        self.make_ready().await;
+        let Ok(store) = self.store() else {
             return self.wake_in(TRY_AGAIN).await;
         };
         let now = WorkerClock.now();
@@ -257,6 +249,68 @@ impl DurableObject for CompanyStore {
 }
 
 impl CompanyStore {
+    /// The records, or why there are none.
+    pub(crate) fn store(&self) -> std::result::Result<&Records, String> {
+        self.store.get()
+    }
+
+    /// Brings the database to the shape of this release, unless a way back has to be kept first.
+    fn open(&self, before: Before) {
+        let now = WorkerClock.now();
+        let database = Db::of(&self.state);
+        let went = match migrations::upgrade(&database, now, before) {
+            Err(MigrateFault::NeedsWayBack) => {
+                return self.store.wait_for(MigrateFault::NeedsWayBack.to_string());
+            }
+            went => went.map_err(|fault| fault.to_string()),
+        };
+        let store = went.and_then(|_| {
+            let store = SqlStore(database);
+            let fits = try_out::settle(&store, self.is_try_out, now);
+            fits.map_err(|fault| fault.to_string())?;
+            if self.is_try_out {
+                let cards = MadeUpCards::of(&self.state);
+                let cards = cards.map_err(|fault| format!("made-up cards: {fault}"))?;
+                self.made_up_cards.come(cards);
+            }
+            self.told.set(live::newest(&store).unwrap_or(0));
+            Ok(store)
+        });
+        self.store.settle(store);
+    }
+
+    /// Runs the steps of a newer release, once the way back to before them is in the bucket. If it
+    /// cannot be kept, nothing has changed, and the next request tries again.
+    async fn make_ready(&self) {
+        let keep = async {
+            self.keep_way_back()
+                .await
+                .map_err(|fault| fault.to_string())
+        };
+        self.store.once(keep, || self.open(Before::Kept)).await;
+    }
+
+    async fn keep_way_back(&self) -> std::result::Result<(), NoWayBack> {
+        let database = Db::of(&self.state);
+        let release = settings::said(&self.env, "RELEASE");
+        let next = Next {
+            release: release.as_deref(),
+            steps: migrations::ALL.len(),
+            newest_event: way_back::newest_event(&database)?,
+        };
+        let moments = DurableMoments::of(&self.state);
+        let ports: (&dyn Moments, &dyn Archive) = (&moments, &self.archive);
+        let kept = way_back::keep(ports, &database, next, WorkerClock.now()).await?;
+        // The bucket can get lost too.
+        worker::console_log!(
+            "before the steps {} to {} the database was at {}",
+            kept.steps_before.saturating_add(1),
+            kept.steps_after,
+            kept.bookmark
+        );
+        Ok(())
+    }
+
     async fn carry_on(
         &self,
         store: &Records,
@@ -412,7 +466,7 @@ impl CompanyStore {
         let path = request.path();
         if path.starts_with(try_out::FOLDER) {
             let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
-            let cards = self.made_up_cards.as_deref();
+            let cards = self.made_up_cards.get();
             let is_post = request.method() == Method::Post;
             let answered = routes::of_try_out(store, cards, &ask, request).await;
             self.tell(store);
@@ -663,6 +717,10 @@ impl CompanyStore {
         }
     }
 
+    pub(crate) fn database(&self) -> Db {
+        Db::of(&self.state)
+    }
+
     pub(crate) fn archive(&self) -> &BucketArchive {
         &self.archive
     }
@@ -757,7 +815,7 @@ impl CompanyStore {
         next: std::result::Result<Timestamp, DbFault>,
     ) -> Result<Response> {
         // A stop that came meanwhile still ends after its hour, whatever else was to be done.
-        let until = self.store.as_ref().ok().and_then(stop_ends);
+        let until = self.store().ok().and_then(stop_ends);
         let next = next.map(|next| until.map_or(next, |until| next.min(until)));
         let wait = next.map(|next| next.duration_since(WorkerClock.now()));
         // A time that is already here makes a negative wait, so it is now.

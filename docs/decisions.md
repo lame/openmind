@@ -146,6 +146,11 @@ to change **before** the first studio.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
+- No step of a release runs before a way back to before it is in the bucket. There is no exception, also not with `--without-backup`:
+  that word is about a backup, which a broken database can't give, and a bookmark takes no time.
+- When the steps of a release fail, nothing is answered until the release before is back. An earlier plan was to answer reads from the
+  old shape. It would have meant that each release can read two shapes everywhere, for a case that the installer ends within minutes.
+- A new column on a table that grows with the years is a table beside it, because SQLite reads the whole table to add one.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
   Cloudflare, a small server beside the database runs the same rules.

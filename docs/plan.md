@@ -228,6 +228,8 @@ client's data is written down and what was missing is mended ([#181](https://git
 **Done:** The installer, upgrade, going back, doctor, backup, restore over live data with today’s money and access kept, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
 The small repository behind a deploy button, and the page that makes its secrets ([#173](https://github.com/lame/openmind/pull/173)).
 The check that PostgreSQL understands new SQL too, and a budget of statements for ten common actions ([#199](https://github.com/lame/openmind/issues/199)).
+Safe upgrades of the database: a way back is kept before the first step, risky steps are refused, and the time they take is
+measured ([#221](https://github.com/lame/openmind/issues/221)). Going back to it waits for a real account (#131).
 
 **For v0.1:**
 
@@ -401,6 +403,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0210 to 0214 | Disputed payments | 0210 |
 | 0215 to 0219 | Counting tries to sign in by network | 0215 |
 | 0220 to 0229 | Records in a PostgreSQL hosted elsewhere | |
-| **From 0230** | **The next work. Write your range here** | |
+| 0230 to 0234 | Safe upgrades of the database | 0230 |
+| **From 0235** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

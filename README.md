@@ -63,6 +63,7 @@ npm run check:packages         # is a package on a public list of vulnerabilitie
 npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
 npm run load:import -- 100000 2000000 # and while a large studio moves in?
+npm run load:upgrade -- 0.1     # how long do the steps of an upgrade hold a large database?
 cd crates/api && npx wrangler dev
 ```
 

@@ -113,7 +113,7 @@ The owner is to see the use and the expected invoice on one page, every day.
 
 ## Backups
 
-- **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly.
+- **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly. Openmind keeps the bookmark of the moment before each upgrade that changes the database ([section 3](03-data-model.md#changing-the-schema)). With it, `cf durable-objects export` reads the database as it was then, and changes nothing. Bringing the live database itself back to a bookmark needs code in the object, which is not written. It would also undo everything since, and the release of that time has to be in place first, because the steps are undone too. **Neither was tried:** both need a real Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)).
 - **Our own backup** goes to R2 nightly, encrypted, and can be opened without Cloudflare's help.
 
 *How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 1 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. A copy of more than 64 MB packed is refused, and the settings page says that it failed: the platform gives 128 MB of memory. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.

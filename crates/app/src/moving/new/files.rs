@@ -10,6 +10,7 @@ use openmind_core::moving::{MoveFault, NewSide};
 use openmind_ports::moving::OldInstance;
 
 use super::{Stuck, World};
+use crate::moving::old::is_carried;
 
 const NAMES_PER_PAGE: u32 = 500;
 const AT_ONCE: usize = 4;
@@ -47,8 +48,7 @@ async fn ours_entries(world: &World<'_>) -> Result<BTreeMap<String, (u64, String
             .await
             .map_err(Stuck::Service)?;
         for entry in page.items {
-            let is_ours = !entry.name.starts_with("upkeep/") && !entry.name.starts_with("backups/");
-            if is_ours {
+            if is_carried(&entry.name) {
                 all.insert(entry.name, (entry.size_bytes, entry.etag));
             }
         }

@@ -18,6 +18,7 @@
     "build:web": "vite build web && vite build web --config web/vite.servers.config.ts",
     "build:cli": "vite build packages/cli",
     "release:build": "cd crates/api && wrangler deploy --dry-run --outdir ../../target/release-worker",
+    "release:steps": "node tools/gates/check-steps.ts --released",
     "release:pack": "node tools/release/pack.ts",
     "release:sign": "node tools/release/sign.ts",
     "release:button": "node tools/release/button.ts",
@@ -25,6 +26,7 @@
     "test:worker": "vitest run --project worker",
     "load": "node tests/load/run.ts",
     "load:import": "node tests/load/import.ts",
+    "load:upgrade": "node tools/upgrades/measure.ts",
     "test:hooks": "vitest run --project hooks",
     "check:packages": "node tools/gates/check-packages.ts"
   },

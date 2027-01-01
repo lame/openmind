@@ -248,7 +248,9 @@ fn take_all_away(tx: &impl Sql) -> Result<(), DbFault> {
 fn plain(fault: MigrateFault) -> DbFault {
     match fault {
         MigrateFault::Db(fault) | MigrateFault::Failed { fault, .. } => fault,
-        MigrateFault::NewerDatabase { .. } | MigrateFault::ChangedStep { .. } => DbFault::Corrupt {
+        MigrateFault::NewerDatabase { .. }
+        | MigrateFault::ChangedStep { .. }
+        | MigrateFault::NeedsWayBack => DbFault::Corrupt {
             column: "schema_version",
         },
     }

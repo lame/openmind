@@ -2921,6 +2921,7 @@ CREATE TABLE time_lines (
 CREATE INDEX time_lines_day ON time_lines (person_id, day) WHERE removed_at IS NULL;
 CREATE INDEX time_lines_studio ON time_lines (studio_id, day) WHERE removed_at IS NULL;
 CREATE INDEX time_lines_task ON time_lines (task_id, minutes) WHERE removed_at IS NULL;
+CREATE INDEX time_lines_replaces ON time_lines (replaces) WHERE replaces IS NOT NULL;
 
 CREATE TABLE hour_limits (
   studio_id TEXT NOT NULL REFERENCES studios,

@@ -157,10 +157,19 @@ For people who host Openmind themselves ([section 9](design/09-hosting.md)). It 
 because CI may hold no key:
 
 ```bash
+npm run load:upgrade -- 1 99              # how long do the steps after the 99th hold the largest database? 10 seconds at most
+npm run release:steps                      # writes down the steps that go out; commit that first
 npm ci && npm run release:build            # compiles the Worker and the web app; uploads nothing
 npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 1.0.0
 npm run release:sign -- target/releases/openmind-1.2.0 op://<vault id>/<item id>/seed
 ```
+
+The first number of `load:upgrade` is the share of the largest database. All of it takes some minutes and 10 GB of
+disk, and only that can be held against the 10 seconds: some steps take a hundred times as long for ten times as many
+rows. The second number is how many steps the oldest release had that may still upgrade directly.
+
+`release:steps` adds to `released.txt` beside the steps of each database. From then on, a changed, moved or removed one
+is refused. When merges to `main` are deployed somewhere, run it in each batch with new steps too.
 
 Before the very first release, set `READABLE_FROM` in `crates/store/src/migrations.rs` to the number of steps there
 are then.

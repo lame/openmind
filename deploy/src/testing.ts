@@ -16,6 +16,7 @@ import {
   type MoveWhat,
   type OldMoveSetup,
 } from './testing-move.ts';
+import type { WayBack } from './way-back.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
 
 export type { MoveReportSetup, MoveWhat, OldMoveSetup } from './testing-move.ts';
@@ -154,6 +155,7 @@ interface FakeWorker {
   moving: Moving | null;
   backup: BackupState;
   db: { steps: number; oldest: number };
+  way_back: WayBack | null;
   live: readonly LiveVersion[] | null;
 }
 
@@ -612,6 +614,7 @@ function newWorker(name: string): FakeWorker {
       swallow_seen: 0,
     },
     db: { steps: 0, oldest: 0 },
+    way_back: null,
     live: null,
   };
 }
@@ -741,7 +744,7 @@ function releaseInfo(state: FakeState, release: string): ReleaseInfo {
   return state.releases.get(release) ?? {};
 }
 
-function dbStateFor(worker: FakeWorker, info: ReleaseInfo): DbAnswer {
+function dbStateFor(worker: FakeWorker, info: ReleaseInfo, now: number): DbAnswer {
   const known = info.schema_version ?? 1;
   const readable = info.readable_from ?? known;
   if (info.fail_migration !== undefined) {
@@ -753,6 +756,7 @@ function dbStateFor(worker: FakeWorker, info: ReleaseInfo): DbAnswer {
     };
   }
   if (known > worker.db.steps) {
+    worker.way_back = { bookmark: `before-step-${worker.db.steps + 1}`, at_ms: now };
     worker.db.steps = known;
     worker.db.oldest = Math.min(known, readable);
   }
@@ -817,6 +821,7 @@ function stateBody(
     sends_email: worker.sends_email,
     backup: db.database === 'ready' ? backupJson(worker.backup) : null,
     moving: state.move.movingOf(worker.name) ?? worker.moving,
+    way_back: worker.way_back,
   };
   return JSON.stringify(body);
 }
@@ -838,7 +843,7 @@ function swallowStep(backup: BackupState): void {
 function handleStateGet(state: FakeState, worker: FakeWorker, version: FakeVersion): AskAnswer {
   swallowStep(worker.backup);
   const info = releaseInfo(state, version.release);
-  const db = dbStateFor(worker, info);
+  const db = dbStateFor(worker, info, state.clock);
   return { status: 200, body: stateBody(state, worker, version, db) };
 }
 
@@ -874,7 +879,7 @@ function applyBackupAsk(state: FakeState, worker: FakeWorker): string {
 
 function handleBackupPost(state: FakeState, worker: FakeWorker, version: FakeVersion): AskAnswer {
   const info = releaseInfo(state, version.release);
-  const db = dbStateFor(worker, info);
+  const db = dbStateFor(worker, info, state.clock);
   if (db.database !== 'ready') {
     return { status: 503, body: problem('unavailable', 503) };
   }

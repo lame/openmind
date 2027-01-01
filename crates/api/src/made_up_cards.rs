@@ -1,7 +1,7 @@
 //! The provider of cards of a try-out studio. It is made up, and the studio's own database keeps what
 //! it knows, so a payment is still there when the platform moves the studio elsewhere.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 use async_trait::async_trait;
@@ -86,17 +86,8 @@ impl MadeUpCards {
         self.keep()?;
         Ok(typed)
     }
-}
 
-fn is_late(request: &Request) -> bool {
-    let body = request.body.as_ref();
-    let form = body.and_then(|body| Fields::read(std::str::from_utf8(&body.bytes).ok()?));
-    form.is_some_and(|form| form.get("confirmation_token").as_deref() == Some(LATE))
-}
-
-#[async_trait(?Send)]
-impl Http for MadeUpCards {
-    async fn send(&self, request: &Request, _: Limits) -> Result<Answer, NoAnswer> {
+    fn hears(&self, request: &Request) -> Result<Answer, NoAnswer> {
         let answer = self.stripe.hears(request);
         if let Err(fault) = self.keep() {
             worker::console_error!("made-up cards: {fault}");
@@ -107,4 +98,34 @@ impl Http for MadeUpCards {
         }
         answer
     }
+}
+
+/// The cards of a try-out studio, which are there once its database is open.
+#[derive(Debug, Default)]
+pub struct NowOrLater(OnceCell<MadeUpCards>);
+
+impl NowOrLater {
+    pub fn get(&self) -> Option<&MadeUpCards> {
+        self.0.get()
+    }
+
+    pub fn come(&self, cards: MadeUpCards) {
+        self.0.set(cards).ok();
+    }
+}
+
+#[async_trait(?Send)]
+impl Http for NowOrLater {
+    async fn send(&self, request: &Request, _: Limits) -> Result<Answer, NoAnswer> {
+        match self.get() {
+            Some(cards) => cards.hears(request),
+            None => Err(NoAnswer::ConnectionLost),
+        }
+    }
+}
+
+fn is_late(request: &Request) -> bool {
+    let body = request.body.as_ref();
+    let form = body.and_then(|body| Fields::read(std::str::from_utf8(&body.bytes).ok()?));
+    form.is_some_and(|form| form.get("confirmation_token").as_deref() == Some(LATE))
 }

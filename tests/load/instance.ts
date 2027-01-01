@@ -56,17 +56,24 @@ function modules() {
   }));
 }
 
-/**
- * Runs the release build on this machine, with its data in `folder`. Answers how to stop it.
- * It listens itself: `wrangler dev` would add about 4 ms of work of its own to each request, on the
- * one thread that the Worker and its object share here.
- */
-export async function start(folder: string): Promise<() => Promise<void>> {
+/** Our Worker as it was built, with its data in `folder`. `more` are variables of its own. */
+export function serverIn(
+  folder: string,
+  {
+    more,
+    port,
+    hasBucket,
+  }: {
+    readonly more: Readonly<Record<string, string>>;
+    readonly port: number | null;
+    readonly hasBucket: boolean;
+  },
+): Miniflare {
   const { rawConfig } = experimental_readRawConfig({ config: 'crates/api/wrangler.jsonc' });
   const objects = rawConfig.durable_objects?.bindings ?? [];
-  const buckets = rawConfig.r2_buckets ?? [];
+  const buckets = hasBucket ? (rawConfig.r2_buckets ?? []) : [];
   const limits = rawConfig.ratelimits ?? [];
-  const server = new Miniflare(
+  return new Miniflare(
     convertV4MiniflareOptions({
       resourcePersistencePath: join(folder, 'state'),
       cf: false,
@@ -76,8 +83,8 @@ export async function start(folder: string): Promise<() => Promise<void>> {
           compatibilityDate: rawConfig.compatibility_date ?? '',
           modules: modules(),
           modulesRoot: BUILT,
-          unsafeDirectSockets: [{ host: '127.0.0.1', port: PORT }],
-          bindings: { ROOT_SECRET, SETUP_CODE, EMAIL_FROM: 'studio@example.com' },
+          ...(port === null ? {} : { unsafeDirectSockets: [{ host: '127.0.0.1', port }] }),
+          bindings: { ROOT_SECRET, SETUP_CODE, EMAIL_FROM: 'studio@example.com', ...more },
           durableObjects: Object.fromEntries(
             objects.map((one) => [one.name, { className: one.class_name, useSQLite: true }]),
           ),
@@ -88,6 +95,15 @@ export async function start(folder: string): Promise<() => Promise<void>> {
       ],
     }),
   );
+}
+
+/**
+ * Runs the release build on this machine, with its data in `folder`. Answers how to stop it.
+ * It listens itself: `wrangler dev` would add about 4 ms of work of its own to each request, on the
+ * one thread that the Worker and its object share here.
+ */
+export async function start(folder: string): Promise<() => Promise<void>> {
+  const server = serverIn(folder, { more: {}, port: PORT, hasBucket: true });
   await server.ready;
   return () => server.dispose();
 }

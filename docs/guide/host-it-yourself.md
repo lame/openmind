@@ -118,6 +118,14 @@ npx openmind-host go-back
 
 Your data stays as it is. Now and then a release changes something that cannot be put back in this way. The installer tells you before it installs such a release.
 
+Before an upgrade changes your database, Openmind notes where your data was, as a **bookmark** of Cloudflare. `upgrade` and `doctor` show it for 30 days. You need it only if an upgrade damaged something and the backup from right before it is no help. Cloudflare's own tool can then write the database as it was at that moment to a file, without changing anything. We have not tried this on a real account yet:
+
+```
+npx cf durable-objects export --worker openmind --class CompanyStore --name company --bookmark <bookmark>
+```
+
+It needs version 1.2 of that tool or newer. If its answer says `incomplete`, the file lacks the end. Wait a little, and run it again.
+
 The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
 ## Backups

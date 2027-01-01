@@ -22,6 +22,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 12 | Money stays exact: in Rust no number with parts outside a short list of statistics, and no bare number for an amount (an `amount` without a sign counts units of use); in SQL whole amounts, strict tables, and no calculation with parts. The rule `openmind/exact-money` of ESLint (gate 4) does the same for TypeScript | `check-exact-money` | always |
 | 13 | Every field of a request says what fits in it, and every form tells people while they type, or it is listed | `check-fields` | always |
 | 14 | Each step and each statement of the store is understood by PostgreSQL too, or has a second text, or is on the list of older ones, which only gets shorter ([section 29](29-data-store.md#the-check-of-new-sql)) | `check-sql` | Rust or SQL changed |
+| 15 | No step of a database, and no setting of a Worker that keeps one, that could lose data, hold everyone up or make an upgrade fail, unless it is listed with the reason. A step that went out with a release stays as it was | `check-steps` ([the list and the safe ways](../risky-steps.md)) | always |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 

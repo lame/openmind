@@ -140,6 +140,7 @@ mod tests {
     use jiff::Timestamp;
     use openmind_ports::ambient::{Clock, IdSource};
     use openmind_ports::database::Database;
+    use openmind_store::migrations::Before;
     use openmind_testkit::ambient::{CountedBytes, SetClock};
     use openmind_testkit::sqlite::Sqlite;
 
@@ -173,7 +174,7 @@ mod tests {
     }
 
     fn opened() -> Book<Sqlite> {
-        let book = book::open(Sqlite::new().unwrap(), DOMAIN, NOW).unwrap();
+        let book = book::open(Sqlite::new().unwrap(), DOMAIN, NOW, Before::Unknown).unwrap();
         let account = NewAccount {
             account_id: ACCOUNT.to_owned(),
             company_name: "Harbour Yoga".to_owned(),

@@ -96,9 +96,9 @@ fn trouble(fault: &DbFault) -> Trouble {
 fn cannot_begin(fault: &MigrateFault) -> Trouble {
     match fault {
         MigrateFault::Db(fault) | MigrateFault::Failed { fault, .. } => trouble(fault),
-        MigrateFault::NewerDatabase { .. } | MigrateFault::ChangedStep { .. } => {
-            Trouble::Broken(fault.to_string())
-        }
+        MigrateFault::NewerDatabase { .. }
+        | MigrateFault::ChangedStep { .. }
+        | MigrateFault::NeedsWayBack => Trouble::Broken(fault.to_string()),
     }
 }
 

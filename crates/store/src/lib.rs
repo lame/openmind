@@ -6,3 +6,4 @@ mod columns;
 pub mod migrations;
 mod replace;
 pub mod repos;
+pub mod way_back;
