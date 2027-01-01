@@ -51,7 +51,8 @@ The [progress board](../tools/board) counts the first words of "Today", so keep 
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
 So nothing of these lines is still to build, and one thing is to make (a signed release). The rest is to try for real and to mend what that
-shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
+shows. Beside the lines, three things are still to build before v0.1: the copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), the copy for
+reports ([#231](https://github.com/lame/openmind/issues/231)), and the last of the work that holds the database for long ([#229](https://github.com/lame/openmind/issues/229)). The percentage does not count them. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
 
@@ -64,6 +65,8 @@ shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/mil
 | Records in a PostgreSQL hosted elsewhere ([#193](https://github.com/lame/openmind/issues/193)) | Later | No studio needs it to open, and SQLite stays the standard. Ryan first chose it for v0.1 and moved it on 2026-12-31. Only the check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is in v0.1, because it gets harder with each feature |
 | Backups of a large database ([#108](https://github.com/lame/openmind/issues/108), done), and no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214)) | v0.1 | The test of a busy day showed that a large studio can meet both. They are no lines of their own |
 | Monitoring with alerts and dashboards ([#220](https://github.com/lame/openmind/issues/220)), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221)) | v0.1 | Whoever runs an installation should learn of a fault before the studio does, and a release must be easy to take back. No lines of their own either |
+| A copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)) | v0.1 | Ryan wants no data ever lost, also when someone deletes the database. No booking waits for it. No line of its own |
+| A copy for reports, apart from bookings ([#231](https://github.com/lame/openmind/issues/231)) | v0.1 | Ryan wants reports fully apart from the first day. It needs the stream of [#219](https://github.com/lame/openmind/issues/219) and a trial in a real account. No line of its own |
 | A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
 | Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
 | Emails that send themselves, text messages | Later | Confirmations and reminders by email are enough to run a day. A studio that has such emails now can keep its present tool for them |
@@ -112,6 +115,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
    Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108), **built**), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
+   Still to build: the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), then the copy for reports ([#231](https://github.com/lame/openmind/issues/231)), and the rest of [#229](https://github.com/lame/openmind/issues/229).
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -151,6 +155,7 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long. Emails to groups, those that
   send themselves, expenses and the files to take along are done. Left: the nightly check of the books, the people behind visits,
   the numbers by email and deleting a client
+- [#231](https://github.com/lame/openmind/issues/231) v0.1: a copy for reports, apart from bookings. Designed. It needs the stream of [#219](https://github.com/lame/openmind/issues/219) and a trial in a real account ([#131](https://github.com/lame/openmind/issues/131))
 
 **Open:**
 
@@ -158,7 +163,6 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet: an outside site, a private-only business, a paused membership,
   a month planned by an assistant, moving in, and a workshop that is joined as a whole
 - [#236](https://github.com/lame/openmind/issues/236) Actions that the check for slow work does not see yet
-- [#231](https://github.com/lame/openmind/issues/231) A copy for reports, apart from bookings. Ryan decides if it comes in v0.1 or right after
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
 
@@ -254,10 +258,8 @@ of two years of a large studio, 1.5 GB, in which only the names of the large tab
 - [#130](https://github.com/lame/openmind/issues/130) v0.1: make the first signed release
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
-
-**Waits for Ryan's decision, also whether it belongs to v0.1:**
-
-- [#219](https://github.com/lame/openmind/issues/219) Keep a continuous copy of every change, to rebuild the database at any moment. Designed. Its first piece is built, with the backup of large databases ([#108](https://github.com/lame/openmind/issues/108))
+- [#219](https://github.com/lame/openmind/issues/219) v0.1: keep a copy of every change outside Cloudflare, to rebuild the database at any moment. Its first piece is
+  built ([#108](https://github.com/lame/openmind/issues/108)), and sending the changes is being built. To prove it takes an account at Cloudflare and one at the storage company
 
 **Later:**
 
