@@ -146,6 +146,7 @@ to change **before** the first studio.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
+- Every change also goes to a ledger at another company, at once, and no booking waits for it. What was replaced there goes after 90 days by that company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md), a proposal).
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
   Cloudflare, a small server beside the database runs the same rules.

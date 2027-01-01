@@ -236,11 +236,15 @@ The check that PostgreSQL understands new SQL too, and a budget of statements fo
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
 - [#193](https://github.com/lame/openmind/issues/193) v0.1: keep the records in a PostgreSQL hosted elsewhere. Designed; only its check of new SQL is built. Its pieces, in order: [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
 
+**Waits for Ryan's decision, also whether it belongs to v0.1:**
+
+- [#219](https://github.com/lame/openmind/issues/219) Keep a continuous copy of every change, to rebuild the database at any moment. Designed, not built. Its first piece is also the backup of large databases ([#108](https://github.com/lame/openmind/issues/108))
+
 **Later:**
 
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
 
-**Design:** [9](design/09-hosting.md), [29](design/29-data-store.md)
+**Design:** [9](design/09-hosting.md), [29](design/29-data-store.md), [31](design/31-ledger.md)
 
 ### 6. Studios' own websites
 

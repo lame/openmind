@@ -1,0 +1,243 @@
+# 31. A ledger of every change, kept elsewhere
+
+Ryan asked for this on 2026-12-31 ([#219](https://github.com/lame/openmind/issues/219)): no data may ever be lost, also when somebody deletes the database by mistake or on purpose, and a copy each night is not enough. So each change is also written to a ledger with another company, within seconds, and the database can be rebuilt from it as it was at any moment of about the last three months.
+
+> **Status:** a design, read three times by an agent that did not write it. It accepted the first piece. How far the building is, is in the issue. What was tried and what is unproven is below.
+
+## In short
+
+1. **A change and its entry are saved in one transaction.** There is never one without the other.
+2. **Entries leave at once,** sealed, for storage at another company. Usually they should be there within about a second. Nobody who books waits for it.
+3. **Openmind can add to the ledger, and cannot delete from it.** Neither can whoever breaks in to Openmind or its Cloudflare account.
+4. **Old entries go by themselves** 90 days after a newer, proven copy has replaced them. So the data of a deleted client goes too. The storage company does that by a fixed rule, and no program holds a key that deletes.
+5. **Each week the database is rebuilt from the ledger alone and compared.** A ledger that was never read back is only a hope.
+
+## What it is for
+
+| What can happen | What brings the data back when all of this is built |
+|---|---|
+| Staff change or cancel something by mistake | The app, for most things. Otherwise a rebuild beside the live database, to look up what was there |
+| A fault in our code, or an upgrade, spoils rows | Back to the moment before |
+| Somebody changes or drops tables by hand | Back to the moment before |
+| The database is deleted | A new installation, filled from the ledger to its last entry |
+| Someone gets into the Cloudflare account, and deletes the database and its backups | The same |
+| The Cloudflare account is closed or locked | The same, in another account |
+| Someone gets into the account with the ledger | The database is not touched. A new ledger begins |
+| The root key is lost together with Cloudflare | **Nothing.** So it is kept in two places outside Cloudflare, and that is tested (below) |
+
+An outage of Cloudflare is not on the list: then everything waits, and nothing is lost (Ryan, 2026-12-31). What no design prevents: a person with both accounts can destroy both. So **the two accounts have different owners' sign-ins, different second factors, and no key of one lies in the other,** but for the one that can add.
+
+**What can still be lost,** so that nobody believes more than is true:
+
+- What was saved in the last moments before the database was destroyed, and had not left yet. Usually that is about a second. While the other company cannot be reached it is more, and someone is told after five minutes.
+- After a restore, until the first full copy of the new generation is there. So that copy is made at once, and the old generation is kept until it is proven.
+- Older states than about three months. What the data is today is never lost by that, only how it was.
+- Everything, if a thief stays in the Cloudflare account for more than 90 days, writes a false ledger the whole time, and nobody compares it with the truth. So a person does, each month (below).
+
+## How a change is caught
+
+```
+  one transaction
+  ┌───────────────────────────────┐     after the commit
+  │ the change  →  trigger  →     │  ┌─ sender ──► storage at another company
+  │ bookings,      _ledger        ├──┤
+  │ passes ...                    │  └─ reports ─► copy for reports (#214)
+  └───────────────────────────────┘
+```
+
+**Each table has three triggers,** for rows that are added, changed and removed. They write a line in `_ledger`: a rising number that is never used twice (`AUTOINCREMENT`), the table, the key of the row if it went or its key changed, and the whole new row as JSON, with its `rowid` where the table has one, because some lists are read in that order. The write path adds a last line with the time of the live clock and a random mark, which is the end of the change. The newest end line always stays. A reader outside the database keeps the number and mark of the last one it read. If the database now has an older number, or another mark under the same one, it went back in time, and the reader begins anew. A reader takes only whole changes, so nobody ever sees half of one.
+
+**Why triggers.** They also catch what goes past our code, such as a change by hand in Cloudflare's own editor. Such a change has no end line of ours. The next change or upgrade closes it before its own first line, or else the alarm does within an hour, with an end line that says "by hand". The owner is told. Dropping a table or a trigger makes no line, so the list of tables and triggers is compared each hour too. That puts missing triggers back, and a full copy and a new generation begin, because changes were missed meanwhile. And nobody can forget them: they are made from the database's own list of tables, as the last act of `migrate`, and a test fails for a table without them.
+
+| Other way | Why not |
+|---|---|
+| Keep each statement with its values, and run them again | Gives the same result only while nothing but the statements decides. With PostgreSQL, where changes run side by side, it does not. And what is done by hand is missed |
+| Keep the commands ("book place 4") | The rules change with each release, so an old command gives another result |
+| SQLite's own change sets | Cloudflare does not say that it offers them, and PostgreSQL has none |
+| A message queue beside the database | Cannot be saved in the same transaction, so one can happen without the other ([section 1](01-architecture.md)). The table is the queue |
+
+**Only the new row is kept, not the old one.** The old one is in the entry before, or in the full copy.
+
+**Readers sign up,** each with its own place. A line goes when all who signed up have read it, and with no reader only the newest end line stays. There are three kinds:
+
+| Reader | If it falls behind |
+|---|---|
+| **The sender** | Its lines are never dropped. If they pass 1 GB, because the storage company refuses for weeks, the owner is asked to choose another one, and a new full copy begins there |
+| **The copy for reports** that [#214](https://github.com/lame/openmind/issues/214) designs | It is dropped after 100,000 lines and begins anew. It names the tables it does not want: no secrets, sign-in data or texts of messages |
+| **A full copy that is being read** | It holds all lines from its first number until it is stored. After six hours or 1 GB it is given up and told as a failed backup. When a client is deleted meanwhile, it begins anew |
+
+**With PostgreSQL** ([section 29](29-data-store.md)) the same triggers work. Only the numbers are given after the commit, as for events there, because changes end in another order than they began.
+
+### Where a write begins and ends
+
+Commands and jobs change data in one place, `SqlStore::change` in `crates/store/src/repos.rs`. A restore and the migrations open their own transaction today, so the end line goes into one small function around `transact` that all of them use. Everyone who wants to take part in it does so at a fixed point:
+
+| # | What happens | Who may hook in |
+|---|---|---|
+| 1 | The object takes the request, and finds who asks. Nothing is written | Measurements: the start. Slow work is cut up **here,** into several changes, never inside one |
+| 2 | The transaction begins | Nobody |
+| 3 | The work: receipt, rule, rows, events, effects. Triggers write the lines | Only commands and jobs, through `Repos` |
+| 4 | If there are lines, the end line, as the very last statement | Only the ledger |
+| 5 | Commit | Nobody |
+| 6 | After the commit: answer, live screens, alarm, wake the sender | Measurements get how long it took, how many lines, and the number of the last one. Readers of the lines are woken. **What happens here may fail or be lost,** so it writes nothing that must not be |
+
+- **One change is one transaction and one end line.** Nobody opens a second transaction for the same change, and nobody waits for the network between 2 and 5.
+- **A reader keeps its place in a table that begins with `_`.** Those have no triggers, or reading would itself make lines.
+- **Migrations** go: recovery point outside the database, then in one transaction take the triggers off, run the steps, write a line for each with its name and hash, and make the triggers again. Without a new step nothing is touched: the triggers are made only when the stored hash of their text differs. Rows that a step rewrites make no lines: **a reader that comes to such a line runs the same step itself.** So steps hold nothing but SQL whose result depends only on the data, which is true today and gets a check. A reader that does not know the step stops there and asks for a newer release. The reports' copy does not have all tables, so it may begin anew instead.
+- **`INSERT OR REPLACE`** may only meet a row with the same primary key, as all eight of today do. Otherwise SQLite removes another row without a line. A check refuses new ones that could.
+- **A restore** exchanges all tables in one transaction. The triggers come last, after the rows, what stays from today and the deleted clients, so a restore writes no lines. Then a new generation begins.
+
+### What the trial showed
+
+On 2026-12-31 the triggers were added to the database that the tests of `app` use. Each test then rebuilt its database from its first state and the ledger alone, and every table was compared, row by row.
+
+| | |
+|---|---|
+| Tests of `app`, all with the triggers on | 1,970, all pass |
+| Databases rebuilt and compared | 4,093, all the same as the live one |
+| Lines in their ledgers | 526,433, from 233 tables |
+| Lines for a change that books something | 8 for half of them, 36 or fewer for 95 of 100, which are 1.7 and 7.6 kB before packing |
+| Longer for it | About 0.1 ms on average for each change (from about 0.7 to 0.8 ms), in a slow test build |
+
+**It found one trap:** the result of a JSON function keeps a mark inside a trigger, and is then written as JSON instead of text. Six tests failed until each text column was made plain first (`NEW.x || ''`). Cloudflare also takes at most 32 values in a function, so a wide row is written in groups of 30.
+
+The trial was with made-up data and small databases, and not in Cloudflare's runtime. Its code is thrown away. A rebuild from the start of each test does not cover upgrades or restores in the middle of a line: there the trial began anew.
+
+## How it is sent
+
+- **At once.** The commit wakes the sender. It takes all whole changes that wait, packs and seals them, and writes one file. While that file is on its way, new changes gather for the next. So a quiet studio sends one file for each change, and a rush sends a few each second.
+- **Only what was really saved leaves.** Cloudflare holds back what an object sends until its writes are safe.
+- **In order, without holes.** A file is named after its generation and the number of its first line, and holds the hash of the file before. Which lines go into it, and its nonce, are saved **before** it is sent. So a second try, also after a restart, sends the very same bytes, and finding them there already is a yes.
+- **A name is written only once.** The storage refuses a second file under the same name by its own policy, not because we ask it to.
+- **A sign of life each hour,** also when nothing changed.
+- **If the other company does not answer,** the sender waits longer each time, up to a minute, and bookings go on. The lines stay in the database until they are there. After five minutes the owner is told, and `doctor` and the health page show how many wait and since when.
+
+**A generation** is one unbroken line of changes, with a random name. After a restore, or when the database went back in time, a new one begins with a full copy. The sender notices it by itself: after each start it first settles the file that was on its way, and then, before it sends anything new, compares its own last file with the newest one in the storage. If that is newer, the database went back.
+
+**Full copies** make a rebuild short. Once a week a full copy goes to the ledger too. An upgrade needs none, because its steps are in the line. The backup in our own bucket stays, each night.
+
+**How a full copy is made while the studio works.** This is also what [#108](https://github.com/lame/openmind/issues/108) needs for large backups, so **it is built once, for both, and first.**
+
+1. Sign up as a reader, and note the number of the last end line.
+2. Read all tables in pages, each in a moment of its own, with pauses for everyone else. Each part is sealed and stored at once, so memory does not limit the size.
+3. In one transaction: close lines of a change by hand that are still open, note the number again, and the count of rows of each table and the sums of the journal at that moment.
+4. Store the lines between the two numbers too. Then the copy is whole, and its manifest is written.
+
+Pages from different moments may contradict each other until the lines are applied. So whoever opens a copy (a restore, the weekly trial, `tools/open-backup`) fills **plain tables beside the real ones,** with the same columns, a key and no other rules, applies the lines there, compares with the counts and sums of step 3, and only then fills the real tables, where every rule is checked. The copy gets a new version number of its form. Backups of the old form can still be opened. If a restore or an upgrade comes in between, the copy begins anew.
+
+**Files** that people upload (pictures, clips, files of an import) are copied there too, sealed. One that is removed in the app, or belongs to a deleted client, is marked as replaced there at once. The old events that [section 3](03-data-model.md) moves out of the database into our bucket go to the ledger as such files too. The weekly proof also compares the list of files. Videos are not copied at first, because they are large: a studio keeps its originals.
+
+## Does a booking wait for it?
+
+**No.** This is the choice with the largest effect on people, so here is the other side:
+
+| | Sent at once, nobody waits (chosen) | Each booking waits for the copy |
+|---|---|---|
+| A booking takes | As long as today | About 0.1 to 0.2 seconds more. Amazon names that for small files; we did not measure it |
+| If the other company is down | Bookings go on. The lines wait | **Nobody can book,** or it stops waiting, and then the promise is gone |
+| Lost if the database is destroyed this second | What was saved in the last second or so | Nothing that was confirmed |
+
+Before a booking is confirmed, Cloudflare already has it on a majority of several machines. So the gap matters only if somebody destroys the database in the very second after. Card payments are also known at Stripe.
+
+## Who may do what
+
+| Who | Add | Read | Mark as replaced | Lock for longer | Delete, unlock, change the rules |
+|---|---|---|---|---|---|
+| Openmind | Yes | Yes | Yes | To at most 90 days ahead | **No** |
+| The storage company's fixed rule | | | | | Only what was replaced 90 days ago |
+| The owner of the storage account | Yes | Sealed | Yes | Yes | Only what has no lock any more. Closing the whole account deletes all |
+| Whoever breaks in to Cloudflare | As Openmind | As Openmind | As Openmind | As Openmind | **No** |
+
+- **The lock.** Every file is locked for 90 days when it is written, in the mode that nobody can undo, the owner of the account included ("compliance"). As long as something is still needed, Openmind lengthens its lock in time. So the newest good copy always has one, also when new copies fail for months.
+- **Marking is not deleting.** What is marked stays there and can be read for 90 more days. So a thief can at most start a clock, and everyone has 90 days to notice.
+- **False entries can be passed over.** A thief can add entries that say "all was deleted". Then we rebuild to the moment before. A rebuild looks at every version of a name. Where more than one fits the chain, it takes the oldest by the storage company's own clock, and shows that there were more.
+- **A person looks from outside, each month.** Whoever has the whole app in hand also has its weekly proof in hand, and could show a false one. So the owner is asked once a month to open the newest copy on their own computer, without Cloudflare, and to compare a few numbers with what they know: clients, bookings of the week, sales of the month. In the managed service we do that.
+- **Something outside watches.** A thief inside Openmind could also turn its warnings off. So the storage account itself writes to the owner when no sign of life came for some hours, or when more was marked or replaced than one week's worth. In the managed service the control plane watches as well.
+
+**Sealing:** as for backups ([section 10](10-security-privacy.md)), with a 256-bit key made from the root key, one for each generation, and a nonce of its own for each file. The storage company sees only names, sizes and times. The connection is to be post-quantum too (`X25519MLKEM768`): Amazon S3 says it takes that.
+
+**The root key is now the one thing that must not be lost.** So the ledger counts as "on" only when the owner has typed a check word from the recovery sheet, and the monthly look from outside uses the sheet (`openmind-host ledger try`). When the root key is changed, the old one is kept on the sheet until the last file under it is gone.
+
+**Which company:** the code speaks the S3 interface, behind a port `Ledger`, and needs locks that nobody can undo, keys that cannot delete, a policy that a name is written only once, and a rule that removes what was replaced. We begin with Amazon S3, which has them all and the post-quantum connection. Backblaze B2 has such locks and rules as well; whether its connection is post-quantum we do not know.
+
+## Deleting a client from a ledger that nobody can edit
+
+Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it works, with one addition: nobody holds the key for it.
+
+1. A client is deleted as in [section 3](03-data-model.md#forgetting-a-person). The ledger gets that as ordinary lines: rows that went, and rows without a name. Older lines that were sent already leave `_ledger` in the same transaction, and the reports' copy begins anew.
+2. The next weekly full copy no longer has them.
+3. When that copy is proven (below), Openmind marks the older copy and the changes before the new one as replaced.
+4. **90 days later the storage company's own rule deletes them for good.** So a deleted client is usually gone from everywhere after 14 to 15 weeks, and until then is only in sealed files that nobody looks into. If proofs fail it takes longer, and the owner sees until when.
+
+**Nothing goes before something newer was proven.** If full copies stop for any reason, nothing is marked, and the last good state stays for as long as it takes. A rule by age alone would one day delete the only copy of a studio that stood still.
+
+**If the database is rebuilt in between,** deleted clients must not come back. The list of who was deleted, and the sealed notes of it, are applied as the last step, as in a restore. The notes go to the ledger too, because those in our bucket could be gone with it. The list is taken from the whole ledger, also after the chosen moment. Deletions after that moment are shown first, and a person confirms them: a thief could have "deleted" everybody that way.
+
+**Why not one key for each client, destroyed when they ask?** It sounds faster, and is not. The keys need a copy outside as well, or losing the database would lose every client. Whoever can destroy a key at once can destroy all of them at once, and that is the loss we want to rule out. So keys would need the same 90 days before they go for good. And a client is not only in rows of their own: a note, a task or a message can name them. For rows it would cost much and gain nothing. For uploaded files it may be worth it one day.
+
+**Why 90 days?** It is the time to notice something. 35 days would delete clients sooner, and leave a month to find out about a fault or a thief. Laws on privacy generally accept that backups run out by a fixed plan, when the person is told and nobody uses them; a lawyer has to confirm it before the first outside customer. The first backup of each month, which our own bucket keeps for a year today, should then go after 90 days too. So we can give a client one answer.
+
+## Rebuilding
+
+`openmind-host ledger rebuild --at "2027-03-04 14:05"`, or `--last` for the last entry.
+
+1. Find the last full copy before that moment, and the files after it. A missing file, a wrong hash or a seal that does not open stops it and is shown.
+2. Fill an empty database, run the changes up to the last whole one before that moment, and check the keys between tables.
+3. Show what would come back and what would go, in numbers.
+4. Put it in place as a restore does ([section 9](09-hosting.md#restore)), with the same care: what stays from today, and what is held so that nothing is sent or charged twice.
+
+**When everything is gone,** `openmind-host create --root-secret <file>` makes a new installation, also in another account, and the rebuild fills it. That needs the recovery sheet, the sign-in for the storage account, and a signed release.
+
+**To look up what was lost** without going back, the rebuilt database can stay beside the live one, for reading, and be thrown away after.
+
+**How long it takes:** one computer put 75,000 rows a second into a table with two indexes. A week of changes of a large studio is far fewer. The full copy takes the time of a restore.
+
+**The quicker way for a fresh mistake:** Cloudflare can set the database back in place to any moment of the last 30 days. A command for it uses the same two first questions and the same care afterwards. It is the first choice as long as the database exists.
+
+## How we know that it works
+
+- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table. It runs in the empty database for trials, from files read back from the other company. If one row differs, nothing is marked as replaced, and the owner is told. This also finds triggers that someone took away. When a person has found out why, a new generation begins with a full copy, and the old one is marked after a last yes.
+- **In the tests:** every test of `app` ends with such a rebuild, as in the trial. And in Cloudflare's runtime: the object ends between the commit and the sending; an answer is lost; the same file twice; a database that went back in time; the other company down for an hour; a deleted client; a restore.
+- **Before the first studio relies on it, and then once a year, by hand:** delete a practice installation with its bucket, and bring it back in another account with only the sheet and the ledger.
+
+## Order of building
+
+| # | Piece | Needs |
+|---|---|---|
+| 1 | `_ledger`, triggers, end lines; the full copy in pages, together with #108 | The eighth and ninth batch |
+| 2 | With Ryan's yes: port `Ledger`, sealing, sender, signs of life, health page and `doctor` | 1 |
+| 3 | Rebuild, weekly proof, marking as replaced, deleted clients | 2, #117 |
+| 4 | Set-up of the storage account with its rules and warnings, recovery sheet, guide | 2, an account at the storage company |
+| 5 | Back to a moment inside Cloudflare | The Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) |
+| 6 | Uploaded files | 2 |
+
+Migrations 0230 to 0234. Whether this belongs to v0.1 is Ryan's to decide. We propose 1 to 5 before a studio uses Openmind as its real system.
+
+## Not proven yet
+
+| Point | If it is wrong |
+|---|---|
+| Triggers on every table in Cloudflare's runtime, with their time in a rush | Fewer tables, without those that hold nothing to keep, such as visits to a page |
+| Under a second from commit to the other company | The number is corrected. Nobody waits for it |
+| A lock with a limit, a key that only adds and marks, one writing for each name, and the rule for replaced files, all together at Amazon | One bucket for each, or another company. To be tried with a small script before piece 2 |
+| The connection from a Worker to Amazon is post-quantum | The content is sealed with a 256-bit key anyway |
+| What a booking costs in Cloudflare's runtime with triggers, and how large `_ledger` gets on the busiest day | Measured with the busiest-day test ([#211](https://github.com/lame/openmind/issues/211)) before piece 1 is merged |
+| A row near 2 MB, which is longer as JSON | See below |
+| Going back in time at Cloudflare | The rebuild does the same, more slowly |
+| A full copy in pages under load | [#108](https://github.com/lame/openmind/issues/108) |
+
+**Long rows:** a line has a column `part`. It is empty for nearly all. A row whose JSON would pass 1 MB is written as several lines with parts 1, 2, 3, each with some of its columns, and readers put them together. A part can also hold a piece of one long column, cut by characters. Tested with quotes and control characters, which grow the most in JSON.
+
+**Marks that piece 1 has to reach** in Cloudflare's runtime, with the made-up large studio, before it is merged:
+
+| Measured | Passes when |
+|---|---|
+| A whole booking request, with triggers and without | At most 5 ms more for half of them, 10 ms for 95 of 100 |
+| Rows written for a booking, with the lines and their removal | At most three times as many |
+| The object starts | At most 50 ms later than without triggers |
+| The longest that anyone waits while a full copy is read | 1 second |
+| `_ledger` at its largest, during a full copy in a rush and during a large import | 1 GB |
+
+If one fails, tables that hold nothing to keep lose their triggers first.
+
+*Read on 2026-12-31:* Cloudflare on [going back in time](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api), [holding back what is sent](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/), [limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [the majority of machines](https://developers.cloudflare.com/changelog/post/2026-11-19-durable-objects-runtime-update-reliability/). *Read only in search results, because the pages could not be opened from here:* Amazon on [locks](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html), [the right to delete](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html), [speed](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html) and [post-quantum connections](https://aws.amazon.com/about-aws/whats-new/2025/11/s3-post-quantum-tls-key-exchange-endpoints), Backblaze on [locks](https://www.backblaze.com/docs/cloud-storage-object-lock).
