@@ -141,7 +141,7 @@ it('takes a key where the provider has them, without an app of our own', async (
   };
   const connected = { apps: ['mailchimp'] };
   const sent = open(PAGE, { ...office(mailchimp), '/api/v1/connections/key': connected });
-  await press('Connect Mailchimp with a key');
+  await press('Use a key: Mailchimp');
   fireEvent.change(await screen.findByLabelText('API key'), { target: { value: '0123-us19' } });
   const dialog = await screen.findByRole('dialog');
   fireEvent.submit(dialog.querySelector('form') ?? dialog);

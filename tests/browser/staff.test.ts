@@ -1,0 +1,267 @@
+import { expect, type Page } from '@playwright/test';
+import {
+  aFutureDay,
+  book,
+  classOn,
+  localDay,
+  localTime,
+  makeClient,
+  makeService,
+  type Person,
+  soon,
+} from '../worker/journeys/cast.ts';
+import { codeNow, numberAt, textAt } from '../worker/studio.ts';
+import { type Desk, expectMenu, goTo, test } from './team.ts';
+import { button } from './visitor.ts';
+
+// What each who works there sees and does, where tests/worker/journeys speaks to the Worker alone.
+
+const inDialog = (page: Page, name: string | RegExp) =>
+  page.getByRole('dialog').getByRole('button', { name });
+const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
+const line = (page: Page, text: string | RegExp) =>
+  page.getByRole('listitem').filter({ hasText: text });
+
+/** Searches for someone, and takes the first who is found. */
+async function pick({ page, hands }: Desk, name: string): Promise<void> {
+  await hands.type(page.getByLabel('Name, email or phone'), name);
+  await hands.press(button(page, 'Search'));
+  await hands.press(line(page, name).getByRole('button', { name: 'Choose' }));
+}
+
+test('someone new in the team adds a second step, and the staff side opens', async ({ keys }) => {
+  const { page, hands, cast, check, sitsDown } = keys;
+  await sitsDown(await cast.joins('Nora', 'front_desk'), '/today');
+  await expect(heading(page, 'Staff side')).toBeVisible();
+  await expectMenu(page, 'client');
+  await check('the staff side is closed');
+
+  await hands.press(button(page, 'Add an authenticator app'));
+  await check('an authenticator app');
+  const secret = await page.locator('code').innerText();
+  await hands.type(page.getByLabel('Code from the app'), codeNow(secret));
+  await hands.press(button(page, 'Turn it on'));
+  await expect(heading(page, 'Recovery codes')).toBeVisible();
+  await check('the recovery codes');
+  await hands.press(button(page, 'I have kept them'));
+  await expect(heading(page, 'Today')).toBeVisible();
+});
+
+test('the desk takes in someone new, sells a pass and checks them in', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Desk flow' });
+  const starts = soon();
+  const when = { day: localDay(starts), time: localTime(starts), capacity: 5 };
+  await classOn(owner, { studio_id, service_id, ...when });
+
+  await sitsDown(await cast.hires('Dana', 'front_desk'), `/today?day=${when.day}`);
+  await expect(line(page, 'Desk flow')).toContainText('0 of 5 booked');
+  await expectMenu(page, 'front_desk');
+  await goTo(desk, 'Clients');
+  await hands.press(button(page, 'Add a client'));
+  await check('a new client');
+  await hands.type(page.getByLabel('First name'), 'Willa');
+  await hands.type(page.getByLabel('Last name'), 'Walker');
+  await hands.type(page.getByLabel('Email', { exact: true }), 'willa@example.com');
+  await hands.press(inDialog(page, 'Save'));
+  await expect(heading(page, 'Willa Walker')).toBeVisible();
+  await check('a client');
+
+  await goTo(desk, 'Sell');
+  await pick(desk, 'Willa');
+  await hands.press(button(page, 'Add Ten visits'));
+  await check('what they take');
+  await hands.press(button(page, 'Work out the total'));
+  await hands.press(button(page, 'They paid $150.00'));
+  await expect(heading(page, /^Sale \d+$/)).toBeVisible();
+  await check('a sale');
+
+  await page.goto(`/today?day=${when.day}`);
+  await hands.press(button(page, /^Who comes: .*Desk flow/));
+  await hands.press(button(page, 'Book someone'));
+  await pick(desk, 'Willa');
+  await check('booking someone');
+  await hands.press(inDialog(page, 'Book someone'));
+  await expect(line(page, 'Willa Walker')).toContainText('Booked · First visit');
+  await check('who comes');
+  await hands.press(button(page, 'Check in: Willa Walker'));
+  await expect(line(page, 'Willa Walker')).toContainText('Here');
+});
+
+test('the desk counts the cash', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  await sellPack(desk, await makeClient(owner, 'Cash'));
+  const dora = await cast.hires('Dora', 'front_desk');
+  const drawer = await owner.get('/api/v1/money/cash', { studio_id });
+  const dollars = numberAt(drawer, 'expected') / 100;
+
+  await sitsDown(dora, '/sales');
+  await hands.press(page.getByRole('link', { name: 'Cash drawer' }));
+  await expect(page.getByText(`By the books there should be $${dollars}.00 in it.`)).toBeVisible();
+  await hands.press(button(page, 'Count the cash'));
+  await hands.type(page.getByLabel('How much is in it'), String(dollars - 5));
+  await hands.type(page.getByLabel('Taken out for the bank'), '100');
+  await check('counting the cash');
+  await hands.press(inDialog(page, 'Count the cash'));
+  await expect(line(page, '$5.00 was missing')).toContainText('$100.00 went to the bank');
+});
+
+test('an instructor finds a substitute, and a manager agrees', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const ivo = await cast.hires('Ivo', 'instructor');
+  const uma = await cast.hires('Uma', 'instructor');
+  const mina = await cast.hires('Mina', 'manager');
+  const service_id = await makeService(owner, { name: 'Cover flow' });
+  const person_ids = [ivo.person_id, uma.person_id];
+  await owner.post('/api/v1/services/teachers/set', { service_id, person_ids });
+  const day = aFutureDay();
+  const when = { day, time: '18:00', capacity: 5, instructor_id: ivo.person_id };
+  await classOn(owner, { studio_id, service_id, ...when });
+  const rules = await owner.get('/api/v1/studios/substitute-rules', { studio_id });
+  await owner.post('/api/v1/studios/substitute-rules/set', {
+    studio_id,
+    version: numberAt(rules, 'version'),
+    rules: { needs_approval: true, warn_hours: 24 },
+  });
+
+  await sitsDown(ivo, `/calendar?day=${day}`);
+  await hands.press(button(page, /Cover flow/));
+  await hands.press(button(page, 'Find a substitute'));
+  await hands.type(page.getByLabel('Note'), 'I have a cold');
+  await check('asking for a substitute');
+  await hands.press(button(page, 'Ask everyone who can'));
+  await expectMenu(page, 'instructor');
+  await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
+
+  await sitsDown(uma, '/today');
+  await goTo(desk, 'Substitutes');
+  await expect(line(page, 'Cover flow')).toContainText('Note: I have a cold');
+  await check('someone asks for a substitute');
+  await hands.press(button(page, /^I can give it: Cover flow/));
+  await expect(page.getByText('A manager has yet to agree.')).toBeVisible();
+
+  await sitsDown(mina, '/substitutes');
+  await check('a manager decides');
+  await expectMenu(page, 'manager');
+  await hands.press(button(page, /^Give it to Uma Staff: Cover flow/));
+  await expect(page.getByText('They give the class now')).toBeVisible();
+
+  await sitsDown(uma, `/today?day=${day}`);
+  await expect(line(page, 'Cover flow')).toBeVisible();
+  await sitsDown(ivo, `/today?day=${day}`);
+  await expect(page.getByText('You have no sessions on this day.')).toBeVisible();
+});
+
+/** Ten visits for cash, sold over the API. */
+async function sellPack({ cast }: Desk, buyer_id: string): Promise<string> {
+  const { owner, studio_id, product_id } = cast;
+  const sale = { studio_id, buyer_id, lines: [{ product_id }] };
+  const order_id = textAt(await owner.post('/api/v1/desk/sale/start', sale), 'order_id');
+  const payments = [{ with: 'cash', amount: 15_000 }];
+  await owner.post('/api/v1/desk/sale/pay', { order_id, payments });
+  return order_id;
+}
+
+test('a manager calls a class off and gives money back', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const person_id = await makeClient(owner, 'Ned');
+  const order_id = await sellPack(desk, person_id);
+  const service_id = await makeService(owner, { name: 'Evening flow' });
+  const day = aFutureDay();
+  const when = { day, time: '19:30', capacity: 5 };
+  const session_id = await classOn(owner, { studio_id, service_id, ...when });
+  await book(owner, { studio_id, session_id, person_id });
+
+  await sitsDown(await cast.hires('Mona', 'manager'), `/calendar?day=${day}`);
+  await hands.press(button(page, /Evening flow/));
+  await check('a class, for a manager');
+  await hands.press(button(page, 'Cancel this one'));
+  await hands.type(page.getByLabel('Reason, for staff'), 'The heating is broken');
+  await check('calling a class off');
+  await hands.press(button(page, 'Cancel this one'));
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(button(page, /Evening flow/)).toContainText('Cancelled');
+
+  await page.goto(`/sales/${order_id}`);
+  await hands.press(button(page, 'Pay back: Ten visits'));
+  await hands.type(page.getByLabel('How much, in USD'), '40.00');
+  await hands.press(page.getByLabel('They keep it, and paid less for it'));
+  await hands.type(page.getByLabel('Why'), 'The class was called off');
+  await check('paying back');
+  await hands.press(inDialog(page, 'Pay back'));
+  await expect(line(page, '$40.00 · done')).toBeVisible();
+});
+
+/** Someone who wants news, at a studio that may send some. */
+async function wantsNews({ cast }: Desk, email: string): Promise<void> {
+  const { owner, studio_id } = cast;
+  const street = { lines: ['12 Harbour Street'], city: 'Rockport', region: 'ME' };
+  const address = { ...street, postal_code: '04856', country: 'US' };
+  await owner.post('/api/v1/locations/create', { studio_id, name: 'Harbour Street', address });
+  const yara = await cast.client(email);
+  await yara.post('/api/v1/me/update', { given_name: 'Yara', family_name: 'Yes' });
+  await yara.post('/api/v1/me/consents/set', { marketing_email: true });
+}
+
+const POST = 'Our winter workshop is open.';
+
+async function writesPost(desk: Desk, mara: Person): Promise<void> {
+  const { page, hands, check, sitsDown } = desk;
+  await sitsDown(mara, '/marketing/channels');
+  await expectMenu(page, 'marketer');
+  await hands.press(button(page, 'Add a channel'));
+  await page.getByLabel('Network').selectOption('Facebook');
+  await hands.type(page.getByLabel('Name'), 'Harbour Facebook');
+  await check('a new channel');
+  await hands.press(inDialog(page, 'Save'));
+  await expect(line(page, 'Harbour Facebook')).toBeVisible();
+
+  await goTo(desk, 'Posts', 'Marketing');
+  await hands.press(button(page, 'Write a post'));
+  await page.getByLabel('What kind of post').selectOption('Only text');
+  await hands.type(page.getByLabel('Text', { exact: true }), POST);
+  await check('writing a post');
+  await hands.press(button(page, 'Save as a draft'));
+  await hands.press(page.getByRole('button', { name: POST, exact: true }));
+  await check('a post');
+  await hands.press(button(page, 'Ask for approval'));
+  await page.getByLabel('When').selectOption('At a time I choose');
+  await hands.press(button(page, 'Ask for approval'));
+  await expect(heading(page, 'Waits for approval')).toBeVisible();
+}
+
+test('a marketer writes a post and an email, and a manager approves both', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const email = 'yara@example.com';
+  await wantsNews(desk, email);
+  const mara = await cast.hires('Mara', 'marketer');
+  const miles = await cast.hires('Miles', 'manager');
+  await writesPost(desk, mara);
+  await goTo(desk, 'Emails', 'Marketing');
+  await hands.press(button(page, 'Write an email'));
+  await hands.type(page.getByLabel('Name'), 'Winter news');
+  await hands.type(page.getByLabel('Subject'), 'Winter workshop');
+  await hands.type(page.getByLabel('Text', { exact: true }), 'Hello {name}, come in.');
+  await page.getByLabel('Who is it for?').selectOption('Every client');
+  await check('writing an email');
+  await hands.press(inDialog(page, 'Save'));
+  await expect(line(page, 'Winter news')).toContainText('Draft');
+  await expect(button(page, 'Approve and send: Winter news')).toBeHidden();
+
+  await sitsDown(miles, '/marketing');
+  await hands.press(page.getByRole('button', { name: POST, exact: true }));
+  await hands.press(button(page, 'Approve it'));
+  await check('approving a post');
+  await hands.press(button(page, 'Approve it'));
+  await expect(heading(page, 'Waits for approval')).toBeHidden();
+  await goTo(desk, 'Emails', 'Marketing');
+  await hands.press(button(page, 'Approve and send: Winter news'));
+  await check('approving an email');
+  await hands.press(inDialog(page, 'Approve and send'));
+  cast.mails.expect(email, 'Winter workshop', 'Hello Yara, come in.');
+  await expect.poll(() => cast.mails.missing(), { timeout: 30_000 }).toEqual([]);
+});

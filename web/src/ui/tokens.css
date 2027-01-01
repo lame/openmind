@@ -20,6 +20,13 @@ a {
   color: var(--accent);
 }
 
+/* One line of text alone is too low for a finger. */
+@media (pointer: coarse) {
+  summary {
+    padding-block: 0.625rem;
+  }
+}
+
 /* Only a script puts the focus on these, so that reading goes on from there. They do nothing. */
 [tabindex="-1"]:focus {
   outline: none;

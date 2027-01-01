@@ -9,7 +9,7 @@ import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
+import { Button, Item, List, Note, Onward, Row, Section } from '../../ui/page.tsx';
 import { ClauseFields, NEW_CLAUSE } from './clause-fields.tsx';
 import { ByFields } from './serve-fields.tsx';
 import { readBy, readClauses } from './values.ts';
@@ -28,9 +28,9 @@ export function SegmentsTab() {
   const makes = can(useMe(), 'marketing.edit');
   return (
     <Section title={texts.segments}>
-      <p>
+      <Onward>
         <Link to="/marketing/flags">{texts.all}</Link>
-      </p>
+      </Onward>
       <Note>{texts.segmentsMean}</Note>
       <Shown reading={useRead('/api/v1/flags/segments')}>
         {({ items }) => (

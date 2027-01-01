@@ -27,3 +27,13 @@
 .table th:first-child {
   text-align: start;
 }
+
+@media (pointer: coarse) {
+  .table a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: end;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

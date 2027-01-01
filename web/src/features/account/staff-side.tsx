@@ -6,7 +6,7 @@ import { CopyButton } from '../../parts/copy-button.tsx';
 import type { Me } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Button, Note, Page, Section } from '../../ui/page.tsx';
+import { Button, Note, Onward, Page, Section } from '../../ui/page.tsx';
 import { Authenticator, RecoveryCodes } from './authenticator.tsx';
 import { AddPasskey } from './passkeys.tsx';
 
@@ -123,9 +123,9 @@ function IsOn({ onDone }: { onDone: () => void }) {
     <>
       <Note>{texts.staffSide.isOn}</Note>
       <Button onPress={onDone}>{texts.staffSide.goOn}</Button>
-      <p>
+      <Onward>
         <Link to="/account">{texts.staffSide.newCodes}</Link>
-      </p>
+      </Onward>
     </>
   );
 }

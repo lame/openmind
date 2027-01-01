@@ -1,32 +1,11 @@
-import { expect, type Page } from '@playwright/test';
-import { checkAccessible } from './accessible.ts';
-import type { Hands } from './hands.ts';
-import { type Studio, test } from './studio.ts';
+import { expect } from '@playwright/test';
+import { test } from './studio.ts';
+import { button, type Visitor, visitor } from './visitor.ts';
 
-// What a person sees and does, where tests/worker/journeys speaks to the Worker alone. Each screen on
+// What a client sees and does, where tests/worker/journeys speaks to the Worker alone. Each screen on
 // the way is checked for accessibility too.
 
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 const PAID = 'It is paid. Thank you!';
-
-interface Visitor {
-  readonly page: Page;
-  readonly hands: Hands;
-  readonly studio: Studio;
-  readonly email: string;
-  readonly check: (screen: string) => Promise<void>;
-}
-
-const visitor = (
-  given: { page: Page; studio: Studio; hasTouch: boolean },
-  hands: Hands,
-  email: string,
-): Visitor => ({
-  ...given,
-  hands,
-  email,
-  check: (screen) => checkAccessible(given.page, screen, given.hasTouch),
-});
 
 /** From the address to the code in the mail. */
 async function signIn({ page, hands, studio, email, check }: Visitor): Promise<void> {

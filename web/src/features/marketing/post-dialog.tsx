@@ -8,7 +8,7 @@ import { LongTextField, TextField } from '../../parts/form.tsx';
 import { useMe } from '../../parts/me.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Thumb, Thumbs, Words } from '../../ui/media.tsx';
-import { Alert, Button, Dialog, Note, Row } from '../../ui/page.tsx';
+import { Alert, Button, Dialog, Note, Onward, Row } from '../../ui/page.tsx';
 import {
   type Channel,
   channelName,
@@ -138,11 +138,11 @@ function Facts({ post, zone }: About) {
       <p>{facts.join(' · ')}</p>
       {post.approver_note && <Alert>{texts.sentBack(post.approver_note)}</Alert>}
       {post.link && (
-        <p>
+        <Onward>
           <a href={post.link} target="_blank" rel="noreferrer">
             {texts.open}
           </a>
-        </p>
+        </Onward>
       )}
     </>
   );

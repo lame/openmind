@@ -118,7 +118,7 @@ It can't see what a package carries inside its own files. The meeting kit is suc
 
 ### Tests in browsers
 
-`.github/workflows/browsers.yml` runs `npm run test:browser`: booking, paying and signing in, in three engines, with the
+`.github/workflows/browsers.yml` runs `npm run test:browser`: booking, paying, signing in and the work of staff, in three engines, with the
 [checks for accessibility](design/11-quality-gates.md#browsers-and-accessibility).
 
 - **When:** with the six checks, so once for each batch. For a draft that changes a screen, the label `browser tests` starts

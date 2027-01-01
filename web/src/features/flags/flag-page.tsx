@@ -7,7 +7,7 @@ import { SelectField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Badge, Note, Row, Section, Stack } from '../../ui/page.tsx';
+import { Badge, Note, Onward, Row, Section, Stack } from '../../ui/page.tsx';
 import { AboutFields, purposeOf, tagsOf, VariationFields } from './flag-fields.tsx';
 import { FlagTests } from './flag-tests.tsx';
 import { History } from './history.tsx';
@@ -25,9 +25,9 @@ export function FlagPage({ flagKey }: { flagKey: string }) {
   const texts = useMessages().flagsPage;
   return (
     <>
-      <p>
+      <Onward>
         <Link to="/marketing/flags">{texts.all}</Link>
-      </p>
+      </Onward>
       <Shown reading={useRead('/api/v1/flags')}>
         {({ items }) => {
           const flag = items.find(({ key }) => key === flagKey);

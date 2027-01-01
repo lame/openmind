@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { setTimeout as pause } from 'node:timers/promises';
 import { at, codeNow, numberAt, openStudio, type Reachable, textAt, texts } from '../studio.ts';
 
 const SITE_ORIGIN = 'http://localhost:3000';
@@ -29,6 +29,8 @@ export type Person = Caller & {
   needs_name: boolean;
   ip: string;
   strong(): Promise<void>;
+  /** What signs their browser in. */
+  cookie(): string;
 };
 
 export interface Waiver {
@@ -148,7 +150,7 @@ function caller(state: State, how: How): Caller {
     return response;
   };
   const send = async (method: string, path: string, input?: object): Promise<unknown> =>
-    readAnswer(await ask(method, path, input));
+    readAnswer(await ask(method, path, input), path);
   return {
     get: (path, query) => send('GET', query === undefined ? path : withQuery(path, query)),
     post: (path, input) => send('POST', path, input),
@@ -185,9 +187,14 @@ async function nextCode(state: State, email: string): Promise<string> {
 }
 
 async function waitForCode(state: State, email: string): Promise<string> {
-  let code = '';
-  const pick = async (): Promise<string> => (code = await nextCode(state, email));
-  await expect.poll(pick, { timeout: CODE_TIMEOUT, interval: CODE_POLL }).not.toBe('');
+  const until = nowMs() + CODE_TIMEOUT;
+  let code = await nextCode(state, email);
+  // By hand, because the tests in browsers use this too, and they have another `expect`.
+  while (code === '' && nowMs() < until) {
+    await pause(CODE_POLL);
+    code = await nextCode(state, email);
+  }
+  if (code === '') throw new Error(`no code came to ${email}`);
   state.usedCodes.add(code);
   return code;
 }
@@ -270,6 +277,7 @@ function personActor(state: State, seed: Seed, cookie: string, ip: string): Pers
     needs_name: seed.needs_name === true,
     ip,
     strong: async () => strengthen(api, postFresh, auth),
+    cookie: () => kept,
   };
 }
 

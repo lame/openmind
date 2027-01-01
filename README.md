@@ -30,7 +30,7 @@ serve the iPhone and Android apps too.
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine. `journeys` follows each role through its work |
-| `tests/browser` | Booking, paying and signing in, as a person does it, in the engines of Chrome, Safari and Firefox, on a computer and on a phone. Each screen on the way is checked for accessibility |
+| `tests/browser` | Booking, paying, signing in, and the work of the desk, an instructor, a manager and a marketer, as a person does it, in the engines of Chrome, Safari and Firefox, on a computer and on a phone. Each screen on the way is checked for accessibility |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/statements` | Lists every SQL statement of `crates/store`, for the check that PostgreSQL understands it too |
 | `tools/gen` | Makes the files in `generated` |

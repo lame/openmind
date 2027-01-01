@@ -1,22 +1,38 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { at } from '../worker/studio.ts';
 
 // The level is WCAG 2.2 AA, and on a phone two things more: what one touches is 44 pixels high and
 // wide, and nothing is cut off at 320. See docs/design/11-quality-gates.md,
 // "Browsers and accessibility".
 const LEVEL = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
+/** A wide table has a shade at its edges. Behind its text is the colour of the page. */
+function takeShadesOff(): void {
+  for (const table of document.querySelectorAll('table')) {
+    table.parentElement?.style.setProperty('background-image', 'none');
+  }
+}
+
+/** Axe takes a single digit for a picture. Its neighbours look the same and are checked. */
+const isOneLetter = ({ any }: { any: readonly { data: unknown }[] }): boolean =>
+  any.some(({ data }) => at(data, ['messageKey']) === 'shortTextContent');
+
 /**
  * What axe finds: names, labels, contrast, order of headings, landmarks and more. A button that is
  * busy does nothing, so it may be pale.
  */
-async function faults(page: Page): Promise<string[]> {
-  const { violations, incomplete } = await new AxeBuilder({ page })
-    .withTags(LEVEL)
-    .exclude('[aria-busy="true"]')
-    .analyze();
+async function faults(page: Page, about: 'all' | 'colours'): Promise<string[]> {
+  await page.evaluate(takeShadesOff);
+  const axe = new AxeBuilder({ page }).exclude('[aria-busy="true"]');
+  const { violations, incomplete } = await (about === 'all'
+    ? axe.withTags(LEVEL)
+    : axe.withRules(['color-contrast'])
+  ).analyze();
   // Where it can't tell the colour behind a text, somebody has to look.
-  const unsure = incomplete.filter(({ id }) => id === 'color-contrast');
+  const unsure = incomplete
+    .filter(({ id }) => id === 'color-contrast')
+    .map((one) => ({ ...one, nodes: one.nodes.filter((node) => !isOneLetter(node)) }));
   return [...violations, ...unsure].flatMap(({ id, nodes }) =>
     nodes.map(({ target, failureSummary }) => `${id}: ${target.join(' ')}\n${failureSummary}`),
   );
@@ -66,13 +82,19 @@ async function beyondNarrow(page: Page): Promise<number> {
 
 /** Says all that is wrong with what is on the screen now, and lets the journey go on. */
 export async function checkAccessible(page: Page, screen: string, hasTouch: boolean) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    expect.soft(await faults(page), `${screen}, ${colorScheme}`).toEqual([]);
-  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  expect.soft(await faults(page, 'all'), `${screen}, light`).toEqual([]);
+  // Names, headings and sizes are the same in the dark.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect.soft(await faults(page, 'colours'), `${screen}, dark`).toEqual([]);
   await page.emulateMedia({ colorScheme: null });
   if (hasTouch) {
-    expect.soft(await tooSmall(page), `${screen}: large enough for a finger`).toEqual([]);
-    expect.soft(await beyondNarrow(page), `${screen}: fits a narrow phone`).toBe(0);
+    await checkSizes(page, screen);
   }
+}
+
+/** What differs most from engine to engine: how large a phone draws things. */
+export async function checkSizes(page: Page, screen: string) {
+  expect.soft(await tooSmall(page), `${screen}: large enough for a finger`).toEqual([]);
+  expect.soft(await beyondNarrow(page), `${screen}: fits a narrow phone`).toBe(0);
 }

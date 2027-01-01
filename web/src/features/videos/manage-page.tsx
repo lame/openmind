@@ -9,7 +9,7 @@ import { useAgainWhile } from '../../parts/again-while.ts';
 import { useOwnLanguage } from '../../parts/company.ts';
 import { useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Badge, Item, List, Note, Page, Row, Section, Stack } from '../../ui/page.tsx';
+import { Badge, Item, List, Note, Onward, Page, Row, Section, Stack } from '../../ui/page.tsx';
 import {
   AccessFields,
   CopyFields,
@@ -49,9 +49,9 @@ export function ManageVideosPage() {
                   <OneVideo key={video.video_id} video={video} />
                 ))}
               </List>
-              <p>
+              <Onward>
                 <Link to="/videos">{texts.toClients}</Link>
-              </p>
+              </Onward>
             </Section>
             <Usual usual={office.usual} />
             {office.is_set_up && <BringIn />}

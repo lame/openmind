@@ -7,7 +7,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOwnLanguage } from '../../parts/company.ts';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Item, List, Note, Page, Prose, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Onward, Page, Prose, Section } from '../../ui/page.tsx';
 import { useCopyOf, useLength, Watch } from './watch.tsx';
 
 type Video = Schemas['VideoShown'];
@@ -20,9 +20,9 @@ export function VideosPage({ signIn }: { signIn: ReactNode }) {
   return (
     <Page title={texts.title}>
       {canFor(me, 'offer.edit', null) && (
-        <p>
+        <Onward>
           <Link to="/videos/manage">{messages.videosOfficePage.manage}</Link>
-        </p>
+        </Onward>
       )}
       <Shown reading={useRead('/api/v1/videos')}>
         {({ items }) =>

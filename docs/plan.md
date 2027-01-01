@@ -131,8 +131,8 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
 ([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45), all of it gone through again, and old browsers of staff refused, in [#187](https://github.com/lame/openmind/issues/187)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
 the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
-([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. Booking, paying and signing in
-in the engines of Chrome, Safari and Firefox, with checks for accessibility ([#210](https://github.com/lame/openmind/issues/210)): `tests/browser`. A page
+([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. Booking, paying, signing in and the work of
+staff in the engines of Chrome, Safari and Firefox, with checks for accessibility ([#210](https://github.com/lame/openmind/issues/210), and staff as part of [#184](https://github.com/lame/openmind/issues/184)): `tests/browser`. A page
 that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)), with the work of the last day
 ([#196](https://github.com/lame/openmind/issues/196)). A smaller Worker, and what
 its size limit is for ([#191](https://github.com/lame/openmind/issues/191)). Packages are compared with the
@@ -152,7 +152,8 @@ fields without a type have their reason in [untyped-fields.md](untyped-fields.md
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
-- [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and the other roles in a browser
+- [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet: an outside site, a private-only business, a paused membership,
+  a month planned by an assistant, moving in, and a workshop that is joined as a whole
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
 

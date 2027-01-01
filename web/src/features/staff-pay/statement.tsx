@@ -9,7 +9,7 @@ import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { LongTextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Button, Note, Row, Stack } from '../../ui/page.tsx';
+import { Button, Note, Onward, Row, Stack } from '../../ui/page.tsx';
 import { MarkPaid, Release } from './acts.tsx';
 import { AddExtra } from './extra.tsx';
 import { useBasisText, useLineName } from './facts.ts';
@@ -37,11 +37,11 @@ export function OneStatement({
   });
   return (
     <>
-      <p>
+      <Onward>
         <Link to="/staff-pay" search={{ studio: studioId, view: 'period', day }}>
           {texts.back}
         </Link>
-      </p>
+      </Onward>
       <Shown reading={reading}>{(detail) => <Whole {...around} detail={detail} />}</Shown>
     </>
   );
