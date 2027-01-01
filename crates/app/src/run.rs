@@ -73,6 +73,7 @@ struct About {
     risk: Risk,
     is_secret: bool,
     is_remembered: bool,
+    searches_first: bool,
 }
 
 /// A request that was read, with the fields that do not fit.
@@ -88,6 +89,7 @@ impl<C: Command> Ready for Whole<C> {
             risk: self.input.risk(),
             is_secret: C::SHOWN_ONCE,
             is_remembered: C::IS_REMEMBERED,
+            searches_first: C::SEARCHES_FIRST,
         }
     }
 
@@ -127,7 +129,7 @@ fn execute_ready(
     key: Option<&str>,
 ) -> Outcome {
     let ask = &Ask {
-        pieces: None,
+        pieces: ask.pieces.filter(|_| command.about().searches_first),
         ..*ask
     };
     let run_it = || {
@@ -172,7 +174,7 @@ pub fn preview<C: Command>(store: &dyn Store, ask: &Ask<'_>, input: &str) -> Out
 
 fn preview_ready(command: &dyn Ready, store: &dyn Store, ask: &Ask<'_>) -> Outcome {
     let ask = &Ask {
-        pieces: None,
+        pieces: ask.pieces.filter(|_| command.about().searches_first),
         ..*ask
     };
     let tried = change(store, Ending::Undo, &|repos| {

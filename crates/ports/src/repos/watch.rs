@@ -61,6 +61,13 @@ pub struct LedgerLook {
     pub waits: u64,
     /// When the oldest of them was saved.
     pub waits_since: Option<Timestamp>,
+    /// The moment of the last full copy that was proven, or of the first one.
+    pub proven_at: Option<Timestamp>,
+    /// Since when something there is to be marked as replaced, or a note of a deleted client can't be
+    /// sent.
+    pub stuck_since: Option<Timestamp>,
+    /// The last proof found a difference or a fault.
+    pub is_unfit: bool,
 }
 
 pub trait WatchRepo {

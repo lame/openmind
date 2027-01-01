@@ -247,7 +247,7 @@ pub(crate) fn exchange(
     database: &impl Database,
     tx: &impl Sql,
     (version, shape): (u32, &Shape),
-    now: Timestamp,
+    (steps, now): (&[Migration], Timestamp),
 ) -> Result<(), MigrateFault> {
     let then = migrations::until(version)?;
     let built = check_gathered(tx, shape)?;
@@ -279,9 +279,8 @@ pub(crate) fn exchange(
         tx.lay(Laid::Truly(made))?;
     }
     migrations::stand_at(tx, then, now)?;
-    let steps = migrations::ALL.get(then.len()..).unwrap_or_default();
-    name_for_steps(tx, steps)?;
-    migrations::migrate(database, migrations::ALL, now)?;
+    name_for_steps(tx, steps.get(then.len()..).unwrap_or_default())?;
+    migrations::migrate(database, steps, now)?;
     Ok(())
 }
 
@@ -289,7 +288,7 @@ pub(crate) fn exchange(
 /// what shape it had when it was made.
 pub async fn settle(
     database: &impl Database,
-    version: u32,
+    (version, steps): (u32, &[Migration]),
     (now, breath): (&dyn Fn() -> Timestamp, &dyn Breath),
 ) -> Result<Shape, MigrateFault> {
     let then = migrations::until(version)?;
@@ -307,7 +306,7 @@ pub async fn settle(
     database.transact(|tx| {
         ledger::begin_anew(tx)?;
         check_later(tx)?;
-        exchange(database, tx, (version, &shape), now())
+        exchange(database, tx, (version, &shape), (steps, now()))
     })?;
     Ok(shape)
 }

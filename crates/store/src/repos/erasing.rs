@@ -9,8 +9,10 @@ use openmind_ports::database::{DbFault, Sql, SqlValue};
 use openmind_ports::repos::CompanyRepo;
 use openmind_ports::repos::erasing::{
     ErasingRepo, Erasure, ErasureRow, ErrandPerson, ErrandRow, ErrandService, Imported, MentionRow,
-    PersonErasure,
+    NamedBy, PersonErasure, Trace, TraceIn,
 };
+
+mod traces;
 
 use super::SqlRepos;
 use crate::columns::{at, chosen, first, json, marked, number, parsed, time, word};
@@ -186,12 +188,17 @@ WHERE r.part = 'people' AND (r.our_id = ?1 OR r.our_id IN (
 ORDER BY i.merchant_id, i.source, r.outside_id
 ";
 
+/// A deletion searches first, which can take minutes at a large studio, and its time is that of its
+/// beginning. What changed in the ten minutes after it can still name them.
 const LIST: &str = "
 SELECT e.person_id, e.erased_at, e.kept_at IS NOT NULL AS is_kept,
   (SELECT json_group_array(service) FROM (
      SELECT DISTINCT service FROM erasure_errands WHERE person_id = e.person_id
      UNION SELECT 'reports' FROM jobs
      WHERE job = 'tend_reports' AND cursor_json IS NOT NULL AND coalesce(cursor_json ->> 'current_at', 0) <= e.erased_at
+     UNION SELECT 'ledger' FROM _ledger_readers AS r
+     WHERE r.reader = 'sender' AND (SELECT l.at FROM _ledger AS l
+       WHERE l.n > r.read_until AND l.at IS NOT NULL ORDER BY l.n LIMIT 1) <= e.erased_at + 600000
      ORDER BY service)) AS open_at
 FROM erasures AS e
 ORDER BY e.erased_at DESC, e.person_id
@@ -221,8 +228,8 @@ SELECT person_id, min(errand_id) AS errand_id FROM erasure_errands
 GROUP BY person_id ORDER BY person_id
 ";
 
-/// Everything that becomes of one person, in this order, with only their id bound. A restore of an
-/// old copy runs the same list with nothing but SQL.
+/// Everything that becomes of one person, in this order, with only their id bound. What [`traces`]
+/// finds goes after it, by keys that were looked up before. A restore of an old copy does both too.
 pub(super) const ERASES: &[&str] = &[
     // What another company still has of them, while their addresses and merchants are known.
     "INSERT INTO erasure_errands (person_id, service, place, reference, made_at)
@@ -249,29 +256,11 @@ pub(super) const ERASES: &[&str] = &[
     ),
     // What stands in text, while their addresses and name are still there.
     concat!(
-        "DELETE FROM command_receipts WHERE ",
-        named!("actor_key"),
-        " OR ",
-        named!("answer_json")
-    ),
-    concat!(
         "DELETE FROM change_sets WHERE person_id = ?1 OR ",
         named!("changes_json"),
         " OR ",
         named!("previews_json")
     ),
-    concat!(
-        "DELETE FROM effects WHERE state <> 'running' AND kind <> 'DeleteFile' AND (",
-        named!("effect_json"),
-        " OR ",
-        named!("once_key"),
-        " OR ",
-        named!("lane"),
-        ")"
-    ),
-    "DELETE FROM effects WHERE kind = 'SendLive'
-       AND state IN ('done', 'failed', 'dropped')
-       AND ?1 IS NOT NULL AND json_type(effect_json, '$.about.invite') = 'object'",
     concat!(
         "DELETE FROM kept_noes WHERE ",
         named!("about"),
@@ -291,21 +280,12 @@ pub(super) const ERASES: &[&str] = &[
        SELECT import_id, outside_id FROM import_rows WHERE part = 'people' AND our_id = ?1)",
     "DELETE FROM old_answers WHERE about = 'client' AND (import_id, outside_id) IN (
        SELECT import_id, outside_id FROM import_rows WHERE part = 'people' AND our_id = ?1)",
-    "DELETE FROM unheard_bookings WHERE (import_id, outside_id) IN (
-       SELECT import_id, outside_id FROM import_rows WHERE part = 'bookings' AND (import_id, who) IN (
-         SELECT import_id, outside_id FROM import_rows WHERE part = 'people' AND our_id = ?1))",
     file_errands!(
         "import_id IN (SELECT import_id FROM import_rows WHERE part = 'people' AND our_id = ?1)"
     ),
     "DELETE FROM import_files WHERE import_id IN (
        SELECT import_id FROM import_rows WHERE part = 'people' AND our_id = ?1)",
-    "DELETE FROM import_rows WHERE (import_id, who) IN (
-       SELECT import_id, outside_id FROM import_rows WHERE part = 'people' AND our_id = ?1)",
     "DELETE FROM import_rows WHERE part = 'people' AND our_id = ?1",
-    concat!(
-        "DELETE FROM import_rows WHERE lower(who) IN ",
-        unique_emails!()
-    ),
     // Guests and keys that stand under an address only they have.
     concat!(
         "DELETE FROM live_guests WHERE person_id = ?1 OR (person_id IS NULL AND lower(email) IN ",
@@ -386,11 +366,12 @@ pub(super) const ERASES: &[&str] = &[
     // A place of theirs only stays in the past, without them.
     "UPDATE sessions SET place = 'other', client_place_id = NULL, place_note_sealed = NULL
      WHERE client_place_id IN (
-       SELECT client_place_id FROM client_places WHERE person_id = ?1)",
+       SELECT client_place_id FROM client_places WHERE person_id = ?1)
+       -- Most have no place. Then no session is read.
+       AND EXISTS (SELECT 1 FROM client_places WHERE person_id = ?1)",
     "UPDATE sessions SET place_note_sealed = NULL
-     WHERE appointment_option_id IS NOT NULL AND EXISTS (
-       SELECT 1 FROM bookings WHERE bookings.session_id = sessions.session_id
-         AND bookings.person_id = ?1)",
+     WHERE appointment_option_id IS NOT NULL AND session_id IN (
+       SELECT session_id FROM bookings WHERE person_id = ?1)",
     "UPDATE standing_appointments SET client_place_id = NULL
      WHERE person_id = ?1 OR client_place_id IN (
        SELECT client_place_id FROM client_places WHERE person_id = ?1)",
@@ -539,6 +520,16 @@ impl<S: Sql> SqlRepos<'_, S> {
         Ok(!found.is_empty())
     }
 
+    /// Looks for them in one go. Only for a time when everyone waits anyway.
+    fn all_traces(&self, people: &[Id<Person>]) -> Result<Vec<Trace>, DbFault> {
+        let named = traces::named_by(self.0, people)?;
+        let mut all = Vec::new();
+        for place in TraceIn::ALL {
+            all.extend(traces::traces(self.0, place, (&[], None), &named)?);
+        }
+        Ok(all)
+    }
+
     /// Runs [`SETTLES`], binding only what each step names.
     fn settle_steps(&self, person: &Id<Person>, erasure: &Erasure) -> Result<(), DbFault> {
         let day = self.time_zone()?.day(erasure.now).to_string();
@@ -603,6 +594,36 @@ impl<S: Sql> ErasingRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn named_by(&self, people: &[Id<Person>]) -> Result<NamedBy, DbFault> {
+        traces::named_by(self.0, people)
+    }
+
+    fn next_part(
+        &self,
+        r#in: TraceIn,
+        after: &[String],
+        most: u32,
+    ) -> Result<Option<Vec<String>>, DbFault> {
+        traces::next_part(self.0, r#in, after, most)
+    }
+
+    fn traces(
+        &self,
+        r#in: TraceIn,
+        between: (&[String], Option<&[String]>),
+        named: &NamedBy,
+    ) -> Result<Vec<Trace>, DbFault> {
+        traces::traces(self.0, r#in, between, named)
+    }
+
+    fn new_traces(&self, since: Timestamp, named: &NamedBy) -> Result<Vec<Trace>, DbFault> {
+        traces::new_traces(self.0, since, named)
+    }
+
+    fn forget_traces(&self, traces: &[Trace]) -> Result<(), DbFault> {
+        traces::forget(self.0, traces)
+    }
+
     fn erase(&self, person: &Id<Person>, erasure: &Erasure) -> Result<(), DbFault> {
         self.remember(person, erasure)?;
         for step in ERASES {
@@ -623,12 +644,16 @@ impl<S: Sql> ErasingRepo for SqlRepos<'_, S> {
             return Ok(());
         }
         let books = compare_books(self.0)?;
+        let people: Vec<Id<Person>> = due.iter().map(|(person, _)| (*person).clone()).collect();
+        // Before their names and addresses go.
+        let found = self.all_traces(&people)?;
         for (person, erasure) in due {
             self.settle_steps(person, erasure)?;
             for step in ERASES {
                 self.0.run(step, &[person.as_str().into()])?;
             }
         }
+        traces::forget(self.0, &found)?;
         level_books(self.0, &books, (now, Turn::Erased))
     }
 
@@ -653,6 +678,14 @@ impl<S: Sql> ErasingRepo for SqlRepos<'_, S> {
             "UPDATE erasures SET kept_at = ?3 WHERE person_id = ?1
                AND (SELECT count(*) FROM erased_marks WHERE person_id = ?1) = ?2",
             &[person.as_str().into(), i64::from(marks).into(), at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn lost_note(&self, person: &Id<Person>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE erasures SET kept_at = NULL WHERE person_id = ?",
+            &[person.as_str().into()],
         )?;
         Ok(())
     }
@@ -825,9 +858,10 @@ impl<S: Sql> ErasingRepo for SqlRepos<'_, S> {
 mod tests {
     use openmind_ports::database::{Database as _, DbFault, Sql as _};
     use openmind_ports::repos::Repos;
-    use openmind_ports::repos::erasing::Erasure;
+    use openmind_ports::repos::erasing::{ErasingRepo as _, Erasure, TraceIn};
     use openmind_testkit::sqlite::Sqlite;
 
+    use super::traces::forgets;
     use super::{ERASES, SETTLES};
     use crate::migrations::{ALL, migrate};
     use crate::repos::SqlRepos;
@@ -913,7 +947,7 @@ mod tests {
     }
 
     fn erases(table: &str, column: &str) -> bool {
-        ERASES.iter().any(|step| {
+        steps().any(|step| {
             let words = words(step);
             let delete = words.starts_with(&["DELETE", "FROM", table]);
             let update = words.starts_with(&["UPDATE", table, "SET"]);
@@ -922,9 +956,12 @@ mod tests {
     }
 
     fn deletes_table(table: &str) -> bool {
-        ERASES
-            .iter()
-            .any(|step| words(step).starts_with(&["DELETE", "FROM", table]))
+        steps().any(|step| words(step).starts_with(&["DELETE", "FROM", table]))
+    }
+
+    fn steps() -> impl Iterator<Item = &'static str> {
+        let traces = TraceIn::ALL.map(|place| forgets(place, false).iter());
+        ERASES.iter().chain(traces.into_iter().flatten()).copied()
     }
 
     #[test]
@@ -1093,10 +1130,13 @@ INSERT INTO erasures (person_id, called, erased_at) VALUES
     fn erase_stored(database: &Sqlite) {
         database
             .transact(|tx| {
+                let person = "per_00000000050000000000000000".parse().unwrap();
+                let repos = SqlRepos(tx);
+                let found = repos.all_traces(std::slice::from_ref(&person))?;
                 for step in ERASES {
-                    tx.run(step, &["per_00000000050000000000000000".into()])?;
+                    tx.run(step, &[person.as_str().into()])?;
                 }
-                Ok::<(), DbFault>(())
+                repos.forget_traces(&found)
             })
             .unwrap();
     }

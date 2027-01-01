@@ -4,24 +4,25 @@ import { resolve } from 'node:path';
 import { DATABASES, stepsIn } from '../upgrades/steps.ts';
 import { report } from './files.ts';
 import { notInList, Plans } from './long-reads.ts';
-import { listOf, notAsListed, Postgres, type Statement } from './sql.ts';
+import { listOf, notAsListed, Postgres, type Statement, stepFiles } from './sql.ts';
 
 // Sends every step and every statement of `crates/store` to a PostgreSQL that runs inside this
 // process. The managed service has a database of its own, in `crates/cloud`, which stays SQLite.
 
 // How many lines the list has. Lower it with each that goes. Never raise it: write the SQL so that
 // both understand it, or give a second text with `two_texts!`.
-const MOST = 404;
+const MOST = 400;
 const LIST = 'tools/gates/only-sqlite.txt';
 // Statements that read all of a large table. Lower it with each that goes, and never raise it.
-const MOST_LONG = 83;
+const MOST_LONG = 77;
 const LONG = 'tools/gates/long-reads.txt';
 const STEPS = 'crates/store/migrations';
 const MEGABYTES_50 = 50_000_000;
 
-const steps = readdirSync(STEPS)
-  .sort()
-  .map((name) => ({ name, sql: readFileSync(`${STEPS}/${name}`, 'utf8') }));
+const steps = stepFiles(readdirSync(STEPS)).map((name) => ({
+  name,
+  sql: readFileSync(`${STEPS}/${name}`, 'utf8'),
+}));
 const found = statementsOf('openmind-store');
 // The copy for reports is always SQLite, and its own table has one row. What reports ask of it is asked
 // of the live database too, and is looked at there.

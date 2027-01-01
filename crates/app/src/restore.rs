@@ -6,7 +6,7 @@ use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::upkeep::{
-    BackupState, KeptBackup, KeptState, RestoreAnswer, RestorePreview, RestoreRefusal, TableThen,
+    KeptBackup, KeptState, RestoreAnswer, RestorePreview, RestoreRefusal, TableThen,
 };
 use openmind_core::backup::{FORM, MANIFEST, Manifest, Seal};
 use openmind_core::id::{Backup, Id};
@@ -176,7 +176,7 @@ fn is_backed_up(tools: Tools<'_>, now: Timestamp) -> Result<bool, DbFault> {
     let rows = all(tools)?;
     Ok(rows
         .iter()
-        .any(|row| row.state == BackupState::Checked && row.started_at >= since))
+        .any(|row| row.is_of_its_day() && row.started_at >= since))
 }
 
 /// Whether the other side answered, and what that means for a restore after a move.

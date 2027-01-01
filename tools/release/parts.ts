@@ -3,7 +3,7 @@ import { resolve, sep } from 'node:path';
 import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, isList, type Fields, type Json } from '../../deploy/src/json.ts';
 import type { Setting } from '../../deploy/src/manifest.ts';
-import type { TrustedKey } from '../../deploy/src/signature.ts';
+import { isPublicKey, type TrustedKey } from '../../deploy/src/signature.ts';
 
 const REMOVED = new Set([
   '$schema',
@@ -108,6 +108,33 @@ export function isInsideRepository(folder: string, path: string): boolean {
 /** The lowercase SHA-256 of some bytes. */
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+/** A package to publish needs a key installers trust, and each one must be a whole public key. */
+export function refuseUnusableKeys(keys: readonly TrustedKey[]): void {
+  if (keys.length === 0) {
+    throw new BrokenRelease(
+      'deploy/src/trusted-keys.ts names no key, so an installer would trust no release. Put the public half of the release key into it first, or run with --trial.',
+    );
+  }
+  for (const key of keys) {
+    if (!isPublicKey(key.public_key)) {
+      throw new BrokenRelease(
+        `The trusted key ${key.name} in deploy/src/trusted-keys.ts is not a whole public key. Put the public half of the release key there.`,
+      );
+    }
+  }
+}
+
+/** A trial is signed with a throwaway key, which no installer needs to trust. */
+export function checkSigningKey(
+  trusted: readonly TrustedKey[],
+  publicKey: string,
+  trial: boolean,
+): void {
+  if (!trial) {
+    refuseUnknownKey(trusted, publicKey);
+  }
 }
 
 /** An installer refuses a release that a key it doesn't know has signed. Until it names one, any does. */

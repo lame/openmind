@@ -20,7 +20,7 @@ services:
     <<: *shares
     mem_limit: ${COLLECTOR_MEMORY:-192}m
     memswap_limit: ${COLLECTOR_MEMORY:-192}m
-    image: docker.io/otel/opentelemetry-collector-contrib:0.140.0
+    image: docker.io/otel/opentelemetry-collector-contrib:0.167.0
     command: ["--config=/etc/openmind/collector.yaml"]
     environment:
       RECEIVER_KEY: ${RECEIVER_KEY:?a long random key, which Openmind sends with its measurements}
@@ -30,9 +30,9 @@ services:
     ports: ["127.0.0.1:${RECEIVER_PORT:-4318}:4318"]
   prometheus:
     <<: *keeps
-    mem_limit: ${PROMETHEUS_MEMORY:-384}m
-    memswap_limit: ${PROMETHEUS_MEMORY:-384}m
-    image: docker.io/prom/prometheus:v3.8.0
+    mem_limit: ${PROMETHEUS_MEMORY:-256}m
+    memswap_limit: ${PROMETHEUS_MEMORY:-256}m
+    image: docker.io/prom/prometheus:v3.17.0
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.retention.time=${KEEP_NUMBERS:-180d}
@@ -46,7 +46,7 @@ services:
     <<: *keeps
     mem_limit: ${ALERTMANAGER_MEMORY:-96}m
     memswap_limit: ${ALERTMANAGER_MEMORY:-96}m
-    image: docker.io/prom/alertmanager:v0.29.0
+    image: docker.io/prom/alertmanager:v0.35.1
     command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager"]
     volumes:
       # alertmanager.yaml is copied from the example. Who is told is yours to say, and stays out of git.
@@ -56,7 +56,7 @@ services:
     <<: *keeps
     mem_limit: ${TEMPO_MEMORY:-768}m
     memswap_limit: ${TEMPO_MEMORY:-768}m
-    image: docker.io/grafana/tempo:2.9.0
+    image: docker.io/grafana/tempo:2.10.11
     command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
     environment:
       GOMEMLIMIT: ${TEMPO_MEMORY:-768}000000
@@ -66,7 +66,7 @@ services:
     <<: *keeps
     mem_limit: ${LOKI_MEMORY:-256}m
     memswap_limit: ${LOKI_MEMORY:-256}m
-    image: docker.io/grafana/loki:3.6.0
+    image: docker.io/grafana/loki:3.7.11
     command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
     environment:
       GOMEMLIMIT: ${LOKI_MEMORY:-256}000000
@@ -74,11 +74,17 @@ services:
     volumes: ["./loki.yaml:/etc/loki/loki.yaml:ro", "${DATA:-}loki:/loki"]
   grafana:
     <<: *keeps
-    mem_limit: ${GRAFANA_MEMORY:-256}m
-    memswap_limit: ${GRAFANA_MEMORY:-256}m
-    image: docker.io/grafana/grafana:12.3.0
+    mem_limit: ${GRAFANA_MEMORY:-384}m
+    memswap_limit: ${GRAFANA_MEMORY:-384}m
+    image: docker.io/grafana/grafana:13.4.1
     environment:
-      GOMEMLIMIT: ${GRAFANA_MEMORY:-256}000000
+      GOMEMLIMIT: ${GRAFANA_MEMORY:-384}000000
+      # It would fetch newer parts of itself at each start, which nobody has tried.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      # Kinds of sources that we don't have. Each would be a program of its own, with its own memory.
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-azure-monitor-datasource,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,mssql,mysql,opentsdb,stackdriver,zipkin
       GF_SECURITY_ADMIN_PASSWORD: ${DASHBOARD_PASSWORD:?a password for the dashboards}
       GF_SERVER_ROOT_URL: ${DASHBOARD_URL:-http://localhost:3000}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -88,7 +94,7 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/openmind:ro
       - ${DATA:-}grafana:/var/lib/grafana
-    ports: ["127.0.0.1:${DASHBOARD_PORT:-3000}:3000"]
+    ports: ["${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-3000}:3000"]
 # With `DATA` in `.env` these stay empty, and the data lies in the folder that it names.
 volumes:
   prometheus:

@@ -41,6 +41,18 @@ fn two_clients(all: &Actions<'_>) {
         format!("per_{number:010}000000000000000a").parse().unwrap()
     };
     let (keep_id, other_id) = (client(198), client(199));
+    // Nothing of theirs is open, and only one of them can sign in.
+    let settled = all.studio.store.0.transact(|tx| {
+        let two = [keep_id.as_str().into(), other_id.as_str().into()];
+        let sql = "UPDATE entitlements SET state = 'void' WHERE person_id IN (?, ?)";
+        tx.run(sql, &two)?;
+        let other = [other_id.as_str().into()];
+        tx.run(
+            "UPDATE contact_points SET sign_in = 0 WHERE person_id = ?",
+            &other,
+        )
+    });
+    settled.unwrap();
     let named = ErasePerson {
         person_id: client(198),
         typed_name: "Name198 Fam1386".into(),

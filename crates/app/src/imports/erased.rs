@@ -2,6 +2,7 @@
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use jiff::Timestamp;
 use openmind_core::id::{Id, Import, Merchant, Person};
@@ -12,12 +13,16 @@ use openmind_core::import::{ImportPart, ImportSource};
 use openmind_core::keys::RootKey;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::imports::{ImportRow, Outside};
+use openmind_ports::repos::imports::{ImportRow, Outside, StagedRow};
 use openmind_ports::repos::jobs::JobName;
 
 use super::round::Round;
 use crate::erasing::{address_mark, client_mark, email_mark};
 use crate::form::LONGEST_NAME;
+use crate::pieces::{Pieces, at_once, room, walk};
+
+/// The row of one client takes as long as so many sessions with their bookings, because of its hashes.
+const ONE_CLIENT: u32 = 4;
 
 /// What the old system's text calls the source.
 fn source_word(source: ImportSource) -> &'static str {
@@ -51,7 +56,31 @@ struct Marks<'a> {
     by_mark: &'a RefCell<BTreeMap<String, Id<Person>>>,
 }
 
-impl Marks<'_> {
+impl<'a> Marks<'a> {
+    fn of(
+        import: &'a ImportRow,
+        (repos, root): (&'a dyn Repos, &'a RootKey),
+        by_mark: &'a RefCell<BTreeMap<String, Id<Person>>>,
+    ) -> Self {
+        Self {
+            repos,
+            root,
+            import: &import.id,
+            merchant: &import.merchant,
+            source: source_word(import.source),
+            by_mark,
+        }
+    }
+
+    /// Forgets the client of a people row, if they were erased.
+    fn forget(&self, row: &StagedRow) -> Result<(), DbFault> {
+        let Some(person) = self.people(&row.record)? else {
+            return Ok(());
+        };
+        let erasing = self.repos.erasing();
+        erasing.forget_client(self.import, &person, &row.outside_id)
+    }
+
     fn find(&self, mark: &str) -> Option<Id<Person>> {
         self.by_mark.borrow().get(mark).cloned()
     }
@@ -166,14 +195,8 @@ pub(super) fn is_erased(
     if round.erased.borrow().is_empty() {
         return Ok(false);
     }
-    let marks = Marks {
-        repos: round.repos,
-        root: &round.ask.secrets.root,
-        import: &round.import.id,
-        merchant: &round.import.merchant,
-        source: source_word(round.import.source),
-        by_mark: &round.erased,
-    };
+    let with = (round.repos, &round.ask.secrets.root);
+    let marks = Marks::of(round.import, with, &round.erased);
     marks.is_erased(part, record)
 }
 
@@ -192,15 +215,110 @@ pub(super) fn is_notice_erased(
         return Ok(false);
     }
     let marks = RefCell::new(found);
-    let marks = Marks {
-        repos,
+    Marks::of(import, (repos, root), &marks).who(who)
+}
+
+/// Rows of clients in imports, by their numbers there.
+#[derive(Default)]
+pub(crate) struct StagedOf {
+    rows: Vec<(ImportRow, String)>,
+    /// How many imports were read to their end, and where the next part of this one begins.
+    read: usize,
+    after: String,
+}
+
+impl StagedOf {
+    /// Forgets those who are erased now.
+    pub fn forget(&self, repos: &dyn Repos, root: &RootKey) -> Result<(), DbFault> {
+        if self.rows.is_empty() {
+            return Ok(());
+        }
+        let by_mark = RefCell::new(repos.erasing().marks()?);
+        for (import, outside_id) in &self.rows {
+            let marks = Marks::of(import, (repos, root), &by_mark);
+            let name = Outside::Id(outside_id);
+            for row in repos.imports().find(&import.id, ImportPart::People, name)? {
+                marks.forget(&row)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Looks for the rows that hashes stand for which are not written yet.
+pub(crate) struct StagedClient<'a> {
+    pub repos: &'a dyn Repos,
+    pub root: &'a RootKey,
+    pub marks: &'a [String],
+}
+
+impl StagedClient<'_> {
+    fn step(
+        &self,
+        imports: &[ImportRow],
+        so_far: &mut StagedOf,
+        most: u32,
+    ) -> Result<bool, DbFault> {
+        let Some(import) = imports.get(so_far.read) else {
+            return Ok(false);
+        };
+        let rows = self.repos.imports();
+        let found = if is_worked_on(import) {
+            rows.people_after(&import.id, &so_far.after, most)?
+        } else {
+            Vec::new()
+        };
+        for row in &found {
+            let all = marks_of(self.root, import, &row.record);
+            if all.iter().any(|mark| self.marks.contains(mark)) {
+                so_far.rows.push((import.clone(), row.outside_id.clone()));
+            }
+        }
+        if let Some(last) = found.last() {
+            so_far.after.clone_from(&last.outside_id);
+        } else {
+            so_far.read = so_far.read.saturating_add(1);
+            so_far.after.clear();
+        }
+        Ok(true)
+    }
+
+    pub fn find(
+        &self,
+        imports: &[ImportRow],
+        pieces: Option<&Pieces>,
+        name: &str,
+    ) -> Result<Rc<StagedOf>, DbFault> {
+        let most = (at_once(pieces) / ONE_CLIENT).max(1);
+        walk(pieces, name, |so_far: &mut StagedOf| {
+            room(pieces, at_once(pieces))?;
+            self.step(imports, so_far, most)
+        })
+    }
+}
+
+fn is_worked_on(import: &ImportRow) -> bool {
+    match import.state {
+        ImportState::Moved | ImportState::Undone => false,
+        ImportState::Open | ImportState::Applied => true,
+    }
+}
+
+/// Every hash that may stand for the client of a people row.
+fn marks_of(root: &RootKey, import: &ImportRow, record: &Record) -> Vec<String> {
+    let given = given_name(record);
+    let outside_id = record.outside_id(ImportPart::People);
+    let number = client_mark(
         root,
-        import: &import.id,
-        merchant: &import.merchant,
-        source: source_word(import.source),
-        by_mark: &marks,
-    };
-    marks.who(who)
+        &import.merchant,
+        source_word(import.source),
+        &outside_id,
+    );
+    let email = record.email();
+    let email = email.and_then(|email| address_mark(root, email.as_str(), &given));
+    let phone = record.phone();
+    let phone = phone.and_then(|phone| address_mark(root, phone.as_str(), &given));
+    [Some(number), email, phone].into_iter().flatten().collect()
 }
 
 /// Forgets what imports that are still worked on hold of clients who were erased.
@@ -210,26 +328,11 @@ pub(crate) fn forget_staged(repos: &dyn Repos, root: &RootKey) -> Result<(), DbF
         return Ok(());
     }
     let marks = RefCell::new(found);
-    for import in repos.imports().all()? {
-        match import.state {
-            ImportState::Moved | ImportState::Undone => continue,
-            ImportState::Open | ImportState::Applied => {}
-        }
-        let marks = Marks {
-            repos,
-            root,
-            import: &import.id,
-            merchant: &import.merchant,
-            source: source_word(import.source),
-            by_mark: &marks,
-        };
+    let imports = repos.imports().all()?;
+    for import in imports.iter().filter(|import| is_worked_on(import)) {
+        let marks = Marks::of(import, (repos, root), &marks);
         for row in repos.imports().people_rows(&import.id)? {
-            let Some(person) = marks.people(&row.record)? else {
-                continue;
-            };
-            repos
-                .erasing()
-                .forget_client(&import.id, &person, &row.outside_id)?;
+            marks.forget(&row)?;
         }
     }
     Ok(())

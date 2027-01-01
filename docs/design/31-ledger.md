@@ -2,7 +2,7 @@
 
 Ryan asked for this on 2026-12-31 ([#219](https://github.com/lame/openmind/issues/219)): no data may ever be lost, also when somebody deletes the database by mistake or on purpose, and a copy each night is not enough. So each change is also written to a ledger with another company, within seconds, and the database can be rebuilt from it as it was at any moment of about the last three months.
 
-> **Status:** pieces 1 and 2 of the [order of building](#order-of-building) are built: every change goes into `_ledger`, and from there to another company if the installation is given an account there ([how](#the-settings)). It was tried against a stand-in, in Cloudflare's own runtime, and **not yet against a real storage company.** Nothing reads the ledger back or clears it yet, so nobody should rely on it before piece 3. That and the rest is a design, read three times by an agent that did not write it. What is unproven is below.
+> **Status:** pieces 1 to 3 of the [order of building](#order-of-building) are built: every change goes into `_ledger`, and from there to another company if the installation is given an account there ([how](#the-settings)). A database is rebuilt from there as it was at any moment, each week that is done and compared, and what a proven copy replaced is marked. It was tried against a stand-in, in Cloudflare's own runtime, and **not yet against a real storage company.** Until piece 4 sets up the bucket with its rules, nobody should rely on it. The rest is a design, read three times by an agent that did not write it. What is unproven is below.
 
 ## In short
 
@@ -131,7 +131,7 @@ Five names of the Worker, which only whoever can change the Worker sets. They ar
 |---|---|
 | `LEDGER_BUCKET` | The name of the bucket |
 | `LEDGER_REGION` | Such as `us-east-1` |
-| `LEDGER_KEY_ID`, `LEDGER_KEY` | The key. It may add a file with its lock (`s3:PutObject`, `s3:PutObjectRetention`), read (`s3:GetObject`) and list the bucket (`s3:ListBucket`), and nothing else |
+| `LEDGER_KEY_ID`, `LEDGER_KEY` | The key. It may add a file with its lock and lengthen that (`s3:PutObject`, `s3:PutObjectRetention`), read (`s3:GetObject`, `s3:GetObjectVersion`), list the bucket (`s3:ListBucket`, `s3:ListBucketVersions`) and mark a file as replaced (`s3:DeleteObject`), and nothing else. Never `s3:DeleteObjectVersion`: only that one removes something |
 | `LEDGER_ENDPOINT` | Only for another company than Amazon that takes the same requests, such as `https://s3.example.com` |
 
 Without the first four nothing is sent. If some are missing or can't be right, nothing is sent either, and `doctor` and the health page say so. They do not go along in a move to another installation: the page of the move names them. A try-out and a deployment for tests never send anything. Until piece 4 sets the bucket up with its rules, give this to no real installation: the lock works only in a bucket that was made for it.
@@ -171,8 +171,9 @@ Before a booking is confirmed, Cloudflare already has it on a majority of severa
 | The owner of the storage account | Yes | Sealed | Yes | Yes | Only what has no lock any more. Closing the whole account deletes all |
 | Whoever breaks in to Cloudflare | As Openmind | As Openmind | As Openmind | As Openmind | **No** |
 
-- **The lock.** Every file is locked for 90 days when it is written, in the mode that nobody can undo, the owner of the account included ("compliance"). As long as something is still needed, Openmind lengthens its lock in time. So the newest good copy always has one, also when new copies fail for months.
-- **Marking is not deleting.** What is marked stays there and can be read for 90 more days. So a thief can at most start a clock, and everyone has 90 days to notice.
+- **The lock.** Every file is locked for 90 days when it is written, in the mode that nobody can undo, the owner of the account included ("compliance"). What is needed for longer than 45 days gets another 90. So the newest good copy of the present generation always has one, also when new copies fail for months.
+- **Marking is not deleting.** In a bucket that keeps versions, a request to delete without a version only puts a mark on the name. What is marked stays there and can be read for 90 more days. So a thief can at most start a clock, and everyone has 90 days to notice.
+- **One bucket is for one installation.** If two write there all the same, neither marks what the other wrote: only a generation that opens with the own root key and was silent for 30 days counts as over, and a rebuild passes over those of another root key, and says so.
 - **False entries can be passed over.** A thief can add entries that say "all was deleted". Then we rebuild to the moment before. A rebuild looks at every version of a name. Where more than one fits the chain, it takes the oldest by the storage company's own clock, and shows that there were more.
 - **A person looks from outside, each month.** Whoever has the whole app in hand also has its weekly proof in hand, and could show a false one. So the owner is asked once a month to open the newest copy on their own computer, without Cloudflare, and to compare a few numbers with what they know: clients, bookings of the week, sales of the month. In the managed service we do that.
 - **Something outside watches.** A thief inside Openmind could also turn its warnings off. So the storage account itself writes to the owner when no sign of life came for some hours, or when more was marked or replaced than one week's worth. In the managed service the control plane watches as well.
@@ -187,14 +188,14 @@ Before a booking is confirmed, Cloudflare already has it on a majority of severa
 
 Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it works, with one addition: nobody holds the key for it.
 
-1. A client is deleted as in [section 3](03-data-model.md#forgetting-a-person). The ledger gets that as ordinary lines: rows that went, and rows without a name. Older lines leave `_ledger` when they have been sent and the copy for reports has read them. While sending stands still they wait there, so the list of deleted clients has to name that too, and the page for deleting a client has to say what the other company keeps. **Both are part of piece 3, and no installation with real clients turns the ledger on before it.**
+1. A client is deleted as in [section 3](03-data-model.md#forgetting-a-person). The ledger gets that as ordinary lines: rows that went, and rows without a name. Older lines leave `_ledger` when they have been sent and the copy for reports has read them. While sending stands still they wait there, and the list of deleted clients says so. The page for deleting a client says what the other company keeps, and for how long.
 2. The next weekly full copy no longer has them.
 3. When that copy is proven (below), Openmind marks the older copy and the changes before the new one as replaced.
-4. **90 days later the storage company's own rule deletes them for good.** So a deleted client is usually gone from everywhere after 14 to 15 weeks, and until then is only in sealed files that nobody looks into. If proofs fail it takes longer, and the owner sees until when.
+4. **90 days later the storage company's own rule deletes them for good.** So a deleted client is usually gone from everywhere after 14 to 15 weeks, and until then is only in sealed files that nobody looks into. After a restore, or when a new generation begins for another reason, the old one is marked only after it was silent for 30 days, so it takes about five weeks longer. If proofs fail it takes longer too, and the health page says so.
 
 **Nothing goes before something newer was proven.** If full copies stop for any reason, nothing is marked, and the last good state stays for as long as it takes. A rule by age alone would one day delete the only copy of a studio that stood still.
 
-**If the database is rebuilt in between,** deleted clients must not come back. The list of who was deleted, and the sealed notes of it, are applied as the last step, as in a restore. The notes go to the ledger too, because those in our bucket could be gone with it. The list is taken from the whole ledger, also after the chosen moment. Deletions after that moment are shown first, and a person confirms them: a thief could have "deleted" everybody that way.
+**If the database is rebuilt in between,** deleted clients must not come back. The list of who was deleted, and the sealed notes of it, are applied as the last step, as in a restore. The notes go to the ledger too, because those in our bucket could be gone with it. The list is taken from the whole ledger, also after the chosen moment. The notes lie there in a folder of their own (`erasures/<person>/<when>`), and a rebuild brings back to our bucket those that it lacks. It takes only notes that open with our own root key. One that does not open comes from somebody else, and in our bucket it would delete a living client. **A note leaves within about an hour.** So if the database and our bucket are lost together, the list in the ledger, which leaves within seconds, still names who was deleted, but whoever was deleted in the last hour has to be looked up in it and deleted again by hand. How many clients were deleted after the moment is shown before anyone restores: a thief could have "deleted" everybody that way.
 
 **Why not one key for each client, destroyed when they ask?** It sounds faster, and is not. The keys need a copy outside as well, or losing the database would lose every client. Whoever can destroy a key at once can destroy all of them at once, and that is the loss we want to rule out. So keys would need the same 90 days before they go for good. And a client is not only in rows of their own: a note, a task or a message can name them. For rows it would cost much and gain nothing. For uploaded files it may be worth it one day.
 
@@ -202,24 +203,28 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 
 ## Rebuilding
 
-`openmind-host ledger rebuild --at "2027-03-04 14:05"`, or `--last` for the last entry.
+`openmind-host rebuild --at "2027-03-04 14:05"`, or without `--at` for the newest state. A time without a zone is that of the computer where the command runs.
 
-1. Find the last full copy before that moment, and the files after it. A missing file, a wrong hash or a seal that does not open stops it and is shown.
-2. Fill an empty database, run the changes up to the last whole one before that moment, and check the keys between tables.
-3. Show what would come back and what would go, in numbers.
-4. Put it in place as a restore does ([section 9](09-hosting.md#restore)), with the same care: what stays from today, and what is held so that nothing is sent or charged twice.
+1. **Find the last full copy before that moment, and the files after it.** Each file is looked up with all its writings, so what was marked as replaced counts too, for as long as it is there. Where a name was written more than once, the oldest that fits the chain counts, and it is shown that there were more. If a full copy is damaged, the one before it is taken with more changes after it.
+2. **Put it together in an empty database:** the one for trials (`TrialDatabase`), which can send nothing. It is an object of its own, so nobody who books waits for it. One rebuild, trial or restore runs at a time. It gathers the full copy in plain tables, runs the changes up to the last whole one before the moment, and then builds the real tables, where every rule is checked. Where the lines tell of steps of a release, the same steps run at the same place. A step that this release does not know stops it, and asks for a newer release.
+3. **It becomes an ordinary backup** in our own bucket, whose time is the end of the last change in it. So everything that a restore knows holds for it too: the preview in numbers, the trial, what stays from today, and what is held so that nothing is sent or charged twice ([section 9](09-hosting.md#restore)). The command shows the preview and names the command that restores it. Nothing of today changes before that. Such a backup does not count as the backup of a day. The first nightly backup after it is a day old removes it, also if it was never finished.
+
+**A missing file, a wrong hash or a seal that does not open** stops it, and the answer names the file and the time up to which everything is good. That time can be asked for instead. A fault after the moment that was asked for does no harm.
+
+**If the ledger began anew shortly before the moment,** and the new generation had no full copy yet, the end of the one before is used, and the answer says from when on changes are missing.
 
 **When everything is gone,** `openmind-host create --near <region> --root-secret <file>` makes a new installation, also in another account, and the rebuild fills it. That needs the recovery sheet, the sign-in for the storage account, and a signed release.
 
-**To look up what was lost** without going back, the rebuilt database can stay beside the live one, for reading, and be thrown away after.
+**To look up what was lost** without going back: `tools/open-backup` writes out what is in such a backup, on one's own computer. A screen for it is not built.
 
-**How long it takes:** one computer put 75,000 rows a second into a table with two indexes. A week of changes of a large studio is far fewer. The full copy takes the time of a restore.
+**How long it takes:** one computer put 75,000 rows a second into a table with two indexes. A week of changes of a large studio is far fewer. The full copy takes the time of a restore. Each hour without a change still has one small file, and six files are read at once. Not measured at Amazon.
 
 **The quicker way for a fresh mistake:** Cloudflare can set the database back in place to any moment of the last 30 days. A command for it uses the same two first questions and the same care afterwards: what stays from today and what is held, and **clients who were deleted since are deleted again.** It is the first choice as long as the database exists.
 
 ## How we know that it works
 
-- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table. It runs in the empty database for trials, from files read back from the other company. If one row differs, nothing is marked as replaced, and the owner is told. This also finds triggers that someone took away. When a person has found out why, a new generation begins with a full copy, and the old one is marked after a last yes.
+- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table: the same rows, with a hash over all that is in them. It runs in the empty database for trials, from files read back from the other company. If one row differs or a file is missing, nothing is marked as replaced, and the health page, `doctor`, the alerts and the email to the owners say so. They also do if no proof came to an end for 15 days, or if for three days what was replaced could not be marked or a note of a deleted client could not be sent. This finds triggers that someone took away. It is tried again each day, because a newer copy may be there.
+- **When a person has found out why,** `openmind-host ledger-anew --yes` begins a new generation with a full copy. The old one stays until the new one has passed a proof and the old one was silent for 30 days, and then for 90 days more. Its locks are not made longer meanwhile, so if the new one never passes a proof, the old one is there but no longer locked. The health page says after 15 days that no proof came to an end.
 - **In the tests:** every test of `app` ends with such a rebuild, as in the trial. And in Cloudflare's runtime: the object ends between the commit and the sending; an answer is lost; the same file twice; a database that went back in time; the other company down for an hour; a deleted client; a restore.
 - **Before the first studio relies on it, and then once a year, by hand:** delete a practice installation with its bucket, and bring it back in another account with only the sheet and the ledger.
 
@@ -229,8 +234,8 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 |---|---|---|
 | 1 | `_ledger`, triggers, end lines; the full copy in pages, together with #108 | The eighth and ninth batch |
 | 2 | **Built:** port `Ledger`, sealing, sender, signs of life, weekly full copy, health page, alerts and `doctor` | 1 |
-| 3 | Rebuild, weekly proof, marking as replaced, longer locks for what is still needed, deleted clients | 2, #117 |
-| 4 | Set-up of the storage account with its rules and warnings, recovery sheet, guide | 2, an account at the storage company |
+| 3 | **Built:** rebuild, weekly proof, marking as replaced, longer locks for what is still needed, deleted clients | 2, #117 |
+| 4 | Set-up of the storage account with its rules (also one that clears marks with nothing left behind them) and warnings, recovery sheet, guide | 2, an account at the storage company |
 | 5 | Back to a moment inside Cloudflare | The Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) |
 | 6 | Uploaded files | 2 |
 
@@ -246,6 +251,7 @@ Migrations 0231 to 0234, of which pieces 1 and 2 use none: the tables of the led
 | The connection from a Worker to Amazon is post-quantum | The content is sealed with a 256-bit key anyway |
 | A row near 2 MB, which is longer as JSON | See below |
 | Going back in time at Cloudflare | The rebuild does the same, more slowly |
+| The weekly proof of a very large studio within the 15 minutes of a timed task. It reads every file of two weeks, more than the 10,000 requests that Cloudflare allows without asking, so the Worker asks for a million | It is cut short, tried again each hour, and after 15 days the health page says so. Then it has to go in pieces. Nothing is marked meanwhile, so nothing is lost |
 | A full copy of 5 GB and more within the 15 minutes of a timed task | It has to go on in the next one where this one stopped. That is not built ([section 13](13-open-points.md)) |
 
 **Long rows:** the line of a row has only the beginning of each text, as much as surely fits when every character grows sixfold in JSON: 250,000 characters shared by all its texts. What is longer goes into a line of its own for each text, with its place in `part`, and there it is no JSON and does not grow. Readers put the two together. Tested with quotes, control characters and emoji near 2 MB.

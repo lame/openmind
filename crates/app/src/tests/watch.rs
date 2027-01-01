@@ -227,6 +227,16 @@ fn changes_that_do_not_reach_the_ledger_are_trouble_after_five_minutes() {
             "UPDATE _ledger_sender SET off_at = unixepoch('2026-12-05T14:00:00Z') * 1000",
             vec![],
         ),
+        (
+            r#"UPDATE _ledger_sender SET arrived_at = unixepoch('2027-01-05T14:00:00Z') * 1000,
+                 copied_at = unixepoch('2027-01-04T14:00:00Z') * 1000;
+               INSERT INTO _ledger_care VALUES (1, '{"generation":"gen_00000000010000000000000000",
+                 "base":null,"needed_from":0,"prove_next_at":null,"marks_since":null,"notes_since":null,"locked_at":null,
+                 "locked_after":null,"next_at":"2027-01-05T14:00:00Z",
+                 "failed":{"generation":"gen_00000000010000000000000000",
+                   "at":"2027-01-05T14:00:00Z","what":"bookings"}}')"#,
+            vec![Trouble::LedgerUnproven],
+        ),
         ("DELETE FROM _ledger_sender", vec![]),
         (
             "DELETE FROM _ledger_sender; INSERT INTO _ledger_wrong VALUES (1, 1)",

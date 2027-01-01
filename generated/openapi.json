@@ -14599,6 +14599,11 @@
             "type": "string"
           },
           {
+            "const": "ledger_unproven",
+            "description": "The weekly proof found a difference, or none came to an end for a long time.",
+            "type": "string"
+          },
+          {
             "const": "ledger_off",
             "description": "The settings of the ledger were taken away or can't be right, so nothing is sent.",
             "type": "string"

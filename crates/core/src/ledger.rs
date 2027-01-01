@@ -17,6 +17,8 @@ use crate::id::{Backup, Generation, Id};
 use crate::keys::{NONCE_BYTES, Purpose, RootKey};
 use crate::signed::digest_hex;
 
+pub mod chain;
+
 /// The form of a file. Another one needs another number.
 const FORM: u8 = 1;
 /// How long nobody can remove a file. Time enough to notice that something is wrong.
@@ -104,6 +106,20 @@ pub fn file_name(generation: &Id<Generation>, place: u64) -> String {
 /// Where a full copy is kept: a backup, in the same parts.
 pub fn copy_folder(generation: &Id<Generation>, backup: &Id<Backup>) -> String {
     format!("{generation}/full/{backup}/")
+}
+
+/// Where the notes are kept of who was deleted. They belong to no generation.
+pub const NOTES: &str = "erasures/";
+
+/// The generation that a file belongs to. `None` if it is one of none, such as a note.
+pub fn generation_of(name: &str) -> Option<Id<Generation>> {
+    name.split_once('/')?.0.parse().ok()
+}
+
+/// The place that this name gives a file with changes.
+pub fn place_of(generation: &Id<Generation>, name: &str) -> Option<u64> {
+    let place = name.strip_prefix(&changes_folder(generation))?;
+    place.parse().ok()
 }
 
 /// The end of a change or a step, as it is written.

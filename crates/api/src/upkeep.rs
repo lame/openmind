@@ -8,7 +8,7 @@ use openmind_app::variables::live_values;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::upkeep::{
     BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys, LedgerFacts,
-    LedgerSet, MovingInfo, WayBack,
+    LedgerProof, LedgerSet, MovingInfo, WayBack,
 };
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::{RootKey, token_hash};
@@ -48,13 +48,20 @@ pub(crate) async fn answer(company: &CompanyStore, request: Request) -> Result<R
     if let Some(rest) = what.strip_prefix("move/") {
         return crate::move_door::answer(company, request, rest).await;
     }
+    if let Some(rest) = what.strip_prefix("ledger/") {
+        return crate::ledger_door::answer(company, &request, rest).await;
+    }
+    goes_on(company, &request, what).await
+}
+
+async fn goes_on(company: &CompanyStore, request: &Request, what: &str) -> Result<Response> {
     match (request.method(), what) {
         (Method::Get, "state") => state(company).await,
         (Method::Post, "backup") => backup(company).await,
         (Method::Get, "backups") => backups(company).await,
-        (Method::Get, "restore") => preview(company, &request).await,
-        (Method::Post, "restore") => restore(company, &request).await,
-        (Method::Post, "held") => held(company, &request).await,
+        (Method::Get, "restore") => preview(company, request).await,
+        (Method::Post, "restore") => restore(company, request).await,
+        (Method::Post, "held") => held(company, request).await,
         _ => routes::problem(ProblemCode::NotFound),
     }
 }
@@ -77,7 +84,7 @@ async fn allowed(env: &Env, request: &Request) -> Result<bool> {
     Ok(put_at.is_ok_and(|at| WorkerClock.now() < after(at, OPEN_FOR)))
 }
 
-fn trouble(fault: &DbFault) -> Result<Response> {
+pub(crate) fn trouble(fault: &DbFault) -> Result<Response> {
     crate::trouble::log("upkeep", fault);
     routes::problem(ProblemCode::Unavailable)
 }
@@ -164,8 +171,10 @@ fn ledger_of(env: &Env, store: Option<&Records>) -> std::result::Result<LedgerFa
             is_late: false,
             is_off: false,
             is_copy_late: false,
+            proof: LedgerProof::Good,
             arrived_at: None,
             copied_at: None,
+            proven_at: None,
         }),
     }
 }
@@ -237,13 +246,13 @@ fn shown(held: Held) -> Option<HeldBack> {
     })
 }
 
-fn stuck(fault: &RestoreFault) -> Result<Response> {
+pub(crate) fn stuck(fault: &RestoreFault) -> Result<Response> {
     crate::trouble::log("restore", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 
 /// What the address says of this.
-fn said(request: &Request, name: &str) -> Result<Option<String>> {
+pub(crate) fn said(request: &Request, name: &str) -> Result<Option<String>> {
     let url = request.url()?;
     let mut pairs = url.query_pairs();
     let found = pairs.find(|(key, _)| key == name);

@@ -5,6 +5,19 @@ interface Kept {
   readonly bytes: Buffer;
   readonly mode: string;
   readonly until: string;
+  readonly version: string;
+  readonly at: string;
+}
+
+interface Shelves {
+  readonly kept: Map<string, Kept>;
+  /** What was marked as replaced. Each can still be read by its version. */
+  readonly marked: [string, Kept][];
+}
+
+interface Said {
+  readonly status: number;
+  readonly body?: string | Buffer;
 }
 
 const BUCKET = '/changes-of-harbour/';
@@ -14,17 +27,30 @@ const said = (request: IncomingMessage, name: string): string => {
   return typeof value === 'string' ? value : '';
 };
 
+const isWhole = (request: IncomingMessage, bytes: Buffer): boolean =>
+  said(request, 'x-amz-checksum-sha256') === createHash('sha256').update(bytes).digest('base64');
+
+const inside = (text: string, tag: string): string[] =>
+  Array.from(
+    text.matchAll(new RegExp(`<${tag}>([^<]*)</${tag}>`, 'gu')),
+    ([, found]) => found ?? '',
+  );
+
+let versions = 0;
+
 function put(kept: Map<string, Kept>, request: IncomingMessage, file: [string, Buffer]): number {
   const [name, bytes] = file;
-  const sum = createHash('sha256').update(bytes).digest('base64');
-  if (said(request, 'if-none-match') !== '*' || said(request, 'x-amz-checksum-sha256') !== sum) {
+  if (said(request, 'if-none-match') !== '*' || !isWhole(request, bytes)) {
     return 400;
   }
   if (kept.has(name)) {
     return 412;
   }
   const mode = said(request, 'x-amz-object-lock-mode');
-  kept.set(name, { bytes, mode, until: said(request, 'x-amz-object-lock-retain-until-date') });
+  const until = said(request, 'x-amz-object-lock-retain-until-date');
+  versions += 1;
+  const at = new Date(performance.timeOrigin + performance.now()).toISOString();
+  kept.set(name, { bytes, mode, until, version: `v${String(versions)}`, at });
   return 200;
 }
 
@@ -36,29 +62,88 @@ function list(kept: ReadonlyMap<string, Kept>, url: URL): string {
   return `<?xml version="1.0"?><ListBucketResult>${each.join('')}</ListBucketResult>`;
 }
 
-function answer(
-  kept: Map<string, Kept>,
+/** Every writing of each name, also of those that are marked. */
+function listVersions({ kept, marked }: Shelves, url: URL): string {
+  const start = url.searchParams.get('prefix') ?? '';
+  const after = url.searchParams.get('key-marker') ?? '';
+  const all = [...kept, ...marked].filter(([name]) => name.startsWith(start) && name > after);
+  const each = all.map(
+    ([name, { version, at }]) =>
+      `<Version><Key>${name}</Key><VersionId>${version}</VersionId><LastModified>${at}</LastModified></Version>`,
+  );
+  return `<?xml version="1.0"?><ListVersionsResult>${each.join('')}</ListVersionsResult>`;
+}
+
+function mark({ kept, marked }: Shelves, body: string): Said {
+  // A version in it would mean to remove a file for good.
+  if (body.includes('VersionId')) {
+    return { status: 403 };
+  }
+  for (const name of inside(body, 'Key')) {
+    const file = kept.get(name);
+    if (file !== undefined) {
+      marked.push([name, file]);
+      kept.delete(name);
+    }
+  }
+  return { status: 200, body: '<DeleteResult></DeleteResult>' };
+}
+
+function lock(kept: Map<string, Kept>, name: string, body: string): Said {
+  const [file, until] = [kept.get(name), inside(body, 'RetainUntilDate')[0]];
+  if (file === undefined || until === undefined) {
+    return { status: 404 };
+  }
+  if (until < file.until) {
+    return { status: 403, body: '<Error><Code>AccessDenied</Code></Error>' };
+  }
+  kept.set(name, { ...file, until });
+  return { status: 200 };
+}
+
+function read({ kept, marked }: Shelves, name: string, version: string | null): Said {
+  const all = [...kept, ...marked].filter(([one]) => one === name).map(([, file]) => file);
+  const found = version === null ? kept.get(name) : all.find((file) => file.version === version);
+  return found === undefined ? { status: 404 } : { status: 200, body: found.bytes };
+}
+
+function change(
+  shelves: Shelves,
   request: IncomingMessage,
-  body: Buffer,
-): { readonly status: number; readonly body?: string | Buffer } {
+  [name, url, body]: [string, URL, Buffer],
+) {
+  const isPlain = !url.searchParams.has('delete') && !url.searchParams.has('retention');
+  if (isPlain) {
+    return { status: put(shelves.kept, request, [name, body]) };
+  }
+  if (!isWhole(request, body)) {
+    return { status: 400 };
+  }
+  return request.method === 'POST'
+    ? mark(shelves, body.toString())
+    : lock(shelves.kept, name, body.toString());
+}
+
+function answer(shelves: Shelves, request: IncomingMessage, body: Buffer): Said {
   if (!said(request, 'authorization').startsWith('AWS4-HMAC-SHA256 Credential=made-up-id/')) {
     return { status: 403, body: '<Error><Code>AccessDenied</Code></Error>' };
   }
   const url = new URL(request.url ?? '/', 'http://storage.test');
   const name = decodeURIComponent(url.pathname.slice(BUCKET.length));
-  if (request.method === 'PUT') {
-    return { status: put(kept, request, [name, body]) };
+  if (request.method !== 'GET') {
+    return change(shelves, request, [name, url, body]);
   }
-  if (name === '') {
-    return { status: 200, body: list(kept, url) };
+  if (name !== '') {
+    return read(shelves, name, url.searchParams.get('versionId'));
   }
-  const found = kept.get(name);
-  return found === undefined ? { status: 404 } : { status: 200, body: found.bytes };
+  const isOfVersions = url.searchParams.has('versions');
+  return { status: 200, body: isOfVersions ? listVersions(shelves, url) : list(shelves.kept, url) };
 }
 
 /** Stands in for storage that speaks Amazon's language. It takes each name once, and only locked. */
 export async function openStorage() {
   const kept = new Map<string, Kept>();
+  const marked: [string, Kept][] = [];
   const asked: string[] = [];
   let isDown = false;
   const server = createServer((request, response: ServerResponse) => {
@@ -68,7 +153,7 @@ export async function openStorage() {
       asked.push(request.method ?? '');
       const { status, body } = isDown
         ? { status: 503, body: '<Error><Code>SlowDown</Code></Error>' }
-        : answer(kept, request, Buffer.concat(parts));
+        : answer({ kept, marked }, request, Buffer.concat(parts));
       response.writeHead(status).end(body);
     });
   });
@@ -84,6 +169,7 @@ export async function openStorage() {
       LEDGER_ENDPOINT: `http://127.0.0.1:${String(port)}`,
     },
     kept,
+    marked,
     asked,
     fails: (yes: boolean) => {
       isDown = yes;

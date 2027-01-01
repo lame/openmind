@@ -32,6 +32,7 @@ node_modules
 /tests/browser/results
 /web/dist
 /packages/*/dist
+/deploy/dist
 
 # What the test of the offline key fetches (docs/offline-key.md). It names companies, or holds their data.
 sealed-keys*.json
