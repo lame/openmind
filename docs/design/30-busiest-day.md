@@ -149,8 +149,7 @@ Milliseconds, for everyone who comes within a minute:
 - **No class was oversold, and no request broke.** In each run the desk also took cash 30 times, each payment sent twice at once, and nobody paid twice.
 - **With 1,000 people a booking is as quick as with 200.** Where that ends was not looked for.
 - **It is less than the rush above.** In these runs nobody could sign in as a made-up client, so the desk booked for everyone with one sign-in. Nobody paid
-  online, opened a class, looked at their own bookings or was checked in. So whether starting to pay is slow there too is **still open**
-  ([#259](https://github.com/lame/openmind/issues/259)).
+  online, opened a class, looked at their own bookings or was checked in. The last run below has a few who do.
 - A request took 2 to 3 ms of computing by Cloudflare's count, which did not show all requests. How many rows were written is not known.
 - **Where the database is matters more than the crowd.** Before `--near`, it was made on another continent, and half of the simplest requests took
   more than 853 ms. Then it was 80. In the same region Cloudflare chose one city for two of these runs and another for a different installation.
@@ -165,15 +164,28 @@ Milliseconds, for everyone who comes within a minute:
 
 That was 18,810 requests. The database computed for 63 seconds of about 16 minutes. So the line that forms at 1,000 people [on one computer](#who-is-made-up) was not seen there, and gift cards, which ask the limits on requests first, were as quick as the rest.
 
+**With clients who sign in and pay online** ([#259](https://github.com/lame/openmind/issues/259)), on the same day with the same release. In each rush 20 people signed in
+with a code and booked for themselves, and 10 bought online, each with a second press. The cards were made up. 19,588 requests, and nothing wrong or broken:
+
+| People | Starting to pay, half | The last | Card taken and paid, half | The last | Half of the bookings | 95 of 100 | The last |
+|---|---|---|---|---|---|---|---|
+| 200 | 131 | 273 | 126 | 221 | 85 | 164 | 206 |
+| 600 | 123 | 193 | 141 | 187 | 84 | 154 | 259 |
+| 1,000 | 152 | 195 | 138 | 181 | 81 | 155 | 226 |
+
+- **Starting to pay is not slow there,** also while 1,000 people book. The seconds on one computer come from the line in which everything stands there.
+- All was about 40 ms slower than in the runs before, also the simplest request, because Cloudflare made this database in a city further away. `--near enam` has led to three different cities.
+- **Not shown:** many who pay at the same moment. All came from one network, which may ask 30 times a minute for what has a limit. And what a real card provider adds.
+
 ## What these numbers do not show
 
-They show the order of things, and what is right or wrong: that nothing is oversold does not depend on the machine. But **none of the times may be promised** yet. At Cloudflare only [bookings through the desk in a new studio](#at-cloudflare) were tried ([#131](https://github.com/lame/openmind/issues/131)).
+They show the order of things, and what is right or wrong: that nothing is oversold does not depend on the machine. But **none of the times may be promised** yet. At Cloudflare only [a new studio, mostly with bookings through the desk](#at-cloudflare), was tried ([#131](https://github.com/lame/openmind/issues/131)).
 
 | Here | There |
 |---|---|
 | No way over the network | It comes on top of every request, and a place booked is also stored on other machines before the answer |
 | One thread for the Worker, its object, the made-up cards and the limits on requests | The Worker and the limits run beside the object, so the object has less to do. Its processor is another |
-| Starting to pay online is slow in a rush: up to 7 seconds with 1,200 people, 18 with 1,500 and 48 with 2,400 | Probably that is only here. It is the one step that asks the limits on requests first, and here they stand in the same line. That was not shown, also not in the first runs at Cloudflare ([#259](https://github.com/lame/openmind/issues/259)) |
+| Starting to pay online is slow in a rush: up to 7 seconds with 1,200 people, 18 with 1,500 and 48 with 2,400 | Only here. It is the one step that asks the limits on requests first, and here they stand in the same line. At Cloudflare the last took 0.2 seconds with 1,000 people, of whom 10 paid |
 | Requests wait as long as it takes | Cloudflare refuses some once too many wait, or for too long (["overloaded"](https://developers.cloudflare.com/durable-objects/observability/troubleshooting/)). Where that begins is not published. Above our limit, people may be told to try again |
 | A report takes as long as it takes | One request has [30 seconds of processor time](https://developers.cloudflare.com/durable-objects/platform/limits/), unless we ask for more. The 14 to 22 seconds of the longest are near |
 | Memory is not limited | 128 MB, which a backup near 64 MB packed may pass |

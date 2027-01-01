@@ -153,10 +153,6 @@ the page that shows how an installation does ([#220](https://github.com/lame/ope
 Its receiver can share a server with other work ([#248](https://github.com/lame/openmind/issues/248)).
 Where nothing else watches an installation, it emails its owners what needs a person ([#227](https://github.com/lame/openmind/issues/227)), by name and with the page to open ([#279](https://github.com/lame/openmind/issues/279)).
 
-**For v0.1:**
-
-- [#259](https://github.com/lame/openmind/issues/259) v0.1: load test at Cloudflare with clients who sign in and pay online
-
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
@@ -408,7 +404,7 @@ Issues that can't go on yet are marked [waiting](https://github.com/lame/openmin
 
 - At Cloudflare: a studio with years of bookings, an upgrade that changes the database, queues, the speed of permission checks,
   and whether a long report in the copy holds up bookings. In the trial 1,000 made-up people booked through the desk, in a
-  new studio; clients with their own sign-ins and cards are [#259](https://github.com/lame/openmind/issues/259).
+  new studio, and a few clients who signed in and paid online ([#259](https://github.com/lame/openmind/issues/259)). Many who pay at the same moment are not tried.
 - Every outside service: Stripe, email, Twilio, Mindbody, Arketa, Google, Apple, Mailchimp, Stream, Realtime.
 - Screen readers, real phones, and Safari itself. The tests use the engines of Chrome, Safari and Firefox on a computer.
 - Stripe's form inside our box on another site, with Apple Pay and Google Pay, and sites made with Wix.
