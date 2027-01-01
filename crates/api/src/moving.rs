@@ -70,7 +70,7 @@ pub(crate) fn failed(stop: openmind_app::action::Stop) -> Result<Response> {
             routes::json(status, serde_json::to_string(&problem)?)
         }
         openmind_app::action::Stop::Db(fault) => {
-            worker::console_error!("move: {fault}");
+            crate::trouble::log("move", &fault);
             routes::problem(ProblemCode::Unavailable)
         }
     }
@@ -109,7 +109,7 @@ pub async fn answer(company: &CompanyStore, mut request: Request) -> Result<Resp
     if request.path() != OTHER
         && let Err(fault) = crate::standing::look(company, store, now).await
     {
-        worker::console_error!("moving: {fault}");
+        crate::trouble::log("moving", &fault);
         return routes::problem(ProblemCode::Unavailable);
     }
     let origin = request.url()?.origin().ascii_serialization();

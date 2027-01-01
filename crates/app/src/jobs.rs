@@ -148,7 +148,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
     };
     let next = after(ask.now, wait(job.faults_in_a_row));
     store.change(&mut |repos| {
-        repos.jobs().failed(job.name, &fault.to_string(), next)?;
+        repos.jobs().failed(job.name, &fault, next)?;
         Ok(Ending::Keep)
     })
 }

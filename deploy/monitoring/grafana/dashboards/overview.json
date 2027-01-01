@@ -1,0 +1,1572 @@
+{
+  "uid": "openmind",
+  "title": "Openmind",
+  "tags": ["openmind"],
+  "schemaVersion": 42,
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "installation",
+        "label": "Installation",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "numbers"
+        },
+        "query": {
+          "qryType": 1,
+          "query": "label_values(openmind_database_ready, service_name)",
+          "refId": "A"
+        },
+        "definition": "label_values(openmind_database_ready, service_name)",
+        "refresh": 2,
+        "sort": 1,
+        "includeAll": false,
+        "multi": false
+      },
+      {
+        "name": "reference",
+        "label": "Reference that a person saw",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Needs a person",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "count(ALERTS{service_name=\"$installation\", alertstate=\"firing\", alertname!=\"Heartbeat\"}) or vector(0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0aac23",
+                "value": null
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "nothing"
+                }
+              }
+            }
+          ],
+          "noValue": "none yet"
+        },
+        "overrides": []
+      },
+      "description": "Alerts that are open now. The list below says which."
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Last heard from",
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "time() - max(max_over_time(timestamp(openmind_database_ready{service_name=\"$installation\"})[1d:1m]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0aac23",
+                "value": null
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 960
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "none yet",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "It sends its numbers every five minutes."
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Failed in the last hour",
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[1h])) or vector(0)",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0aac23",
+                "value": null
+              },
+              {
+                "color": "#fbb315",
+                "value": 1
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 5
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "none yet",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "Those with a fault of ours. A wrong password or a full class is none."
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "19 of 20 bookings within",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_name=~\"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)\"}[24h])))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0aac23",
+                "value": null
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 2
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "none yet",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "description": "Over the last 24 hours. Empty without a booking."
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Newest backup",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_backup_age_seconds{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0aac23",
+                "value": null
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 129600
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "none yet",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "How old it is. One is made each night."
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Database",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_database_full_percent{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "auto"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#0aac23",
+                "value": null
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 71
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "none yet",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "How full it is, of what Cloudflare allows."
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Open alerts, of every installation",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max by (service_name, alertname, severity) (ALERTS{alertstate=\"firing\", alertname!=\"Heartbeat\"})",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "description": "What to do stands in the message, and in deploy/monitoring/rules/openmind.yaml.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "service_name": "Installation",
+              "alertname": "Alert",
+              "severity": "When to look",
+              "Value": ""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Requests",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Requests, by how they ended",
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"[123]..\"}[$__interval]))",
+          "legendFormat": "done"
+        },
+        {
+          "interval": "1m",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"4..\"}[$__interval]))",
+          "legendFormat": "refused"
+        },
+        {
+          "interval": "1m",
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[$__interval]))",
+          "legendFormat": "failed"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": 660000,
+            "axisBorderShow": false,
+            "barWidthFactor": 0.8,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "done"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "refused"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#fbb315"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#dc3c3d"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Refused: what was asked is not allowed or not possible. Failed: our fault."
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "How long requests take",
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))",
+          "legendFormat": "half are faster"
+        },
+        {
+          "interval": "1m",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))",
+          "legendFormat": "19 of 20 are faster"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": 660000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "half are faster"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "19 of 20 are faster"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Failed, by address",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "round(topk(20, sum by (span_name, http_response_status_code) (increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[$__range])))) > 0",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "How many"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "span_name": "Address",
+              "http_response_status_code": "Answer",
+              "Value": "How many"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Slowest addresses",
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "topk(20, histogram_quantile(0.95, sum by (span_name, le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\"}[$__range])))) >= 0",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "19 of 20 within"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "span_name": "Address",
+              "Value": "19 of 20 within"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Causes",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "logs",
+      "title": "Faults",
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "faults"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "faults"
+          },
+          "expr": "{service_name=\"$installation\"} | openmind_reference=~\".*$reference.*\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Each fault of ours. To find the one that a person met, type the reference they saw at the top. Open a line, and \"The request\" leads to all that happened."
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Requests that failed",
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "traces"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"$installation\" && kind=server && status=error}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Open one to see what it did.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "traceService": true
+            },
+            "indexByName": {
+              "traceName": 0,
+              "traceDuration": 1,
+              "startTime": 2,
+              "traceID": 3
+            },
+            "renameByName": {
+              "traceName": "Address",
+              "traceDuration": "Took",
+              "startTime": "When",
+              "traceID": "Open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Slow requests",
+      "gridPos": {
+        "x": 8,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "traces"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"$installation\" && kind=server && duration>1s}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Longer than a second. If no part of it is long, something else held the database: see beside.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "traceService": true
+            },
+            "indexByName": {
+              "traceName": 0,
+              "traceDuration": 1,
+              "startTime": 2,
+              "traceID": 3
+            },
+            "renameByName": {
+              "traceName": "Address",
+              "traceDuration": "Took",
+              "startTime": "When",
+              "traceID": "Open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "Most rows at once",
+      "gridPos": {
+        "x": 16,
+        "y": 34,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "traces"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "traces"
+          },
+          "queryType": "traceql",
+          "query": "{resource.service.name=\"$installation\" && span.openmind.db.most_rows>20000}",
+          "limit": 20,
+          "tableType": "traces"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Requests and timed work that read or wrote more than 20,000 rows in one go. Everybody else waits meanwhile.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "traceService": true
+            },
+            "indexByName": {
+              "traceName": 0,
+              "traceDuration": 1,
+              "startTime": 2,
+              "traceID": 3
+            },
+            "renameByName": {
+              "traceName": "Address",
+              "traceDuration": "Took",
+              "startTime": "When",
+              "traceID": "Open"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "Other services",
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Calls that failed",
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "sum by (span_name, error_type) (increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_CLIENT\", error_type!=\"\"}[$__interval])) > 0",
+          "legendFormat": "{{span_name}}: {{error_type}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": 660000,
+            "axisBorderShow": false,
+            "barWidthFactor": 0.8,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "description": "`down`: no answer. `sign_in`: the key is no longer good. `refused`: it did not want what we sent."
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "How long they take",
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "topk(20, histogram_quantile(0.95, sum by (span_name, le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_kind=\"SPAN_KIND_CLIENT\"}[$__range])))) >= 0",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "19 of 20 within"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "span_name": "Call",
+              "Value": "19 of 20 within"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "In the background",
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Timed work that is not well",
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max by (work) (last_over_time(openmind_job_faults{service_name=\"$installation\"}[11m])) > 0 or max by (work) (last_over_time(openmind_job_late_seconds{service_name=\"$installation\"}[11m])) > 60",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "",
+          "custom": {
+            "align": "auto"
+          }
+        },
+        "overrides": []
+      },
+      "description": "Empty when all is well.",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "work": "Work",
+              "Value": "Failed in a row, or seconds late"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Messages, payments and changes at other services",
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_sending_due{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "waiting"
+        },
+        {
+          "interval": "1m",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_sending_failed{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "given up, last day"
+        },
+        {
+          "interval": "1m",
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_sending_needs_person{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "waiting for a person"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": 660000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "waiting"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "given up, last day"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "waiting for a person"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Size of the database",
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_database_size_bytes{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "size"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": 660000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Age of the newest backup",
+      "gridPos": {
+        "x": 12,
+        "y": 60,
+        "w": 12,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "numbers"
+      },
+      "targets": [
+        {
+          "interval": "1m",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "numbers"
+          },
+          "expr": "max(last_over_time(openmind_backup_age_seconds{service_name=\"$installation\"}[11m]))",
+          "legendFormat": "age"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 5,
+            "spanNulls": 660000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

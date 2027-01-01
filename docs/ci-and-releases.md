@@ -99,6 +99,9 @@ npm. A crate that was taken back or is unsound counts too. One that nobody looks
   whoever joins a batch looks at it before the merge: if the batch brought the package in, it is solved first.
 - **It does not say what it found,** only how many, because everybody can read the log. `npm run check:packages` on your
   own computer names them.
+- **Someone hears it when Monday's run is red:** the monitoring of whoever looks after Openmind asks GitHub every hour
+  how the last one ended (`deploy/monitoring/compose.repository.yaml`). So the workflow needs no right to write anything.
+  A run that never started is not noticed.
 - **What to do:** take the version that is mended. If there is none, or the package that needs it asks for the old one, use
   `overrides` in `package.json` and run the tests. If it can't reach us, write an exception.
 - **An exception** is a row in [package-exceptions.md](package-exceptions.md), with a reason and a last day, at most 180

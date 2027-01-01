@@ -1,0 +1,139 @@
+# The alerts. Each says what to do. docs/design/30-monitoring.md says why these and no others.
+#
+# Each installation sends its numbers every five minutes, so a rule looks back over eleven: two of
+# them, and a little. The thresholds of `openmind_trouble` are in crates/core/src/watch.rs, where the
+# page "System health" has them from too. A deployment for tests wakes nobody.
+groups:
+  - name: openmind
+    rules:
+      # A count that begins at 1 is no increase for Prometheus, and the first fault would not count.
+      - record: openmind:failed_requests:10m
+        expr: |
+          clamp_min(
+            sum by (service_name) (openmind_span_calls_total{deployment_environment_name!="test", span_kind="SPAN_KIND_SERVER", http_response_status_code=~"5.."})
+            - (
+              sum by (service_name) (openmind_span_calls_total{deployment_environment_name!="test", span_kind="SPAN_KIND_SERVER", http_response_status_code=~"5.."} offset 10m)
+              or 0 * sum by (service_name) (openmind_span_calls_total{deployment_environment_name!="test", span_kind="SPAN_KIND_SERVER", http_response_status_code=~"5.."})
+            ), 0)
+      - record: openmind:requests:10m
+        expr: sum by (service_name) (increase(openmind_span_calls_total{deployment_environment_name!="test", span_kind="SPAN_KIND_SERVER"}[10m]))
+      - record: openmind:booking_seconds:p95_30m
+        expr: |
+          histogram_quantile(0.95, sum by (service_name, le) (
+            increase(openmind_span_duration_seconds_bucket{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)"}[30m])
+          ))
+
+      # Three looks in a row without an answer, or the installation says itself that it can't start.
+      - alert: SiteNotAnswering
+        expr: |
+          label_replace(
+            group by (http_url) (present_over_time({__name__=~"httpcheck_duration_milliseconds|httpcheck_error", http_url=~".*/api/health"}[10m]))
+            unless group by (http_url) (present_over_time(httpcheck_status{http_status_class="2xx", http_status_code!=""}[190s])),
+            "service_name", "$1", "http_url", "https?://([^/]+)/.*")
+          or max by (service_name) (last_over_time(openmind_database_ready{deployment_environment_name!="test"}[11m])) == 0
+        labels: { severity: now }
+        annotations:
+          summary: "{{ .Labels.service_name }} does not answer"
+          do: >-
+            Nobody can book or sign in there. Open the address. If it shows a page of Cloudflare, look at
+            cloudflarestatus.com and at the limits of the account. If not, look in the dashboard under Faults
+            for "cannot start": then the last update failed, and `npx openmind-host go-back` puts the release before it back.
+
+      - alert: RequestsFail
+        expr: openmind:failed_requests:10m >= 5 and openmind:failed_requests:10m > 0.01 * openmind:requests:10m
+        labels: { severity: now }
+        annotations:
+          summary: '{{ .Labels.service_name }}: {{ .Value | printf "%.0f" }} requests failed in ten minutes'
+          do: >-
+            The dashboard shows which, and under Faults why. A person who met one can tell you the reference
+            they saw: search for it there.
+
+      - alert: BookingsSlow
+        expr: |
+          openmind:booking_seconds:p95_30m > 2
+          and sum by (service_name) (increase(openmind_span_duration_seconds_count{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)"}[30m])) >= 4
+        for: 5m
+        labels: { severity: now }
+        annotations:
+          summary: '{{ .Labels.service_name }}: one booking in twenty takes more than {{ .Value | printf "%.1f" }} seconds'
+          do: >-
+            Open one of the slow requests in the dashboard. If a part of it is long, that service is slow. If
+            none is, look at "Most rows at once": something else holds the database meanwhile.
+
+      - alert: NumbersMissing
+        expr: |
+          max by (service_name) (present_over_time(openmind_database_ready{deployment_environment_name!="test"}[3d]))
+          unless max by (service_name) (present_over_time(openmind_database_ready[16m]))
+        labels: { severity: now }
+        annotations:
+          summary: "{{ .Labels.service_name }} has sent nothing for a quarter of an hour"
+          do: >-
+            The timed work has stopped there, or it can't reach this receiver. If the site answers, no
+            reminders, receipts or backups go out. Look in the logs at Cloudflare, and if they say nothing,
+            deploy the same release again. If you switched the monitoring or the site off, this ends by itself
+            after three days; silence it until then.
+
+      - alert: BackupOld
+        expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="backup_old"}[11m])) > 0
+        for: 30m
+        labels: { severity: today }
+        annotations:
+          summary: "{{ .Labels.service_name }} has no backup from last night"
+          do: >-
+            Open Settings, Backups and make one. If that fails, look under Faults for "backups". Most often
+            the bucket is missing, or the account has reached a limit.
+
+      - alert: TimedWorkNotRunning
+        expr: max by (service_name, trouble) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble=~"work_late|work_fails"}[11m])) > 0
+        for: 5m
+        labels: { severity: today }
+        annotations:
+          summary: '{{ .Labels.service_name }}: timed work {{ if eq .Labels.trouble "work_late" }}does not run{{ else }}keeps failing{{ end }}'
+          do: >-
+            The dashboard shows which, under "Timed work", and under Faults why. It tries again by itself. If
+            the fault is in our code, report it with that line; nothing in it is private.
+
+      - alert: SendingStuck
+        expr: max by (service_name, trouble) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble=~"sending_stuck|sending_failed"}[11m])) > 0
+        for: 10m
+        labels: { severity: today }
+        annotations:
+          summary: '{{ .Labels.service_name }}: messages or payments {{ if eq .Labels.trouble "sending_stuck" }}do not get through{{ else }}were given up{{ end }}'
+          do: >-
+            Look in the dashboard under "Other services" which one fails and how. `sign_in`: its key is no longer
+            good, so connect it again in the settings. `down`: wait, they go out by themselves. `refused`: open
+            the settings of that connection, which say what needs a person.
+
+      - alert: DatabaseFills
+        expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="database_fills"}[11m])) > 0
+        for: 1h
+        labels: { severity: today }
+        annotations:
+          summary: "{{ .Labels.service_name }}: the database is more than 70% full"
+          do: >-
+            Nothing stops yet. At 100% nothing can be saved. See in the dashboard how fast it grows, and plan
+            the move to more room before then.
+
+      - alert: CertificateEnds
+        expr: min by (http_url) (last_over_time(httpcheck_tls_cert_remaining_seconds[2h])) < 7 * 86400
+        for: 6h
+        labels: { severity: today }
+        annotations:
+          summary: "The certificate of {{ .Labels.http_url }} ends in {{ .Value | humanizeDuration }}"
+          do: Cloudflare renews it by itself. Look there under SSL/TLS, Edge Certificates why it did not.
+
+      # Only with compose.repository.yaml, for whoever looks after Openmind itself.
+      - alert: PackagesCheckRed
+        expr: max(last_over_time(httpcheck_validation_failed{http_url=~".*/packages.yml/.*"}[150m])) > 0
+        labels: { severity: today }
+        annotations:
+          summary: The weekly check of Openmind's packages did not pass
+          do: >-
+            Run `npm run check:packages`, which names them. docs/ci-and-releases.md says what to do then. Never
+            describe in public what reaches us.
+
+      # Always there, so that someone else can notice when this computer is not.
+      - alert: Heartbeat
+        expr: vector(1)
+        labels: { severity: none }
+        annotations: { summary: The monitoring works }

@@ -10722,6 +10722,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/upkeep/health": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How the installation does
+         * @description Backups, timed work, outgoing messages and payments, and the size of the database, with what needs a person.
+         */
+        readonly get: operations["get_health"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/variables": {
         readonly parameters: {
             readonly query?: never;
@@ -15588,6 +15608,35 @@ export interface components {
             /** @description The other of the two. */
             readonly person_id: string;
         };
+        readonly Health: {
+            /** @description When the newest good backup was made. */
+            readonly backup_at?: string | null;
+            /** Format: uint64 */
+            readonly database_bytes: number;
+            /** Format: uint64 */
+            readonly database_percent: number;
+            /**
+             * Format: uint64
+             * @description Given up within a day, or in need of a person.
+             */
+            readonly sending_failed: number;
+            /**
+             * Format: uint64
+             * @description How long the oldest of them has been due.
+             */
+            readonly sending_late_minutes: number;
+            /**
+             * Format: uint64
+             * @description Messages, payments and changes at other services that are due and not done.
+             */
+            readonly sending_waits: number;
+            /** @description What needs a person. Empty when all is well. */
+            readonly troubles: readonly components["schemas"]["HealthTrouble"][];
+            /** @description Timed work that is not well, by the names in the logs. */
+            readonly work: readonly components["schemas"]["WorkHealth"][];
+        };
+        /** @description What a person has to look at. */
+        readonly HealthTrouble: "database_fills" | "backup_old" | "work_late" | "work_fails" | "sending_stuck" | "sending_failed";
         /** @description Keeps the key that the old system signs its notices with. Without one it is forgotten. */
         readonly HearOldSystem: {
             readonly import_id: string;
@@ -22060,6 +22109,15 @@ export interface components {
         };
         /** @description When a client has no pass for what they want to book. */
         readonly WithoutPass: "refuse" | "at_desk" | "pay_online";
+        /** @description One kind of timed work that is late or failed the last time. */
+        readonly WorkHealth: {
+            /** Format: uint32 */
+            readonly faults_in_a_row: number;
+            /** Format: uint64 */
+            readonly late_minutes: number;
+            /** @description Such as `back_up`. */
+            readonly name: string;
+        };
         /** @description When someone works on tasks, on the clock of the studio. */
         readonly WorkHours: {
             /** @description 1 for Monday to 7 for Sunday. */
@@ -43625,6 +43683,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_health: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Health"];
                 };
             };
             /** @description A problem */

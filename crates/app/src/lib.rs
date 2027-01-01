@@ -90,6 +90,7 @@ pub mod upkeep;
 pub mod variables;
 mod version;
 pub mod videos;
+pub mod watch;
 pub mod webhooks;
 mod words;
 

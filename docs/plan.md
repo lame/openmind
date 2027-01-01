@@ -134,7 +134,8 @@ the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https:
 that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)). A smaller Worker, and what
 its size limit is for ([#191](https://github.com/lame/openmind/issues/191)). Packages are compared with the
 public lists of known vulnerabilities ([#206](https://github.com/lame/openmind/issues/206)). The tests of the commit
-hooks no longer run all other tests inside them, which took most of an hour.
+hooks no longer run all other tests inside them, which took most of an hour. Measurements, alerts and dashboards, and
+the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [30](design/30-monitoring.md)): tried on one computer, not at Cloudflare.
 
 **Open:**
 
@@ -401,6 +402,9 @@ Each piece of work takes a range, so that two never use the same number.
 | 0210 to 0214 | Disputed payments | 0210 |
 | 0215 to 0219 | Counting tries to sign in by network | 0215 |
 | 0220 to 0229 | Records in a PostgreSQL hosted elsewhere | |
-| **From 0230** | **The next work. Write your range here** | |
+| 0230 to 0234 | A copy of every change outside the main account | |
+| 0235 to 0239 | Monitoring | None needed |
+| 0240 to 0244 | Slow tasks that hold up nobody | |
+| **From 0245** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

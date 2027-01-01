@@ -56,6 +56,7 @@ and clients sign in.
 - [ ] Whoever opens it uses an up-to-date browser. Openmind refuses staff with an old one, because a quantum computer could
       open its connections later. Try it once with an old one, or with a browser where the new exchange is turned off.
 - [ ] In the dashboard, the Worker's **Observability** shows traces off and no export of logs to another service.
+      Openmind's own [monitoring](guide/monitoring.md) may be on: nothing about a person is in what it sends.
 - [ ] **Cloudflare Access** stands before the whole address, for the named people only, as an application for the *hostname*
       and not for the Worker, because of the live updates **(not tried)**. Only `/api/upkeep/*` is let through without it,
       or the installer cannot work. That path has a key of its own, good for an hour.

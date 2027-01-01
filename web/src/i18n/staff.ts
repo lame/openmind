@@ -1,4 +1,5 @@
 import { autoEmailsPage } from './texts/auto-emails.ts';
+import { health } from './texts/health.ts';
 import { backups } from './texts/backups.ts';
 import { board } from './texts/board.ts';
 import { books } from './texts/books.ts';
@@ -42,6 +43,7 @@ export const staff = (language: AppLanguage) => ({
   setUpPage: setUp[language],
   importPage: imports[language],
   backupsPage: backups[language],
+  healthPage: health[language],
   movingPage: moving[language],
   proposalsPage: proposals[language],
   boardPage: board[language],

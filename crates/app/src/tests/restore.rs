@@ -560,7 +560,7 @@ fn nobody_wakes_a_job_that_stands_still() {
                 repos.jobs().wake(job, now)?;
                 repos.jobs().hurry(job, now)?;
                 repos.jobs().went_well(job, now, now)?;
-                repos.jobs().failed(job, "late", now)?;
+                repos.jobs().failed(job, &"late", now)?;
             }
             Ok(Ending::Keep)
         })

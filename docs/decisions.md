@@ -167,5 +167,10 @@ to change **before** the first studio.
 - New SQL is checked with PGlite, a PostgreSQL that `npm install` brings, so no computer needs one of its own for it. To see SQL that
   macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
+- Monitoring is in v0.1, with alerts and dashboards. Ryan asked for it on 2026-12-31. Nothing is planned for the case that Cloudflare itself is down.
+- We write OpenTelemetry ourselves, and leave Cloudflare's own traces off: those hold whole addresses, with what someone searched for.
+- Measurements are sent once, after the answer, and are lost if that fails. A booking never waits for them.
+- Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
+- The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

@@ -7,3 +7,4 @@ pub mod dispatch;
 pub mod files;
 pub mod http;
 pub mod messages;
+pub mod recording;

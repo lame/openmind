@@ -32,6 +32,7 @@ use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{BoundHttp, WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
+use openmind_platform::recording::note;
 use openmind_ports::ambient::Clock as _;
 use openmind_ports::http::{Answer, Http, Limits, NoAnswer, Request};
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
@@ -108,6 +109,9 @@ struct Log;
 
 impl ServiceWatch for Log {
     fn saw(&self, report: CallReport) {
+        let times = (WorkerClock.now(), report.took, report.tries);
+        let fault = report.fault.map(FaultKind::as_str);
+        note(|work| work.called(report.step.0, fault, times));
         if report.fault.is_some() {
             worker::console_warn!("{report:?}");
         }

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { type FakeReceiver, openReceiver } from './receiver.ts';
 import { serve } from './server.ts';
 import { at, openStudio, type Owner, textAt } from './studio.ts';
 
@@ -7,12 +8,18 @@ import { at, openStudio, type Owner, textAt } from './studio.ts';
 const WORD = 'quillwort';
 const PHONE = '+13055550147';
 
-const server = serve('crates/api/wrangler.jsonc');
+let receiver: FakeReceiver;
+let server: ReturnType<typeof serve>;
 let owner: Owner;
 beforeAll(async () => {
+  receiver = await openReceiver();
+  server = serve('crates/api/wrangler.jsonc', receiver.vars);
   owner = await openStudio(server);
 });
-afterAll(() => server.close());
+afterAll(async () => {
+  await server.close();
+  receiver.close();
+});
 
 function fieldsOf(value: unknown): readonly (readonly [string, unknown])[] {
   return value instanceof Object ? Object.entries(value) : [];
@@ -105,7 +112,7 @@ async function look(path: string, names: readonly unknown[]): Promise<number> {
   return (await server.fetch(`${path}?${query.toString()}`, { headers })).status;
 }
 
-it('writes nothing in the logs that someone sent, whatever becomes of the request', async () => {
+it('writes nothing in the logs that someone sent, and measures nothing of it, whatever becomes of the request', async () => {
   const added = await owner.post('/api/v1/people/create', {
     details: { given_name: WORD, family_name: WORD, pronouns: '', born_on: null, language: null },
     email: `${WORD}@example.com`,
@@ -135,4 +142,13 @@ it('writes nothing in the logs that someone sent, whatever becomes of the reques
   const logs = JSON.stringify(server.getLogs()).toLowerCase();
   expect(logs).not.toContain(WORD);
   expect(logs).not.toContain(PHONE.slice(1));
+  // Everything was measured: each request, and the work in the background.
+  const count = () => receiver.spans().length;
+  await expect.poll(count, { timeout: 10_000 }).toBeGreaterThan(statuses.length);
+  expect(receiver.gauges()).not.toEqual([]);
+  const measured = JSON.stringify(receiver.heard().map(({ body }) => body)).toLowerCase();
+  expect(measured).not.toContain(WORD);
+  expect(measured).not.toContain(PHONE.slice(1));
+  expect(measured).not.toContain('example.com');
+  expect(measured).not.toContain('example-');
 }, 120_000);

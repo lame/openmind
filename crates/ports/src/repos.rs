@@ -122,6 +122,7 @@ pub mod time_cards;
 pub mod try_out;
 pub mod variables;
 pub mod videos;
+pub mod watch;
 pub mod webhooks;
 
 use accounts::AccountRepo;
@@ -205,6 +206,7 @@ use time_cards::TimeCardRepo;
 use try_out::TryOutRepo;
 use variables::VariableRepo;
 use videos::VideoRepo;
+use watch::WatchRepo;
 use webhooks::WebhookRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -320,6 +322,7 @@ pub trait Repos {
     fn moves(&self) -> &dyn MoveRepo;
     fn try_out(&self) -> &dyn TryOutRepo;
     fn variables(&self) -> &dyn VariableRepo;
+    fn watch(&self) -> &dyn WatchRepo;
     fn webhooks(&self) -> &dyn WebhookRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.

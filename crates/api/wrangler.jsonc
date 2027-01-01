@@ -49,6 +49,9 @@
   // ROOT_SECRET: 32 random bytes in base64url. SETUP_CODE: 16 letters or more, for the first set-up.
   // RELEASE says what runs. The installer sets it, and opens its own door with a file in the bucket.
   // The rest is set in the app, under Settings, Variables. Where nothing is set there, these count too.
+  // OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS and OTEL_SERVICE_NAME: your own monitoring, if
+  // you want any. They count only here, so that it also works when the database does not.
+  // docs/design/30-monitoring.md.
   // EMAIL_FROM: the address emails come from. Without it nothing is sent, and passkeys still work.
   // Those terms allow no news or offers. For these, RESEND_KEY is a key of Resend that may only send,
   // and MARKETING_FROM the address they come from, such as "Studio <news@studio.example>".

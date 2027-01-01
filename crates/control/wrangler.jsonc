@@ -39,6 +39,9 @@
   // companies' root keys, on one line. Make it with tools/offline-key. There is no made-up value
   // here on purpose, because a copy sealed to a made-up key could never be opened.
   // CLOUDFLARE_API: leave as it is, or point it at a test server.
+  // OTEL_EXPORTER_OTLP_ENDPOINT: where each company's Worker sends its measurements, from its next
+  // release on. Without it, nowhere. docs/design/30-monitoring.md. What it asks for, such as
+  // authorization=Bearer%20key, is the secret OTEL_EXPORTER_OTLP_HEADERS.
   // CLOUDFLARE_TOKEN and OPERATORS are secrets:
   //   npx wrangler secret put CLOUDFLARE_TOKEN
   //   npx wrangler secret put OPERATORS   # lines of: name token_hash, one key of 43 base64url chars

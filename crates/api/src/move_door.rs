@@ -29,7 +29,7 @@ use crate::variables::Loaded;
 const MOST_CODE_TRIES: u32 = 5;
 
 fn trouble(fault: &DbFault) -> Result<Response> {
-    worker::console_error!("move: {fault}");
+    crate::trouble::log("move", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 

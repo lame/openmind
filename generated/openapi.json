@@ -14338,6 +14338,105 @@
         ],
         "type": "object"
       },
+      "Health": {
+        "properties": {
+          "backup_at": {
+            "description": "When the newest good backup was made.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "database_bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "database_percent": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sending_failed": {
+            "description": "Given up within a day, or in need of a person.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sending_late_minutes": {
+            "description": "How long the oldest of them has been due.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sending_waits": {
+            "description": "Messages, payments and changes at other services that are due and not done.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "troubles": {
+            "description": "What needs a person. Empty when all is well.",
+            "items": {
+              "$ref": "#/components/schemas/HealthTrouble"
+            },
+            "type": "array"
+          },
+          "work": {
+            "description": "Timed work that is not well, by the names in the logs.",
+            "items": {
+              "$ref": "#/components/schemas/WorkHealth"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "troubles",
+          "work",
+          "sending_waits",
+          "sending_late_minutes",
+          "sending_failed",
+          "database_bytes",
+          "database_percent"
+        ],
+        "type": "object"
+      },
+      "HealthTrouble": {
+        "description": "What a person has to look at.",
+        "oneOf": [
+          {
+            "enum": [
+              "database_fills"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "backup_old",
+            "description": "The newest good backup is too old, or there never was one.",
+            "type": "string"
+          },
+          {
+            "const": "work_late",
+            "description": "Timed work has not begun when it should have.",
+            "type": "string"
+          },
+          {
+            "const": "work_fails",
+            "description": "Timed work fails again and again.",
+            "type": "string"
+          },
+          {
+            "const": "sending_stuck",
+            "description": "Messages, payments or changes at other services wait, and do not get through.",
+            "type": "string"
+          },
+          {
+            "const": "sending_failed",
+            "description": "Some of them were given up, or need a person to sign in to the service again.",
+            "type": "string"
+          }
+        ]
+      },
       "HearOldSystem": {
         "additionalProperties": false,
         "description": "Keeps the key that the old system signs its notices with. Without one it is forgotten.",
@@ -36573,6 +36672,31 @@
             "type": "string"
           }
         ]
+      },
+      "WorkHealth": {
+        "description": "One kind of timed work that is late or failed the last time.",
+        "properties": {
+          "faults_in_a_row": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "late_minutes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Such as `back_up`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "late_minutes",
+          "faults_in_a_row"
+        ],
+        "type": "object"
       },
       "WorkHours": {
         "additionalProperties": false,
@@ -66271,6 +66395,36 @@
           }
         },
         "summary": "Try a backup",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/upkeep/health": {
+      "get": {
+        "description": "Backups, timed work, outgoing messages and payments, and the size of the database, with what needs a person.",
+        "operationId": "get_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How the installation does",
         "x-studio-sites": false
       }
     },

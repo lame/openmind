@@ -338,7 +338,7 @@ pub async fn alarm_shut(
     let next = match run_due(tools, &ask).await {
         Ok(next) => next,
         Err(fault) => {
-            worker::console_error!("backups while stopped: {fault}");
+            crate::trouble::log("backups while stopped", &fault);
             openmind_core::sign_in::after(now, SignedDuration::from_mins(1))
         }
     };
@@ -462,7 +462,7 @@ pub fn carry_kept_noes(
             Ok(Ending::Keep)
         });
         if let Err(fault) = went {
-            worker::console_error!("a kept no: {fault}");
+            crate::trouble::log("a kept no", &fault);
         }
     }
     Ok(())

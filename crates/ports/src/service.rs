@@ -47,6 +47,8 @@ pub enum Service {
     Webhook,
     /// The other side of a move, asked whether it is there.
     MoveOther,
+    /// Whoever watches over the installation.
+    Telemetry,
 }
 
 /// What was asked, such as `stripe.create_payment`. Each adapter has a closed list.
@@ -66,6 +68,19 @@ pub enum FaultKind {
     NotFound,
     /// An answer we do not understand. It is never taken for an empty one.
     ChangedFormat,
+}
+
+impl FaultKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SignIn => "sign_in",
+            Self::RateLimited => "rate_limited",
+            Self::Down => "down",
+            Self::Refused => "refused",
+            Self::NotFound => "not_found",
+            Self::ChangedFormat => "changed_format",
+        }
+    }
 }
 
 /// A provider's own short code, such as `card_declined`.
@@ -109,6 +124,7 @@ impl fmt::Display for ServiceFault {
 }
 
 impl std::error::Error for ServiceFault {}
+impl openmind_core::telemetry::Plain for ServiceFault {}
 
 /// What we know after a write. "Maybe" must be settled by reading back.
 #[derive(Clone, Debug, PartialEq, Eq)]

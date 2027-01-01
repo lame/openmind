@@ -107,6 +107,7 @@ mod try_out;
 mod upkeep;
 mod variables;
 mod videos;
+mod watch;
 mod webhooks;
 
 const KEY: &str = "a-key-of-one-press";

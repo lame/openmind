@@ -184,7 +184,7 @@ impl InUse {
             self.got.borrow().clone().unwrap_or_default()
         } else {
             live_values(store, &root).map_err(|fault| {
-                worker::console_error!("variables: {fault}");
+                crate::trouble::log("variables", &fault);
                 ProblemCode::Unavailable
             })?
         };

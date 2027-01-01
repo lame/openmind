@@ -37,15 +37,18 @@ use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
 use openmind_app::sites::serves;
 use openmind_app::texts::accounts::ANSWERS;
+use openmind_app::watch::{self, Looked};
 use openmind_app::{try_out, variables};
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::upkeep::RestoreAnswer;
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
+use openmind_core::telemetry::Kind;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
+use openmind_platform::recording::recorded;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
@@ -68,6 +71,7 @@ use crate::files;
 use crate::made_up_cards::MadeUpCards;
 use crate::public;
 use crate::records::{Db, Records};
+use crate::telemetry::{self, Telemetry, handing_over, next_beat, slot};
 use crate::trial_restore::TrialRoom;
 use crate::variables::{InUse, Loaded};
 use crate::{routes, settings};
@@ -118,6 +122,9 @@ pub struct CompanyStore {
     /// The last event that the listeners know of. Every change goes through this object, so what
     /// is there when it wakes was told before it slept.
     told: Cell<i64>,
+    telemetry: Option<Telemetry>,
+    /// The last look that was sent.
+    beat: Cell<i64>,
 }
 
 impl fmt::Debug for CompanyStore {
@@ -150,6 +157,8 @@ impl DurableObject for CompanyStore {
         let told = Cell::new(newest.and_then(std::result::Result::ok).unwrap_or(0));
         Self {
             told,
+            telemetry: Telemetry::of(&env),
+            beat: Cell::new(0),
             running: Cell::new(0),
             is_try_out,
             in_use: InUse::of(env.clone(), &state),
@@ -175,65 +184,24 @@ impl DurableObject for CompanyStore {
     }
 
     async fn fetch(&self, request: Request) -> Result<Response> {
-        if request.path().starts_with(crate::upkeep::FOLDER) {
-            return crate::upkeep::answer(self, request).await;
+        if self.telemetry.is_some() {
+            return handing_over(self.hears(request)).await;
         }
-        if request.path().starts_with(crate::moving::FOLDER) {
-            return crate::moving::answer(self, request).await;
-        }
-        let store = match &self.store {
-            Ok(store) => store,
-            Err(fault) => {
-                worker::console_error!("cannot start: {fault}");
-                return routes::problem(ProblemCode::Unavailable);
-            }
-        };
-        if request.path() == "/api/health" {
-            return Response::ok("ok");
-        }
-        let now = WorkerClock.now();
-        let stance = match crate::standing::look(self, store, now).await {
-            Ok(stance) => stance,
-            Err(fault) => {
-                worker::console_error!("moving: {fault}");
-                return routes::problem(ProblemCode::Unavailable);
-            }
-        };
-        match stance {
-            crate::standing::Standing::New => {
-                return crate::standing::moving_response(&request);
-            }
-            crate::standing::Standing::Shut(_) => {
-                return self.shutting(store, request, now).await;
-            }
-            crate::standing::Standing::Moved(old) => {
-                return self.passing_on(store, &old, request, now).await;
-            }
-            crate::standing::Standing::Run => {}
-        }
-        self.carry_on(store, request, now).await
+        self.hears(request).await
     }
 
     /// Never fails, because the platform gives up on an alarm that fails six times.
     async fn alarm(&self) -> Result<Response> {
-        let Ok(store) = &self.store else {
-            return self.wake_in(TRY_AGAIN).await;
+        let Some(telemetry) = self.telemetry.clone() else {
+            return self.wakes().await;
         };
-        let now = WorkerClock.now();
-        match crate::standing::look(self, store, now).await {
-            Ok(crate::standing::Standing::New) => self.alarm_new_side(store, now).await,
-            Ok(crate::standing::Standing::Moved(old)) => {
-                crate::standing::alarm_moved(self, store, &old, now).await
-            }
-            Ok(crate::standing::Standing::Shut(old)) => {
-                crate::standing::alarm_shut(self, store, &old, now).await
-            }
-            Ok(crate::standing::Standing::Run) => self.alarm_running(store, now).await,
-            Err(fault) => {
-                worker::console_error!("moving: {fault}");
-                self.wake_in(TRY_AGAIN).await
-            }
-        }
+        let began_at = WorkerClock.now();
+        let (went, work) = recorded(self.wakes()).await;
+        let went_well = went.is_ok() && work.faults.is_empty();
+        let times = (began_at, WorkerClock.now());
+        let seen = telemetry::seen(Kind::Alarm { went_well }, times, work);
+        self.state.wait_until(telemetry.keep(seen));
+        went
     }
 
     /// Nobody has anything to say here. Without this, the platform would log a fault.
@@ -257,6 +225,102 @@ impl DurableObject for CompanyStore {
 }
 
 impl CompanyStore {
+    async fn hears(&self, request: Request) -> Result<Response> {
+        if request.path().starts_with(crate::upkeep::FOLDER) {
+            return crate::upkeep::answer(self, request).await;
+        }
+        if request.path().starts_with(crate::moving::FOLDER) {
+            return crate::moving::answer(self, request).await;
+        }
+        let store = match &self.store {
+            Ok(store) => store,
+            Err(fault) => {
+                crate::trouble::log_platform("cannot start", fault);
+                return routes::problem(ProblemCode::Unavailable);
+            }
+        };
+        if request.path() == "/api/health" {
+            return Response::ok("ok");
+        }
+        let now = WorkerClock.now();
+        let stance = match crate::standing::look(self, store, now).await {
+            Ok(stance) => stance,
+            Err(fault) => {
+                crate::trouble::log("moving", &fault);
+                return routes::problem(ProblemCode::Unavailable);
+            }
+        };
+        match stance {
+            crate::standing::Standing::New => {
+                return crate::standing::moving_response(&request);
+            }
+            crate::standing::Standing::Shut(_) => {
+                return self.shutting(store, request, now).await;
+            }
+            crate::standing::Standing::Moved(old) => {
+                return self.passing_on(store, &old, request, now).await;
+            }
+            crate::standing::Standing::Run => {}
+        }
+        self.carry_on(store, request, now).await
+    }
+
+    async fn wakes(&self) -> Result<Response> {
+        // First, so that it says how late this is.
+        self.look_around();
+        let Ok(store) = &self.store else {
+            return self.wake_in(TRY_AGAIN).await;
+        };
+        let now = WorkerClock.now();
+        match crate::standing::look(self, store, now).await {
+            Ok(crate::standing::Standing::New) => self.alarm_new_side(store, now).await,
+            Ok(crate::standing::Standing::Moved(old)) => {
+                crate::standing::alarm_moved(self, store, &old, now).await
+            }
+            Ok(crate::standing::Standing::Shut(old)) => {
+                crate::standing::alarm_shut(self, store, &old, now).await
+            }
+            Ok(crate::standing::Standing::Run) => self.alarm_running(store, now).await,
+            Err(fault) => {
+                crate::trouble::log("moving", &fault);
+                self.wake_in(TRY_AGAIN).await
+            }
+        }
+    }
+
+    /// Every five minutes it tells the operator's monitoring how things stand. What it hears nothing
+    /// from has stopped, so this runs wherever the alarm does.
+    fn look_around(&self) {
+        let Some(telemetry) = self.telemetry.clone() else {
+            return;
+        };
+        let now = WorkerClock.now();
+        if self.beat.replace(slot(now)) == slot(now) {
+            return;
+        }
+        let looked = self.store.as_ref().ok().map(|store| {
+            let mut found = None;
+            let read = store.look(&mut |repos| {
+                found = watch::look(repos, now)?;
+                Ok(())
+            });
+            read.map(|()| found)
+        });
+        let (is_read, looked) = match looked {
+            None => (false, None),
+            Some(Ok(found)) => (true, found),
+            Some(Err(fault)) => {
+                crate::trouble::log("looking around", &fault);
+                (false, None)
+            }
+        };
+        for job in looked.iter().flat_map(Looked::failed_jobs) {
+            crate::trouble::log("job", &job);
+        }
+        let numbers = telemetry::numbers(is_read, looked.as_ref(), now);
+        self.state.wait_until(telemetry.count(numbers, now));
+    }
+
     async fn carry_on(
         &self,
         store: &Records,
@@ -273,7 +337,7 @@ impl CompanyStore {
         if let Some(page) = request.headers().get("Origin")?.filter(|_| self.is_try_out)
             && let Err(fault) = try_out::let_in(store, &page, &IDS, now)
         {
-            worker::console_error!("a page of a try-out: {fault}");
+            crate::trouble::log("a page of a try-out", &fault);
         }
         self.in_use.opened_at(&request).await;
         let with = match self.in_use.now(store).await {
@@ -290,7 +354,7 @@ impl CompanyStore {
         };
         match crate::move_door::run_engine(self, store, &with, now).await {
             Err(fault) => {
-                worker::console_error!("move: {fault}");
+                crate::trouble::log("move", &fault);
                 self.wake_in(TRY_AGAIN).await
             }
             Ok(Some(next)) => self.wake_at(Ok(next)).await,
@@ -313,7 +377,7 @@ impl CompanyStore {
         }
         let _running = crate::standing::guard(self);
         if let Err(fault) = crate::standing::carry_kept_noes(store, now) {
-            worker::console_error!("kept noes: {fault}");
+            crate::trouble::log("kept noes", &fault);
         }
         let ask = with.ask(&Caller::JOB, now, "");
         let tools = Tools {
@@ -343,7 +407,7 @@ impl CompanyStore {
         };
         // The jobs say which app is behind, so they come before the apps.
         if let Err(fault) = jobs::run_due(store, &ask) {
-            worker::console_error!("jobs: {fault}");
+            crate::trouble::log("jobs", &fault);
         }
         // With nothing to do, the first two are over before the work looks whether they are.
         let work = self.work(store, &with, &still);
@@ -360,7 +424,7 @@ impl CompanyStore {
             ("connected apps", apps),
         ] {
             if let Err(fault) = &went {
-                worker::console_error!("{part}: {fault}");
+                crate::trouble::log(part, fault);
             }
             soonest = soonest.and_then(|soonest| Ok(went?.min(soonest)));
         }
@@ -451,6 +515,7 @@ impl CompanyStore {
                 let at = after(WorkerClock.now(), SignedDuration::from_mins(1));
                 return (Ok(at), Ok(at));
             }
+            self.look_around();
             let is_last = still.get() == 0;
             // Jobs first, because what they wish for can then go out at once.
             let jobs = jobs::run_due(store, &with.ask(&Caller::JOB, WorkerClock.now(), ""));
@@ -460,7 +525,7 @@ impl CompanyStore {
                 return (jobs, effects);
             }
             for fault in [jobs.err(), effects.err()].into_iter().flatten() {
-                worker::console_error!("while longer work runs: {fault}");
+                crate::trouble::log("while longer work runs", &fault);
             }
             Delay::from(BETWEEN).await;
             // A variable may have changed meanwhile.
@@ -476,7 +541,7 @@ impl CompanyStore {
         let news = match live::news(store, self.told.get()) {
             Ok(news) => news,
             Err(fault) => {
-                worker::console_error!("live updates: {fault}");
+                crate::trouble::log("live updates", &fault);
                 return;
             }
         };
@@ -724,13 +789,13 @@ impl CompanyStore {
     async fn start_anew(&self) {
         // Ending it too early could lose what is not yet stored for good.
         if let Err(fault) = self.state.storage().sync().await {
-            worker::console_error!("after a restore: {fault}");
+            crate::trouble::log_platform("after a restore", &fault);
         }
         if let Err(fault) = self.wake_soon().await {
-            worker::console_error!("after a restore: {fault}");
+            crate::trouble::log_platform("after a restore", &fault);
         }
         if let Err(fault) = end_after(self.state.as_raw(), TO_ANSWER_MS) {
-            worker::console_error!("after a restore: {fault:?}");
+            crate::trouble::log_platform("after a restore", &format!("{fault:?}"));
         }
     }
 
@@ -759,6 +824,9 @@ impl CompanyStore {
         // A stop that came meanwhile still ends after its hour, whatever else was to be done.
         let until = self.store.as_ref().ok().and_then(stop_ends);
         let next = next.map(|next| until.map_or(next, |until| next.min(until)));
+        let is_heard = self.telemetry.is_some();
+        let beat = is_heard.then(|| next_beat(WorkerClock.now()));
+        let next = next.map(|next| beat.map_or(next, |beat| next.min(beat)));
         let wait = next.map(|next| next.duration_since(WorkerClock.now()));
         // A time that is already here makes a negative wait, so it is now.
         let wait = wait.map(|wait| Duration::try_from(wait).unwrap_or_default());
@@ -776,7 +844,7 @@ fn stopped(store: &Records) -> bool {
     match openmind_app::moving::old::is_shut_store(store) {
         Ok(stopped) => stopped,
         Err(fault) => {
-            worker::console_error!("moving: {fault}");
+            crate::trouble::log("moving", &fault);
             false
         }
     }
@@ -785,7 +853,7 @@ fn stopped(store: &Records) -> bool {
 /// When the stop of a move ends by itself, if there is one now.
 fn stop_ends(store: &Records) -> Option<Timestamp> {
     openmind_app::moving::old::stop_ends(store).unwrap_or_else(|fault| {
-        worker::console_error!("moving: {fault}");
+        crate::trouble::log("moving", &fault);
         // Soon, because nobody knows better.
         Some(after(WorkerClock.now(), SignedDuration::from_mins(1)))
     })
@@ -810,7 +878,7 @@ async fn import(kept: (&dyn Store, &dyn Files), systems: &dyn OldSystems, with: 
         let shut = match openmind_app::moving::old::is_shut_store(kept.0) {
             Ok(shut) => shut,
             Err(fault) => {
-                worker::console_error!("moving: {fault}");
+                crate::trouble::log("moving", &fault);
                 false
             }
         };
@@ -846,7 +914,7 @@ fn who_asks(
             Ok(true) => {}
             Ok(false) => return Ok(Err(ProblemCode::SiteKeyOver)),
             Err(fault) => {
-                worker::console_error!("site key: {fault}");
+                crate::trouble::log("site key", &fault);
                 return Ok(Err(ProblemCode::Unavailable));
             }
         }
@@ -874,7 +942,7 @@ fn who_asks(
     let who = match who {
         Ok(who) => who,
         Err(fault) => {
-            worker::console_error!("sign-in: {fault}");
+            crate::trouble::log("sign-in", &fault);
             return Ok(Err(ProblemCode::Unavailable));
         }
     };

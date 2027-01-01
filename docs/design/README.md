@@ -34,6 +34,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | A command line tool that signs in to any instance, hosted or self-hosted, and that agents use well | [25](25-command-line.md) |
 | Videos, webinars and online meetings on the studio's own pages | [26](26-video-live.md) |
 | Who may do what: people, relationships, limits, agents, desk tablets | [27](27-access.md), [6](06-api.md) |
+| Who notices when something breaks: measurements, alerts, dashboards | [30](30-monitoring.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
 | Moving a studio between self-hosted and managed | [28](28-moving.md) |
 | A choice of where the records are kept: SQLite, or a PostgreSQL hosted elsewhere | [29](29-data-store.md), designed and not built |

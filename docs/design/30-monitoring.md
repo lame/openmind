@@ -1,0 +1,92 @@
+# 30. Monitoring: who notices when something breaks
+
+A studio can't work while Openmind is down, and the first to notice should not be a client. So each installation says how it does, in OpenTelemetry, to a place that the operator chooses. That place draws the dashboards and tells a person. Ryan asked for it on 2026-12-31 ([#220](https://github.com/lame/openmind/issues/220)).
+
+> **Status:** built, and tried on one computer with the real Worker and the receiver below: the site taken away, requests made to fail, backups made old. Not tried at Cloudflare. How to set it up is in [the guide](../guide/monitoring.md).
+
+## In short
+
+1. **Openmind sends, and something outside it alerts.** What is broken can't be trusted to say so. The receiver also looks at each site from outside, and misses the numbers that should come every five minutes.
+2. **Nobody waits for it.** It goes out after the answer, once and never again if that fails. Without a receiver, or with one that is down, everything works as before.
+3. **Nothing about a person can be in it,** because the types have no place for it. A test proves it with marked values.
+4. **Any receiver of OpenTelemetry over HTTP will do.** One made of free programs is in `deploy/monitoring`, with the dashboards and alerts as files.
+5. **It is optional.** An installation without it still has the health page, which goes by the same limits.
+
+## What is sent
+
+`crates/core/src/telemetry.rs` writes it, as OTLP in JSON. We write it ourselves, because Cloudflare's own traces hold whole addresses, and with them what someone searched for.
+
+| Kind | What | When |
+|---|---|---|
+| Trace | One for each request and each alarm: our name for the route, the status, how long. In it each call to another service: which, which step, how it ended, how many tries. And the work of the database: statements, rows read and written, and the most rows of one transaction | Within about a second after the answer |
+| Fault | A line for each fault: in which part, one word or a sentence of our own, and the reference that the person saw | With its trace |
+| Numbers | See the next table | Every 5 minutes, by the object's own alarm. So they also prove that timed work runs |
+
+| Number | Meaning |
+|---|---|
+| `openmind.database.ready` | 1, or 0 when the installation can't start after an update |
+| `openmind.database.size`, `openmind.database.full` | Bytes, and percent of the 10 GB that one database may have |
+| `openmind.backup.age` | Since the newest good backup |
+| `openmind.job.late`, `openmind.job.faults` | For each timed job: how long overdue, and how often it failed in a row |
+| `openmind.sending.due`, `.late`, `.many_tries`, `.failed`, `.needs_person` | What is to go out to other services, and how it fares |
+| `openmind.trouble` | 1 for each thing that needs a person, by the limits in `crates/core/src/watch.rs`. The health page shows the same |
+
+**Left out on purpose:** the address as it was asked for, its query, ids in it (an address that we do not know is `other`), headers, bodies, the network address, the browser, who is signed in, which studio of the company, SQL, and the words of any fault that another program wrote. Of those only the part is sent where it happened. The line in the Worker's own log has the rest.
+
+**How that is kept:**
+
+- A fault can carry words only if its type is `Plain`. Each such type is listed in the code, with a reason. Everything else compiles only without its words.
+- `tests/worker/logs.test.ts` sends marked values through nearly every action and an import, and looks for them in everything that a receiver got.
+
+## How it goes out
+
+- `crates/platform/src/recording.rs` notes in memory what a request does, for that request alone. The company's object hands its notes to the Worker with its answer, in a header that the Worker takes off again. So one request is one trace, and only the Worker sends.
+- The Worker gathers for a second and sends after the answer has left. It waits 5 seconds at most, and does not try again. What does not arrive is lost: a trace is worth less than the memory it would wait in.
+- Nothing is measured inside a transaction but two counters in memory.
+- The object wakes itself every 5 minutes for the numbers, also when nothing is due.
+- A try-out studio sends nothing. A test deployment says that it is a test, and no alert listens to those.
+
+## The settings
+
+They are the usual ones of OpenTelemetry, and are set at Cloudflare, not in the app: they must work when the database does not.
+
+| Name | What |
+|---|---|
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to, such as `https://otel.example.com`. Without it nothing is measured |
+| `OTEL_EXPORTER_OTLP_HEADERS` | The key, such as `authorization=Bearer%20…`. A secret. Only the names of headers that receivers are known to use are taken: see `crates/adapters/src/telemetry.rs` |
+| `OTEL_SERVICE_NAME` | What the alerts call this installation. Its address is best, such as `book.example.com`: then one alert about a site that is down keeps the others about it quiet. `openmind` if left out |
+
+Of the managed service, the control plane has the first two and gives them to each company's Worker with its next release. The name is that of the Worker.
+
+## The alerts
+
+They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, so that each is read.
+
+| Alert | When | How soon |
+|---|---|---|
+| The site does not answer | Three looks in a row, or it can't start after an update | 3 minutes |
+| Requests fail | 5 or more in ten minutes, and more than 1 in 100 | 1 minute |
+| Bookings are slow | One in twenty takes over 2 seconds, for half an hour's bookings | 5 minutes |
+| No numbers came | For 16 minutes: timed work stands still, or the receiver can't be reached | 16 minutes |
+| No backup from last night | The newest good one is older than 36 hours | 30 minutes |
+| Timed work does not run, or keeps failing | Over 15 minutes late, or 3 faults in a row | 10 minutes |
+| Messages or payments are stuck, or were given up | Over 15 minutes late or 7 tries; 5 given up in a day, or one that needs a person | 15 minutes |
+| The database fills up | 70% | An hour |
+| The certificate ends | In less than 7 days | 6 hours |
+| The weekly check of packages is red | Only for whoever looks after Openmind itself | An hour |
+
+The first four are told at once and again every two hours, the others twice a day.
+
+**Who watches the monitoring?** It sends a heartbeat every five minutes. A service elsewhere that expects it can tell a person when it stops. Without one, a broken computer with the monitoring on it is noticed only by looking.
+
+## The dashboard
+
+`deploy/monitoring/grafana/dashboards/overview.json`, in the order of the questions that someone has at night: Is it up? What fails, and why? What is slow? Which other service is it? How are timed work, backups and the database? A point leads to its trace, and a reference that a client read out finds the fault.
+
+## Limits
+
+- Receivers that take only protobuf or gRPC need a collector in between.
+- A request that Cloudflare itself cuts off, for its time or its memory, sends nothing. The look from outside sees it, if it happens often.
+- Within one alarm the jobs are not told apart in the counts of rows. A job that fails is named.
+- What is sent in the last second before the Worker is taken down is lost.
+- A self-hosted installation does not email its owner by itself yet when something is wrong. The health page shows it.

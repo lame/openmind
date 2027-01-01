@@ -525,6 +525,7 @@ create_api_key: at.company.edit step.strong pages.ours people.only risk.serious
 list_programs: at.company.edit pages.ours people.only
 add_program: at.company.edit step.strong pages.ours people.only risk.serious
 remove_program: at.company.edit pages.ours people.only risk.serious
+get_health: at.upkeep.act pages.ours people.only
 list_backups: at.upkeep.act pages.ours people.only
 compare_backup: at.upkeep.act pages.ours people.only
 make_backup: at.upkeep.act step.strong pages.ours people.only

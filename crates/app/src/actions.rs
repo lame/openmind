@@ -269,6 +269,7 @@ use crate::texts::accounts::ListTextAccounts;
 use crate::texts::mine::GetMyTexts;
 use crate::variables::ListVariables;
 use crate::videos::{ListOfficeVideos, ListVideos, WatchVideo};
+use crate::watch::GetHealth;
 use crate::webhooks::ListWebhooks;
 use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::older_browsers::{NoteBrowser, SetOlderClients};
@@ -317,6 +318,7 @@ fn moving(visitor: &mut impl Visit) {
 }
 
 fn upkeep(visitor: &mut impl Visit) {
+    visitor.query::<GetHealth>();
     visitor.query::<ListBackups>();
     visitor.query::<CompareBackup>();
     visitor.command::<MakeBackup>();

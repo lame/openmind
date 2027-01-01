@@ -235,7 +235,7 @@ impl TrialRestore for TrialRoom {
         manifest: &Manifest,
     ) -> std::result::Result<Option<Vec<TableSum>>, ServiceFault> {
         self.ask(manifest).await.map_err(|error| {
-            worker::console_error!("trial restore: {error}");
+            crate::trouble::log_platform("trial restore", &error);
             ServiceFault {
                 service: Service::TrialRestore,
                 step: RUN,

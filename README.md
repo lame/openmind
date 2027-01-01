@@ -34,6 +34,7 @@ serve the iPhone and Android apps too.
 | `tools/statements` | Lists every SQL statement of `crates/store`, for the check that PostgreSQL understands it too |
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
+| `deploy/monitoring` | Dashboards and alerts for an installation, as files, and what receives its measurements. [How to set it up](docs/guide/monitoring.md) |
 | `tools/board` | A page with the progress towards v0.1, read from the plan and the issues on GitHub. Only this computer can open it, or with `--address` also one of its networks |
 | `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
 | `tools/offline-key` | Makes the offline key that opens the managed companies' root keys, and opens them: [the steps](docs/offline-key.md) |

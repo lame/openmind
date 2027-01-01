@@ -157,6 +157,14 @@ impl Sql for Statements {
         Ok(answers)
     }
 
+    fn size_bytes(&self) -> Result<u64, DbFault> {
+        let size =
+            "SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()";
+        let size = self.0.query_row(size, [], |row| row.get("n"));
+        let size: i64 = size.map_err(|error| fault(&error))?;
+        u64::try_from(size).map_err(|_| DbFault::Corrupt { column: "n" })
+    }
+
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.note();
         self.0.execute_batch(sql).map_err(|error| fault(&error))

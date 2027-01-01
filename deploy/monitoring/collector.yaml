@@ -1,0 +1,62 @@
+# Takes what Openmind sends, makes numbers of its traces, and looks at each site from outside.
+extensions:
+  bearertokenauth:
+    token: ${env:RECEIVER_KEY}
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+        auth: { authenticator: bearertokenauth }
+        max_request_body_size: 4194304
+  # From outside, because what is down can't say so itself.
+  httpcheck/sites:
+    collection_interval: 60s
+    targets:
+      - endpoints: ${env:SITES}
+        timeout: 20s
+    metrics:
+      httpcheck.tls.cert_remaining: { enabled: true }
+
+processors:
+  memory_limiter: { check_interval: 1s, limit_mib: 400 }
+  batch: {}
+
+connectors:
+  spanmetrics:
+    namespace: openmind.span
+    resource_metrics_key_attributes: [service.name, service.version, deployment.environment.name]
+    exclude_dimensions: [status.code]
+    calls_dimensions:
+      - { name: http.response.status_code }
+      - { name: error.type }
+    histogram:
+      unit: s
+      explicit:
+        buckets: [50ms, 100ms, 250ms, 500ms, 1s, 2s, 4s, 8s, 16s]
+    metrics_flush_interval: 15s
+    aggregation_cardinality_limit: 20000
+
+exporters:
+  otlphttp/numbers: { endpoint: "http://prometheus:9090/api/v1/otlp", tls: { insecure: true } }
+  otlphttp/faults: { endpoint: "http://loki:3100/otlp", tls: { insecure: true } }
+  otlp/traces: { endpoint: "tempo:4317", tls: { insecure: true } }
+
+service:
+  extensions: [bearertokenauth]
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/traces, spanmetrics]
+    metrics:
+      receivers: [otlp, spanmetrics, httpcheck/sites]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/numbers]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/faults]

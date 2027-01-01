@@ -44,6 +44,8 @@ impl From<ServiceFault> for RestoreFault {
     }
 }
 
+impl openmind_core::telemetry::Plain for RestoreFault {}
+
 impl fmt::Display for RestoreFault {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
