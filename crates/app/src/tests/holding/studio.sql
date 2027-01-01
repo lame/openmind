@@ -33,8 +33,8 @@ INSERT INTO bookings (booking_id,session_id,person_id,attendance_mode,state,sour
   CASE WHEN state='open' THEN 'booked' WHEN (n+k)%15=0 THEN 'no_show' WHEN (n+k)%15=1 THEN 'late_cancelled' ELSE 'attended' END,
   'client',starts_at-86400000,1 FROM s,k ORDER BY n,k;
 INSERT INTO products VALUES
- ('prd_0000000001000000000000000a','mer_0000000001000000000000000a','pack','{"en":{"name":"Ten","summary":"","description":""}}','{"type":"pack","uses":10,"valid":{"starts":"first_use","lasts":{"type":"days","count":90}}}','none',NULL,NULL,1,1,NULL),
- ('prd_0000000002000000000000000a','mer_0000000001000000000000000a','membership','{"en":{"name":"Month","summary":"","description":""}}','{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"unlimited"},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}','none',NULL,NULL,1,1,NULL);
+ ('prd_0000000001000000000000000a','mer_0000000001000000000000000a','pack','{"en":{"name":"Ten","summary":""}}','{"type":"pack","uses":10,"valid":{"starts":"first_use","lasts":{"type":"days","count":90}}}','none',NULL,NULL,1,1,NULL),
+ ('prd_0000000002000000000000000a','mer_0000000001000000000000000a','membership','{"en":{"name":"Month","summary":""}}','{"type":"membership","every":{"type":"months","count":1},"uses":{"type":"unlimited"},"commitment":null,"freeze":{"type":"never"},"sign_up_fee":0,"rollover":null}','none',NULL,NULL,1,1,NULL);
 CREATE TEMP TABLE v AS SELECT b.booking_id,b.person_id,b.state,s.starts_at AS at,s.local_on AS day,s.studio_id,
   (row_number() OVER (PARTITION BY b.person_id ORDER BY s.starts_at)-1)/10 AS pack FROM bookings b JOIN sessions s USING(session_id);
 CREATE TEMP TABLE p AS SELECT row_number() OVER (ORDER BY min(at)) AS n,person_id,pack,min(at) AS at,min(day) AS day,min(studio_id) AS studio_id FROM v GROUP BY person_id,pack;
@@ -65,4 +65,14 @@ INSERT INTO effects SELECT 'eff'||substr(booking_id,4),'TellOfBookings','{"type"
 INSERT INTO command_receipts SELECT person_id,booking_id,'book_session','h','{}',at FROM v;
 INSERT INTO imports (import_id,merchant_id,studio_id,source,future_uses,state,round,started_by,started_at) VALUES ('imp_0000000001000000000000000a','mer_0000000001000000000000000a','stu_0000000001000000000000000a','csv','not_yet','moved',1,'per_0000000001000000000000000a',0);
 INSERT INTO past_visits SELECT 'imp_0000000001000000000000000a',booking_id,person_id,'Flow',NULL,date(day,'-'||(rowid%5*150)||' days'),'attended' FROM v WHERE rowid%2;
+INSERT INTO auto_emails (studio_id,occasion,is_on,number,link,letters_json,origin,approved_by,version)
+ SELECT studio_id,o.column1,1,o.column2,NULL,'{}','https://harbour.example','per_0000000001000000000000000a',1 FROM studios,
+  (VALUES ('first_visit',1),('stayed_away',21),('pass_ends_soon',21),('pass_ends_last',7),('review',5)) AS o;
+INSERT INTO campaigns (campaign_id,studio_id,name,audience_json,letters_json,state,author_id,created_at,version)
+ SELECT printf('cmp_%010d000000000000000a',a.column1),'stu_0000000001000000000000000a','News',a.column2,'{}','draft','per_0000000001000000000000000a',0,1 FROM
+  (VALUES (1,'{"of":"studio"}'),(2,'{"of":"company"}'),(3,'{"of":"company","away_for_days":60}'),(4,'{"of":"studio","visited_within_days":365,"min_visits":5}'),
+   (5,'{"of":"company","first_visit_within_days":90}'),(6,'{"of":"company","pass_ends_within_days":30}'),(7,'{"of":"company","holds":"nothing"}')) AS a;
+INSERT INTO exports SELECT 'xpt_0000000001000000000000000a','per_0000000001000000000000000a',now FROM size;
+INSERT INTO passkeys VALUES ('key','per_0000000001000000000000000a','',0,'',0,NULL);
+INSERT INTO report_emails VALUES ('per_0000000001000000000000000a','month',NULL,'2026-11-30');
 DROP TABLE v; DROP TABLE p; DROP TABLE size;

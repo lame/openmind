@@ -203,3 +203,7 @@ to change **before** the first studio.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.
+- An email to a group puts its people in line in steps of 80, some seconds apart, so at a large studio it begins to go out some
+  minutes after its time. Otherwise nobody could book for seconds.
+- SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in
+  a list that only gets shorter.

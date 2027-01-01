@@ -43,11 +43,43 @@ impl<S: Sql> ReceiptRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn forget(&self, before: Timestamp) -> Result<(), DbFault> {
+    fn forget(&self, before: Timestamp, most: u32) -> Result<u64, DbFault> {
         self.0.run(
-            "DELETE FROM command_receipts WHERE at < ?",
-            &[before.as_millisecond().into()],
-        )?;
-        Ok(())
+            "DELETE FROM command_receipts WHERE at <= (
+               SELECT max(at) FROM (
+                 SELECT at FROM command_receipts WHERE at < ? ORDER BY at LIMIT ?) AS oldest)",
+            &[before.as_millisecond().into(), i64::from(most).into()],
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use openmind_ports::database::Database as _;
+    use openmind_testkit::sqlite::Sqlite;
+
+    #[test]
+    fn old_answers_go_some_at_a_time_and_the_others_stay() {
+        let database = Sqlite::new().unwrap();
+        let (steps, start) = (crate::migrations::ALL, Timestamp::UNIX_EPOCH);
+        crate::migrations::migrate(&database, steps, start).unwrap();
+        let gone = database.transact(|tx| {
+            for at in 1..=7_i64 {
+                let values = [(9 - at).into(), at.into()];
+                let sql = "INSERT INTO command_receipts VALUES ('a', 'k' || ?, 'c', 'h', '{}', ?)";
+                tx.run(sql, &values)?;
+            }
+            let receipts = SqlRepos(tx);
+            let before = Timestamp::from_millisecond(6).unwrap();
+            let forget = || ReceiptRepo::forget(&receipts, before, 2);
+            let gone = [forget()?, forget()?, forget()?, forget()?];
+            let left = tx.rows("SELECT at FROM command_receipts ORDER BY at", &[], |row| {
+                row.int("at")
+            })?;
+            assert_eq!(left, [6, 7]);
+            Ok::<_, DbFault>(gone)
+        });
+        assert_eq!(gone.unwrap(), [2, 2, 1, 0]);
     }
 }

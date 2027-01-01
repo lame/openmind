@@ -79,15 +79,15 @@ pub struct AnswerRow {
     pub at: Timestamp,
 }
 
-/// Which clients are worth a look. What is left out can't be due for any of the emails asked for.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Near {
+/// Which clients are worth a look. What is left out can't be due for the email it is asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Near {
     /// Whose first visit was between these days.
-    pub first: Option<(Date, Date)>,
-    pub last: Option<(Date, Date)>,
-    pub pass_ends: Option<(Date, Date)>,
+    First(Date, Date),
+    Last(Date, Date),
+    PassEnds(Date, Date),
     /// Who came at least so many times lately.
-    pub visits: Option<u16>,
+    Visits(u16),
 }
 
 /// Among whom to look, and when.
@@ -119,8 +119,15 @@ pub trait AutoEmailRepo {
     /// How many went out since then, by studio and kind.
     fn sent(&self, since: Timestamp) -> Result<Vec<SentAuto>, DbFault>;
 
-    fn near(&self, among: AmongClients<'_>, near: Near) -> Result<Vec<NearClient>, DbFault>;
-    /// The same for one person, whatever is true of them.
+    /// The next ones after someone, by their id. Some of them may not be due after all.
+    fn near(
+        &self,
+        among: AmongClients<'_>,
+        near: Near,
+        after: Option<&Id<Person>>,
+        most: u32,
+    ) -> Result<Vec<Id<Person>>, DbFault>;
+    /// `None` for someone who is no client any more.
     fn client(
         &self,
         among: AmongClients<'_>,

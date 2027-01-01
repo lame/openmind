@@ -453,9 +453,9 @@ fn town(people: &[Someone]) -> Office {
            ('svc_00000000020000000000000000', 'class', 'rest', '{}', 60, 10, 'in_person', NULL, NULL, 1);
          INSERT INTO products VALUES
            ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack', '{}',
-             '{"kind":"pack","valid":{"starts":"first_use","lasts":{"type":"days","count":30}}}', 'none', NULL, NULL, 1, 1, NULL),
+             '{"type":"pack","uses":10,"valid":{"starts":"first_use","lasts":{"type":"days","count":30}}}', 'none', NULL, NULL, 1, 1, NULL),
            ('prd_00000000020000000000000000', 'mer_00000000010000000000000000', 'pack', '{}',
-             '{"kind":"pack","valid":{"starts":"first_use","lasts":{"type":"months","count":1}}}', 'none', NULL, NULL, 1, 1, NULL);"#,
+             '{"type":"pack","uses":10,"valid":{"starts":"first_use","lasts":{"type":"months","count":1}}}', 'none', NULL, NULL, 1, 1, NULL);"#,
     );
     let people = serde_json::to_string(people).unwrap();
     let rest = [TAGGED, CHILDREN, MEMBERS, SESSIONS, BOOKINGS, PAST, TICKETS];
@@ -477,7 +477,8 @@ impl Office {
         };
         let lined_up = self.studio.store.change(&mut |repos| {
             let row = repos.campaigns().get(&campaign)?.unwrap();
-            repos.campaigns().line_up(&row, moment)?;
+            repos.campaigns().open_line(&row.id)?;
+            while repos.campaigns().line_up(&row, moment, 40)? {}
             Ok(Ending::Keep)
         });
         assert!(lined_up.is_ok());

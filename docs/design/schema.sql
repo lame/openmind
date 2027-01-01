@@ -1021,6 +1021,7 @@ CREATE TABLE booking_orders (
   PRIMARY KEY (booking_id, order_id)
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX booking_order_once ON booking_orders (booking_id, part) WHERE part <> 'fee';
+CREATE INDEX booking_orders_order ON booking_orders (order_id);
 
 -- What a client said yes to beside the button: their saved card is charged at most this by itself.
 CREATE TABLE fee_agreements (
@@ -1522,6 +1523,7 @@ CREATE TABLE campaigns (
   approved_by TEXT REFERENCES people,
   created_at INTEGER NOT NULL,
   version INTEGER NOT NULL,
+  line_after TEXT,                          -- while people are put in line: who was the last so far
   CHECK (state IN ('draft','cancelled') OR (send_at IS NOT NULL AND origin IS NOT NULL AND approved_by IS NOT NULL))
 ) STRICT;
 
@@ -1578,6 +1580,7 @@ CREATE TABLE auto_email_people (
 ) STRICT;
 CREATE INDEX auto_email_people_person ON auto_email_people (person_id);
 CREATE INDEX auto_email_people_sent ON auto_email_people (settled_at) WHERE state = 'sent';
+CREATE INDEX auto_email_people_failed ON auto_email_people (settled_at) WHERE state = 'failed';
 
 -- What the page behind an email that sends itself gives its reader, as a studio wants it.
 CREATE TABLE auto_email_offers (
@@ -3199,6 +3202,7 @@ CREATE TABLE command_receipts (
   at INTEGER NOT NULL,
   PRIMARY KEY (actor_key, idempotency_key)
 ) STRICT, WITHOUT ROWID;
+CREATE INDEX command_receipts_at ON command_receipts (at); -- kept for a month
 
 -- What happened, in order. Feeds live screens, rules, measures and the audit page.
 CREATE TABLE events (

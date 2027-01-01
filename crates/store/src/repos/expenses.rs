@@ -31,21 +31,29 @@ fn expense(row: &dyn Row) -> Result<ExpenseRow, DbFault> {
 }
 
 /// The entries about expenses on some days. `?1` is the merchant, `?2` to `?3` the days. An entry
-/// that takes another back is about the same expense. The line with what it was for is the one that
-/// is not where the money came from.
+/// that takes another back is about the same expense. They are found by what they are about: on most
+/// days there are thousands of others, and `|| ''` keeps `SQLite` from going through those. The line
+/// with what it was for is the one that is not where the money came from.
 macro_rules! spent {
     ($chosen:literal, $rest:literal) => {
         concat!(
             "SELECT ",
             $chosen,
             "
-    FROM journal_entries AS e
+    FROM (
+        SELECT entry_id, source_id AS expense_id FROM journal_entries
+        WHERE kind = 'expense' AND source_kind = 'expense'
+        UNION ALL
+        SELECT back.entry_id, own.source_id FROM journal_entries AS own
+        JOIN journal_entries AS back ON back.reverses = own.entry_id
+        WHERE own.kind = 'expense' AND own.source_kind = 'expense'
+      ) AS about
+      JOIN journal_entries AS e ON e.entry_id = about.entry_id
       LEFT JOIN journal_entries AS wrong ON wrong.entry_id = e.reverses
-      JOIN expenses AS x ON x.expense_id = coalesce(wrong.source_id, e.source_id)
+      JOIN expenses AS x ON x.expense_id = about.expense_id
       JOIN journal_lines AS l ON l.entry_id = e.entry_id
         AND l.account NOT IN ('bank', 'cash_on_hand')
-    WHERE e.merchant_id = ?1 AND e.on_day BETWEEN ?2 AND ?3
-      AND coalesce(wrong.source_kind, e.source_kind) = 'expense' ",
+    WHERE e.merchant_id || '' = ?1 AND e.on_day BETWEEN ?2 AND ?3 ",
             $rest
         )
     };

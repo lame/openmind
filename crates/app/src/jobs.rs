@@ -32,6 +32,7 @@ use crate::linked::catch_up::compare;
 use crate::marketing::{auto_sending, moving, referrals, results};
 use crate::memberships::job::{bill_some, earn_all};
 use crate::passes::worth;
+use crate::pieces::at_once;
 use crate::plan::check_free;
 use crate::series::{horizon, on_day};
 use crate::sites::builds;
@@ -52,7 +53,8 @@ const PASSES_AT_ONCE: u32 = 50;
 const ANSWERS_AT_ONCE: u32 = 200;
 const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
-const WRITTEN_AT_ONCE: u32 = 1000;
+/// All that decides about one client is read as fast as so many sessions.
+const ONE_CLIENT: u32 = 8;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -133,7 +135,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::ForgetArrivals => forget_arrivals(repos, ask)?,
                 JobName::RewardFriends => again(reward(repos, ask)?, ask),
                 JobName::WriteToClients => {
-                    let more = auto_sending::plan(WRITTEN_AT_ONCE, repos, ask)?;
+                    let more = auto_sending::plan(at_once(ask.pieces) / ONE_CLIENT, repos, ask)?;
                     next_look(more, repos, ask)?
                 }
                 JobName::MoveShares => {
@@ -191,9 +193,11 @@ fn forget_arrivals(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFaul
     in_box::forget_old(repos, ask)?;
     repos.consents().forget_returned()?;
     let before = ask.now.checked_sub(RECEIPTS_KEPT).unwrap_or(ask.now);
-    repos.receipts().forget(before)?;
+    let most = at_once(ask.pieces);
+    let forgotten = repos.receipts().forget(before, most)?;
     crate::erasing::plan_errands(repos, ask)?;
-    Ok(after(ask.now, DAY))
+    let more = forgotten >= u64::from(most);
+    Ok(after(ask.now, if more { PAUSE } else { DAY }))
 }
 
 fn plan_numbers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {

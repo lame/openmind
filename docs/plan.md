@@ -141,7 +141,7 @@ hooks no longer run all other tests inside them, which took most of an hour. A t
 ([#211](https://github.com/lame/openmind/issues/211)): [section 30](design/30-busiest-day.md).
 Typed fields, and mistakes said while people type ([#195](https://github.com/lame/openmind/issues/195)). The few
 fields without a type have their reason in [untyped-fields.md](untyped-fields.md). Long reports are read in short parts, timed
-jobs pause ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
+jobs pause, emails to groups are planned in steps, and each new SQL statement is refused if it reads all of a large table ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
 ([#114](https://github.com/lame/openmind/issues/114)): [section 32](design/32-slow-work.md). Measurements, alerts and dashboards, and
 the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
 
@@ -149,7 +149,9 @@ the page that shows how an installation does ([#220](https://github.com/lame/ope
 
 - [#108](https://github.com/lame/openmind/issues/108) v0.1: back up a database that is larger than 64 MB packed.
   A large studio reaches that after about 110,000 bookings, nine months ([section 30](design/30-busiest-day.md))
-- [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long
+- [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long. Emails to groups, those that
+  send themselves, expenses and the files to take along are done. Left: the nightly check of the books, the people behind visits,
+  the numbers by email and deleting a client
 
 **Open:**
 
@@ -419,7 +421,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0230 | Safe upgrades of the database | 0230 |
 | 0231 to 0234 | Backups of large databases, and a copy of every change | |
 | 0235 to 0239 | Monitoring | None needed |
-| 0240 to 0244 | Slow tasks beside bookings | |
+| 0240 to 0244 | Slow tasks beside bookings | 0240 |
 | 0245 to 0249 | Outages of services for payments, email and texts | |
 | 0250 to 0254 | Staff work in real browsers | |
 | **From 0255** | **The next work. Write your range here** | |

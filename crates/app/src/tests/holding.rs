@@ -7,12 +7,10 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
-use openmind_contract::reports::ListReportPeople;
 use openmind_core::access::OwnWork;
-use openmind_core::report::PeopleBehind;
 use openmind_ports::database::SqlValue;
 use openmind_ports::repos::jobs::JobName;
-use openmind_ports::repos::{Ending, Store, Work};
+use openmind_ports::repos::{Ending, Repos, Store, Work};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
@@ -21,6 +19,8 @@ use super::*;
 use crate::actions::{Visit, visit};
 use crate::jobs::run_at_once;
 use crate::pieces::{AT_ONCE, Pieces};
+
+mod special;
 
 /// Bookings of a large studio after some years.
 const LARGE: u64 = 300_000;
@@ -34,16 +34,19 @@ const SMALLER: u32 = 20;
 const MOST: u64 = 1_000_000;
 /// What takes longer today, and how long it may. The work for it is in issue #229. This list only gets
 /// shorter: what has become quick is taken out.
-const LONGER: [(&str, u64); 5] = [
+const LONGER: [(&str, u64); 4] = [
     ("CheckBooks", 32_000_000),
-    ("count_auto_email", 10_000_000),
     ("report_people, Visits", 3_100_000),
-    ("list_expenses", 3_000_000),
-    ("ForgetArrivals", 2_100_000),
+    ("erase_person, a client", 4_000_000),
+    ("the numbers by email", 3_200_000),
 ];
+/// Jobs that do as much at once as a piece of a report.
+const IN_STEPS: [JobName; 2] = [JobName::WriteToClients, JobName::ForgetArrivals];
+/// Actions that answer a page which is as large as a piece of a report.
+const PAGES: [&str; 1] = ["read_export"];
 /// How many actions find something to do here. The others end early, and nothing is known of them. This
 /// only goes up.
-const ANSWERED: usize = 241;
+const ANSWERED: usize = 303;
 
 #[test]
 fn nothing_holds_the_database_for_long() {
@@ -143,13 +146,7 @@ fn held(sessions: i64) -> BTreeMap<String, Held> {
         found: RefCell::default(),
     };
     visit(&mut all);
-    for number in [PeopleBehind::Visits, PeopleBehind::PassEnded] {
-        let example = ListReportPeople {
-            number,
-            ..ListReportPeople::example()
-        };
-        all.ask(&format!("report_people, {number:?}"), &example);
-    }
+    special::all(&all);
     let mut found = all.found.into_inner();
     for job in JobName::INSIDE {
         found.insert(format!("{job:?}"), runs(job, &studio));
@@ -158,7 +155,7 @@ fn held(sessions: i64) -> BTreeMap<String, Held> {
 }
 
 /// One of each kind that is there, by the beginning of its id. The bookings are of the next session.
-const THINGS: [&str; 11] = [
+const THINGS: [&str; 13] = [
     "SELECT merchant_id AS id FROM merchants",
     "SELECT min(studio_id) AS id FROM studios",
     "SELECT service_id AS id FROM services",
@@ -171,6 +168,8 @@ const THINGS: [&str; 11] = [
     "SELECT max(order_id) AS id FROM orders",
     "SELECT min(membership_id) AS id FROM memberships",
     "SELECT import_id AS id FROM imports",
+    "SELECT export_id AS id FROM exports",
+    "SELECT min(campaign_id) AS id FROM campaigns",
 ];
 
 fn things(studio: &Studio) -> BTreeMap<String, String> {
@@ -229,14 +228,52 @@ impl Actions<'_> {
     }
 
     fn ask<Q: Query>(&self, name: &str, query: &Q) {
-        let input = self.input(query);
+        self.ask_with::<Q>(name, &self.input(query));
+    }
+
+    fn ask_as_it_is<Q: Query>(&self, name: &str, query: &Q) {
+        self.ask_with::<Q>(name, &serde_json::to_string(query).unwrap());
+    }
+
+    fn ask_with<Q: Query>(&self, name: &str, input: &str) {
         self.watch(name, |store, ask| {
             let sent = Sent {
-                input: Input::Json(&input),
+                input: Input::Json(input),
                 idempotency_key: None,
             };
             answer::<Q>(store, ask, sent)
         });
+    }
+
+    /// What no action does, until it answers that nothing is left. Nothing of it stays.
+    fn look_at(&self, name: &str, mut work: impl FnMut(&dyn Repos) -> Result<bool, DbFault>) {
+        let watched = Watched {
+            store: &self.studio.store,
+            longest: Cell::default(),
+        };
+        let mut held = Held {
+            is_answered: true,
+            ..Held::default()
+        };
+        loop {
+            let mut has_more = false;
+            let done = watched.change(&mut |repos| {
+                has_more = work(repos)?;
+                Ok(Ending::Undo)
+            });
+            done.unwrap();
+            if !has_more {
+                break;
+            }
+            held.in_pieces = true;
+        }
+        held.steps = watched.longest.get();
+        self.found.borrow_mut().insert(name.to_owned(), held);
+    }
+
+    fn change<C: Command>(&self, name: &str, command: &C) {
+        let input = serde_json::to_string(command).unwrap();
+        self.watch(name, |store, ask| preview::<C>(store, ask, &input));
     }
 
     fn watch(&self, name: &str, act: impl Fn(&Watched<'_>, &Ask<'_>) -> Outcome) {
@@ -259,7 +296,10 @@ impl Actions<'_> {
             pieces: Some(&pieces),
             ..self.studio.ask(&actor)
         };
-        let mut held = Held::default();
+        let mut held = Held {
+            in_pieces: PAGES.iter().any(|page| name.starts_with(page)),
+            ..Held::default()
+        };
         held.is_answered = loop {
             let outcome = act(&watched, &ask);
             if !pieces.go_on() {
@@ -303,9 +343,12 @@ fn runs(job: JobName, studio: &Studio) -> Held {
     };
     let actor = Actor::Job(OwnWork::TimedJobs);
     let mut at = now();
-    for _ in 0..40 {
+    let pieces = Pieces::of(AT_ONCE / SMALLER);
+    for _ in 0..200 {
         let ask = Ask {
             now: at,
+            pieces: Some(&pieces),
+            sends_marketing: true,
             ..studio.ask(&actor)
         };
         let next = run_at_once(&watched, &ask).unwrap();
@@ -322,6 +365,7 @@ fn runs(job: JobName, studio: &Studio) -> Held {
     assert_eq!(failed.unwrap(), Vec::<String>::new(), "no job fails here");
     Held {
         steps: watched.longest.get(),
+        in_pieces: IN_STEPS.contains(&job),
         ..Held::default()
     }
 }

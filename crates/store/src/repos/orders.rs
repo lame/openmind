@@ -206,12 +206,12 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
     fn still_booked(&self, order: &Id<Order>, now: Timestamp) -> Result<u32, DbFault> {
         let found = self.0.rows(
             "WITH bought AS (
-               SELECT entitlement_id FROM order_lines JOIN entitlements
-                 ON source = 'order' AND source_id = order_line_id WHERE order_id = ?1
-               UNION SELECT entitlement_id FROM order_lines JOIN billing_periods AS b
-                 USING (order_line_id) JOIN entitlements
-                 ON source = 'membership' AND source_id = b.membership_id || '/' || b.number
-               WHERE order_id = ?1)
+               SELECT entitlement_id FROM entitlements WHERE source = 'order' AND source_id IN (
+                 SELECT order_line_id FROM order_lines WHERE order_id = ?1)
+               UNION SELECT entitlement_id FROM entitlements
+               WHERE source = 'membership' AND source_id IN (
+                 SELECT b.membership_id || '/' || b.number FROM order_lines
+                 JOIN billing_periods AS b USING (order_line_id) WHERE order_id = ?1))
              SELECT count(DISTINCT b.booking_id) AS n FROM bought
                JOIN entitlement_uses USING (entitlement_id) JOIN bookings AS b USING (booking_id)
                JOIN sessions AS s USING (session_id)

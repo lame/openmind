@@ -20,11 +20,15 @@ use openmind_ports::service::{FaultKind, IdempotencyKey, ServiceFault, Written};
 
 use crate::checkout::follow::own_ask;
 use crate::effects::{Outside, wait};
+use crate::marketing::campaigns::ONE_PERSON;
 use crate::marketing::email_pictures;
 use crate::marketing::writing::{self, CampaignFacts};
 use crate::passes::worth::earliest_today;
+use crate::pieces::AT_ONCE;
 
 const PEOPLE_IN_A_BATCH: u8 = 10;
+/// Between two parts of a list of people.
+const PAUSE: SignedDuration = SignedDuration::from_secs(1);
 /// Well within the time after which another copy of the runner would begin the same batch.
 const TIME_FOR_A_BATCH: SignedDuration = SignedDuration::from_secs(25);
 /// News that is a day late is no news. The email service forgets our keys about then, too.
@@ -118,7 +122,23 @@ impl Work<'_> {
         self.repos.events().add(&event, &job, self.now)
     }
 
-    /// Puts everyone in line when the time has come. Whether there is something to send.
+    /// Puts some more people in line, and plans the next batch for a moment later, so that others get
+    /// their turn. `false` once everyone is in line.
+    fn line_up(&self, outside: Outside<'_>, batch: Batch<'_>) -> Result<bool, DbFault> {
+        let Some(row) = self.repos.campaigns().get(batch.campaign)? else {
+            return Ok(false);
+        };
+        let (now, today) = (self.now, earliest_today(self.repos, self.now)?);
+        let most = AT_ONCE / ONE_PERSON;
+        let moment = Moment { now, today };
+        let has_more = self.repos.campaigns().line_up(&row, moment, most)?;
+        if has_more {
+            plan_next(outside, batch, self, after(now, PAUSE))?;
+        }
+        Ok(has_more)
+    }
+
+    /// Begins when the time has come. Whether there is something to send.
     fn begin(&self, batch: Batch<'_>, give_up_at: Timestamp) -> Result<bool, DbFault> {
         let campaigns = self.repos.campaigns();
         let row = campaigns.get(batch.campaign)?;
@@ -132,8 +152,7 @@ impl Work<'_> {
                 Ok(false)
             }
             CampaignState::Scheduled => {
-                let (now, today) = (self.now, earliest_today(self.repos, self.now)?);
-                campaigns.line_up(&row, Moment { now, today })?;
+                campaigns.open_line(&row.id)?;
                 self.step(row, CampaignStep::Begin)?;
                 Ok(true)
             }
@@ -442,10 +461,13 @@ pub async fn send(
     if begun != Some(true) {
         return Ok(EffectResult::Dropped);
     }
+    if work(outside, |work| work.line_up(outside, batch))? == Some(true) {
+        return Ok(EffectResult::Done);
+    }
     match send_some(outside, batch.campaign).await? {
         Went::Over => Ok(EffectResult::Done),
         Went::On => {
-            work(outside, |work| plan_next(outside, batch, work))?;
+            work(outside, |work| plan_next(outside, batch, work, work.now))?;
             Ok(EffectResult::Done)
         }
         Went::Stopped(Halt { fault, is_costly }) => {
@@ -462,7 +484,12 @@ pub async fn send(
     }
 }
 
-fn plan_next(outside: Outside<'_>, batch: Batch<'_>, work: &Work<'_>) -> Result<(), DbFault> {
+fn plan_next(
+    outside: Outside<'_>,
+    batch: Batch<'_>,
+    work: &Work<'_>,
+    from: Timestamp,
+) -> Result<(), DbFault> {
     let row = work.repos.campaigns().get(batch.campaign)?;
     let rules = match row {
         Some(row) => work.repos.places().rules(&row.studio)?,
@@ -476,5 +503,5 @@ fn plan_next(outside: Outside<'_>, batch: Batch<'_>, work: &Work<'_>) -> Result<
         number: batch.number.saturating_add(1),
         ..batch
     };
-    next.plan((rules.merchant, id), work.repos, work.now)
+    next.plan((rules.merchant, id), work.repos, from)
 }

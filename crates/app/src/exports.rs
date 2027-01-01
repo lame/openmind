@@ -22,8 +22,10 @@ use serde_json::{Map, Value};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::books::merchant_or_first;
+use crate::pieces::at_once;
 
-const ROWS_AT_ONCE: u32 = 500;
+/// What a row of a list costs, in what [`at_once`] counts. A client is read with all their visits.
+const ONE_ROW: u32 = 4;
 const LINES_AT_ONCE: u16 = 500;
 const SHOWN: u32 = 10;
 const LOOKED_AT: u32 = 100;
@@ -187,6 +189,7 @@ impl Query for ReadExport {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ExportRows, Stop> {
         check_open(&self.export_id, repos, ask)?;
         let seller = merchant_or_first(repos, self.merchant_id.as_ref())?;
+        let most = at_once(ask.pieces) / ONE_ROW;
         let (era_word, after) = place(self.after.as_deref(), "here")?;
         let era = if era_word == "here" {
             Era::Here
@@ -199,9 +202,9 @@ impl Query for ReadExport {
             merchant: &seller.id,
             today: seller.zone.day(ask.now),
             after,
-            most: ROWS_AT_ONCE,
+            most,
         })?;
-        let is_full = u32::try_from(found.len()).is_ok_and(|rows| rows >= ROWS_AT_ONCE);
+        let is_full = u32::try_from(found.len()).is_ok_and(|rows| rows >= most);
         let next = match found.last() {
             Some(last) if is_full => Some(format!("{era_word} {}", last.key)),
             Some(_) | None if era == Era::Here && self.part.is_history() => {

@@ -95,6 +95,7 @@ mod agents;
 mod appointments;
 mod arrivals;
 mod audience;
+mod auto_email_clients;
 mod auto_emails;
 mod backups;
 mod balance;

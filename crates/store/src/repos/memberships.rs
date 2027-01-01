@@ -266,11 +266,14 @@ impl<S: Sql> MembershipRepo for SqlRepos<'_, S> {
         most: u32,
     ) -> Result<Vec<Id<Membership>>, DbFault> {
         self.0.rows(
-            "SELECT DISTINCT membership_id FROM billing_periods AS p
-             JOIN memberships USING (membership_id)
-             WHERE p.state IN ('due', 'retrying') AND next_try_at <= ? AND merchant_id = ?
-               AND (p.state = 'due' OR billing_hold IS NULL)
-             LIMIT ?",
+            "SELECT membership_id FROM memberships
+             WHERE merchant_id = ?2 AND membership_id IN (
+                 SELECT membership_id FROM billing_periods
+                 WHERE state IN ('due', 'retrying') AND next_try_at <= ?1)
+               AND (billing_hold IS NULL OR membership_id IN (
+                 SELECT membership_id FROM billing_periods
+                 WHERE state IN ('due', 'retrying') AND state = 'due' AND next_try_at <= ?1))
+             LIMIT ?3",
             &[at(now), merchant.as_str().into(), i64::from(most).into()],
             |row| parsed(row, "membership_id"),
         )

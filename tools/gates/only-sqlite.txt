@@ -123,8 +123,6 @@ repos::appointments::set_time_rules | 5f9c7bf0af33 | syntax error at or near "OR
 repos::arrivals::SOLD | 158ec8c8ccf1 | json_each takes no list there
 repos::arrivals::add | f6d53a02b40f | syntax error at or near "OR"
 repos::audience::people_at | 117c1ae82921 | json_each takes no list there
-repos::auto_emails::NEAR | 79eacc2b6375 | syntax error at or near "everywhere"
-repos::auto_emails::ONE | 312922a2134b | syntax error at or near "members"
 repos::auto_emails::add | da21718d6020 | syntax error at or near "OR"
 repos::auto_emails::had | 38443b4dbb98 | syntax error at or near "$2"
 repos::auto_emails::hand_over | 19daf83d7aba | syntax error at or near "OR"
@@ -144,9 +142,8 @@ repos::books::COUNTED | 9f525dc9a06d | could not determine data type of paramete
 repos::books::COUNTED | da28c269b7f8 | function iif(boolean, numeric, integer) does not exist
 repos::books::journal | 9ef23ac7d541 | could not determine data type of parameter $4
 repos::books::keep_check | d7f888582548 | syntax error at or near "OR"
-repos::campaigns::count | 3df5c76cde65 | json_each takes no list there
+repos::campaigns::AUDIENCE | c3ee9fb7f169 | json_each takes no list there
 repos::campaigns::get | 147828b2237b | function json_group_array(text) does not exist
-repos::campaigns::line_up | 739384b25923 | json_each takes no list there
 repos::campaigns::list | ab0d65d591f0 | json_each takes no list there
 repos::campaigns::set_campaign_pictures | f6ffbc21dfd3 | json_each takes no list there
 repos::card_refunds::given_up | 8d367b14b5c5 | column r.rowid does not exist
@@ -207,8 +204,8 @@ repos::events::since | cc441e423fef | operator does not exist: text ->> unknown
 repos::experiments::count | 9f6a619b563f | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::experiments::set_moves | 1f2e9c03b643 | syntax error at or near "OR"
 repos::experiments::whole | 59546245cbc4 | column experiment_versions.rowid does not exist
-repos::exports::APPOINTMENTS | 82e0e94534e3 | json_each takes no list there
-repos::exports::BOOKINGS | a03769ce423e | json_each takes no list there
+repos::exports::APPOINTMENTS | f56ada313bb6 | json_each takes no list there
+repos::exports::BOOKINGS | d21f1d5f08f6 | json_each takes no list there
 repos::exports::CREDIT | d64dd52bd9af | function pg_catalog.json_object(unknown, text, unknown, text) does not exist
 repos::exports::GIFT_CARDS | 75a24b97c7fa | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text) does not exist
 repos::exports::MEMBERSHIPS | 9746ed764254 | json_each takes no list there
@@ -216,7 +213,7 @@ repos::exports::PASSES | daad5bf34e97 | json_each takes no list there
 repos::exports::PEOPLE | 812f46b7ad6e | function group_concat(text, unknown) does not exist
 repos::exports::SALES_BEFORE | 96327c2fa546 | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text, unknown, text, unknown, text, unknown, text) does not exist
 repos::exports::SALES_HERE | 8914bd6ed621 | json_each takes no list there
-repos::exports::SESSIONS | 10f989ef4641 | json_each takes no list there
+repos::exports::SESSIONS | 90f406345aca | json_each takes no list there
 repos::exports::VISITS_BEFORE | 4cdad35a89c2 | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text, unknown, text, unknown, text, unknown, text) does not exist
 repos::exports::VISITS_HERE | 1da4c3df726e | json_each takes no list there
 repos::factors::start_authenticator | 63e3c5ff2d0c | column reference "confirmed_at" is ambiguous
