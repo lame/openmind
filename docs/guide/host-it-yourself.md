@@ -18,7 +18,7 @@ Openmind then runs in your own Cloudflare account. You pay Cloudflare directly, 
 | [Node.js](https://nodejs.org) 22.20 or newer, or 24.5 or newer, on your computer | Runs the installer | Free |
 | A [Stripe](https://stripe.com) account | Only to take cards | Stripe's fees |
 
-Without a domain you get an address that ends in `workers.dev`. You can add a domain later.
+Without a domain you get an address that ends in `workers.dev`. You can add a domain later. Then open Openmind there and change or save anything as an owner, and the links in emails lead to the new address.
 
 ## Install it
 
@@ -144,7 +144,7 @@ To make one now:
 npx openmind-host backup
 ```
 
-They lie in your Cloudflare account. That helps when something goes wrong in Openmind, but not when the account itself is lost. So download the newest folder from the bucket now and then: at Cloudflare, open **R2**, then the bucket that ends in `-files`, then `backups`.
+They lie in your Cloudflare account. That helps when something goes wrong in Openmind, but not when the account itself is lost. So download the newest folder from the bucket now and then: at Cloudflare, open **R2**, then the bucket that ends in `-files`, then `backups`. Or let Openmind copy every change to another company by itself: [Keep a second copy outside Cloudflare](second-copy.md).
 
 ## Bring an old backup back
 
@@ -233,7 +233,7 @@ To move a studio the other way, to the managed Openmind service, the owner makes
 
 ## If Cloudflare is lost
 
-With the recovery sheet and a downloaded backup you can begin again in a new account:
+With the recovery sheet and a downloaded backup you can begin again in a new account. If you keep [a second copy outside Cloudflare](second-copy.md#get-everything-back), follow that page instead: it brings back more.
 
 1. In the new account, make a bucket named `openmind-files`, and upload the folder of the backup so that it lies at `backups/bak_…` again.
 2. Write the root secret from the recovery sheet to a file, such as `root.txt`, with nothing else in it.

@@ -5,6 +5,7 @@
 //! missing or stand in another place without being noticed.
 
 use jiff::{SignedDuration, Timestamp};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 
@@ -27,6 +28,41 @@ pub const LOCKED_FOR: SignedDuration = SignedDuration::from_hours(90 * 24);
 pub const SIGN_OF_LIFE: SignedDuration = SignedDuration::from_hours(1);
 /// Between two full copies. The backup of each night is never exactly a day later than the last.
 pub const COPY_EVERY: SignedDuration = SignedDuration::from_hours(7 * 24 - 12);
+
+/// What the other company has to do for us, and has to refuse us.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerRule {
+    /// A file with a lock arrives, and can be read.
+    TakesFiles,
+    /// It takes no file that could replace another one.
+    EachNameOnce,
+    /// It takes no file without a lock.
+    OnlyLocked,
+    /// It takes no lock that is much longer than ours.
+    NoLongerLock,
+    /// What was marked as replaced can still be read.
+    MarkedStays,
+    /// Our key removes nothing for good.
+    NothingRemoved,
+    /// What was marked goes for good after 90 days, and nothing else does.
+    MarkedGoesLater,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleHolds {
+    Yes,
+    No,
+    /// It gave no answer that says so.
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TriedRule {
+    pub rule: LedgerRule,
+    pub holds: RuleHolds,
+}
 
 /// The place where a reader begins, or has come to: the last line of a change.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,6 +146,28 @@ pub fn copy_folder(generation: &Id<Generation>, backup: &Id<Backup>) -> String {
 
 /// Where the notes are kept of who was deleted. They belong to no generation.
 pub const NOTES: &str = "erasures/";
+
+/// Where the uploaded files of a company are kept, each part under the name that it has in our own
+/// bucket. They belong to no generation either, because they never change.
+pub fn files_folder(company: &str) -> String {
+    format!("files/{company}/")
+}
+
+/// Seals a part of an uploaded file. It opens only under this name.
+pub fn close_part(
+    root: &RootKey,
+    name: &str,
+    bytes: &[u8],
+    nonce: [u8; NONCE_BYTES],
+) -> Result<Vec<u8>, BrokenBackup> {
+    let sealed = root.seal_bytes(Purpose::Ledger, name, bytes, nonce);
+    sealed.map_err(|_| BrokenBackup)
+}
+
+pub fn open_part(root: &RootKey, name: &str, sealed: &[u8]) -> Result<Vec<u8>, BrokenBackup> {
+    let bytes = root.open_bytes(Purpose::Ledger, name, sealed);
+    bytes.map_err(|_| BrokenBackup)
+}
 
 /// The generation that a file belongs to. `None` if it is one of none, such as a note.
 pub fn generation_of(name: &str) -> Option<Id<Generation>> {

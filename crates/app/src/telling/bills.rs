@@ -1,7 +1,8 @@
-//! The bill of a private session, and what reminds of it.
+//! The bill of a private session or a class, and what reminds of it.
 
 use jiff::civil::{Date, Time};
 use jiff::{SignedDuration, Span, Timestamp};
+use openmind_core::booking::policy::UnpaidClass;
 use openmind_core::id::{Id, Order};
 use openmind_core::order::OrderState;
 use openmind_core::sign_in::after;
@@ -9,14 +10,16 @@ use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::orders::{BookingPart, OrderRow};
+use openmind_ports::repos::orders::{BookingPart, OrderRow, PaidVisit};
 
 use super::dates::day_of_year;
 use super::receipts::{Paper, open, sold, sums};
 use super::sending::recipient;
+use super::visit::what;
 use crate::action::Ask;
 use crate::booking::Place;
 use crate::card_accounts::account_of;
+use crate::jobs::fault;
 
 /// Days after the last day to pay.
 const REMINDERS: [i64; 2] = [1, 8];
@@ -79,6 +82,17 @@ fn how(paper: &Paper<'_>, pay_by: Option<Date>, by_card: bool) -> String {
     format!("{when} {how}")
 }
 
+/// The class that it is a bill for. A private session has its name on the bill already, and a fee says
+/// what it is.
+fn class_of(visit: &PaidVisit, repos: &dyn Repos) -> Result<Option<Place>, DbFault> {
+    let row = repos.bookings().get(&visit.booking)?;
+    let Some(row) = row.filter(|_| visit.part == BookingPart::Whole) else {
+        return Ok(None);
+    };
+    let place = Place::read(&row.session, repos).map_err(fault)?;
+    Ok(Some(place).filter(|place| place.option.is_none()))
+}
+
 /// The email. `None` if it was paid or let go, or if there is nobody to write to.
 pub(crate) fn letter(
     repos: &dyn Repos,
@@ -96,6 +110,13 @@ pub(crate) fn letter(
     let Some((reader, visit)) = reader.zip(repos.orders().visit_of(&order.id)?) else {
         return Ok(None);
     };
+    let class = class_of(&visit, repos)?;
+    let is_quiet = |place: &Place| place.rules.booking.unpaid_class == UnpaidClass::ListBill;
+    if class.as_ref().is_some_and(is_quiet) {
+        // The studio changed its mind since.
+        return Ok(None);
+    }
+    let class = class.map(|place| what(&place, &reader.locale, repos));
     let Some((paper, studio)) = open(&order, &reader, visit.starts_at, now, repos)? else {
         return Ok(None);
     };
@@ -110,16 +131,21 @@ pub(crate) fn letter(
     };
     let lines = repos.orders().lines(&order.id)?;
     let lines = lines.iter().map(|line| sold(line, &paper, &studio));
+    let lines = class.into_iter().chain(lines);
     let lines: Vec<_> = lines.collect::<Result<_, _>>()?;
     // Only who pays has it in their account, and not whoever else reads for a child.
     let is_theirs = order.buyer.as_ref() == Some(&reader.person);
     let by_card = is_theirs && takes_cards(&order, repos)?;
+    // The card is asked for there, and not before someone presses the button.
+    let page = is_theirs.then(|| header.link(("Your account", "Tu cuenta"), "/account"));
     let parts = [
-        format!("{title}\n{}", paper.head()),
-        lines.join("\n"),
-        sums(&paper)?.join("\n"),
-        how(&paper, order.pay_by, by_card),
+        Some(format!("{title}\n{}", paper.head())),
+        Some(lines.join("\n")),
+        Some(sums(&paper)?.join("\n")),
+        Some(how(&paper, order.pay_by, by_card)),
+        page.flatten(),
     ];
+    let parts: Vec<_> = parts.into_iter().flatten().collect();
     let subject = format!("{}: {title}, {}", header.company, paper.price(order.total));
     let letter = header.letter(subject, &parts);
     Ok(Some(reader.message(letter, None)))

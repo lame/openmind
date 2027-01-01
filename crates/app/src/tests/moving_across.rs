@@ -1581,6 +1581,7 @@ fn restore_old_side_with(
         Restoring {
             needs_fresh: false,
             after_move,
+            origin: "https://studio.example".to_owned(),
         },
     )
     .now_or_never()
@@ -1623,6 +1624,7 @@ fn restore_new_side_with(
         Restoring {
             needs_fresh: false,
             after_move,
+            origin: "https://studio.example".to_owned(),
         },
     )
     .now_or_never()

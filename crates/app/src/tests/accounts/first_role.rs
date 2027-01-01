@@ -93,6 +93,28 @@ fn the_email_of_a_first_role_may_be_a_new_one() {
 }
 
 #[test]
+fn whoever_gets_a_role_reads_which_one_and_where_to_sign_in() {
+    let desk = first_day();
+    desk.hires();
+    desk.deliver();
+    let sent = desk.mail.sent.borrow();
+    let mut texts = sent
+        .iter()
+        .filter(|one| one.to.as_str() == HERS)
+        .map(|one| &one.text);
+    let text = texts.find(|text| text.contains("Your role: ")).unwrap();
+    assert!(text.contains("\nYour role: Administrator\n"), "{text}");
+    let sign_in = "\nSign in with this email address: https://studio.example/sign-in\n";
+    assert!(text.contains(sign_in), "{text}");
+    let others = sent.iter().filter(|one| one.to.as_str() != HERS);
+    assert!(
+        others
+            .map(|one| &one.text)
+            .all(|text| !text.contains("Your role"))
+    );
+}
+
+#[test]
 fn what_opened_the_account_before_the_first_role_ends_with_it() {
     let desk = first_day();
     assert!(desk.staff(CY, "add", &new_address(EVE, OTHER)).is_ok());

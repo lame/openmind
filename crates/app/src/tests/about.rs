@@ -191,7 +191,7 @@ const SCENES: [fn() -> Scene; 13] = [
 ];
 
 /// Eve may book for Gus. Flo looks after Gus too, and may not.
-fn look_after(desk: &Desk) {
+pub(super) fn look_after(desk: &Desk) {
     for (guardian, may_book) in [(EVE, true), (FLO, false)] {
         let set = SetGuardian {
             guardian_id: id(guardian),

@@ -2,7 +2,7 @@
 
 Ryan asked for this on 2026-12-31 ([#219](https://github.com/lame/openmind/issues/219)): no data may ever be lost, also when somebody deletes the database by mistake or on purpose, and a copy each night is not enough. So each change is also written to a ledger with another company, within seconds, and the database can be rebuilt from it as it was at any moment of about the last three months.
 
-> **Status:** pieces 1 to 3 of the [order of building](#order-of-building) are built: every change goes into `_ledger`, and from there to another company if the installation is given an account there ([how](#the-settings)). A database is rebuilt from there as it was at any moment, each week that is done and compared, and what a proven copy replaced is marked. It was tried against a stand-in, in Cloudflare's own runtime, and **not yet against a real storage company.** Until piece 4 sets up the bucket with its rules, nobody should rely on it. The rest is a design, read three times by an agent that did not write it. What is unproven is below.
+> **Status:** pieces 1 to 4 of the [order of building](#order-of-building) are built: every change goes into `_ledger`, and from there to another company if the installation is given an account there ([how](#the-settings)). A database is rebuilt from there as it was at any moment, each week that is done and compared, and what a proven copy replaced is marked. It was tried in Cloudflare's own runtime, against a stand-in of ours and against a [local copy of Amazon](#the-bucket) that others wrote, and **not yet against a real storage company.** Until the rules were [tried there](#the-bucket), nobody should rely on it. The rest is a design, read three times by an agent that did not write it. What is unproven is below.
 
 ## In short
 
@@ -131,10 +131,36 @@ Five names of the Worker, which only whoever can change the Worker sets. They ar
 |---|---|
 | `LEDGER_BUCKET` | The name of the bucket |
 | `LEDGER_REGION` | Such as `us-east-1` |
-| `LEDGER_KEY_ID`, `LEDGER_KEY` | The key. It may add a file with its lock and lengthen that (`s3:PutObject`, `s3:PutObjectRetention`), read (`s3:GetObject`, `s3:GetObjectVersion`), list the bucket (`s3:ListBucket`, `s3:ListBucketVersions`) and mark a file as replaced (`s3:DeleteObject`), and nothing else. Never `s3:DeleteObjectVersion`: only that one removes something |
+| `LEDGER_KEY_ID`, `LEDGER_KEY` | The key. It may add a file with its lock and lengthen that (`s3:PutObject`, `s3:PutObjectRetention`), read (`s3:GetObject`, `s3:GetObjectVersion`), list the bucket (`s3:ListBucket`, `s3:ListBucketVersions`), read its rule for what is marked (`s3:GetLifecycleConfiguration`) and mark a file as replaced (`s3:DeleteObject`), and nothing else. Never `s3:DeleteObjectVersion`: only that one removes something |
 | `LEDGER_ENDPOINT` | Only for another company than Amazon that takes the same requests, such as `https://s3.example.com` |
 
-Without the first four nothing is sent. If some are missing or can't be right, nothing is sent either, and `doctor` and the health page say so. They do not go along in a move to another installation: the page of the move names them. A try-out and a deployment for tests never send anything. Until piece 4 sets the bucket up with its rules, give this to no real installation: the lock works only in a bucket that was made for it.
+Without the first four nothing is sent. If some are missing or can't be right, nothing is sent either, and `doctor` and the health page say so. They do not go along in a move to another installation: the page of the move names them. A try-out and a deployment for tests never send anything. The lock works only in a bucket that was made for it, so the installer sets them, and then has each rule of the bucket tried.
+
+### The bucket
+
+[`deploy/storage/amazon.yaml`](../../deploy/storage/amazon.yaml) describes all that is needed at Amazon. A person uploads it there once ([guide](../guide/second-copy.md)). So nobody presses together twenty settings by hand, and we never get a key that could change them.
+
+| Rule | How |
+|---|---|
+| Nothing is deleted or changed for 90 days | The lock of each file (`COMPLIANCE`) |
+| Each name is written once | The policy of the bucket refuses whoever does not ask for it |
+| No file without a lock, and none for longer than 91 days | The policy. Else a thief with our key could fill the bucket for a hundred years |
+| What is marked goes after 90 days, and then its mark | A rule of the bucket. Nothing that is not marked is touched |
+| The key removes nothing for good | It has no right to |
+| Somebody is told when no file arrived for four hours, or more than one full copy is marked within a day | Amazon writes to an address of its own. We are not asked, so it also works when everything of ours is gone |
+| The bucket stays when the rest is deleted there | `DeletionPolicy: Retain` |
+
+**`openmind-host ledger-on` turns it on.** It compares the root secret from the recovery sheet with that of the instance, gives the Worker the settings, and then has it try each rule with small files under `tries/`. Most are right when Amazon refuses. Without options it only tries the rules again. An answer that does not tell is shown as such, and never as a yes.
+
+**Another bucket begins a new line** with a full copy of its own, because it has nothing of what the one before got. `ledger-on` sees that from the bucket and the region that the Worker had. Whoever changes the settings by hand runs `ledger-anew` after it. A new key for the same bucket changes nothing else.
+
+**A thief with our key** can mark files, and what is marked goes after 90 days. The warning from Amazon counts only the last file of each full copy. So the weekly proof also looks whether everything that is still needed is unmarked. If not, it fails, and a person runs `ledger-anew` and makes a new key.
+
+**An older line is marked only if it is surely ours.** Its files have to open with our root key, and nothing came for a month. And this database wrote it, or the company in its newest full copy is the same as here. So if someone sets up a new one after a loss, with the same root key, the old copy stays until it is brought back. Whoever never wants it back empties the bucket at Amazon, once the locks are over.
+
+**In the tests** the template goes, as it is, to [MiniStack](https://github.com/ministackorg/ministack), a program that answers like Amazon on one's own computer (`npm run setup:amazon`, then `tests/worker/ledger-at-amazon.test.ts`). Openmind then sends, makes a full copy, tries the rules, and a new, empty installation gets everything back. It was chosen because it is free, needs no account, takes templates, and follows the rules of users and buckets; LocalStack needs an account since 2026, and MinIO is no longer looked after and takes no templates. It can't show four things, which only Amazon can: the rule against locks over 91 days, which it does not know; that files go after 90 days; the two warnings; and how fast all of it is.
+
+**A new installation sends nothing before it is set up.** When everything is gone, a new one gets the same bucket first and is filled from there. If it sent its own empty state before, that would be the newest copy, and the rebuild would take it.
 
 **How a full copy is made while the studio works.** This is also what [#108](https://github.com/lame/openmind/issues/108) needs for large backups, so **it is built once, for both, and first.**
 
@@ -148,7 +174,16 @@ A page and the changes are written in the order in which they were read. So whoe
 
 The form of the copy has the number 2. The one before had none, and is refused: no release was ever made with it, so no studio has such a backup.
 
-**Files** that people upload (pictures, clips, files of an import) are copied there too, sealed. One that is removed in the app, or belongs to a deleted client, is marked as replaced there at once. The old events that [section 3](03-data-model.md) moves out of the database into our bucket go to the ledger as such files too. The weekly proof also compares the list of files. Videos are not copied at first, because they are large: a studio keeps its originals.
+**Files** that people upload (pictures, clips, files of an import) go there too, each part sealed, as `files/<company>/<file>/<number>`. The part of the name after the company is the one in our own bucket. They belong to no generation, because a file never changes. Each hour the list in the database, the one of our bucket and the one over there are compared:
+
+| The database wants it | Our bucket | The other company | What happens |
+|---|---|---|---|
+| Yes | There | Missing | It is sent, so a file leaves within about an hour |
+| Yes | Missing | There, or only marked as replaced | It comes back into our bucket, from the oldest writing that opens. So nobody has to do anything after a rebuild |
+| Yes | Missing | Missing | It is lost. The log names it, and after three days the health page, the alerts and the email to the owners say so. Not for a file of an import that was read, because all that was in it is in the database |
+| No: it was removed, or was about a client who was deleted | | There | It is marked as replaced, and goes for good 90 days later. Not while a failed proof waits for a person, and not within 30 days after another generation wrote there, which may be a rehearsal of a rebuild |
+
+Only files in the folder of our own company are ever marked. One run brings files for a minute, and the next one goes on after the last of them, so one that can't be brought holds up no other. Every 45 days all of them get another 90 days of lock. Then each name with more than one writing is opened as well: if somebody marked the good one and wrote something else over it, that is marked too, the good one is sent again, and the log and the health page say so. One that is in our own bucket but was damaged there is not noticed; whoever deletes it there gets the good one back. The old events that [section 3](03-data-model.md) is to move out of the database into our bucket will go the same way. Videos are not copied, because they are large: a studio keeps its originals.
 
 ## Does a booking wait for it?
 
@@ -173,14 +208,14 @@ Before a booking is confirmed, Cloudflare already has it on a majority of severa
 
 - **The lock.** Every file is locked for 90 days when it is written, in the mode that nobody can undo, the owner of the account included ("compliance"). What is needed for longer than 45 days gets another 90. So the newest good copy of the present generation always has one, also when new copies fail for months.
 - **Marking is not deleting.** In a bucket that keeps versions, a request to delete without a version only puts a mark on the name. What is marked stays there and can be read for 90 more days. So a thief can at most start a clock, and everyone has 90 days to notice.
-- **One bucket is for one installation.** If two write there all the same, neither marks what the other wrote: only a generation that opens with the own root key and was silent for 30 days counts as over, and a rebuild passes over those of another root key, and says so.
+- **One bucket is for one installation.** If two write there all the same, neither marks what the other wrote: only a generation that opens with the own root key and was silent for 30 days counts as over. Nor does either mark an uploaded file, until the other was silent for 30 days. And a rebuild passes over those of another root key, and says so.
 - **False entries can be passed over.** A thief can add entries that say "all was deleted". Then we rebuild to the moment before. A rebuild looks at every version of a name. Where more than one fits the chain, it takes the oldest by the storage company's own clock, and shows that there were more.
 - **A person looks from outside, each month.** Whoever has the whole app in hand also has its weekly proof in hand, and could show a false one. So the owner is asked once a month to open the newest copy on their own computer, without Cloudflare, and to compare a few numbers with what they know: clients, bookings of the week, sales of the month. In the managed service we do that.
 - **Something outside watches.** A thief inside Openmind could also turn its warnings off. So the storage account itself writes to the owner when no sign of life came for some hours, or when more was marked or replaced than one week's worth. In the managed service the control plane watches as well.
 
 **Sealing:** as for backups ([section 10](10-security-privacy.md)), with a 256-bit key made from the root key for the ledger alone, a random nonce of 24 bytes for each file, and the name of the file sealed in, so none can pass for another. The storage company sees only names, sizes and times. The connection is to be post-quantum too (`X25519MLKEM768`): Amazon S3 says it takes that.
 
-**The root key is now the one thing that must not be lost.** So the ledger counts as "on" only when the owner has typed a check word from the recovery sheet, and the monthly look from outside uses the sheet (`openmind-host ledger try`). When the root key is changed, the old one is kept on the sheet until the last file under it is gone.
+**The root key is now the one thing that must not be lost.** So `ledger-on` turns it on only when a person has typed the root secret from the recovery sheet, and it is the right one. It is compared on that computer and sent nowhere. A look from outside each month, which opens the files with the sheet alone, is **not built**. When the root key is changed, the old one is kept on the sheet until the last file under it is gone.
 
 **Which company:** the code speaks the S3 interface, behind a port `Ledger`, and needs locks that nobody can undo, keys that cannot delete, a policy that a name is written only once, and a rule that removes what was replaced. We begin with Amazon S3, which has them all and the post-quantum connection. Backblaze B2 has such locks and rules as well; whether its connection is post-quantum we do not know.
 
@@ -223,7 +258,7 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 
 ## How we know that it works
 
-- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table: the same rows, with a hash over all that is in them. It runs in the empty database for trials, from files read back from the other company. If one row differs or a file is missing, nothing is marked as replaced, and the health page, `doctor`, the alerts and the email to the owners say so. They also do if no proof came to an end for 15 days, or if for three days what was replaced could not be marked or a note of a deleted client could not be sent. This finds triggers that someone took away. It is tried again each day, because a newer copy may be there.
+- **Each week, by itself:** the full copy from the week before plus the changes since must give exactly the new full copy, table by table: the same rows, with a hash over all that is in them. It runs in the empty database for trials, from files read back from the other company. If one row differs or a file is missing, nothing is marked as replaced, and the health page, `doctor`, the alerts and the email to the owners say so. They also do if no proof came to an end for 15 days, or if for three days what was replaced could not be marked, a note of a deleted client could not be sent, or an uploaded file is missing in one of the two places. This finds triggers that someone took away. It is tried again each day, because a newer copy may be there.
 - **When a person has found out why,** `openmind-host ledger-anew --yes` begins a new generation with a full copy. The old one stays until the new one has passed a proof and the old one was silent for 30 days, and then for 90 days more. Its locks are not made longer meanwhile, so if the new one never passes a proof, the old one is there but no longer locked. The health page says after 15 days that no proof came to an end.
 - **In the tests:** every test of `app` ends with such a rebuild, as in the trial. And in Cloudflare's runtime: the object ends between the commit and the sending; an answer is lost; the same file twice; a database that went back in time; the other company down for an hour; a deleted client; a restore.
 - **Before the first studio relies on it, and then once a year, by hand:** delete a practice installation with its bucket, and bring it back in another account with only the sheet and the ledger.
@@ -235,9 +270,9 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 | 1 | `_ledger`, triggers, end lines; the full copy in pages, together with #108 | The eighth and ninth batch |
 | 2 | **Built:** port `Ledger`, sealing, sender, signs of life, weekly full copy, health page, alerts and `doctor` | 1 |
 | 3 | **Built:** rebuild, weekly proof, marking as replaced, longer locks for what is still needed, deleted clients | 2, #117 |
-| 4 | Set-up of the storage account with its rules (also one that clears marks with nothing left behind them) and warnings, recovery sheet, guide | 2, an account at the storage company |
+| 4 | **Built, not yet tried at Amazon:** set-up of the storage account with its rules (also one that clears marks with nothing left behind them) and warnings, recovery sheet, guide | 2, an account at the storage company |
 | 5 | Back to a moment inside Cloudflare | The Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) |
-| 6 | Uploaded files | 2 |
+| 6 | **Built:** uploaded files | 2 |
 
 Migrations 0231 to 0234, of which pieces 1 and 2 use none: the tables of the ledger are made in code, because they have to be there before any migration runs. Ryan decided on 2027-01-01 that it is built before v0.1, that what was replaced goes after 90 days, and that no booking waits for it.
 
@@ -246,12 +281,12 @@ Migrations 0231 to 0234, of which pieces 1 and 2 use none: the tables of the led
 | Point | If it is wrong |
 |---|---|
 | Under a second from commit to the other company | The number is corrected. Nobody waits for it |
-| A lock with a limit, a key that only adds and marks, one writing for each name, and the rule for replaced files, all together at Amazon | One bucket for each, or another company. To be tried with a small script as soon as there is an account, before piece 4 |
+| A lock with a limit, a key that only adds and marks, one writing for each name, and the rule for replaced files, all together at Amazon | One bucket for each, or another company. To be tried with a small script as soon as there is an account: `ledger-on` does it |
 | Our requests to Amazon. They are written from what its own library `botocore` knows, and signed the same as it does. Not known: whether a name that was marked as deleted can be written again. The sender and the rebuild reckon with it | The adapter is corrected |
 | The connection from a Worker to Amazon is post-quantum | The content is sealed with a 256-bit key anyway |
 | A row near 2 MB, which is longer as JSON | See below |
 | Going back in time at Cloudflare | The rebuild does the same, more slowly |
-| The weekly proof of a very large studio within the 15 minutes of a timed task. It reads every file of two weeks, more than the 10,000 requests that Cloudflare allows without asking, so the Worker asks for a million | It is cut short, tried again each hour, and after 15 days the health page says so. Then it has to go in pieces. Nothing is marked meanwhile, so nothing is lost |
+| The weekly proof of a very large studio within the 15 minutes of a timed task. It reads every file of two weeks, more than the 10,000 requests that Cloudflare allows without asking, so the Worker asks for a million | It is cut short after 8 minutes, tried again after an hour, then after twice as long each time up to a day, and after 15 days the health page says so. Then it has to go in pieces. Nothing is marked meanwhile, so nothing is lost |
 | A full copy of 5 GB and more within the 15 minutes of a timed task | It has to go on in the next one where this one stopped. That is not built ([section 13](13-open-points.md)) |
 
 **Long rows:** the line of a row has only the beginning of each text, as much as surely fits when every character grows sixfold in JSON: 250,000 characters shared by all its texts. What is longer goes into a line of its own for each text, with its place in `part`, and there it is no JSON and does not grow. Readers put the two together. Tested with quotes, control characters and emoji near 2 MB.

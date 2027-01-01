@@ -210,6 +210,29 @@ function ChangeOne({ studio, session, service, back, onDone }: Shared) {
   );
 }
 
+/** What happens to those who come, before it is cancelled and cannot be taken back. */
+function WhoHears({ session }: { session: Session }) {
+  const texts = useMessages().schedulePage.calledOff;
+  const { booked, waiting, appointment_option_id, plan, clients_are_told } = session;
+  const isClass = appointment_option_id == null && plan.instructor_id != null;
+  return (
+    <>
+      <p>
+        {[
+          booked + waiting === 0 && texts.nobody,
+          booked > 0 && texts.booked(booked),
+          waiting > 0 && texts.waiting(waiting),
+          booked + waiting > 0 && (clients_are_told ? texts.emails : texts.noEmails),
+          booked > 0 && texts.visitBack,
+        ]
+          .filter((line) => line !== false)
+          .join(' ')}
+      </p>
+      {isClass && <p>{texts.instructor}</p>}
+    </>
+  );
+}
+
 function CancelOne({ studio, session, back, onDone }: Shared) {
   const texts = useMessages().schedulePage;
   return (
@@ -224,7 +247,8 @@ function CancelOne({ studio, session, back, onDone }: Shared) {
       onDone={onDone}
       more={back}
     >
-      <TextField name="reason" label={texts.reason} />
+      <WhoHears session={session} />
+      <TextField name="reason" label={texts.reason} hint={texts.calledOff.reasonStays} />
     </ActForm>
   );
 }
@@ -285,6 +309,7 @@ function EndSeries({ studio, session, today, series, back, onDone }: Shared & { 
       onDone={onDone}
       more={back}
     >
+      <p>{texts.calledOff[session.clients_are_told ? 'series' : 'seriesUntold']}</p>
       <TextField
         name="last_day"
         type="date"

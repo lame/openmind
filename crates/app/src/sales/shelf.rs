@@ -12,7 +12,9 @@ use openmind_core::id::{Id, Person, Price as PriceKind, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, LineAsk, TaxRate, sold_at_desk};
 use openmind_core::pass::Promised;
-use openmind_core::product::{Audience, Buyer, History, ProductTerms, SessionToCover, price_now};
+use openmind_core::product::{
+    Audience, Buyer, History, ProductKind, ProductTerms, SessionToCover, price_now,
+};
 use openmind_core::tax::rate_on;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -363,6 +365,64 @@ pub fn price_of_visit(
         ..buyer(Some(person), repos)?
     };
     price_at(product, &buyer, repos, at)
+}
+
+/// One visit to a class, and what it costs.
+pub struct OneVisit {
+    pub product: Id<Product>,
+    pub price: Cents,
+}
+
+/// The cheapest single visit that would have paid for this class when they booked it. `None`: none
+/// is sold for it. Their first visit has the price for new clients, if there is one.
+pub fn one_visit(
+    session: (&SessionToCover, Timestamp),
+    (person, booked_at): (&Id<Person>, Timestamp),
+    seller: &MerchantRow,
+    (repos, now): (&dyn Repos, Timestamp),
+) -> Result<Option<OneVisit>, DbFault> {
+    let (session, starts_at) = session;
+    let is_for_it = |row: &ProductRow| {
+        let mut covers = row.coverage.iter().map(CoverageLine::sessions);
+        row.on_sale
+            && row.merchant == seller.id
+            && row.terms.kind() == ProductKind::DropIn
+            && covers.any(|line| line.covers(session))
+    };
+    let mut products = repos.products().all()?;
+    products.retain(is_for_it);
+    let products = only_ours(products, std::slice::from_ref(seller), repos)?;
+    if products.is_empty() {
+        return Ok(None);
+    }
+    let history = if repos.orders().was_known(person, starts_at)? {
+        History::Known
+    } else {
+        History::New
+    };
+    let buyer = Buyer {
+        history,
+        ..buyer(Some(person), repos)?
+    };
+    let cheapest = |at: Timestamp| -> Result<Option<OneVisit>, DbFault> {
+        let prices = repos.products().prices(at)?;
+        let costs = |row: &ProductRow| {
+            let own = prices.iter().filter(|price| price.product == row.id);
+            let own: Vec<_> = own.map(|price| price.price.clone()).collect();
+            let price = price_now(&own, &buyer, at)?.amount;
+            let product = row.id.clone();
+            Some(OneVisit { product, price })
+        };
+        let visits = products.iter().filter_map(costs);
+        Ok(visits.min_by_key(|one| one.price))
+    };
+    let today = cheapest(now)?;
+    if today.as_ref().is_some_and(|one| one.price.is_zero()) {
+        // The studio made the class free since, also for who had booked before.
+        return Ok(today);
+    }
+    // If nothing was sold yet when they booked, the price of today counts.
+    Ok(cheapest(booked_at)?.or(today))
 }
 
 pub fn is_here(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {

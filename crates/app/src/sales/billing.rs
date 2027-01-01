@@ -1,4 +1,4 @@
-//! The order of a bill that we make by ourselves, for a membership or a private session.
+//! The order of a bill that we make by ourselves, for a membership, a private session or a class.
 
 use jiff::Timestamp;
 use jiff::civil::Date;

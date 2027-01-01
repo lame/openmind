@@ -1,5 +1,7 @@
-//! Bills for private sessions. Whoever had one that no pass paid for owes it. The bill gives a pass
+//! Bills for private sessions and classes. Whoever came and had no pass owes it. The bill gives a pass
 //! that this visit uses up at once, so the books and a later refund work as for any visit.
+
+use std::num::NonZeroU16;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -8,17 +10,19 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::sales::{Bill, Bills, LetBillGo, ListMyBills};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::appointment::PaidWhen;
+use openmind_core::booking::BookingState;
+use openmind_core::booking::policy::UnpaidClass;
 use openmind_core::books::{EntryKind, Sale, SoldAs, SourceKind, sale};
 use openmind_core::id::{Booking, Id, Merchant, Order, Pass, Person, Product};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
-use openmind_core::pass::{PassSource, PassState, PassUse, UsesLeft, Window, first_days};
+use openmind_core::pass::{PassSource, PassState, PassUse, UsesLeft, Window, Wish, first_days};
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::appointments::OptionRow;
-use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::bookings::{BookingRow, BookingSource};
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::orders::{BookingPart, OrderLineRow, OrderRow, SoldThrough};
 use openmind_ports::repos::passes::NewPass;
@@ -26,7 +30,7 @@ use openmind_ports::repos::passes::NewPass;
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::booking::Place;
-use crate::booking::desk::is_paid;
+use crate::booking::desk::{is_paid, used_since};
 use crate::books::{Happened, call_off, keeper, sums, write};
 use crate::checkout::off_the_reader;
 use crate::deposits::come_back;
@@ -35,7 +39,7 @@ use crate::passes::{give_back, right_of, take};
 use crate::run::require;
 use crate::sales::billing::{Owed, order_of};
 use crate::sales::lists::all;
-use crate::sales::shelf::{is_here, price_of_visit};
+use crate::sales::shelf::{is_here, one_visit, price_of_visit};
 use crate::sales::{goods, moves, source};
 use crate::telling::bills::{plan, takes_cards};
 
@@ -118,6 +122,73 @@ pub struct Due {
     pub days: u16,
 }
 
+/// They came to a class that nothing paid for. Whoever joined a course paid for it as a whole.
+fn owes_class(row: &BookingRow, place: &Place, repos: &dyn Repos) -> Result<bool, Stop> {
+    let came = matches!(row.state, BookingState::Booked | BookingState::Attended);
+    if !came || place.option.is_some() || row.source == BookingSource::Import {
+        return Ok(false);
+    }
+    if repos.passes().used_by(&row.id)?.is_some() {
+        return Ok(false);
+    }
+    // What they bought for it on the web gave a pass, and its visit went back. A bill of ours was paid
+    // or let go.
+    let mut orders = repos.orders().of_booking(&row.id)?.into_iter();
+    if orders.any(|(part, order)| part != BookingPart::Fee && order.through == SoldThrough::Billing)
+    {
+        return Ok(false);
+    }
+    let run = place.session.course.as_ref();
+    let has_joined = run.map(|run| repos.courses().is_enrolled(run, &row.person));
+    Ok(!has_joined.transpose()?.unwrap_or(false))
+}
+
+/// Whoever came to a class and paid nothing owes what one visit costs. A pass that they got since
+/// pays first. Nobody knows whether someone whose booking was imported paid in the old system, so that
+/// one stays as it is, for the desk. So does one that nothing is sold for.
+pub fn bill_class(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    if !owes_class(row, place, repos)? {
+        return Ok(());
+    }
+    if let Some(used) = used_since(row, place, &Wish::Best, repos, ask)? {
+        return Ok(take(&used, &row.id, repos, ask)?);
+    }
+    let Some((seller, _)) = seller_of(place, repos)? else {
+        return Ok(());
+    };
+    let facts = place.facts();
+    let session = (&facts.cover, facts.starts_at);
+    let booked = (&row.person, row.created_at);
+    let visit = one_visit(session, booked, &seller, (repos, ask.now))?;
+    let Some(visit) = visit.filter(|visit| visit.price > Cents::ZERO) else {
+        return Ok(());
+    };
+    let due = Due {
+        part: BookingPart::Whole,
+        price: visit.price,
+        gives: Fulfilment::Pass,
+        tell_at: ask.now,
+        days: 0,
+    };
+    // An order whose visit went back pays for nothing here, and makes room for the bill.
+    for (part, order) in repos.orders().of_booking(&row.id)? {
+        if part != BookingPart::Fee {
+            repos.orders().untie(&order.id)?;
+        }
+    }
+    let sold = (&visit.product, facts.uses);
+    let order = owe(row, place, sold, &due, (repos, ask))?;
+    match (order, place.rules.booking.unpaid_class) {
+        (Some(order), UnpaidClass::EmailBill) => Ok(plan(&order, ask.now, place, repos, ask)?),
+        (Some(_), UnpaidClass::ListBill) | (None, _) => Ok(()),
+    }
+}
+
 /// Bills a visit of a private session, if it was to be paid afterwards and nothing did. The payer
 /// hears of it at `tell_at`.
 pub fn bill(
@@ -144,7 +215,7 @@ pub fn bill(
     make(row, place, &due, repos, ask)
 }
 
-/// Makes the bill, unless there is nothing to pay.
+/// Makes the bill of a private session, unless there is nothing to pay.
 pub fn make(
     row: &BookingRow,
     place: &Place,
@@ -152,17 +223,35 @@ pub fn make(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
-    let (Some(option), Some((seller, books))) = (&place.option, seller_of(place, repos)?) else {
+    let Some(option) = &place.option else {
         return Ok(());
     };
+    let sold = (product_of(option, place), option.uses);
+    match owe(row, place, sold, due, (repos, ask))? {
+        Some(order) => Ok(plan(&order, due.tell_at, place, repos, ask)?),
+        None => Ok(()),
+    }
+}
+
+/// It is owed from now on, and nobody hears of it yet.
+fn owe(
+    row: &BookingRow,
+    place: &Place,
+    (product, uses): (&Id<Product>, NonZeroU16),
+    due: &Due,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
+) -> Result<Option<OrderRow>, Stop> {
+    let Some((seller, books)) = seller_of(place, repos)? else {
+        return Ok(None);
+    };
     if due.price <= Cents::ZERO {
-        return Ok(());
+        return Ok(None);
     }
     let owed = Owed {
         studio: &place.studio.id,
         buyer: &payer(&row.person, repos)?,
         for_person: &row.person,
-        product: product_of(option, place),
+        product,
         sold: SoldAs::Classes,
         gives: due.gives,
         price: due.price,
@@ -175,9 +264,9 @@ pub fn make(
     repos.orders().tie(&order.id, &row.id, due.part)?;
     let value = note_sale(&order, &books, repos, ask)?;
     if due.gives == Fulfilment::Pass {
-        use_up((&line, value), (row, option), &order, repos, ask)?;
+        use_up((&line, value), (row, uses), &order, repos, ask)?;
     }
-    Ok(plan(&order, due.tell_at, place, repos, ask)?)
+    Ok(Some(order))
 }
 
 fn last_day(place: &Place, from: Timestamp, days: u16) -> Date {
@@ -215,7 +304,7 @@ fn sale_of<'a>(order: &'a OrderRow, books: &'a KeepsBooks, ask: &Ask<'_>) -> Hap
 /// Gives the pass of the bill, which the visit takes.
 pub fn use_up(
     (line, value): (&OrderLineRow, Cents),
-    (row, option): (&BookingRow, &OptionRow),
+    (row, visits): (&BookingRow, NonZeroU16),
     order: &OrderRow,
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -231,7 +320,7 @@ pub fn use_up(
         merchant: order.merchant.clone(),
         source: PassSource::Order,
         source_id: Some(line.id.as_str().to_owned()),
-        uses: Some(u32::from(option.uses.get())),
+        uses: Some(u32::from(visits.get())),
         value,
         from,
         until,
@@ -239,7 +328,7 @@ pub fn use_up(
     repos.passes().add(&pass, ask.now)?;
     let used = PassUse {
         pass: pass.id,
-        uses: option.uses,
+        uses: visits,
         value,
         left: UsesLeft::Count(0),
         window: Window::Fixed {
@@ -299,7 +388,7 @@ pub fn is_open_bill(order: &OrderRow) -> bool {
     order.through == SoldThrough::Billing && order.state == OrderState::AwaitingPayment
 }
 
-/// The open bill of a private session, or of a fee.
+/// The open bill of a private session, a class or a fee.
 fn open_bill(id: &Id<Order>, repos: &dyn Repos) -> Result<OrderRow, Stop> {
     let order = repos.orders().get(id)?;
     let order = order.filter(|order| order.through == SoldThrough::Billing);
@@ -319,7 +408,7 @@ impl Command for LetBillGo {
         name: "let_bill_go",
         path: "/api/v1/desk/bill/let-go",
         title: "Let go of a bill",
-        description: "Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.",
+        description: "Nobody has to pay for this private session, this class or this fee any more. It is no income. A bill of a membership is let go with `waive_period`.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -356,7 +445,7 @@ impl Query for ListMyBills {
         name: "list_my_bills",
         path: "/api/v1/me/bills",
         title: "My open bills",
-        description: "What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
+        description: "What the caller still has to pay for private sessions, classes and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
         from: CalledFrom::StudioSites,
         scope: None,
     };

@@ -246,7 +246,7 @@ pub fn book_it(
     check_takes_it(&row, repos)?;
     let option = place.option.as_ref().ok_or(ProblemCode::WrongMoment)?;
     late_goes_back(&place, &row.person, repos, ask)?;
-    use_up((line, value), (&row, option), order, repos, ask)?;
+    use_up((line, value), (&row, option.uses), order, repos, ask)?;
     if row.state == BookingState::Held {
         step(row, BookingEvent::PaidFor, None, repos, ask)?;
     }

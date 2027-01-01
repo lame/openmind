@@ -157,6 +157,7 @@ mod tests {
             tables: tally.finish().unwrap(),
             until: None,
             is_rebuilt: false,
+            company: None,
         };
         let manifest = serde_json::to_vec(&manifest).unwrap();
 

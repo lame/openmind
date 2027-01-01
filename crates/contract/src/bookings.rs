@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::policy::{
-    self, BookingPolicy, FeeFor, LateRule, MissedRule, WaitlistRule, WithoutPass,
+    self, BookingPolicy, FeeFor, LateRule, MissedRule, UnpaidClass, WaitlistRule, WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
@@ -22,7 +22,7 @@ use crate::problem::ProblemCode;
 use crate::saved_cards::SavedCard;
 use crate::schedule::When;
 
-use crate::typed::Within;
+use crate::typed::{Typed, Within};
 
 /// Books a place, or takes one that was offered. Doing it twice books it once.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -82,6 +82,40 @@ pub struct FeeTerms {
     pub card: Option<SavedCard>,
     /// The caller pays, and not someone else who looks after this person.
     pub is_yours: bool,
+    /// With `booking_id`: what it costs in all to cancel that now. Nothing while it is free.
+    pub late: Option<LateCost>,
+}
+
+/// What a late cancel takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LateLoss {
+    Nothing,
+    /// The visit of the pass is used up.
+    Visit,
+    /// They pay a fee, and keep the visit.
+    Fee,
+    /// The deposit is not paid back, or is still owed.
+    Deposit,
+    /// The whole price, on a bill.
+    Price,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LateCost {
+    pub loss: LateLoss,
+    /// Set where the loss is a fee.
+    pub fee: Option<LateFee>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LateFee {
+    /// With its tax.
+    pub amount: Cents,
+    pub currency: String,
+    /// When it is asked for. The studio can let it pass until then. Nothing once it is on a bill.
+    #[schemars(with = "Option<String>")]
+    pub due_at: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -140,8 +174,8 @@ pub struct BookingOptions {
     /// Whoever waits is booked as soon as a place is free, which uses a visit. Otherwise, and in the
     /// time in which a cancel is not free any more, they are asked first.
     pub waitlist_books: bool,
-    /// Whoever has to pay now, or has a place kept until they do: what is for sale that gives a
-    /// pass for it. Their prices are in the list of products.
+    /// Whoever has to pay now, has a place kept until they do, or needs a pass first: what they can
+    /// buy by card that gives a pass for it. Their prices are in the list of products.
     pub offers: Vec<Id<Product>>,
 }
 
@@ -195,6 +229,99 @@ pub struct BookingCancelled {
     pub fee: Option<Cents>,
 }
 
+/// Takes a booked class to another one of the same studio. Either both happen or neither. Until the
+/// last moment to cancel for free it costs nothing. After that it costs what a late cancel costs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeClass {
+    pub booking_id: Id<Booking>,
+    /// The class they want instead.
+    pub session_id: Id<Session>,
+    /// Without it, as in the class they had.
+    #[serde(default)]
+    pub attendance: Option<Attendance>,
+    /// What they agreed to have charged to their card. Counts only on our own pages.
+    #[serde(default)]
+    pub agrees_to_fees: Option<AgreedFees>,
+}
+
+/// The same for a client, by staff.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ChangeClassForClient {
+    pub studio_id: Id<Studio>,
+    pub booking_id: Id<Booking>,
+    pub session_id: Id<Session>,
+    /// Without it, as in the class they had, or as the new one is held.
+    #[serde(default)]
+    pub attendance: Option<Attendance>,
+    /// It costs nothing, however late it is.
+    #[serde(default)]
+    pub forgive: bool,
+}
+
+/// What it costs a client if this booking is cancelled now, or changed to another class.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetLateCost {
+    pub studio_id: Id<Studio>,
+    pub booking_id: Id<Booking>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LateCostNow {
+    /// Nothing while it is free.
+    pub late: Option<LateCost>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClassChanged {
+    /// The booking of the new class.
+    pub booking_id: Id<Booking>,
+    /// What became of the one before.
+    pub before: BookingCancelled,
+}
+
+/// The classes to which a booked one can be changed now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListClassesToChangeTo {
+    pub booking_id: Id<Booking>,
+    /// Such as `2027-01-04`.
+    pub from: Typed<Date>,
+    /// Included. At most 14 days in all.
+    pub to: Typed<Date>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClassesToChangeTo {
+    /// The studio's clock, which every `when` is of.
+    pub time_zone: String,
+    /// Until then the change costs nothing.
+    #[schemars(with = "String")]
+    pub free_until: Timestamp,
+    /// What it costs now. Nothing while it is free.
+    pub late: Option<LateCost>,
+    /// By time. Each has a place, and is paid as the class before.
+    pub items: Vec<ClassToChangeTo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClassToChangeTo {
+    pub session_id: Id<Session>,
+    pub service_id: Id<Service>,
+    pub when: When,
+    /// Who it is with, if the company shows them.
+    pub instructor_id: Option<Id<Person>>,
+    /// As in the class before, if there is a place. To send with the change.
+    pub attendance: Attendance,
+    /// The pass that pays for it. Nothing if they pay at the desk.
+    pub pass_id: Option<Id<Pass>>,
+    /// The last moment to cancel it for free.
+    #[schemars(with = "String")]
+    pub cancel_until: Timestamp,
+}
+
 /// What the caller, or someone they look after, has booked.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -212,7 +339,7 @@ pub struct ListClientBookings {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Bookings {
-    /// The soonest first.
+    /// The soonest first. What was cancelled late stays here until it is over.
     pub coming: Vec<Visit>,
     /// The latest first, at most 50.
     pub past: Vec<Visit>,
@@ -248,6 +375,10 @@ pub struct Visit {
     pub cancel_until: Timestamp,
     /// It is a private session that the client can still take to another free time.
     pub can_move: bool,
+    /// It is a class that the client can still change to another one.
+    pub can_change: bool,
+    /// What a late cancel cost. Only for what was cancelled late.
+    pub late: Option<LateCost>,
     /// Set when it is at the client's place.
     pub client_place_id: Option<Id<ClientPlace>>,
 }
@@ -470,6 +601,10 @@ pub struct RuleSet {
     /// Days added to a pass that ends within a week, when the studio cancels a session.
     pub extra_days: Within<u16, 0, { policy::YEAR }>,
     pub without_pass: WithoutPass,
+    /// Whether someone who came to a class and did not pay gets the bill by email. It is made a day
+    /// after the class, for what one visit to it costs.
+    #[serde(default = "usual_unpaid_class")]
+    pub unpaid_class: UnpaidClass,
     /// How many hours before the start clients are reminded by email, unless they chose for
     /// themselves. 0 is never.
     #[serde(default = "usual_reminder")]
@@ -478,6 +613,10 @@ pub struct RuleSet {
 
 fn usual_fee_for() -> FeeFor {
     BookingPolicy::default().fee_for
+}
+
+fn usual_unpaid_class() -> UnpaidClass {
+    BookingPolicy::default().unpaid_class
 }
 
 fn usual_reminder() -> Within<u16, 0, { EARLIEST_REMINDER_HOURS }> {
@@ -524,6 +663,7 @@ macro_rules! same_rules {
                         $read
                     },
                     without_pass: rules.without_pass,
+                    unpaid_class: rules.unpaid_class,
                     remind_hours: {
                         let $number = rules.remind_hours;
                         $read

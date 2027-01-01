@@ -73,6 +73,7 @@ impl About<'_> {
             company: &self.company.name,
             locale,
             now,
+            address: None,
         }
     }
 }

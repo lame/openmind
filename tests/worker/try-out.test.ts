@@ -94,7 +94,9 @@ it('takes over what anyone can read at a real studio, under the same ids', async
     schedules: [{ studio_id, sessions: [{ session_id, places_left: 7 }] }],
   });
   for (const part of ['studios', 'services', 'products']) {
-    expect(at(copied, ['facts', part])).toEqual(at(from, ['facts', part]));
+    // Only what there is. A try-out studio always takes made-up cards.
+    expect(at(copied, ['facts', part, 'items'])).toEqual(at(from, ['facts', part, 'items']));
+    expect(at(copied, ['facts', part, 'items'])).not.toEqual([]);
   }
 
   expect((await fill(empty)).status).toBe(409);

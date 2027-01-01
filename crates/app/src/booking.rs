@@ -12,19 +12,22 @@ use openmind_core::booking::{
     Attendance, BookingAsk, BookingEvent, BookingFacts, BookingPlan, BookingRefusal, BookingState,
     CanWait, Ended, HOLD, PayWish, PayWith, Places, SessionFacts, Standing, Uses, decide_booking,
 };
-use openmind_core::id::{Booking, Id, Person, Session, Studio};
+use openmind_core::business::Business;
+use openmind_core::id::{Booking, Id, Merchant, Person, Service, Session, Studio};
 use openmind_core::measure::CLASS_BOOKED;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant, MerchantState};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassFacts, UsesLeft, Wish};
 use openmind_core::product::SessionToCover;
 use openmind_core::schedule::SessionState;
+use openmind_core::service::ServiceKind;
 use openmind_core::sign_in::after;
 use openmind_core::studio::StudioState;
 use openmind_core::telling::BookingNews;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::appointments::OptionRow;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource};
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::courses::RunRow;
 use openmind_ports::repos::directory::Presence;
 use openmind_ports::repos::jobs::JobName;
@@ -45,6 +48,7 @@ use crate::run::require;
 use crate::telling;
 
 pub mod cancel;
+pub mod change;
 pub mod client;
 pub mod desk;
 pub mod later;
@@ -72,6 +76,41 @@ pub struct Place {
     pub option: Option<OptionRow>,
     /// The course it is a part of.
     pub course: Option<RunRow>,
+}
+
+/// Who sells what, read once for many sessions.
+struct Sellers {
+    merchants: Vec<MerchantRow>,
+    /// Empty while no merchant changes over one line at a time.
+    kinds: Vec<(Id<Service>, ServiceKind)>,
+}
+
+impl Sellers {
+    fn read(repos: &dyn Repos) -> Result<Self, DbFault> {
+        let merchants = repos.books().merchants()?;
+        let kinds = if merchants.iter().all(|one| one.lines.is_empty()) {
+            Vec::new()
+        } else {
+            repos.services().kinds()?
+        };
+        Ok(Self { merchants, kinds })
+    }
+
+    /// The merchant, and the line of business of this session if they stand apart.
+    fn of(
+        &self,
+        merchant: &Id<Merchant>,
+        session: &SessionRow,
+    ) -> Result<(&MerchantRow, Option<Business>), DbFault> {
+        let mut merchants = self.merchants.iter();
+        let merchant = merchants.find(|one| one.id == *merchant);
+        let merchant = merchant.ok_or(DbFault::Corrupt {
+            column: "merchant_id",
+        })?;
+        let line =
+            (!merchant.lines.is_empty()).then(|| lines::of_session_among(session, &self.kinds));
+        Ok((merchant, line))
+    }
 }
 
 /// A private session follows the hours of its instructor, not the days on which classes open, and
@@ -128,6 +167,31 @@ impl Place {
             studio,
             rules,
             option,
+            course,
+            state: merchant.state_of(line),
+            live_from: merchant.live_from(line),
+            books: merchant.keeps_books(line),
+            live: merchant.live(line),
+        })
+    }
+
+    /// Another class of the same studio, without reading again what is the same there.
+    fn beside(
+        &self,
+        session: SessionRow,
+        sellers: &Sellers,
+        repos: &dyn Repos,
+    ) -> Result<Self, DbFault> {
+        let course = match &session.course {
+            Some(run) => repos.courses().run(run)?,
+            None => None,
+        };
+        let (merchant, line) = sellers.of(&self.rules.merchant, &session)?;
+        Ok(Self {
+            session,
+            studio: self.studio.clone(),
+            rules: self.rules.clone(),
+            option: None,
             course,
             state: merchant.state_of(line),
             live_from: merchant.live_from(line),
@@ -261,6 +325,33 @@ fn current(
     Ok(row.filter(|row| !is_over(row, now)))
 }
 
+/// Someone who books, and what they can pay with.
+struct Booker {
+    id: Id<Person>,
+    standing: Standing,
+    passes: Vec<PassFacts>,
+}
+
+impl Booker {
+    fn read(person: &Id<Person>, repos: &dyn Repos) -> Result<Self, DbFault> {
+        let row = repos.directory().get(person)?;
+        let is_active = row.is_some_and(|row| row.presence == Presence::Active);
+        let passes = repos.passes().of(person)?.into_iter();
+        Ok(Self {
+            id: person.clone(),
+            standing: if is_active {
+                Standing::Active
+            } else {
+                Standing::Gone
+            },
+            passes: passes
+                .filter(|pass| !pass.followed)
+                .map(|pass| pass.facts)
+                .collect(),
+        })
+    }
+}
+
 fn facts(
     place: &Place,
     person: &Id<Person>,
@@ -268,39 +359,41 @@ fn facts(
     repos: &dyn Repos,
     now: Timestamp,
 ) -> Result<BookingFacts, DbFault> {
+    facts_for(place, &Booker::read(person, repos)?, current, repos, now)
+}
+
+fn facts_for(
+    place: &Place,
+    booker: &Booker,
+    current: Option<&BookingRow>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<BookingFacts, DbFault> {
     let session = &place.session;
+    let person = &booker.id;
     let filled = repos.bookings().filled(&session.id, person, now)?;
-    let is_active = repos
-        .directory()
-        .get(person)?
-        .is_some_and(|row| row.presence == Presence::Active);
-    let mut passes: Vec<_> = repos.passes().of(person)?;
-    passes.retain(|pass| !pass.followed);
+    let mut passes = booker.passes.clone();
     if let Some((late, held)) = late_use(place, person, repos)? {
         // It pays for the same session once more, so nobody pays twice for one place. A bill that
         // nobody paid goes away with the visit, and so does its pass. A deposit goes back, and is
         // asked for again.
         let is_owed = repos.orders().open_bill_of(&held.pass)?.is_some()
             || deposit_of(&late, repos)?.is_some();
-        let own = passes.iter_mut().find(|pass| pass.facts.id == held.pass);
+        let own = passes.iter_mut().find(|pass| pass.id == held.pass);
         if let Some(pass) = own.filter(|_| !is_owed) {
-            pass.facts = with_use_back(&pass.facts, &held)?;
+            *pass = with_use_back(pass, &held)?;
         }
     }
     Ok(BookingFacts {
         session: place.facts(),
         taken: filled.taken,
         waiting: filled.waiting,
-        person: if is_active {
-            Standing::Active
-        } else {
-            Standing::Gone
-        },
+        person: booker.standing,
         clash: repos
             .bookings()
             .clash(person, &session.slot, &session.id, now)?,
         policy: place.rules.booking,
-        passes: passes.into_iter().map(|pass| pass.facts).collect(),
+        passes,
         current: current.map(|row| row.state),
     })
 }

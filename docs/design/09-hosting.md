@@ -32,6 +32,7 @@ npx openmind-host backup      makes a backup now
 npx openmind-host restore     lists the backups, shows what one would bring back, or restores it
 npx openmind-host held        shows what a restore holds, or lets it go
 npx openmind-host rebuild     makes a backup of any moment from the copy with another company
+npx openmind-host ledger-on   turns on that copy with another company, or tries its rules again
 npx openmind-host ledger-anew begins that copy again with a new full copy
 ```
 

@@ -5,6 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use futures_util::future::{Either, select};
 use jiff::Timestamp;
 use openmind_adapters::amazon::storage::AmazonS3;
 use openmind_app::backups::{OwnBackups, Stuck, bring};
@@ -24,8 +25,8 @@ use openmind_store::repos::SqlStore;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use worker::{
-    DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result, State,
-    durable_object, wasm_bindgen,
+    Delay, DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result,
+    State, durable_object, wasm_bindgen,
 };
 
 use crate::one_at_a_time::OneAtATime;
@@ -35,6 +36,8 @@ use crate::settings::{self, LedgerSetting};
 
 /// If a trial is cut short, what it left is wiped after this time.
 const WIPE_AFTER: Duration = Duration::from_secs(3600);
+/// A timed task has 15 minutes for everything, and nothing else can be tried or rebuilt meanwhile.
+const PROVES_FOR: Duration = Duration::from_mins(8);
 /// Another trial is running.
 const BUSY: u16 = 503;
 const STEP: Step = Step("trial_restore.run");
@@ -121,7 +124,12 @@ impl TrialDatabase {
         let Some(line) = Line::of(&self.env) else {
             return no_line();
         };
-        match prove(line.tools(self), pair).await {
+        let proving = Box::pin(prove(line.tools(self), pair));
+        let Either::Left((proof, _)) = select(proving, Delay::from(PROVES_FOR)).await else {
+            worker::console_error!("ledger.proof: it took too long, and is tried again later");
+            return Response::error("it took too long", 500);
+        };
+        match proof {
             Ok(proof) => {
                 // Names of tables or of a file. Nothing of what is in them.
                 match &proof {
