@@ -10,7 +10,7 @@ An installation keeps its records in SQLite, inside its Durable Object. This sec
 2. **SQLite is not slow. Booking gets slower with PostgreSQL,** because each statement crosses a network. One booking: about 50 to 140 ms where the database is near, over a second where it is far. When 50 people want the same class at the same moment, the last of them waits 2 to 6 seconds.
 3. **What SQLite does run out of is room and patience.** An object holds 10 GB, and while a long report or a backup reads, everybody else waits. PostgreSQL solves both.
 4. **SQLite stays the standard.** PostgreSQL is a choice for a company that is very large, that must keep its data in a certain place, or that wants to read it with its own tools.
-5. **One thing gets harder with every feature: the SQL.** Each new statement written only for SQLite is one more to write twice. A [small check](#what-gets-harder-with-each-feature) stops that, and is the first piece to build. Ryan chose on 2026-12-31 that the rest is built before v0.1 too.
+5. **One thing gets harder with every feature: the SQL.** Each new statement written only for SQLite is one more to write twice. A [small check](#what-gets-harder-with-each-feature) stops that, and is the first piece to build. Ryan chose on 2026-12-31 that the rest is built after v0.1.
 
 ## What was measured
 
@@ -235,7 +235,7 @@ The same way leads back to SQLite, if the records fit.
 
 ## Order of work
 
-Pieces 1 to 7 come before v0.1. Piece 8 comes with the [managed service](../plan.md#11-managed-service), which is later.
+Piece 1 comes before v0.1, and pieces 2 to 7 after it. Piece 8 comes with the [managed service](../plan.md#11-managed-service), which is later.
 
 | | Piece | Waits for | Size | Issue |
 |---|---|---|---|---|
