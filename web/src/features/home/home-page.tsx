@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import type { Entry } from '../../parts/known.tsx';
+import { NotLiveYet } from '../../parts/not-live.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import type { Place } from '../../parts/week-of-studio.tsx';
 import { Note, Onward, Page } from '../../ui/page.tsx';
@@ -31,6 +32,7 @@ export function HomePage({
   }
   return outcome?.type === 'ok' ? (
     <Page title={outcome.value.name}>
+      <NotLiveYet />
       <ToPrivate />
       <PublicWeek place={place} entry={entry} onGo={onGo} />
       <PublicCourses />
@@ -42,11 +44,13 @@ export function HomePage({
   );
 }
 
-/** Only where there is something private to book. */
+/** Only where there is something private to book, in a studio that is open. */
 function ToPrivate() {
   const texts = useMessages().bookingPage;
-  const { outcome } = useRead('/api/v1/appointments/options');
-  const hasSome = outcome?.type === 'ok' && outcome.value.items.length > 0;
+  const readings = [useRead('/api/v1/appointments/options'), useRead('/api/v1/studios')];
+  const hasSome = readings.every(
+    ({ outcome }) => outcome?.type === 'ok' && outcome.value.items.length > 0,
+  );
   return hasSome ? (
     <Onward>
       <Link to="/book">{texts.bookPrivate}</Link>

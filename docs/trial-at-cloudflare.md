@@ -5,6 +5,23 @@ The order in which Openmind is tried in a real account, for [#131](https://githu
 done. What broke gets an issue of its own. The studio is made up. **No real client's data goes in:** that has
 [its own list](real-data-checklist.md), and needs an account that is used for nothing else.
 
+## How far it is
+
+As of 2027-01-01. The releases were built from the source and signed with a key made for the trial.
+
+| Step | Seen |
+|---|---|
+| 1, 2 | Installed twice. The Worker starts in 45 ms. `doctor` finds nothing except that no release is published on GitHub |
+| 3, 4 | The owner is in with a passkey, and a code by email came to the inbox. No confirmation was sent yet |
+| 5 | Open. So far there is one person and one studio, and no booking or money |
+| 6 | Restored into a new installation under the same address, which was down for about a minute and a half. All that was there came back, with the passkey and the recovery codes. Timed work stays paused after a restore until `held --then drop` or `send` |
+| 7 | 0.1.1 to 0.1.2, back, and forward again: about 17 seconds each. Asked twice a second, the address always answered. Both have the same database, so **an upgrade that changes the database, and its bookmark, are still open** |
+| 8 | Done, [section 30](design/30-busiest-day.md#at-cloudflare). That installation is deleted |
+| 9 | Open |
+
+Found on the way and mended: the database was made far away (`--near`), the installer waited too long for a new address, and `doctor` did not
+see the key exchange of an address of one's own.
+
 ## Before the first step
 
 - The account has the Workers Paid plan, R2, and the address set up for sending email.
@@ -48,7 +65,7 @@ Worker there with one of these numbers would share the count.
    SETUP_CODE=… npm run load:rush -- --at https://… --people 200 --only opens --requests 5000 --minutes 10
    ```
 
-   Look at the use in the dashboard, and only then go on, with `--people 600` and then `1000`. Each run needs a new, empty
+   Look at the use in the dashboard, and only then go on, with `--people 600 --requests 10000` and then `--people 1000 --requests 15000`. Each run needs a new, empty
    installation. It shares the limits 1001 to 1005 with `openmind`, so nobody should use that one meanwhile.
    *Done when* the times are in section 30.
 9. **Phones.** The whole day again, on an iPhone and an Android phone.
@@ -59,8 +76,7 @@ In this order, and only these names. Deleting is for a person to do, or to say y
 
 1. Export what should stay.
 2. Delete the Worker `openmind-load`, and then its bucket `openmind-load-files`. This can go as soon as step 8 is done.
-3. Delete the Worker `openmind`. Its database goes with it. Look under Durable Objects whether that is so, because we have
-   not seen it yet.
+3. Delete the Worker `openmind`. Its databases, its custom domain and the DNS record go with it. That was so on 2027-01-01.
 4. Empty and delete the bucket `openmind-files`.
 5. Look under DNS that the record of the address is gone, and remove the address from Email Sending if nothing else uses it.
 6. Throw away the recovery sheet and the key of the trial.
