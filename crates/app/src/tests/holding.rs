@@ -113,11 +113,11 @@ impl Store for Watched<'_> {
     }
 }
 
-fn now() -> Timestamp {
+pub(super) fn now() -> Timestamp {
     "2027-01-01T05:00:00Z".parse().unwrap()
 }
 
-fn studio(sessions: i64) -> Studio {
+pub(super) fn studio(sessions: i64) -> Studio {
     let studio = Studio::empty();
     let made = studio.store.0.transact(|tx| {
         tx.script(

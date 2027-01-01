@@ -6,11 +6,13 @@ use openmind_core::access::OwnWork;
 use openmind_core::backup::{Line, MANIFEST, Manifest, Seal};
 use openmind_core::id::{Backup, id_text};
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, How, Replacer};
+use openmind_ports::backups::{
+    Archive, Copier, Found, Held, HeldGoes, How, Replacer, TrialRestore,
+};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::moves::MoveStood;
 use openmind_ports::repos::{Ending, Store};
-use openmind_ports::service::ServiceFault;
+use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use openmind_testkit::archive::Shelf;
 
 use super::backups::{NoBreath, Room};
@@ -54,7 +56,11 @@ impl Studio {
         });
         gathered.unwrap();
         let how = How::AfterAccident(MoveStood::Works);
-        let done = self.store.replace(&manifest, 1, now, (how, &[]));
+        let shape = self.store.0.look(openmind_store::exchange::shape).unwrap();
+        drop(staging);
+        let mut building = self.store.begin_building(&shape).unwrap();
+        while building.go_on().unwrap() {}
+        let done = self.store.replace((&manifest, 1, &shape), now, (how, &[]));
         assert!(done.unwrap().knows_today);
     }
 }
@@ -826,6 +832,44 @@ fn nothing_changes_when_a_backup_cannot_be_restored() {
     assert_eq!(past.held(), Held::default());
 }
 
+/// The weekly trial is in the only empty database.
+struct Busy;
+
+#[async_trait::async_trait(?Send)]
+impl TrialRestore for Busy {
+    async fn run(&self, _: &Manifest) -> Result<Option<Found>, ServiceFault> {
+        Err(ServiceFault {
+            service: Service::TrialRestore,
+            step: Step("trial_restore.run"),
+            kind: FaultKind::RateLimited,
+            status: Some(503),
+            code: None,
+            retry_after: None,
+        })
+    }
+}
+
+#[test]
+fn it_says_so_when_a_trial_is_running() {
+    let past = Past::new();
+    let old = past.back_up();
+    let store = &past.office.studio.store;
+    let done = past.with(|tools, ask| {
+        let tools = Tools {
+            trial: &Busy,
+            ..tools
+        };
+        let clock: &dyn Clock = &At(ask.now);
+        let how = Restoring {
+            needs_fresh: false,
+            after_move: None,
+        };
+        restore((tools, store), (&ask.secrets.root, clock), &old, how).now_or_never()
+    });
+    let why = RestoreRefusal::Running;
+    assert_eq!(done.unwrap().unwrap(), RestoreAnswer::Refused { why });
+}
+
 #[test]
 fn one_that_is_not_whole_or_not_ours_is_named_and_left_alone() {
     let past = Past::new();
@@ -884,4 +928,44 @@ fn the_bucket_alone_says_which_backups_there_are() {
     assert_eq!(past.kept().len(), 2);
     let blind = kept(&past.shelf, None, 1).now_or_never().unwrap().unwrap();
     assert!(blind.iter().all(|one| one.can == KeptState::NotOpen));
+}
+
+/// Its large tables are built beside the live ones and change hands by name.
+#[test]
+fn a_large_studio_comes_back_with_all_its_rows_and_rules() {
+    let studio = super::holding::studio(1_000);
+    let now = super::holding::now();
+    let tables = [
+        "people",
+        "sessions",
+        "bookings",
+        "entitlement_uses",
+        "journal_entries",
+        "journal_lines",
+        "payments",
+        "past_visits",
+    ];
+    let held = |studio: &Studio| {
+        let count = |table: &str| {
+            let sql: &'static str = format!("SELECT count(*) AS n FROM {table}").leak();
+            studio.count(sql)
+        };
+        tables.map(count)
+    };
+    let before = held(&studio);
+    let copy = studio.copy(now);
+    studio.script("DELETE FROM past_visits; UPDATE people SET given_name = 'Lost';");
+    studio.put_back(&copy, now);
+    assert_eq!(held(&studio), before);
+    assert_eq!(
+        studio.count("SELECT count(*) AS n FROM people WHERE given_name = 'Lost'"),
+        0
+    );
+    while studio.store.clear_one().unwrap() {}
+    for sql in [
+        "SELECT count(*) AS n FROM pragma_foreign_key_check",
+        "SELECT count(*) AS n FROM sqlite_master WHERE name GLOB '_next_*' OR name GLOB '_old_*'",
+    ] {
+        assert_eq!(studio.count(sql), 0, "{sql}");
+    }
 }

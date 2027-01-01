@@ -85,7 +85,7 @@ Commands and jobs change data in one place, `SqlStore::change` in `crates/store/
 - **A reader keeps its place in a table that begins with `_`.** Those have no triggers, or reading would itself make lines.
 - **Migrations** go: recovery point outside the database, then in one transaction take the triggers off, run the steps, write a line for each with its name and hash, and make the triggers again. Without a new step nothing is touched: the triggers are made only when the stored hash of their text differs. Rows that a step rewrites make no lines: **a reader that comes to such a line runs the same step itself.** So steps hold nothing but SQL whose result depends only on the data, which is true today and gets a check. A reader that does not know the step stops there and asks for a newer release. The reports' copy does not have all tables, so it may begin anew instead.
 - **`INSERT OR REPLACE`** may only meet a row with the same primary key, as all eight of today do. Otherwise SQLite removes another row without a line. A check refuses new ones that could.
-- **A restore** exchanges all tables in one transaction. Before that it signs every reader off, so it writes no lines, and each of them has to begin again with a full copy. Then a new generation begins.
+- **A restore** exchanges all tables in one transaction, in which the large ones only change names ([section 9](09-hosting.md#restore)). Before that it signs every reader off, so it writes no lines, and each of them has to begin again with a full copy. Then a new generation begins.
 
 ### What the trial showed
 
@@ -209,7 +209,7 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 |---|---|---|
 | 1 | `_ledger`, triggers, end lines; the full copy in pages, together with #108 | The eighth and ninth batch |
 | 2 | With Ryan's yes: port `Ledger`, sealing, sender, signs of life, health page and `doctor` | 1 |
-| 3 | Rebuild, weekly proof, marking as replaced, deleted clients | 2, #117, and the exchange in steps, [#238](https://github.com/lame/openmind/issues/238) |
+| 3 | Rebuild, weekly proof, marking as replaced, deleted clients | 2, #117 |
 | 4 | Set-up of the storage account with its rules and warnings, recovery sheet, guide | 2, an account at the storage company |
 | 5 | Back to a moment inside Cloudflare | The Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) |
 | 6 | Uploaded files | 2 |

@@ -12,8 +12,8 @@ use rusqlite::{
 };
 
 use openmind_ports::database::{
-    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Stock, Table,
-    check_values, is_safe, statements, stock,
+    Change, ConstraintName, Database, DbFault, Dropped, Laid, Page, Row, Sql, SqlValue, Stock,
+    Table, check_values, is_safe, statements, stock,
 };
 
 /// The platform takes no longer text or row.
@@ -72,6 +72,14 @@ impl Sqlite {
         }
         database.0.script("PRAGMA foreign_keys = ON")?;
         Ok(database)
+    }
+
+    /// Does what no rule would let through, as a fault of the disk or a wrong hand might.
+    pub fn damage(&self, sql: &'static str) -> Result<(), DbFault> {
+        self.0.script("PRAGMA foreign_keys = OFF")?;
+        let done = self.0.script(sql);
+        self.0.script("PRAGMA foreign_keys = ON")?;
+        done
     }
 
     /// How many statements were sent until now, without the beginning and end of a transaction. Each
@@ -296,9 +304,41 @@ impl Sql for Statements {
         settled.map(drop).map_err(|error| fault(&error))
     }
 
+    fn place(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        rows: u32,
+    ) -> Result<Option<String>, DbFault> {
+        self.note();
+        let sql = table.place(after.is_none());
+        let found = self
+            .0
+            .query_row(&sql, (after, rows), |row| row.get("place"));
+        found.optional().map_err(|error| fault(&error))
+    }
+
+    fn build(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        until: Option<&str>,
+    ) -> Result<(), DbFault> {
+        let sql = table.build(after.is_none(), until.is_none());
+        let built = self.0.execute(&sql, (after, until));
+        built.map(drop).map_err(|error| fault(&error))
+    }
+
+    fn lay(&self, what: Laid<'_>) -> Result<(), DbFault> {
+        let laid = self.0.execute(&what.sql()?, []);
+        laid.map(drop).map_err(|error| fault(&error))
+    }
+
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {
         self.note();
-        let dropped = self.0.execute(&what.sql(), []);
+        let mut statement = self.0.prepare(&what.sql()).map_err(|error| fault(&error))?;
+        let dropped = statement.execute([]);
+        self.note_steps(&statement);
         dropped.map(drop).map_err(|error| fault(&error))
     }
 

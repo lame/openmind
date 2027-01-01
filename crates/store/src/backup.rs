@@ -4,19 +4,16 @@
 //! the rows are gathered in tables beside the real ones, where a later change goes over an earlier
 //! one, and then all of them take their place at once.
 
-use jiff::Timestamp;
-use openmind_core::backup::{Line, Manifest};
+use openmind_core::backup::Line;
 use openmind_ports::backups::{Copier, Copying, Each, Feed, Staging};
-use openmind_ports::database::{Change, Database, DbFault, Dropped, Sql, Table};
+use openmind_ports::database::{Change, Database, DbFault, Sql, Table};
 use openmind_ports::two_texts;
 
+use crate::exchange;
 use crate::ledger::{self, Said};
-use crate::migrations::{self, MigrateFault};
+use crate::migrations;
 use crate::repos::SqlStore;
 
-/// Written by the migrations themselves.
-const STEPS: &str = "schema_steps";
-const READERS: &str = "schema_readers";
 /// Of rows that go in at once. The platform takes no longer text than 2 MB.
 const LONGEST: usize = 500_000;
 /// Rows that come out at once, and changes.
@@ -30,7 +27,7 @@ const READER: &str = "full_copy";
 /// parent it adds, which takes hours in a large database.
 pub(crate) fn tables(tx: &impl Sql) -> Result<Vec<Table>, DbFault> {
     let mut left = tx.tables()?;
-    left.retain(|table| table.name() != STEPS && table.name() != READERS);
+    left.retain(|table| !migrations::is_own(table.name()));
     let mut sorted: Vec<Table> = Vec::new();
     while !left.is_empty() {
         let next = next_of(&left);
@@ -236,18 +233,15 @@ pub(crate) fn begin_staging<D: Database>(database: &D) -> Result<Box<dyn Staging
     }))
 }
 
-/// What a copy or a restore left when the instance was stopped in the middle of it. Otherwise all
-/// changes would be kept for that copy until the next one.
-pub fn tidy_up(database: &impl Database) -> Result<(), DbFault> {
-    clear_staging(database)?;
+/// Ends the reading of a copy that was stopped in the middle with the instance. Otherwise all changes
+/// would be kept for it until the next one.
+pub fn sign_off(database: &impl Database) -> Result<(), DbFault> {
     database.transact(|tx| ledger::sign_off(tx, READER))
 }
 
-/// Throws away what was gathered.
+/// Throws away what a restore gathered, built and put away.
 pub(crate) fn clear_staging(database: &impl Database) -> Result<(), DbFault> {
-    for name in database.transact(Sql::staged)? {
-        database.transact(|tx| tx.drop_one(Dropped::Staged(&name)))?;
-    }
+    while exchange::clear_one(database)? {}
     Ok(())
 }
 
@@ -328,53 +322,15 @@ pub(crate) fn check_later(tx: &impl Sql) -> Result<(), DbFault> {
     ))
 }
 
-/// What was gathered takes its place in an empty database, in the shape it had when it was made.
-/// Then the steps since then run.
-///
-/// It is one transaction, or a part of the one around it.
-pub fn settle(
-    database: &impl Database,
-    manifest: &Manifest,
-    now: Timestamp,
-) -> Result<(), MigrateFault> {
-    let version = usize::try_from(manifest.schema_version).unwrap_or(usize::MAX);
-    let Some(then) = migrations::ALL.get(..version) else {
-        let version = i64::from(manifest.schema_version);
-        return Err(MigrateFault::NewerDatabase { version });
-    };
-    database.transact(|tx| {
-        check_later(tx)?;
-        migrations::migrate(database, then, now)?;
-        let real = tables(tx)?;
-        let mut wanted: Vec<_> = real
-            .iter()
-            .map(|table| table.staged().name().to_owned())
-            .collect();
-        wanted.sort();
-        let mut staged = tx.staged()?;
-        staged.sort();
-        if staged != wanted {
-            // It lacks a table of its release, or has one that its release did not know.
-            return Err(DbFault::Corrupt { column: "table" }.into());
-        }
-        // What is in them was compared when they were gathered. Here everyone waits, so only what
-        // must be is done, and the gathered tables go later.
-        for table in &real {
-            tx.settle(&table.numbered())?;
-        }
-        migrations::migrate(database, migrations::ALL, now)?;
-        Ok(())
-    })
-}
-
 #[cfg(test)]
 mod tests {
-    use openmind_core::backup::FORM;
-    use openmind_core::id::Id;
+    use futures_util::FutureExt;
+    use jiff::Timestamp;
     use openmind_testkit::sqlite::Sqlite;
     use std::collections::BTreeMap;
 
     use super::*;
+    use crate::migrations::MigrateFault;
 
     const NOW: Timestamp = Timestamp::UNIX_EPOCH;
 
@@ -397,14 +353,18 @@ mod tests {
         (lines, counts)
     }
 
-    fn manifest(steps: usize) -> Manifest {
-        Manifest {
-            form: FORM,
-            backup_id: Id::example(1),
-            schema_version: u32::try_from(steps).unwrap(),
-            parts: 1,
-            tables: Vec::new(),
-        }
+    /// Nobody else waits in a test.
+    struct NoBreath;
+
+    #[async_trait::async_trait(?Send)]
+    impl openmind_ports::backups::Breath for NoBreath {
+        async fn take(&self) {}
+    }
+
+    fn settle(store: &SqlStore<Sqlite>, steps: usize) -> Result<(), MigrateFault> {
+        let version = u32::try_from(steps).unwrap();
+        let settled = exchange::settle(&store.0, version, (&|| NOW, &NoBreath));
+        settled.now_or_never().unwrap().map(drop)
     }
 
     fn gather(store: &SqlStore<Sqlite>, lines: &[String]) -> Result<(), DbFault> {
@@ -421,7 +381,7 @@ mod tests {
     fn restored(steps: usize, lines: &[String]) -> Result<SqlStore<Sqlite>, MigrateFault> {
         let store = SqlStore(Sqlite::new().unwrap());
         gather(&store, lines)?;
-        settle(&store.0, &manifest(steps), NOW)?;
+        settle(&store, steps)?;
         Ok(store)
     }
 
@@ -451,7 +411,7 @@ mod tests {
         let steps = migrations::ALL.len();
         let (before, counts) = copied(&studio(steps));
         assert_eq!(counts["people"], 13);
-        assert!(!counts.contains_key(STEPS) && !counts.contains_key(READERS));
+        assert!(!counts.keys().any(|name| migrations::is_own(name)));
         let after = restored(steps, &before).unwrap();
         assert_eq!(copied(&after), (before, counts));
     }
@@ -594,7 +554,7 @@ mod tests {
         assert_eq!(store.0.look(readers_of), Ok(vec![]));
         // The instance ended in the middle of it, so nobody could sign off.
         std::mem::forget(store.begin_copy().unwrap());
-        tidy_up(&store.0).unwrap();
+        sign_off(&store.0).unwrap();
         assert_eq!(store.0.look(readers_of), Ok(vec![]));
 
         let mut first = store.begin_copy().unwrap();
@@ -701,7 +661,7 @@ mod tests {
             r#"{"table":"strangers","columns":["a"],"order":["a"],"primary":["a"],"texts":[]}"#;
         let more = [&whole[..], &[stranger.to_owned()]].concat();
         gather(&store, &more).unwrap();
-        let refused = settle(&store.0, &manifest(3), NOW);
+        let refused = settle(&store, 3);
         let unknown = DbFault::Corrupt { column: "table" };
         assert_eq!(refused, Err(MigrateFault::Db(unknown.clone())));
         let missing = restored(3, &[]).map(drop);

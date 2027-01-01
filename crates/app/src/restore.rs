@@ -16,9 +16,9 @@ use openmind_ports::backups::{Archive, How, ReplaceFault, Replacer};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::moves::MoveStood;
 use openmind_ports::repos::{Ending, Store};
-use openmind_ports::service::ServiceFault;
+use openmind_ports::service::{FaultKind, Service, ServiceFault};
 
-use crate::backups::{Stuck, Tools, all, look, place, replace, restores};
+use crate::backups::{Stuck, Tools, all, clear, look, place, replace, restores};
 use crate::moving::old as moving_old;
 use crate::moving::old::{RestoreMoment, RestorePlace};
 
@@ -217,6 +217,11 @@ fn place_fits(restoring: &Restoring, moment: &RestoreMoment) -> bool {
     }
 }
 
+/// The weekly trial has the only empty database.
+fn is_busy(fault: &ServiceFault) -> bool {
+    fault.service == Service::TrialRestore && fault.kind == FaultKind::RateLimited
+}
+
 /// Restores one. With `needs_fresh`, today's data must be in a backup too.
 pub async fn restore(
     (tools, replacer): (Tools<'_>, &dyn Replacer),
@@ -244,16 +249,21 @@ pub async fn restore(
     if needs_fresh && look(tools.store, |repos| repos.backups().is_too_early(id))? {
         return Ok(refused(RestoreRefusal::NewestFirst));
     }
-    if !restores(tools, root, &manifest).await? {
-        return Ok(refused(RestoreRefusal::Different));
-    }
+    // An upgrade cannot go on while something is left of an earlier one.
+    clear(replacer, tools.breath).await?;
+    let shape = match restores(tools, root, &manifest).await {
+        Ok(Some(shape)) => shape,
+        Ok(None) => return Ok(refused(RestoreRefusal::Different)),
+        Err(fault) if is_busy(&fault) => return Ok(refused(RestoreRefusal::Running)),
+        Err(fault) => return Err(fault.into()),
+    };
     let erased =
         crate::erasing::notes::read((tools.archive, root), &BTreeSet::new(), clock.now()).await?;
     let how = How::AfterAccident(moment.stood);
     let went = replace(
         (tools.archive, tools.breath),
         replacer,
-        (root, &manifest),
+        (root, &manifest, &shape),
         (&|| clock.now(), how, &erased),
     )
     .await?;

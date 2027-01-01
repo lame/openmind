@@ -1,37 +1,61 @@
 //! Who may come in, and act for whom. It is as today, because an old copy knows nothing of what was
 //! taken away since.
 
+use openmind_ports::two_texts;
+
 use super::Column::{Int, Text};
 use super::{Carry, joined, whose};
 
 /// Beside what `PEOPLE` clears. An address opens the account of whoever has it today. After two
-/// records were joined, that may be a record that the copy does not have yet.
+/// records were joined, that may be a record that the copy does not have yet. Many come at once, as
+/// there.
 const CONTACTS: Carry = Carry {
-    read: concat!(
-        "SELECT *, ",
-        joined!("c.person_id"),
-        " FROM contact_points AS c"
+    read: two_texts!(
+        sqlite: concat!(
+            "SELECT json_group_array(json_array(contact_point_id, person_id, ",
+            "(SELECT json_group_array(person_id) FROM people WHERE merged_into = c.person_id)",
+            ", sign_in, is_primary, verified_at, added_later, kind, value)) AS contacts
+             FROM contact_points AS c GROUP BY substr(contact_point_id, 29, 2)"
+        ),
+        postgres: "SELECT json_agg(json_build_array(contact_point_id, person_id,
+              (SELECT json_agg(person_id) FROM people WHERE merged_into = c.person_id),
+              sign_in, is_primary, verified_at, added_later, kind, value)) AS contacts
+            FROM contact_points AS c GROUP BY substr(contact_point_id, 29, 2)",
     ),
-    columns: &[
-        Text("contact_point_id"),
-        Text("person_id"),
-        Text("joined"),
-        Int("sign_in"),
-        Int("is_primary"),
-        Int("verified_at"),
-        Int("added_later"),
-        Text("kind"),
-        Text("value"),
-    ],
+    columns: &[Text("contacts")],
     write: &[
-        "UPDATE contact_points SET sign_in = 0
-         WHERE ?4 = 1 AND sign_in = 1 AND kind = ?8 AND value = ?9",
-        concat!(
-            "INSERT INTO contact_points (contact_point_id, person_id, sign_in, is_primary,
-               verified_at, added_later, kind, value)
-             SELECT ?1, who, ?4, ?5, ?6, ?7, ?8, ?9 FROM (SELECT ",
-            whose!("?2", "?3"),
-            " AS who) WHERE who IS NOT NULL ON CONFLICT DO NOTHING"
+        two_texts!(
+            sqlite: "UPDATE contact_points SET sign_in = 0 FROM json_each(?1) AS today
+                     WHERE today.value ->> 3 = 1 AND sign_in = 1
+                       AND contact_points.kind = today.value ->> 7
+                       AND contact_points.value = today.value ->> 8",
+            postgres: "UPDATE contact_points SET sign_in = 0
+                       FROM json_array_elements(?1::json) AS today (one)
+                       WHERE today.one ->> 3 = '1' AND sign_in = 1
+                         AND contact_points.kind = today.one ->> 7
+                         AND contact_points.value = today.one ->> 8",
+        ),
+        two_texts!(
+            sqlite: concat!(
+                "INSERT INTO contact_points (contact_point_id, person_id, sign_in, is_primary,
+                   verified_at, added_later, kind, value)
+                 SELECT one ->> 0, who, one ->> 3, one ->> 4, one ->> 5, one ->> 6, one ->> 7,
+                   one ->> 8
+                 FROM (SELECT today.value AS one, ",
+                whose!("today.value ->> 1", "today.value ->> 2"),
+                " AS who FROM json_each(?1) AS today)
+                 WHERE who IS NOT NULL ON CONFLICT DO NOTHING"
+            ),
+            postgres: "INSERT INTO contact_points (contact_point_id, person_id, sign_in, is_primary,
+                  verified_at, added_later, kind, value)
+                SELECT one ->> 0, who, (one ->> 3)::bigint, (one ->> 4)::bigint,
+                  (one ->> 5)::bigint, (one ->> 6)::bigint, one ->> 7, one ->> 8
+                FROM (SELECT one, coalesce(
+                    (SELECT person_id FROM people WHERE person_id = one ->> 1),
+                    (SELECT min(person_id) FROM people WHERE person_id IN (
+                      SELECT json_array_elements_text((one ->> 2)::json)))) AS who
+                  FROM json_array_elements(?1::json) AS today (one)) AS found
+                WHERE who IS NOT NULL ON CONFLICT DO NOTHING",
         ),
     ],
 };
@@ -79,7 +103,7 @@ const CARDS: Carry = Carry {
 
 /// Whom Stripe knows, and since when we know which cards they have. A card that was saved since is
 /// not in the copy. Then nobody knows it, and that keeps an account closed to a new address.
-const PAYERS: Carry = Carry {
+pub(super) const PAYERS: Carry = Carry {
     read: "SELECT person_id, (SELECT json_group_array(json_array(merchant_id, provider_customer, read_at,
            (SELECT json_group_array(payment_method_id) FROM payment_methods AS m
             WHERE m.person_id = c.person_id AND m.merchant_id = c.merchant_id
@@ -103,7 +127,7 @@ const PAYERS: Carry = Carry {
     ],
 };
 
-const ARCHIVED: Carry = Carry {
+pub(super) const ARCHIVED: Carry = Carry {
     // Whoever was joined into someone who is archived is archived too.
     read: "SELECT person_id, state FROM people WHERE state IN ('active', 'archived')
          UNION ALL SELECT p.person_id, k.state FROM people AS p

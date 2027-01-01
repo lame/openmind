@@ -9,7 +9,8 @@ use openmind_core::id::{Connection, EffectRow, Id, Person};
 use openmind_core::moving::{NewSide, NewState};
 use openmind_core::sign_in::after;
 use openmind_ports::backups::{
-    Erased, Held, HeldGoes, How, MovedHere, ReplaceFault, Replaced, Replacer, Staging,
+    Building, Erased, Held, HeldGoes, How, MovedHere, ReplaceFault, Replaced, Replacer, Shape,
+    Staging,
 };
 use openmind_ports::database::{Database, DbFault, Dropped, Sql, SqlValue};
 use openmind_ports::effects::Effect;
@@ -19,8 +20,9 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::moves::{KeptNo, MoveRepo, MoveStood};
 use openmind_ports::two_texts;
 
-use crate::backup::{begin_staging, check_later, clear_staging, settle, tables};
+use crate::backup::{begin_staging, check_later, tables};
 use crate::columns::{as_json, at, first, json, number, parsed, time, word};
+use crate::exchange;
 use crate::ledger;
 use crate::migrations::{self, MigrateFault};
 use crate::repos::SqlStore;
@@ -579,7 +581,7 @@ fn apply_erasures(tx: &impl Sql, notes: &[PersonErasure], now: Timestamp) -> Res
 fn after_accident(
     database: &impl Database,
     tx: &impl Sql,
-    (manifest, size_bytes): (&Manifest, u64),
+    (manifest, size_bytes, shape): (&Manifest, u64, &Shape),
     now: Timestamp,
     (stood, erased): (&MoveStood, Erased<'_>),
 ) -> Result<Replaced, ReplaceFault> {
@@ -589,8 +591,7 @@ fn after_accident(
     }
     let today = Today::read(tx, made_at(manifest)?).ok().flatten();
     let last = last_event(tx).ok();
-    take_all_away(tx)?;
-    settle(database, manifest, now).map_err(plain)?;
+    exchange::exchange(database, tx, (manifest.schema_version, shape), now).map_err(plain)?;
     // The copy of a stopped instance may carry its move. After an accident it is not shut.
     tx.run("DELETE FROM moves", &[])?;
     // Opens nothing any more, unless it is the one of today.
@@ -625,13 +626,12 @@ fn after_accident(
 fn after_move(
     database: &impl Database,
     tx: &impl Sql,
-    (manifest, size_bytes): (&Manifest, u64),
+    (manifest, size_bytes, shape): (&Manifest, u64, &Shape),
     now: Timestamp,
     moved: MovedHere,
 ) -> Result<Replaced, DbFault> {
     check_turn(tx, &moved.new_side)?;
-    take_all_away(tx)?;
-    settle(database, manifest, now).map_err(plain)?;
+    exchange::exchange(database, tx, (manifest.schema_version, shape), now).map_err(plain)?;
     tx.run("UPDATE erasures SET kept_at = NULL", &[])?;
     note_erased_soon(tx)?;
     tx.run("DELETE FROM test_key", &[])?;
@@ -793,19 +793,21 @@ impl<D: Database> Replacer for SqlStore<D> {
         begin_staging(&self.0)
     }
 
-    fn clear_staging(&self) -> Result<(), DbFault> {
-        clear_staging(&self.0)
+    fn begin_building(&self, shape: &Shape) -> Result<Box<dyn Building + '_>, DbFault> {
+        exchange::begin(&self.0, shape)
+    }
+
+    fn clear_one(&self) -> Result<bool, DbFault> {
+        exchange::clear_one(&self.0)
     }
 
     fn replace(
         &self,
-        manifest: &Manifest,
-        size_bytes: u64,
+        of: (&Manifest, u64, &Shape),
         now: Timestamp,
         (how, erased): (How, Erased<'_>),
     ) -> Result<Replaced, ReplaceFault> {
         let database = &self.0;
-        let of = (manifest, size_bytes);
         // Everything in it is one transaction, also what has one of its own inside.
         database.transact(|tx| {
             ledger::begin_anew(tx)?;
@@ -905,6 +907,8 @@ impl<D: Database> Replacer for SqlStore<D> {
             }
             check_turn(tx, side)?;
             ledger::begin_anew(tx)?;
+            // What an earlier restore left has the names of indexes.
+            while exchange::clear_next(tx)? {}
             take_all_away(tx)?;
             migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
             let json = serde_json::to_string(side).map_err(|_| DbFault::TooLarge)?;

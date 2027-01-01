@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use futures_util::future::{join, join3};
+use futures_util::lock::Mutex;
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
 use openmind_adapters::move_side::MoveSide;
@@ -18,6 +19,7 @@ use openmind_adapters::stripe::StripeAccounts;
 use openmind_adapters::twilio::TwilioAccounts;
 use openmind_adapters::websites::CalledWebsites;
 use openmind_app::action::{Ask, Secrets};
+use openmind_app::backups::clear;
 use openmind_app::backups::{self, Tools};
 use openmind_app::before::Services;
 use openmind_app::checkout::{box_page, news};
@@ -40,7 +42,7 @@ use openmind_app::texts::accounts::ANSWERS;
 use openmind_app::watch::{self, Looked};
 use openmind_app::{try_out, variables};
 use openmind_contract::problem::ProblemCode;
-use openmind_contract::upkeep::RestoreAnswer;
+use openmind_contract::upkeep::{RestoreAnswer, RestoreRefusal};
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
@@ -61,7 +63,8 @@ use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::robots::RobotChecks;
-use openmind_store::backup::tidy_up;
+use openmind_store::backup::sign_off;
+use openmind_store::exchange;
 use openmind_store::migrations::{self, Before, MigrateFault};
 use openmind_store::repos::SqlStore;
 use openmind_store::way_back::{self, Next, NoWayBack};
@@ -129,6 +132,8 @@ pub struct CompanyStore {
     pub(crate) trial: TrialRoom,
     /// A second restore would throw away what the first one gathers.
     restoring: OneAtATime,
+    /// Whoever wants to clear or to restore while someone clears waits for that.
+    clearing: Mutex<()>,
     /// What this copy of the object has begun and not finished.
     pub(crate) running: Cell<u32>,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -174,6 +179,7 @@ impl DurableObject for CompanyStore {
             old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
             restoring: OneAtATime::default(),
+            clearing: Mutex::new(()),
             env,
         };
         company.open(Before::Unknown);
@@ -241,7 +247,7 @@ impl CompanyStore {
             let store = SqlStore(database);
             let fits = try_out::settle(&store, self.is_try_out, now);
             fits.map_err(|fault| fault.to_string())?;
-            tidy_up(&store.0).map_err(|fault| fault.to_string())?;
+            sign_off(&store.0).map_err(|fault| fault.to_string())?;
             if self.is_try_out {
                 let cards = MadeUpCards::of(&self.state);
                 let cards = cards.map_err(|fault| format!("made-up cards: {fault}"))?;
@@ -256,14 +262,42 @@ impl CompanyStore {
     /// Runs the steps of a newer release, once the way back to before them is in the bucket. If it
     /// cannot be kept, nothing has changed, and the next request tries again.
     async fn make_ready(&self) {
+        if self.store.is_settled() {
+            return;
+        }
+        // A step finds an index by its true name only. How long this takes has no limit, because it
+        // waits for nothing outside.
+        let cleared = match self.clear_after_restore().await {
+            Ok(true) => Ok(()),
+            Ok(false) => Err("a restore is running".to_owned()),
+            Err(fault) => Err(fault.to_string()),
+        };
+        if let Err(why) = cleared {
+            crate::trouble::log_platform("before an upgrade", &why);
+            self.store.wait_for(why);
+            return;
+        }
         let keep = async {
-            self.keep_way_back()
-                .await
-                .map_err(|fault| fault.to_string())
+            let kept = self.keep_way_back().await;
+            kept.map_err(|fault| fault.to_string())
         };
         let went = self.store.once(keep, || self.open(Before::Kept)).await;
         if let Err(fault) = went {
             crate::trouble::log_platform("before an upgrade", &fault);
+        }
+    }
+
+    /// Throws away, a little at a time, what the last restore put away or left.
+    /// `false` while a restore is running.
+    async fn clear_after_restore(&self) -> std::result::Result<bool, DbFault> {
+        let store = SqlStore(Db::of(&self.state));
+        if exchange::is_cleared(&store.0)? {
+            return Ok(true);
+        }
+        let _turn = self.clearing.lock().await;
+        match self.restoring.enter() {
+            Some(_inside) => clear(&store, &Pause).await.map(|()| true),
+            None => Ok(false),
         }
     }
 
@@ -340,6 +374,13 @@ impl CompanyStore {
                 return self.wake_in(TRY_AGAIN).await;
             }
         };
+        if let Err(fault) = self.clear_after_restore().await {
+            crate::trouble::log("clearing after a restore", &fault);
+        }
+        self.wakes_as_it_stands(store).await
+    }
+
+    async fn wakes_as_it_stands(&self, store: &Records) -> Result<Response> {
         let now = WorkerClock.now();
         match crate::standing::look(self, store, now).await {
             Ok(crate::standing::Standing::New) => self.alarm_new_side(store, now).await,
@@ -840,9 +881,12 @@ impl CompanyStore {
         needs_fresh: bool,
         other_side_is_gone: bool,
     ) -> std::result::Result<RestoreAnswer, RestoreFault> {
-        let Some(_inside) = self.restoring.enter() else {
-            worker::console_error!("a restore was asked for while another one is running");
-            return Err(RestoreFault::Db(DbFault::Unavailable));
+        let turn = self.clearing.lock().await;
+        let inside = self.restoring.enter();
+        drop(turn);
+        let Some(_inside) = inside else {
+            let why = RestoreRefusal::Running;
+            return Ok(RestoreAnswer::Refused { why });
         };
         let store = SqlStore(Db::of(&self.state));
         let moment = openmind_app::moving::old::restore_moment(&store).map_err(RestoreFault::Db)?;

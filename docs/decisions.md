@@ -168,6 +168,7 @@ to change **before** the first studio.
 - A signed waiver is erased with the client. A studio that must keep it prints it first, and the screen says so.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
+- A restore builds the large tables beside the live ones while the studio works, and then only names change. The other ways were a studio that is closed while tables are replaced one by one, and a new object that takes the place of the old one. Both need a way back of their own if they stop in the middle, and this one does not.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
 - Every change also goes to a ledger at another company, at once, and no booking waits for it. What was replaced there goes after 90 days by that company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md), a proposal).
 - A backup is read in pages while the studio works, with the changes from our own ledger between them. The form of a backup is a new one, and the old one is not read any more, because no release ever made it.

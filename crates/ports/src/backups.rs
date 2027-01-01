@@ -12,7 +12,7 @@ use openmind_core::id::{EffectRow, Id};
 use openmind_core::moving::NewSide;
 use serde::{Deserialize, Serialize};
 
-use crate::database::DbFault;
+use crate::database::{DbFault, Made, Table};
 use crate::repos::Repos;
 use crate::repos::erasing::PersonErasure;
 use crate::repos::moves::{KeptNo, MoveStood};
@@ -112,6 +112,22 @@ pub trait Staging {
     fn take(&mut self, hand_in: Feed<'_>) -> Result<(), DbFault>;
 }
 
+/// What the tables of a backup are made of: the shape that its release gave them. It comes from the
+/// database where the backup was tried, which the release itself filled.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Shape {
+    /// Each after those that it points to.
+    pub tables: Vec<Table>,
+    pub made: Vec<Made>,
+}
+
+/// Builds the large tables from what was gathered, beside what is there now. Nobody sees any of it
+/// until it takes the place.
+pub trait Building {
+    /// Does a little of it, in one short transaction. Answers whether there was anything to do.
+    fn go_on(&mut self) -> Result<bool, DbFault>;
+}
+
 /// What a restore holds back, because it may have been done before.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Held {
@@ -195,16 +211,19 @@ pub type CarryOut<'a> =
 pub trait Replacer {
     /// Begins to gather a backup. What an earlier one left is thrown away.
     fn begin_staging(&self) -> Result<Box<dyn Staging + '_>, DbFault>;
-    /// Throws away what was gathered.
-    fn clear_staging(&self) -> Result<(), DbFault>;
-    /// What was gathered takes the place, if it is all that the manifest says.
+    /// Begins to build what was gathered, in this shape.
+    fn begin_building(&self, shape: &Shape) -> Result<Box<dyn Building + '_>, DbFault>;
+    /// Throws away one thing that was gathered or built, or that made room for it. Answers whether
+    /// there was one.
+    fn clear_one(&self) -> Result<bool, DbFault>;
+    /// What was gathered and built takes the place, if it has all tables of this shape. What was
+    /// there before is put away, until [`Self::clear_one`] throws it away.
     ///
     /// All or nothing, and nobody sees anything in between. After an accident, what may have been
     /// done before is held.
     fn replace(
         &self,
-        manifest: &Manifest,
-        size_bytes: u64,
+        backup: (&Manifest, u64, &Shape),
         now: Timestamp,
         how: (How, Erased<'_>),
     ) -> Result<Replaced, ReplaceFault>;
@@ -228,6 +247,8 @@ pub trait Replacer {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Found {
     pub tables: Vec<TableSum>,
+    /// Before the steps that came after the backup.
+    pub shape: Shape,
 }
 
 impl Found {

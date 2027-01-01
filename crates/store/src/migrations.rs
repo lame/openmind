@@ -506,6 +506,29 @@ impl From<DbFault> for MigrateFault {
     }
 }
 
+/// The tables in which the steps are noted.
+pub(crate) fn is_own(table: &str) -> bool {
+    table == "schema_steps" || table == "schema_readers"
+}
+
+/// The steps that a database of this version has seen.
+pub(crate) fn until(version: u32) -> Result<&'static [Migration], MigrateFault> {
+    let steps = usize::try_from(version).unwrap_or(usize::MAX);
+    let newer = MigrateFault::NewerDatabase {
+        version: version.into(),
+    };
+    ALL.get(..steps).ok_or(newer)
+}
+
+/// Notes that these steps ran, where their tables came from elsewhere.
+pub(crate) fn stand_at(tx: &impl Sql, steps: &[Migration], now: Timestamp) -> Result<(), DbFault> {
+    tx.script(STEPS_TABLE)?;
+    for (version, step) in (1_i64..).zip(steps) {
+        note(tx, version, step, &hash(step.sql), now)?;
+    }
+    Ok(())
+}
+
 /// Runs the steps that the database of a company lacks, all in one transaction. Whoever opens the
 /// one that is in use calls this.
 pub fn upgrade(
@@ -654,6 +677,18 @@ fn run(
 ) -> Result<(), MigrateFault> {
     tx.script(step.sql)
         .map_err(|fault| MigrateFault::Failed { version, fault })?;
+    note(tx, version, step, hash, now)?;
+    ledger::note_step(tx, step.name, hash)?;
+    Ok(())
+}
+
+fn note(
+    tx: &impl Sql,
+    version: i64,
+    step: &Migration,
+    hash: &str,
+    now: Timestamp,
+) -> Result<(), DbFault> {
     tx.run(
         "INSERT INTO schema_steps (version, name, sha256, applied_at) VALUES (?, ?, ?, ?)",
         &[
@@ -662,9 +697,8 @@ fn run(
             hash.into(),
             now.as_millisecond().into(),
         ],
-    )?;
-    ledger::note_step(tx, step.name, hash)?;
-    Ok(())
+    )
+    .map(drop)
 }
 
 fn hash(sql: &str) -> String {

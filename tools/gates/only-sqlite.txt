@@ -69,9 +69,6 @@ replace::today::PERIODS | fd7ff89998d1 | function date(integer, unknown) does no
 replace::today::PROMISES | cf2ed892ee8f | could not determine data type of parameter $2
 replace::today::REFUSALS | 460e2aa2d21e | ON CONFLICT DO UPDATE requires inference specification or constraint name
 replace::today::WEBINARS | 827d81708874 | function max(bigint, unknown) does not exist
-replace::today::access::CONTACTS | 050db54f66c8 | function json_group_array(text) does not exist
-replace::today::access::CONTACTS | 3d12f76a9ee9 | could not determine data type of parameter $1
-replace::today::access::CONTACTS | 90876b459cfc | json_each takes no list there
 replace::today::access::GUARDIANS | 6b02b26c6bc7 | function json_group_array(text) does not exist
 replace::today::access::GUARDIANS | b71a6b1c9f92 | json_each takes no list there
 replace::today::access::OWN_ROLES | 928ac34b5ee4 | syntax error at or near "OR"

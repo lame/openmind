@@ -244,7 +244,8 @@ Safe upgrades of the database: a way back is kept before the first step, risky s
 measured ([#221](https://github.com/lame/openmind/issues/221)). Going back to it waits for a real account (#131).
 Backups of a database of any size, made while the studio works, and a list of every change that they are made with
 ([#108](https://github.com/lame/openmind/issues/108)). A restore
-was shown with up to 765 MB, about a year of a large studio; larger ones are [#238](https://github.com/lame/openmind/issues/238).
+of two years of a large studio, 1.5 GB, in which only the names of the large tables change at the end
+([#238](https://github.com/lame/openmind/issues/238)).
 
 **For v0.1:**
 
@@ -254,7 +255,6 @@ was shown with up to 765 MB, about a year of a large studio; larger ones are [#2
 
 **Waits for Ryan's decision, also whether it belongs to v0.1:**
 
-- [#238](https://github.com/lame/openmind/issues/238) Restore a database that is larger than about 1 GB: the exchange in steps, which the rebuild from the copy needs too
 - [#219](https://github.com/lame/openmind/issues/219) Keep a continuous copy of every change, to rebuild the database at any moment. Designed. Its first piece is built, with the backup of large databases ([#108](https://github.com/lame/openmind/issues/108))
 
 **Later:**
