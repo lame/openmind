@@ -18,6 +18,7 @@ import { person, secretOf } from './ids.ts';
 import { addClient, openModel, sellPass } from './opening.ts';
 import { Crowd, type Place, play, type Rush } from './plan.ts';
 import { judge, type Outcome, summary, tell } from './report.ts';
+import { openOffers } from './ways.ts';
 import { LARGE_COMPANY, LARGE_STUDIO, TEACHERS, WANTED_CLASSES } from './size.ts';
 
 const { values } = parseArgs({
@@ -60,21 +61,21 @@ if (rushes.length === 0) {
   throw new Error(`no rush has "${values.only}" in its name`);
 }
 
-/** Who books, who buys online, and who buys at the desk, in all rushes. Nobody comes to two. */
+/** Who books, who buys online or at the desk, and who leaves a class of today, in all rushes. Nobody comes to two. */
 const needed = rushes
-  .map(({ people, withinMs: ms }) => people + 2 * Math.floor(ms / 2_000))
+  .map(({ people, withinMs: ms }) => people + 3 * Math.floor(ms / 2_000))
   .reduce((sum, count) => sum + count, 0);
 
 /**
  * About how often all of this asks elsewhere: three times to enter each person with a pass, five for each who
- * books with the looks before and after, and 20 times a second as long as people come. Counted once:
- * 2,995 for 200 people, where this says 3,180.
+ * books with the looks before and after, and 24 times a second as long as people come. Counted once,
+ * before people also cancelled late and paid in several ways: 2,995 for 200 people.
  */
 const expected = rushes
-  .map(({ people, withinMs: ms }) => 5 * people + 20 * Math.ceil(ms / 1_000) + 200)
+  .map(({ people, withinMs: ms }) => 5 * people + 24 * Math.ceil(ms / 1_000) + 200)
   .reduce((sum, count) => sum + count, 3 * needed);
 
-interface Ready extends Place {
+interface Ready extends Omit<Place, 'offers'> {
   /** Ends it. Answers what the made-up provider of cards has taken, where that can be seen. */
   readonly close: () => Promise<readonly number[] | null>;
 }
@@ -223,9 +224,10 @@ async function elsewhere(address: string): Promise<Ready> {
 }
 
 const { close, ...place } = await (values.at === '' ? here() : elsewhere(values.at));
+const offers = await openOffers(place.owner);
 const outcomes: Outcome[] = [];
 for (const rush of rushes) {
-  const outcome = await play(rush, place);
+  const outcome = await play(rush, { ...place, offers });
   tell(outcome, say);
   outcomes.push(outcome);
 }

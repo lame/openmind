@@ -37,6 +37,20 @@ Openmind itself adds a client, sells them a pass, books a class and checks them 
 
 Each rush is for 12 classes of 20 places. Everyone looks at the week, opens a class and books. Half of those who find it full wait in line. One in 20 presses twice, one in 30 has two tabs open, and one in 20 of those who got a place cancels. Meanwhile, each second someone is checked in, and every two seconds one pass is sold at the desk and one online. Those who all press at the same moment do it alone.
 
+Since 2027-01-01, after these measurements, more goes on. One in 20 of those who got a place changes to another class. Every two seconds somebody leaves a class of the same day, too late to get the visit back. The desk is paid in five ways in turn: cash, with a discount code, partly with a gift card, for nothing with a code, and only after the class was booked and the client came. Every second buyer online has a code. Afterwards the visits of each, what each card paid, and the cash, the cards, the credit and the gift cards in the books have to be what they should be, to the cent.
+
+With that, a large studio on one computer, each line one run. Nothing was wrong in any, and no request broke:
+
+| Everyone comes within a minute | Half of the bookings | 95 of 100 | The last |
+|---|---|---|---|
+| 200 | 14 ms | 44 ms | 86 ms |
+| 600 | 9 ms | 49 ms | 76 ms |
+| 1,000 | 99 ms | 641 ms | 711 ms |
+| 1,000, another run | 509 ms | 2,151 ms | 2,365 ms |
+| 1,000, without what was added | 55 ms | 388 ms | 460 ms |
+
+So **600 is quick with room to spare, and 1,000 is now the edge itself,** where a little more work makes a line. What asks the limits on requests first is slowest there, as before: starting to pay online took up to 18 seconds, and turning a gift card into credit up to 14. Whether that is so at Cloudflare is open ([#259](https://github.com/lame/openmind/issues/259)).
+
 ## How long a booking takes
 
 Milliseconds. "Standstill" is the longest time in which nobody at all got an answer.

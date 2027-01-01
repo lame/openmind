@@ -143,11 +143,10 @@ export function visits(
   ];
 }
 
-/** What each of them has paid in one way so far, by their own list: one amount for each payment. */
+/** What each of them has paid by card so far, by their own list: one amount for each payment. */
 export async function paid(
   asking: Asking,
   people: readonly Client[],
-  tender: 'card' | 'cash',
 ): Promise<Map<string, readonly number[]>> {
   const all = new Map<string, readonly number[]>();
   for (const who of people.filter(({ hasBrowser }) => hasBrowser)) {
@@ -157,7 +156,7 @@ export async function paid(
       const made = at(order, ['payments']);
       return Array.isArray(made) ? made : [];
     });
-    const own = payments.filter((one) => at(one, ['with']) === tender);
+    const own = payments.filter((one) => at(one, ['with']) === 'card');
     all.set(
       who.person_id,
       own.map((one) => Number(at(one, ['amount']))),
@@ -170,12 +169,12 @@ export async function paid(
 export function charges(
   before: ReadonlyMap<string, readonly number[]>,
   after: ReadonlyMap<string, readonly number[]>,
-  price: number,
+  due: ReadonlyMap<string, number>,
 ): string[] {
   const sum = (amounts: readonly number[] = []) => amounts.reduce((all, one) => all + one, 0);
   const wrong = [...after].filter(([person_id, now]) => {
     const was = before.get(person_id) ?? [];
-    return now.length !== was.length + 1 || sum(now) !== sum(was) + price;
+    return now.length !== was.length + 1 || sum(now) !== sum(was) + (due.get(person_id) ?? 0);
   });
   return wrong.length === 0 ? [] : [`${String(wrong.length)} people did not pay exactly once`];
 }

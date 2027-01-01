@@ -15,7 +15,7 @@ As of 2027-01-01. The releases were built from the source and signed with a key 
 | 3, 4 | The owner is in with a passkey, and a code by email came to the inbox. No confirmation was sent yet |
 | 5 | Open. So far there is one person and one studio, and no booking or money |
 | 6 | Restored into a new installation under the same address, which was down for about a minute and a half. All that was there came back, with the passkey and the recovery codes. Timed work stays paused after a restore until `held --then drop` or `send` |
-| 7 | 0.1.1 to 0.1.2, back, and forward again: about 17 seconds each. Asked twice a second, the address always answered. Both have the same database, so **an upgrade that changes the database, and its bookmark, are still open** |
+| 7 | 0.1.1 to 0.1.2, back, and forward again: about 17 seconds each. Asked twice a second, the address always answered. Then to 0.1.3 in 21 seconds: all 52 answers came, the slowest after 0.7 s. That one adds the copy for reports, so there is no way back to 0.1.2. None of them changes the tables of the main database, so **an upgrade that does, and its bookmark, are still open** |
 | 8 | Done, [section 30](design/30-busiest-day.md#at-cloudflare). That installation is deleted |
 | 9 | Open |
 

@@ -21,6 +21,7 @@ export interface Classes {
 export interface Told {
   readonly client: Client;
   readonly session_id: string;
+  /** Whoever changed to another class has one of these for each. */
   readonly state: 'booked' | 'waitlisted' | 'refused' | 'cancelled' | 'broken';
 }
 
@@ -39,41 +40,76 @@ const choice = (below: Below, classes: Classes): string => {
   return classes.session_ids[place] ?? '';
 };
 
+/** What each of them does besides booking. */
+function habitsOf(below: Below, classes: Classes, session_id: string) {
+  return {
+    waits: below(2) === 0,
+    isImpatient: below(20) === 0,
+    hasTwoTabs: below(30) === 0,
+    thinksAgain: below(20) === 0,
+    changesTo: below(20) === 0 ? another(below, classes, session_id) : undefined,
+  };
+}
+
 export async function comes(
   asking: Asking,
   client: Client,
   classes: Classes,
   { below, after, isReady }: { below: Below; after: number; isReady: boolean },
-): Promise<Told> {
+): Promise<readonly Told[]> {
   const session_id = choice(below, classes);
-  const habits = {
-    waits: below(2) === 0,
-    isImpatient: below(20) === 0,
-    hasTwoTabs: below(30) === 0,
-    thinksAgain: below(20) === 0,
-  };
+  const habits = habitsOf(below, classes, session_id);
   await sleep(after);
   const { studio_id } = classes;
   if (!isReady) {
     await looks(asking, client, { classes, session_id });
   }
-  const book = pressing(asking, client, { studio_id, session_id });
-  const first = await Promise.all([
-    book(false),
-    ...(habits.hasTwoTabs ? [book(false)] : []),
-    ...(habits.isImpatient ? [book(false, true)] : []),
-  ]);
-  const best = first.find(({ status }) => status === 200) ?? first[0];
-  const answer = isFull(best) && habits.waits ? await book(true) : best;
+  const answer = await tries(pressing(asking, client, { studio_id, session_id }), habits);
   const state = stateOf(answer);
   if (client.hasBrowser) {
     await asking.ask({ kind: 'my bookings', who: client, path: '/api/v1/me/bookings' });
   }
-  if (state === 'booked' && habits.thinksAgain) {
-    await sleep(2_000);
-    return { client, session_id, state: await cancels(asking, client, { studio_id, answer }) };
+  const has = { client, session_id, state };
+  if (state !== 'booked' || !(habits.thinksAgain || habits.changesTo !== undefined)) {
+    return [has];
   }
-  return { client, session_id, state };
+  return leaves(asking, has, { studio_id, answer, to: habits.changesTo });
+}
+
+/** Presses once or more, and stands in line where it is full. */
+async function tries(
+  book: ReturnType<typeof pressing>,
+  { waits, isImpatient, hasTwoTabs }: ReturnType<typeof habitsOf>,
+): Promise<Answered> {
+  const first = await Promise.all([
+    book(false),
+    ...(hasTwoTabs ? [book(false)] : []),
+    ...(isImpatient ? [book(false, true)] : []),
+  ]);
+  const best = first.find(({ status }) => status === 200) ?? first[0];
+  return isFull(best) && waits ? book(true) : best;
+}
+
+/** Cancels in time, and takes another class if there is one that they want more. */
+async function leaves(
+  asking: Asking,
+  { client, session_id }: Told,
+  { studio_id, answer, to }: { studio_id: string; answer: Answered; to: string | undefined },
+): Promise<readonly Told[]> {
+  await sleep(2_000);
+  const state = await cancels(asking, client, { studio_id, answer });
+  const before = { client, session_id, state };
+  if (to === undefined || state !== 'cancelled') {
+    return [before];
+  }
+  const got = await pressing(asking, client, { studio_id, session_id: to })(false);
+  return [before, { client, session_id: to, state: stateOf(got) }];
+}
+
+/** A class besides the one that they have, if there is one. */
+function another(below: Below, { session_ids }: Classes, session_id: string): string | undefined {
+  const others = session_ids.filter((one) => one !== session_id);
+  return others[below(Math.max(1, others.length))];
 }
 
 /** What the pages ask for until the button to book is there. */

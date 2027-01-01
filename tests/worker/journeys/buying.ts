@@ -17,7 +17,12 @@ async function boxShow(cast: Cast, ticket: string, ip: string): Promise<unknown>
   return readAnswer(response, 'box show');
 }
 
-async function boxPay(cast: Cast, ticket: string, token: string, ip: string): Promise<unknown> {
+export async function boxPay(
+  cast: Cast,
+  ticket: string,
+  token: string,
+  ip: string,
+): Promise<unknown> {
   presses += 1;
   const response = await cast.raw('/api/v1/checkout/box/pay', {
     method: 'POST',
