@@ -64,15 +64,23 @@ const tooSmall = (page: Page): Promise<string[]> =>
     );
   });
 
-/** By how many pixels the page, or the dialog over it, is wider than the narrowest phone. */
-async function beyondNarrow(page: Page): Promise<number> {
+/** What makes the page, or the dialog over it, wider than the narrowest phone. */
+async function beyondNarrow(page: Page): Promise<string[]> {
   const size = page.viewportSize();
   await page.setViewportSize({ width: 320, height: size?.height ?? 568 });
   const beyond = await page.evaluate(() =>
     // A dialog scrolls by itself, and the page does not get wider by it.
     [document.documentElement, ...document.querySelectorAll('dialog:modal')]
-      .map((one) => one.scrollWidth - one.clientWidth)
-      .reduce((most, one) => Math.max(most, one), 0),
+      .filter((one) => one.scrollWidth > one.clientWidth)
+      .flatMap((around) => {
+        const edge = around.getBoundingClientRect().left + around.clientWidth;
+        const wide = [...around.querySelectorAll('*')].filter(
+          (one) =>
+            one.getBoundingClientRect().right > edge || one.scrollWidth > one.clientWidth + 1,
+        );
+        const by = `${around.scrollWidth - around.clientWidth} too wide`;
+        return [by, ...wide.slice(0, 20).map((one) => one.outerHTML.slice(0, 160))];
+      }),
   );
   if (size !== null) {
     await page.setViewportSize(size);
@@ -97,5 +105,5 @@ export async function checkAccessible(page: Page, screen: string, hasTouch: bool
 /** What differs most from engine to engine: how large a phone draws things. */
 export async function checkSizes(page: Page, screen: string) {
   expect.soft(await tooSmall(page), `${screen}: large enough for a finger`).toEqual([]);
-  expect.soft(await beyondNarrow(page), `${screen}: fits a narrow phone`).toBe(0);
+  expect.soft(await beyondNarrow(page), `${screen}: fits a narrow phone`).toEqual([]);
 }
