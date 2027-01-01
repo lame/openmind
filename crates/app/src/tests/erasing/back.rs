@@ -166,6 +166,7 @@ impl Back {
         let outside = Outside {
             store: &studio.store,
             clock,
+            pause: &SetClock::at(clock.now()),
             secrets: &studio.secrets,
             ids: &studio.ids,
             messages: &messages,

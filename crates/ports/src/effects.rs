@@ -468,6 +468,8 @@ pub enum EffectResult {
         at: Timestamp,
         fault: ServiceFault,
     },
+    /// It did not work, and another one is planned in its place already.
+    Replaced(ServiceFault),
     /// A person must act first, such as to connect a service.
     NeedsPerson(ServiceFault),
     Failed(ServiceFault),
@@ -478,17 +480,68 @@ pub enum EffectResult {
 /// What starts the lane of each connected app, and of each website of the studio's own.
 pub const APP_LANE: &str = "connection:";
 
-/// What belongs to others can be slow, and nothing else may wait for them. So each kind has a runner.
+/// What belongs to others can be slow or down, and nothing else may wait for it. So what goes to one
+/// kind of service runs beside what goes to another.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lanes {
+    /// Connected apps, and websites of the studio's own.
     Apps,
-    AllOthers,
+    /// Emails that people asked for or wait for, such as a code to sign in with.
+    Mail,
+    /// News and offers, which go through a service of their own.
+    Marketing,
+    Texts,
+    /// Payments, refunds and saved cards.
+    Cards,
+    /// Files, videos, live rooms and the rest.
+    Others,
+}
+
+impl Lanes {
+    /// Those that no connected app has a part in.
+    pub const OWN: [Self; 5] = [
+        Self::Mail,
+        Self::Cards,
+        Self::Texts,
+        Self::Marketing,
+        Self::Others,
+    ];
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Apps => "apps",
+            Self::Mail => "mail",
+            Self::Marketing => "marketing",
+            Self::Texts => "texts",
+            Self::Cards => "cards",
+            Self::Others => "others",
+        }
+    }
+
+    /// Whether all of it goes to one service, so that a fault of one tells of the others.
+    pub const fn is_one_service(self) -> bool {
+        match self {
+            Self::Mail | Self::Marketing | Self::Texts | Self::Cards => true,
+            Self::Apps | Self::Others => false,
+        }
+    }
+}
+
+/// A service that gives no good answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TroubleRow {
+    /// The first try that failed.
+    pub since: Timestamp,
+    pub last_at: Timestamp,
+    pub faults_in_a_row: u32,
+    /// Before that, nothing is claimed of these lanes.
+    pub rests_until: Timestamp,
 }
 
 pub trait EffectRepo {
     fn add(&self, effect: &NewEffect, at: Timestamp) -> Result<(), DbFault>;
     /// Takes so many effects of these lanes that are due, each for no longer than until
-    /// `lease_until`.
+    /// `lease_until`. None while their service rests. A code that someone waits for goes first.
     fn claim_due(
         &self,
         now: Timestamp,
@@ -503,7 +556,12 @@ pub trait EffectRepo {
     fn is_busy(&self, lane: &str) -> Result<bool, DbFault>;
     /// What waits in this lane after a try that failed waits no longer.
     fn hurry_lane(&self, lane: &str, now: Timestamp) -> Result<(), DbFault>;
-    /// When the next one is due.
+    /// What failed in these lanes, or asks what became of something, waits no longer.
+    fn hurry_lanes(&self, lanes: Lanes, now: Timestamp) -> Result<(), DbFault>;
+    fn trouble(&self, lanes: Lanes) -> Result<Option<TroubleRow>, DbFault>;
+    /// `None`: it works again.
+    fn set_trouble(&self, lanes: Lanes, trouble: Option<&TroubleRow>) -> Result<(), DbFault>;
+    /// When the next one is due, and its service has rested.
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault>;
     /// How many are running with a lease that is not yet over.
     fn how_many_run(&self, now: Timestamp) -> Result<u64, DbFault>;

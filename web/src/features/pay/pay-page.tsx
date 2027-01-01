@@ -6,6 +6,7 @@ import { type Cents, minus } from '../../domain/cents.ts';
 import { hereText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { NotNow } from '../../parts/outages.tsx';
 import { ActButton } from '../../parts/act.tsx';
 import { useAgainWhile } from '../../parts/again-while.ts';
 import { keepCode } from '../../parts/brought-code.ts';
@@ -247,7 +248,7 @@ function GoOn({ stage, form }: { stage: Stage; form: CardForm }) {
 }
 
 function Became({ stage, form }: { stage: Stage; form: CardForm }) {
-  const texts = useMessages().payPage;
+  const { payPage: texts, outages } = useMessages();
   const over = useOver(form);
   const said = {
     fill_in: texts.preparing,
@@ -260,6 +261,11 @@ function Became({ stage, form }: { stage: Stage; form: CardForm }) {
   return (
     <>
       <p role="status">{said}</p>
+      {stage === 'preparing' && (
+        <NotNow what="cards" minutes={30}>
+          {outages.form}
+        </NotNow>
+      )}
       <GoOn stage={stage} form={form} />
     </>
   );

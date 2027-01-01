@@ -339,7 +339,7 @@ waiting ──claim──► running ──► done
    └── lease ran out ┘   if repeat = safe; otherwise ► uncertain
 ```
 
-**Lanes.** A lane names the one outside thing an effect changes, never a merchant or a mailbox, so one stuck refund cannot block other people. Within a lane, the oldest effect goes first. A lane is held by an effect that is `running`, `waiting` after a failed try, or `uncertain`. If several wait after a failed try, the oldest of them goes first, so two never wait for each other. One whose merchant is not live holds up nobody. `done`, `failed`, `dropped` and `needs_person` let it go. How many calls run at once for each service is limited separately, by the runner: at most 4 of the platform's 6.
+**Lanes.** A lane names the one outside thing an effect changes, never a merchant or a mailbox, so one stuck refund cannot block other people. Within a lane, the oldest effect goes first. A lane is held by an effect that is `running`, `waiting` after a failed try, or `uncertain`. If several wait after a failed try, the oldest of them goes first, so two never wait for each other. One whose merchant is not live holds up nobody. `done`, `failed`, `dropped` and `needs_person` let it go. What goes to one kind of service (emails, marketing, texts, cards, connected apps, the rest) runs beside what goes to another, and how many calls run at once is limited for each kind, because the platform opens 6 connections at a time: [34](34-outages.md).
 
 **Effects a person waits for** (`WaitedFor`): `FollowPayment`, `BeginSaveMethod`, `AdmitToRoom`, `SetUpConnection`, `RemovePaymentMethod`. They follow the same table, lanes and states. After the commit, the request itself claims the row with a 30 second lease and runs it.
 

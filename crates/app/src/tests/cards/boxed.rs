@@ -432,8 +432,8 @@ fn a_lost_answer_never_loses_the_money_or_takes_it_twice() {
             frame.shop.waits(minutes(5));
             let now = frame.now();
             let is_paid = now == BoxNow::Paid;
-            // Stripe repeats its own failure, so then it takes another try.
-            let is_stuck = mishap == Mishap::Fail && [0, 3].contains(&number);
+            // Stripe repeats its own failure. Where money could move, it then takes another try.
+            let is_stuck = mishap == Mishap::Fail && number == 3;
             assert_eq!(is_paid, !is_stuck, "{mishap:?} {number}: {now:?}");
             assert!(is_paid || now == REFUSED, "{now:?}");
             let stripe = &frame.shop.till.stripe;

@@ -429,9 +429,7 @@ fn a_copy_of_a_stopped_instance_is_not_shut_after_an_accident() {
     let mut claimed = Vec::new();
     after
         .change(&mut |repos| {
-            claimed = repos
-                .effects()
-                .claim_due(now(), now(), 4, Lanes::AllOthers)?;
+            claimed = repos.effects().claim_due(now(), now(), 4, Lanes::Mail)?;
             Ok(Ending::Keep)
         })
         .unwrap();
@@ -476,9 +474,7 @@ fn nothing_is_claimed_while_the_move_is_shut() {
         let mut claimed = Vec::new();
         store
             .change(&mut |repos| {
-                claimed = repos
-                    .effects()
-                    .claim_due(now(), now(), 4, Lanes::AllOthers)?;
+                claimed = repos.effects().claim_due(now(), now(), 4, Lanes::Mail)?;
                 Ok(Ending::Keep)
             })
             .unwrap();

@@ -252,6 +252,7 @@ fn works_at(office: &mut Office, now: &str, websites: &SomeWebsites) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(office.now),
+        pause: &SetClock::at(office.now),
         secrets: &office.studio.secrets,
         ids: &office.studio.ids,
         messages: &Mailbox::default(),

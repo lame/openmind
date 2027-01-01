@@ -85,6 +85,10 @@ impl SafeCode {
     }
 }
 
+/// The code of a fault that a provider only repeats, because it keeps its first answer to a request.
+/// It says nothing about how the provider is now.
+pub const OLD_FAULT: &str = "repeated_answer";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServiceFault {
     pub service: Service,
@@ -93,6 +97,26 @@ pub struct ServiceFault {
     pub status: Option<u16>,
     pub code: Option<SafeCode>,
     pub retry_after: Option<SignedDuration>,
+}
+
+/// The code of a message that the server of its reader refused.
+pub const NOT_DELIVERED: &str = "E_DELIVERY_FAILED";
+
+impl ServiceFault {
+    /// Whether it may be about this one request, so that others can go well: one that is still being
+    /// worked on, or a message that only its reader does not get.
+    pub fn is_about_one(&self) -> bool {
+        let is_refused_there = |code: &SafeCode| code.as_str() == NOT_DELIVERED;
+        self.is_old()
+            || self.status == Some(409)
+            || self.code.as_ref().is_some_and(is_refused_there)
+    }
+
+    pub fn is_old(&self) -> bool {
+        self.code
+            .as_ref()
+            .is_some_and(|code| code.as_str() == OLD_FAULT)
+    }
 }
 
 impl fmt::Display for ServiceFault {

@@ -1,6 +1,7 @@
 //! Carries out what was wished for, after the change that wished it was saved.
 
-use futures_util::future::join_all;
+use futures_util::future::{Either, join_all, select};
+use futures_util::stream::{FuturesUnordered, StreamExt};
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
 use openmind_core::id::{
@@ -13,6 +14,7 @@ use openmind_ports::ambient::{Clock, Entropy, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Lanes, Notice};
 use openmind_ports::files::{FilePart, Files};
+use openmind_ports::http::Pause;
 use openmind_ports::linked::OutsideApps;
 use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::moving::{OldFault, OldInstances};
@@ -28,7 +30,8 @@ use openmind_ports::websites::Websites;
 
 use crate::action::Secrets;
 use crate::card_accounts;
-use crate::checkout::{balance, follow, give_back};
+use crate::checkout::follow::{self, Answered, outcome};
+use crate::checkout::{balance, give_back};
 use crate::flags;
 use crate::linked;
 use crate::marketing::auto_sending;
@@ -37,6 +40,7 @@ use crate::marketing::reminders;
 use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::marketing::test_emails;
 use crate::online;
+use crate::outages::{self, Says};
 use crate::saved_cards;
 use crate::sites::builds;
 use crate::telling::{self, sending};
@@ -48,18 +52,20 @@ use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
 const LEASE: SignedDuration = SignedDuration::from_secs(60);
-const AT_ONCE: u8 = 4;
 /// Something due may have to wait for another in its lane, so we do not ask again at once.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_hours(1);
 /// Then the alarm comes back for the rest, so a request never waits behind a long line.
 const MOST_ROUNDS: u8 = 10;
+/// While one service is slow, something new may have to go to another.
+const LOOK_EVERY: SignedDuration = SignedDuration::from_secs(1);
 
 /// The outside world, as the runner needs it.
 #[derive(Clone, Copy)]
 pub struct Outside<'a> {
     pub store: &'a dyn Store,
     pub clock: &'a dyn Clock,
+    pub pause: &'a dyn Pause,
     pub secrets: &'a Secrets,
     pub ids: &'a dyn IdSource,
     pub messages: &'a dyn MessageSender,
@@ -82,19 +88,57 @@ impl std::fmt::Debug for Outside<'_> {
 
 /// Runs what is due. Answers when to come back, an hour from now at the latest.
 ///
-/// A fault of the database in one of them does not keep the others waiting.
+/// Each kind of service has its own turn beside the others. So while payments hang, a code to sign in
+/// with goes out, also one that is asked for meanwhile. A fault of the database in one of them does
+/// not keep the others waiting.
 pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     let mut broken = None;
-    for _ in 0..MOST_ROUNDS {
-        let claimed = claim(outside, Lanes::AllOthers)?;
-        if claimed.is_empty() {
+    let mut free: Vec<_> = Lanes::OWN.map(|lanes| (lanes, MOST_ROUNDS)).into();
+    let mut at_work = FuturesUnordered::new();
+    loop {
+        for (lanes, left) in std::mem::take(&mut free) {
+            let claimed = claim_or_note(outside, (lanes, left), &mut broken);
+            if claimed.is_empty() {
+                free.push((lanes, left));
+                continue;
+            }
+            // Whoever asks for a code while another service is slow does not wait for that one.
+            let is_free = lanes == Lanes::Mail && !at_work.is_empty();
+            let left = left.saturating_sub(u8::from(!is_free));
+            at_work.push(async move { (lanes, left, run_claimed(outside, lanes, &claimed).await) });
+        }
+        if at_work.is_empty() {
             break;
         }
-        for effect in claimed {
-            broken = run_one(outside, &effect).await.err().or(broken);
+        let next = select(at_work.next(), outside.pause.pause(LOOK_EVERY)).await;
+        if let Either::Left((Some((lanes, left, went)), _)) = next {
+            broken = went.err().or(broken);
+            free.push((lanes, left));
         }
     }
     finish(outside, broken)
+}
+
+/// At the same time, because no two of them change the same thing.
+async fn run_claimed(
+    outside: Outside<'_>,
+    lanes: Lanes,
+    claimed: &[ClaimedEffect],
+) -> Result<(), DbFault> {
+    let mut broken = None;
+    let mut said = Vec::new();
+    for went in join_all(claimed.iter().map(|effect| run_one(outside, lanes, effect))).await {
+        match went {
+            Ok(says) => said.push(says),
+            Err(fault) => broken = Some(fault),
+        }
+    }
+    let says = Says::of_all(&said);
+    outside.store.change(&mut |repos| {
+        outages::note((lanes, says), repos, outside.clock.now())?;
+        Ok(Ending::Keep)
+    })?;
+    broken.map_or(Ok(()), Err)
 }
 
 /// The same for connected apps, in a run beside the other one. No app waits for another here: what is
@@ -107,9 +151,10 @@ pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
         if claimed.is_empty() {
             break;
         }
-        let runs = claimed.iter().map(|effect| run_one(outside, effect));
-        let mut faults = join_all(runs).await.into_iter().filter_map(Result::err);
-        broken = faults.next_back().or(broken);
+        broken = run_claimed(outside, Lanes::Apps, &claimed)
+            .await
+            .err()
+            .or(broken);
     }
     finish(outside, broken)
 }
@@ -122,14 +167,41 @@ fn finish(outside: Outside<'_>, broken: Option<DbFault>) -> Result<Timestamp, Db
     due(outside).map(|due| due.max(soonest))
 }
 
-async fn run_one(outside: Outside<'_>, effect: &ClaimedEffect) -> Result<(), DbFault> {
-    let result = run(outside, effect).await?;
+async fn run_one(
+    outside: Outside<'_>,
+    lanes: Lanes,
+    effect: &ClaimedEffect,
+) -> Result<Says, DbFault> {
+    let (result, says) = run(outside, effect).await?;
     let result = in_time(result, effect.give_up_at);
+    let result = soon_enough(result, lanes, outside.clock.now());
     outside.store.change(&mut |repos| {
         repos.effects().settle(&effect.id, &result)?;
         Ok(Ending::Keep)
     })?;
-    Ok(())
+    Ok(says)
+}
+
+/// While a service is down, we look again often enough to hear when it is back.
+fn soon_enough(result: EffectResult, lanes: Lanes, now: Timestamp) -> EffectResult {
+    match result {
+        EffectResult::TryAgain { at, fault }
+            if outages::may_hurry(lanes)
+                && fault.retry_after.is_none()
+                && outages::fails(&fault) =>
+        {
+            EffectResult::TryAgain {
+                at: at.min(after(now, outages::LONGEST_REST)),
+                fault,
+            }
+        }
+        EffectResult::TryAgain { .. }
+        | EffectResult::Done
+        | EffectResult::Replaced(_)
+        | EffectResult::NeedsPerson(_)
+        | EffectResult::Failed(_)
+        | EffectResult::Dropped => result,
+    }
 }
 
 /// When something is due next, an hour from now at the latest.
@@ -145,12 +217,42 @@ pub fn due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     Ok(due.map_or(latest, |due| due.min(latest)))
 }
 
+/// Nothing is thrown here, because that would cut off those that are on their way.
+fn claim_or_note(
+    outside: Outside<'_>,
+    (lanes, rounds_left): (Lanes, u8),
+    broken: &mut Option<DbFault>,
+) -> Vec<ClaimedEffect> {
+    if rounds_left == 0 {
+        return Vec::new();
+    }
+    match claim(outside, lanes) {
+        Ok(claimed) => claimed,
+        Err(fault) => {
+            *broken = Some(fault);
+            Vec::new()
+        }
+    }
+}
+
+/// The platform opens six connections at once, and the next has to wait. So two kinds of services that
+/// hang leave room for the others.
+fn at_once(lanes: Lanes) -> u8 {
+    match lanes {
+        Lanes::Mail => 3,
+        Lanes::Apps | Lanes::Cards | Lanes::Texts => 2,
+        Lanes::Marketing | Lanes::Others => 1,
+    }
+}
+
 fn claim(outside: Outside<'_>, lanes: Lanes) -> Result<Vec<ClaimedEffect>, DbFault> {
     let now = outside.clock.now();
     let mut claimed = Vec::new();
     outside.store.change(&mut |repos| {
         let until = after(now, LEASE);
-        claimed = repos.effects().claim_due(now, until, AT_ONCE, lanes)?;
+        claimed = repos
+            .effects()
+            .claim_due(now, until, at_once(lanes), lanes)?;
         Ok(Ending::Keep)
     })?;
     Ok(claimed)
@@ -161,6 +263,7 @@ fn in_time(result: EffectResult, give_up_at: Timestamp) -> EffectResult {
         EffectResult::TryAgain { at, fault } if at >= give_up_at => EffectResult::Failed(fault),
         EffectResult::TryAgain { .. }
         | EffectResult::Done
+        | EffectResult::Replaced(_)
         | EffectResult::NeedsPerson(_)
         | EffectResult::Failed(_)
         | EffectResult::Dropped => result,
@@ -196,7 +299,48 @@ async fn send_marketing(
     Ok(None)
 }
 
-async fn run(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
+/// What is asked about a payment or a refund. Most of these plan the next question themselves.
+async fn ask_of_money(
+    outside: Outside<'_>,
+    claimed: &ClaimedEffect,
+) -> Result<Option<(EffectResult, Says)>, DbFault> {
+    let (asked, answered) = if let Effect::FollowPayment { payment, asked } = &claimed.effect {
+        (asked, follow::ask_about(outside, payment, *asked).await?)
+    } else if let Effect::FollowRefund { refund, asked } = &claimed.effect {
+        (asked, give_back::ask_about(outside, refund, *asked).await?)
+    } else {
+        return Ok(None);
+    };
+    let now = outside.clock.now();
+    Ok(Some(match answered {
+        None => (EffectResult::Dropped, Says::Nothing),
+        Some(Answered::Nothing) => (EffectResult::Done, Says::Nothing),
+        Some(Answered::Well) => (EffectResult::Done, Says::Works),
+        Some(Answered::Badly(fault)) => {
+            let result = if asked.is_some() {
+                EffectResult::Replaced(fault)
+            } else {
+                result(outcome(fault), now, claimed.attempt)
+            };
+            let says = Says::of(&result);
+            (result, says)
+        }
+    }))
+}
+
+async fn run(
+    outside: Outside<'_>,
+    claimed: &ClaimedEffect,
+) -> Result<(EffectResult, Says), DbFault> {
+    if let Some(asked) = ask_of_money(outside, claimed).await? {
+        return Ok(asked);
+    }
+    let result = carry_out(outside, claimed).await?;
+    let says = Says::of(&result);
+    Ok((result, says))
+}
+
+async fn carry_out(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<EffectResult, DbFault> {
     if let Some(sent) = send_marketing(outside, claimed).await? {
         return Ok(sent);
     }
@@ -460,12 +604,6 @@ async fn act_outside(
             address,
             also_with_secret,
         } => set_up_card(outside, claimed, connection, address, *also_with_secret).await?,
-        Effect::FollowPayment { payment, asked } => {
-            follow::ask_about(outside, payment, *asked).await?
-        }
-        Effect::FollowRefund { refund, asked } => {
-            give_back::ask_about(outside, refund, *asked).await?
-        }
         Effect::ReadCards { person, merchant } => read_cards(outside, person, merchant).await?,
         Effect::ReadBalance(account) => balance::read_balance(outside, account).await?,
         Effect::RemoveCard(card) => saved_cards::remove(outside, card).await?,
@@ -503,6 +641,8 @@ async fn act_outside(
         | Effect::SendText { .. }
         | Effect::SendLive(_)
         | Effect::ForgetVisitors(_)
+        | Effect::FollowPayment { .. }
+        | Effect::FollowRefund { .. }
         | Effect::TellOldSide { .. } => return Ok(None),
     }))
 }

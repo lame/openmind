@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use futures_executor::block_on;
@@ -11,7 +12,7 @@ use openmind_ports::payments::{
     CardHere, DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
 };
 use openmind_testkit::ambient::SetClock;
-use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
+use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer, answer_with};
 use openmind_testkit::stripe::{
     CAREFUL_BANK, EMPTY_CARD, FakeStripe, GOOD_CARD, LANDS_AFTER, LATE_CARD, Mishap, STOLEN_CARD,
     TypedIn,
@@ -903,4 +904,33 @@ fn a_key_without_the_right_to_readers_is_still_good() {
     assert_eq!((fault.kind, fault.status), (FaultKind::Refused, Some(403)));
     let refused = shows(&scene, &reader, &payment);
     assert!(matches!(refused, Written::Not(fault) if fault.kind == FaultKind::Refused));
+}
+
+#[test]
+fn after_a_fault_that_stripe_repeats_only_a_form_is_asked_for_again() {
+    let customer = || "cus_1".parse::<ProviderCustomer>().unwrap();
+    let saved = PayHow::Saved {
+        customer: customer(),
+        method: "pm_1".parse().unwrap(),
+    };
+    let keep = PayHow::FormAndKeep {
+        customer: customer(),
+    };
+    for (how, asked) in [(keep, 2), (saved, 1), (PayHow::Reader, 1)] {
+        let clock = clock();
+        let old = answer_with(500, &[("idempotent-replayed", "true")], "{}");
+        let http = Rc::new(ScriptedHttp::new(Rc::clone(&clock), [old]));
+        let stripe = connect(&clock, Rc::<ScriptedHttp>::clone(&http));
+        let ask = PaymentAsk { how, ..form() };
+        assert!(!matches!(block_on(stripe.start(&ask)), Written::Done(_)));
+        let mut keys = BTreeSet::new();
+        for (request, _) in http.sent() {
+            let key = request
+                .headers
+                .iter()
+                .find(|(name, _)| *name == "idempotency-key");
+            keys.insert(key.unwrap().1.reveal().to_owned());
+        }
+        assert_eq!(keys.len(), asked, "{keys:?}");
+    }
 }

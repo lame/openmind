@@ -253,6 +253,7 @@ use crate::month::GetMonthReport;
 use crate::older_browsers::GetBrowserUse;
 use crate::online::guests::ListWebinars;
 use crate::online::office::{GetLiveGuests, ListOfficeLive};
+use crate::outages::GetOutages;
 use crate::payouts::ListPayouts;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
@@ -514,6 +515,7 @@ fn change_sets(visitor: &mut impl Visit) {
 
 fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetInstance>();
+    visitor.query::<GetOutages>();
     visitor.command::<NoteBrowser>();
     visitor.query::<GetBrowserUse>();
     visitor.command::<SetOlderClients>();

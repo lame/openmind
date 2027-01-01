@@ -309,7 +309,7 @@ fn leaving_before_stripe_knows_of_it_leaves_nothing_open() {
 
 #[test]
 fn a_request_that_never_arrived_is_given_up_after_a_while() {
-    let shop = Shop::open(&[Mishap::LoseRequest; 200]);
+    let shop = Shop::open(&[Mishap::LoseRequest; 2_000]);
     let order = shop.starts();
     shop.waits(minutes(100));
     shop.till.stripe.meets(&[]);

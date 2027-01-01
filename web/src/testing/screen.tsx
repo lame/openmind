@@ -167,6 +167,7 @@ export function open(
     },
     '/api/v1/browsers': { clients: 'warn', items: [] },
     '/api/v1/change-sets': { items: [] },
+    '/api/v1/outages': { items: [] },
     '/api/v1/me/bills': { items: [] },
     '/api/v1/me/memberships': { items: [] },
     '/api/v1/me/consents': {

@@ -173,7 +173,8 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 **Done:** The books ([#15](https://github.com/lame/openmind/pull/15)), products and prices ([#22](https://github.com/lame/openmind/pull/22)), passes and desk sales ([#27](https://github.com/lame/openmind/pull/27)), memberships ([#30](https://github.com/lame/openmind/pull/30), [#39](https://github.com/lame/openmind/pull/39)), cards with
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
-booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)).
+booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)),
+what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), part of #114).
 
 **For v0.1:**
 
@@ -417,6 +418,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0231 to 0234 | Backups of large databases, and a copy of every change | |
 | 0235 to 0239 | Monitoring | |
 | 0240 to 0244 | Slow tasks beside bookings | |
-| **From 0245** | **The next work. Write your range here** | |
+| 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
+| **From 0250** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

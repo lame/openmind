@@ -302,6 +302,7 @@ impl Rig {
             rooms: &LiveHouse::default(),
             store: &studio.store,
             clock: &*self.clock,
+            pause: &*self.clock,
             secrets: &studio.secrets,
             ids: &studio.ids,
             messages: &Mailbox::default(),
@@ -727,7 +728,7 @@ fn apps_have_a_runner_of_their_own() {
     jobs::run_due(&studio.store, &ask).unwrap();
     let mut taken = Vec::new();
     let change = studio.store.change(&mut |repos| {
-        for lanes in [Lanes::AllOthers, Lanes::Apps] {
+        for lanes in [Lanes::Others, Lanes::Apps] {
             taken.push(repos.effects().claim_due(now, now, 5, lanes)?.len());
         }
         Ok(Ending::Undo)

@@ -7222,6 +7222,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/outages": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What does not work now
+         * @description Which of cards, emails and texts do not work at the moment, because the service behind them gives no good answer, and since when. Empty when all is well. Booking, and paying with a pass or credit, go on. What was to be sent goes out by itself once the service is back.
+         */
+        readonly get: operations["get_outages"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/passes/end": {
         readonly parameters: {
             readonly query?: never;
@@ -17666,6 +17686,14 @@ export interface components {
             readonly to_pay: Cents;
             readonly until: string;
         };
+        readonly Outage: {
+            readonly since: string;
+            readonly what: components["schemas"]["Stopped"];
+        };
+        readonly Outages: {
+            /** @description Empty when all is well. */
+            readonly items: readonly components["schemas"]["Outage"][];
+        };
         /** @description What booking would do now. */
         readonly Outlook: ("uses_pass" | "pay_at_desk" | "pay_now") | "can_wait" | "booked" | "not_possible";
         readonly OutsideService: {
@@ -21195,6 +21223,7 @@ export interface components {
             /** @description From the link at the end of the email. */
             readonly token: string;
         };
+        readonly Stopped: "texts" | "cards" | "emails";
         readonly StopReader: {
             readonly order_id: string;
         };
@@ -36718,6 +36747,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["MoveTicketMade"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_outages: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Outages"];
                 };
             };
             /** @description A problem */

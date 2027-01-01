@@ -210,7 +210,7 @@ pub async fn read_balance(
                     Ok(Ending::Keep)
                 })?;
             }
-            return Ok(Some(outcome(Some(&fault))));
+            return Ok(Some(outcome(fault)));
         }
     };
     outside.store.change(&mut |repos| {

@@ -737,6 +737,11 @@ pub enum DomainEvent {
     },
     /// Which servers are told what happens.
     WebhooksChanged,
+    /// Cards, emails or texts do not work, or work again, because of the service behind them.
+    OutageChanged {
+        lanes: &'static str,
+        is_over: bool,
+    },
     /// Which addresses it has, or what is allowed there. Also when it is new.
     SiteChanged {
         site: Id<Site>,
@@ -977,7 +982,7 @@ impl DomainEvent {
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
             | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged | MoveChanged
-            | OlderClientsSet)
+            | OlderClientsSet | OutageChanged)
     }
 }
 

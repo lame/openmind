@@ -13,6 +13,7 @@ import { programs } from './texts/programs.ts';
 import { referralsPage } from './texts/referrals.ts';
 import { schedule } from './texts/schedule.ts';
 import { letterPage } from './texts/letter.ts';
+import { outages } from './texts/outages.ts';
 import { openId } from './texts/openid.ts';
 import { owned, pay, shop } from './texts/shop.ts';
 import { signIn } from './texts/sign-in.ts';
@@ -46,6 +47,7 @@ export const client = (language: AppLanguage) => ({
   discountsPage: discounts[language],
   heldPage: held[language],
   payPage: pay[language],
+  outages: outages[language],
   ownedPage: owned[language],
   textsPage: texts[language],
   videosPage: videos[language],

@@ -46,6 +46,7 @@ use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
+use openmind_platform::http::WorkerPause;
 use openmind_platform::moments::DurableMoments;
 use openmind_platform::waking::Waking;
 use openmind_ports::ambient::Clock;
@@ -702,6 +703,7 @@ impl CompanyStore {
         Outside {
             store,
             clock: &WorkerClock,
+            pause: &WorkerPause,
             secrets: &with.secrets,
             ids: &IDS,
             messages: &with.messages,

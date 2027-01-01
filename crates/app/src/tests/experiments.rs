@@ -583,6 +583,7 @@ fn the_counts_say_who_is_ahead_and_the_marks_go_after_a_month() {
         let outside = Outside {
             store: &site.office.studio.store,
             clock: &SetClock::at(now.parse().unwrap()),
+            pause: &SetClock::at(now.parse().unwrap()),
             secrets: &site.office.studio.secrets,
             ids: &site.office.studio.ids,
             messages: &Mailbox::default(),

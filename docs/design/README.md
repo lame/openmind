@@ -37,6 +37,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | What is unsure, and choices to make | [13](13-open-points.md) |
 | Moving a studio between self-hosted and managed | [28](28-moving.md) |
 | A choice of where the records are kept: SQLite, or a PostgreSQL hosted elsewhere | [29](29-data-store.md), designed and not built |
+| What people see and can still do while Stripe, emails or texts are down | [34](34-outages.md) |
 | How many people may want a class at once, and what slows a large studio down | [30](30-busiest-day.md), measured |
 
 Also: [security and privacy](10-security-privacy.md).

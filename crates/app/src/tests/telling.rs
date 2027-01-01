@@ -72,6 +72,7 @@ pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox,
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now),
+        pause: &SetClock::at(now),
         secrets: &office.studio.secrets,
         ids: &office.studio.ids,
         messages: mail,
@@ -931,7 +932,7 @@ fn a_notice_that_a_crash_left_behind_and_older_news_do_not_wait_for_each_other()
     let claim = &mut |repos: &dyn Repos| {
         claimed = repos
             .effects()
-            .claim_due(after(6), after(66), 5, Lanes::AllOthers)?
+            .claim_due(after(6), after(66), 5, Lanes::Mail)?
             .len();
         Ok(Ending::Keep)
     };

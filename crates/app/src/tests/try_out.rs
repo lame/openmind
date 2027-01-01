@@ -272,7 +272,7 @@ fn news_of_a_try_out_payment_plans_one_look() {
     assert_eq!(has_news(&studio.store, payment.as_str(), at, &ask), Ok(()));
     let mut taken = Vec::new();
     let claimed = studio.store.change(&mut |repos| {
-        taken = repos.effects().claim_due(at, at, 5, Lanes::AllOthers)?;
+        taken = repos.effects().claim_due(at, at, 5, Lanes::Cards)?;
         Ok(Ending::Undo)
     });
     assert_eq!(claimed, Ok(()));

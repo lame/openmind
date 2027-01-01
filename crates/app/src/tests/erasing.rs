@@ -324,6 +324,7 @@ impl Scene {
         let outside = Outside {
             store: &office.studio.store,
             clock: &*self.clock,
+            pause: &*self.clock,
             secrets: &office.studio.secrets,
             ids: &office.studio.ids,
             messages: &messages,
@@ -389,6 +390,7 @@ fn run_plain(desk: &Desk) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &clock,
+        pause: &clock,
         secrets: &office.studio.secrets,
         ids: &office.studio.ids,
         messages: &messages,

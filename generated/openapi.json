@@ -21363,6 +21363,36 @@
         ],
         "type": "object"
       },
+      "Outage": {
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Stopped"
+          }
+        },
+        "required": [
+          "what",
+          "since"
+        ],
+        "type": "object"
+      },
+      "Outages": {
+        "properties": {
+          "items": {
+            "description": "Empty when all is well.",
+            "items": {
+              "$ref": "#/components/schemas/Outage"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Outlook": {
         "description": "What booking would do now.",
         "oneOf": [
@@ -33224,6 +33254,26 @@
           "substitution_id"
         ],
         "type": "object"
+      },
+      "Stopped": {
+        "oneOf": [
+          {
+            "enum": [
+              "texts"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Paying by card, refunds to a card and saving one.",
+            "type": "string"
+          },
+          {
+            "const": "emails",
+            "description": "Emails that people wait for, such as a code to sign in with.",
+            "type": "string"
+          }
+        ]
       },
       "StudioCreated": {
         "properties": {
@@ -56665,6 +56715,36 @@
         },
         "summary": "Make a ticket to move the studio",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/outages": {
+      "get": {
+        "description": "Which of cards, emails and texts do not work at the moment, because the service behind them gives no good answer, and since when. Empty when all is well. Booking, and paying with a pass or credit, go on. What was to be sent goes out by itself once the service is back.",
+        "operationId": "get_outages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outages"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What does not work now",
+        "x-studio-sites": true
       }
     },
     "/api/v1/passes/end": {

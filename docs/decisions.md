@@ -179,6 +179,10 @@ to change **before** the first studio.
 - PostgreSQL is reached through Cloudflare's tunnel only, until a direct connection is shown to withstand quantum computers.
 - The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
 - A studio moves with its root key, on a ticket that only an owner makes. The new instance works only after the old one gave over, and the old one works again after that only if a person says that the new one is lost for good.
+- After two faults in a row of Stripe, emails or texts, people are told, and that service is left alone for ten seconds to a minute.
+  One fault can be chance, and a minute is short enough for someone who waits for a code.
+- Who waits is told what works meanwhile, and never to try again what was begun: it is finished by itself.
+- Anyone may read which of the three is down, because whoever waits for a code is not signed in yet.
 
 ### Tools
 

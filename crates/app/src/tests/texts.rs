@@ -3,6 +3,7 @@
 use futures_util::FutureExt;
 use jiff::SignedDuration;
 use openmind_contract::bookings::{BookForClient, BookingMade};
+use openmind_contract::outages::Stopped;
 use openmind_contract::sign_in::Token;
 use openmind_contract::substitutes::AskForSubstitute;
 use openmind_contract::texts::{
@@ -23,6 +24,7 @@ use openmind_testkit::texts::{Phones, text_fault};
 use openmind_testkit::videos::VideoShelf;
 
 use super::booking::{Desk, EVE, FLO, GUS};
+use super::cards::outages::stopped;
 use super::cards::{Nobody, no_apps, no_cards, no_old_systems};
 use super::office::{ANA, BO, wrong};
 use super::schedule::{cancel, change};
@@ -724,22 +726,48 @@ fn a_number_of_two_people_is_one_phone() {
 }
 
 #[test]
-fn a_text_lets_everything_else_go_first() {
+fn texts_that_are_down_keep_no_email_back_and_go_out_later() {
+    let studio = Studio::open();
+    assert!(studio.wants(EVE, EVES).is_ok());
+    let down = || Written::Not(text_fault(FaultKind::Down, None));
+    let mut outcomes = studio.phones.0.outcomes.borrow_mut();
+    outcomes.extend([down(), down(), down()]);
+    drop(outcomes);
+    let class = studio.desk.class(DAY, 5);
+    assert!(studio.desk.book(FLO, &class).is_ok());
+    let office = &studio.desk.classes.office;
+    let mut told = Vec::new();
+    for minutes in 1..15 {
+        let now = after(office.now, SignedDuration::from_mins(minutes));
+        post_and_text(office, now, (&studio.mail, &studio.phones));
+        told.push(stopped(office, now));
+        if minutes == 2 {
+            assert_eq!(studio.mail.sent.borrow().len(), 1);
+        }
+    }
+    assert!(told.contains(&vec![Stopped::Texts]), "{told:?}");
+    assert_eq!(told.last(), Some(&vec![]));
+    let sent = studio.phones.0.sent.borrow();
+    assert!(sent.iter().any(|text| text.to.as_str() == EVES), "{sent:?}");
+}
+
+#[test]
+fn a_text_goes_beside_everything_else_and_holds_nothing_up() {
     let studio = Studio::open();
     assert!(studio.wants(EVE, EVES).is_ok());
     let class = studio.desk.class(DAY, 5);
     assert!(studio.desk.book(FLO, &class).is_ok());
     let later = after(studio.now(), SignedDuration::from_mins(2));
-    let mut kinds = Vec::new();
-    let claim = &mut |repos: &dyn Repos| {
-        let due = repos
-            .effects()
-            .claim_due(later, later, 9, Lanes::AllOthers)?;
-        kinds = due.iter().map(|one| one.effect.kind()).collect();
-        Ok(Ending::Keep)
-    };
     let store = &studio.desk.classes.office.studio.store;
-    store.change(claim).unwrap();
-    assert_eq!(kinds.first(), Some(&"TellOfBookings"), "{kinds:?}");
-    assert_eq!(kinds.last(), Some(&"SendText"), "{kinds:?}");
+    for (lanes, wanted) in [(Lanes::Texts, "SendText"), (Lanes::Mail, "TellOfBookings")] {
+        let mut kinds = Vec::new();
+        let claim = &mut |repos: &dyn Repos| {
+            let due = repos.effects().claim_due(later, later, 9, lanes)?;
+            kinds = due.iter().map(|one| one.effect.kind()).collect();
+            Ok(Ending::Keep)
+        };
+        store.change(claim).unwrap();
+        kinds.dedup();
+        assert_eq!(kinds, [wanted]);
+    }
 }

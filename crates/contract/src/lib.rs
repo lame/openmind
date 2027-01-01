@@ -48,6 +48,7 @@ pub mod notes;
 pub mod older_browsers;
 pub mod online;
 pub mod openid;
+pub mod outages;
 pub mod outside;
 pub mod passes;
 pub mod pay;
