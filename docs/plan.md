@@ -172,6 +172,9 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#248](https://github.com/lame/openmind/issues/248) The receiver of the monitoring beside other work: built, a whole day of it is left
 - [#255](https://github.com/lame/openmind/issues/255) On a phone, the parts of the settings are hard to find
 - [#279](https://github.com/lame/openmind/issues/279) The email that Openmind needs someone does not say what failed
+- [#286](https://github.com/lame/openmind/issues/286) Check-ins without a connection are not kept, though the design says so
+- [#287](https://github.com/lame/openmind/issues/287) Read again only what an action can have changed
+- [#288](https://github.com/lame/openmind/issues/288) Small things written more than once in the web interface
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
 
@@ -187,6 +190,10 @@ What came up when a day was played at phone size: links in emails ([#260](https:
 **For v0.1:**
 
 - [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
+
+**Open, and not decided whether it belongs to v0.1:**
+
+- [#291](https://github.com/lame/openmind/issues/291) Photos of clients, so that the desk knows who is there
 
 **Design:** [2](design/02-domain.md), [18](design/18-private-sessions.md)
 
@@ -455,10 +462,11 @@ Each piece of work takes a range, so that two never use the same number.
 | 0235 to 0239 | Monitoring | None needed |
 | 0240 | Slow tasks beside bookings. 0241 to 0244 are free again: the copy for reports has tables of its own | 0240 |
 | 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
-| 0250 to 0254 | Unpaid classes become bills ([#269](https://github.com/lame/openmind/issues/269)) | |
-| 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | |
+| 0250 to 0254 | Unpaid classes become bills ([#269](https://github.com/lame/openmind/issues/269)) | None needed |
+| 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | None needed |
 | 0260 to 0264 | Where the pages are, for links in emails ([#260](https://github.com/lame/openmind/issues/260)) | 0260 |
-| 0265 to 0269 | The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#282](https://github.com/lame/openmind/issues/282)) | |
+| 0265 to 0268 | The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#282](https://github.com/lame/openmind/issues/282)) | |
+| 0269 | Photos of clients ([#291](https://github.com/lame/openmind/issues/291)) | |
 | 0270 to 0274 | The computer at the front desk ([#284](https://github.com/lame/openmind/issues/284)) | |
 | **From 0275** | **The next work. Write your range here** | |
 
