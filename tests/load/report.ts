@@ -7,7 +7,7 @@ const WRITES_WITHIN = 250;
 const at = (sorted: readonly number[], share: number): number =>
   sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * share))] ?? 0;
 
-export const line = (name: string, took: readonly Took[]): string => {
+export const line = (name: string, took: readonly Pick<Took, 'ms'>[]): string => {
   const times = took.map(({ ms }) => ms).sort((a, b) => a - b);
   const figures = [0.5, 0.95, 0.99, 1].map((share) => at(times, share).toFixed(0).padStart(7));
   return `${name.padEnd(16)}${String(took.length).padStart(8)}${figures.join('')}`;

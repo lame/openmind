@@ -39,7 +39,7 @@ fn new_address(person: u8, email: &str) -> AddContact {
     AddContact {
         person_id: id(person),
         address: ContactAddress::Email {
-            email: email.to_owned(),
+            email: email.into(),
         },
     }
 }
@@ -302,4 +302,63 @@ fn a_colleague_comes_before_a_client_with_the_same_address() {
     );
     assert!(desk.staff(CY, "desk", &new_address(6, HERS)).is_ok());
     assert_eq!(desk.signs_in(HERS), Some(id(EVE)));
+}
+
+/// What is added with the mailbox alone would still open the account after the second factor.
+#[test]
+fn nobody_changes_their_addresses_before_the_first_second_factor() {
+    let desk = first_day();
+    desk.hires();
+    desk.deliver();
+    let session = desk.sign_in(HERS);
+    let contact_point_id = desk.email_id(&session, HERS);
+    let refused = [
+        desk.starts(&session, OTHER),
+        desk.act(Some(&session), &FinishMyEmail::example()),
+        desk.act(
+            Some(&session),
+            &MakeMyMainEmail {
+                contact_point_id: contact_point_id.clone(),
+            },
+        ),
+        desk.act(Some(&session), &RemoveMyEmail { contact_point_id }),
+    ];
+    for answer in refused {
+        assert_eq!(code(answer), Some(ProblemCode::NeedsSecondFactor));
+    }
+    desk.add_app(&session);
+    assert!(desk.adds(&session, OTHER).is_ok());
+}
+
+#[test]
+fn a_colleague_without_their_phone_comes_in_by_the_main_email_alone() {
+    let desk = first_day();
+    desk.hires();
+    desk.deliver();
+    let session = desk.sign_in(HERS);
+    desk.add_app(&session);
+    desk.set_password(&session, GOOD).unwrap();
+    desk.deliver();
+    desk.adds(&session, OTHER).unwrap();
+    desk.studio.script(
+        "INSERT INTO outside_identities (provider, subject, person_id, added_at)
+         VALUES ('google', 'g-5', 'per_00000000050000000000000000', 0)",
+    );
+    let reset = ResetSecondFactor { person_id: id(EVE) };
+    assert_eq!(code(desk.staff(ANA, "reset", &reset)), None);
+    for address in [HERS, OTHER] {
+        let told = desk.subjects_to(address);
+        assert!(told.last().unwrap().contains("took away"), "{told:?}");
+    }
+    assert!(desk.me(&session).is_err());
+    assert_eq!(desk.signs_in(OTHER), None);
+    for email in [HERS, OTHER] {
+        let tried = code(desk.password(email, GOOD));
+        assert_eq!(tried, Some(ProblemCode::WrongPassword), "{email}");
+    }
+    let services = "SELECT count(*) AS n FROM outside_identities";
+    assert_eq!(desk.studio.count(services), 0);
+    let again = desk.sign_in(HERS);
+    let me = desk.me(&again).unwrap();
+    assert_eq!((me.person_id, me.needs_second_factor), (id(EVE), true));
 }

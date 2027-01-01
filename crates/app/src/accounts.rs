@@ -9,17 +9,18 @@ use openmind_contract::me::{Done, Sessions};
 use openmind_contract::people::ContactAddress;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission};
-use openmind_core::id::{Id, Person};
+use openmind_core::id::{ContactPoint, Id, Person};
 use openmind_ports::decide::About;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::accounts::AccountRow;
-use openmind_ports::repos::directory::Reach;
+use openmind_ports::repos::directory::{ContactRow, Reach};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::agents::stop_all;
 use crate::form::Form;
+use crate::letting_in::end_ways_in;
 use crate::me::sessions;
 use crate::people::{address, check_reach, known, reached};
 use crate::sign_in::second_step::ways;
@@ -121,7 +122,7 @@ impl Query for GetAccount {
         let contacts = repos.directory().contacts(&person)?.into_iter();
         let proven = contacts.filter(|row| row.signs_in);
         let emails = proven.filter_map(|row| match address(row.reach) {
-            ContactAddress::Email { email } => Some(email),
+            ContactAddress::Email { email } => Some(email.into_typed()),
             ContactAddress::Phone { .. } => None,
         });
         let block = repos.accounts().block(&person)?;
@@ -299,13 +300,22 @@ impl Command for AllowSignIn {
     }
 }
 
+/// The main email, or another that signs them in if that one does not.
+fn kept_email(contacts: &[ContactRow]) -> Option<&Id<ContactPoint>> {
+    let emails = contacts
+        .iter()
+        .filter(|row| row.signs_in && matches!(row.reach, Reach::Email(_)));
+    let kept = emails.max_by_key(|row| (row.is_main, row.is_proven));
+    kept.map(|row| &row.id)
+}
+
 impl Command for ResetSecondFactor {
     type Done = Done;
     const FACTS: Facts = Facts {
         name: "reset_second_factor",
         path: "/api/v1/accounts/reset-second-factor",
         title: "Take away someone's second factors",
-        description: "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        description: "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it. It also takes away their password, their other addresses and the other services that sign them in, so only a code to their main email is left, and what their role allows stands still until they add a second factor.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -336,9 +346,16 @@ impl Command for ResetSecondFactor {
         if !recovery::has_any(&person, repos)? {
             return Err(ProblemCode::NotFound.into());
         }
-        recovery::take_all(&person, repos)?;
-        end_all(&person, repos, ask)?;
+        let contacts = repos.directory().contacts(&person)?;
         stop_all(Some(&person), repos, ask)?;
+        if repos.people().roles(&person)?.is_empty() {
+            recovery::take_all(&person, repos)?;
+            end_all(&person, repos, ask)?;
+        } else {
+            // With one factor someone could add the first new one, so only the mailbox that the
+            // studio writes to is left.
+            end_ways_in(&person, kept_email(&contacts), repos, ask)?;
+        }
         let notice = Notice::SecondFactorReset;
         let event = DomainEvent::SignInWaysChanged {
             person: person.clone(),
@@ -346,7 +363,6 @@ impl Command for ResetSecondFactor {
         };
         repos.events().add(&event, ask.actor, ask.now)?;
         // Each of them opens the account by a code now, and staff may have written one down since.
-        let contacts = repos.directory().contacts(&person)?;
         for contact in &contacts {
             if let Reach::Email(address) = &contact.reach {
                 tell_at(address, (&person, notice.clone()), repos, ask)?;

@@ -37,7 +37,7 @@ fn check_visitor(visitor: &str) -> Result<(), Refusal> {
 /// Who works here looks at the site often, and would spoil the counts.
 pub fn is_staff(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
     match ask.actor {
-        Actor::Person { roles, .. } => Ok(!roles.is_empty()),
+        Actor::Person { .. } => Ok(ask.actor.works_here()),
         // On the studio's website they are a client like any other, but still work here.
         Actor::OnSite { person, .. } => Ok(!repos.people().roles(person)?.is_empty()),
         Actor::Visitor | Actor::Agent { .. } | Actor::Job(_) => Ok(false),

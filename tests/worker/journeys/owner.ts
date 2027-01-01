@@ -190,19 +190,18 @@ async function roleGoesAway(cast: Cast, second: string, manager: Person): Promis
 }
 
 async function weakOwner(cast: Cast): Promise<void> {
-  const owen = await cast.hires('Owen', 'owner');
+  const owen = await cast.joins('Owen', 'owner');
   const me = await owen.get('/api/v1/me');
   expect(at(me, ['strong'])).toBe(false);
   expect(at(me, ['second_ways'])).toEqual([]);
-  const team = await owen.get('/api/v1/team');
-  expect(listAt(team, 'items').length).toBeGreaterThan(1);
+  expect(await owen.refused('/api/v1/team')).toBe('needs_second_factor');
   const code = await owen.refused('/api/v1/studios/create', {
     language: 'en',
     name: 'Harbour Yoga South',
     style: 'classes',
     time_zone: 'America/New_York',
   });
-  expect(code).toBe('needs_strong_sign_in');
+  expect(code).toBe('needs_second_factor');
 }
 
 export function ownerJourney(cast: () => Cast): void {

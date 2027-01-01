@@ -4,7 +4,7 @@ import { cardForm } from './card-form.ts';
 import { listen } from './listen.ts';
 import type { Kept, NewPasskey, Platform } from './platform.ts';
 import { saveCode } from './save-code.ts';
-import { saveText } from './save-file.ts';
+import { saveFile, saveText } from './save-file.ts';
 import { shrink } from './shrink.ts';
 
 /** Its length only helps, so a file that says nothing holds nobody up. */
@@ -248,6 +248,7 @@ export const browser: Platform = {
   chance,
   shrink,
   saveCode,
+  saveFile,
   saveText,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
   now: () => new Date(),

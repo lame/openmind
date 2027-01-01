@@ -27,6 +27,7 @@ mod deposits;
 pub mod discounts;
 mod due;
 pub mod effects;
+pub mod erasing;
 pub mod expenses;
 pub mod exports;
 mod family;

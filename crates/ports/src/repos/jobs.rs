@@ -16,6 +16,8 @@ pub enum JobName {
     BackUp,
     /// Restores the newest backup in an empty database, to see that it works.
     TryBackup,
+    /// Notes in the bucket who was erased, for a database that is lost.
+    NoteErased,
     /// Ends the holds and offers that ran out, and gives the places to those who wait.
     MoveWaitlists,
     /// Settles who came, a day after the end.
@@ -65,7 +67,7 @@ pub enum JobName {
 }
 
 impl JobName {
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -92,6 +94,7 @@ impl JobName {
         Self::CompareApps,
         Self::BackUp,
         Self::TryBackup,
+        Self::NoteErased,
         Self::BringOver,
     ];
     /// Those that need nothing but our own database.
@@ -123,7 +126,7 @@ impl JobName {
     ];
     /// It reads files, which no transaction may wait for.
     pub const IMPORTS: [Self; 1] = [Self::BringOver];
-    pub const BACKUPS: [Self; 2] = [Self::BackUp, Self::TryBackup];
+    pub const BACKUPS: [Self; 3] = [Self::NoteErased, Self::BackUp, Self::TryBackup];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,9 +1,13 @@
 //! The people a company knows, for its staff.
 
 use jiff::civil::Date;
+use openmind_core::contact::{Email, Phone};
 use openmind_core::id::{ClientLevel, ContactPoint, Id, Person, PersonLevel, Tag};
+use openmind_core::locale::Locale;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Typed, or_blank};
 
 /// Everyone who is not archived, by family name. With `search`, those who fit best, archived or not.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -69,20 +73,17 @@ pub struct PersonRecord {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PersonDetails {
-    #[schemars(length(min = 1, max = 80))]
-    pub given_name: String,
+    pub given_name: Line<1, 80>,
     #[serde(default)]
-    #[schemars(length(max = 80))]
-    pub family_name: String,
+    pub family_name: Line<0, 80>,
     #[serde(default)]
-    #[schemars(length(max = 40))]
-    pub pronouns: String,
+    pub pronouns: Line<0, 40>,
     /// The day of birth, such as `1990-06-30`.
-    #[serde(default)]
-    pub born_on: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub born_on: Option<Typed<Date>>,
     /// The language they want to read, such as `en` or `es-US`.
-    #[serde(default)]
-    pub language: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub language: Option<Typed<Locale>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -102,11 +103,11 @@ pub struct Contact {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ContactAddress {
     Email {
-        email: String,
+        email: Typed<Email>,
     },
     /// With the country's code, such as `+1`.
     Phone {
-        phone: String,
+        phone: Typed<Phone>,
     },
 }
 
@@ -135,10 +136,10 @@ pub struct HeldClientLevel {
 #[serde(deny_unknown_fields)]
 pub struct CreatePerson {
     pub details: PersonDetails,
-    #[serde(default)]
-    pub email: Option<String>,
-    #[serde(default)]
-    pub phone: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub email: Option<Typed<Email>>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub phone: Option<Typed<Phone>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

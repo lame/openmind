@@ -21,6 +21,7 @@ use super::sending::recipient;
 use crate::action::Stop;
 use crate::jobs::fault;
 use crate::reports::{Reader, Wanted, attendance, retention, sales};
+use crate::sign_in::recovery;
 
 /// What this person may see of these days, now that it is sent. `None` if that is nothing.
 struct Numbers {
@@ -245,9 +246,11 @@ pub(crate) fn letter(
     let Some((row, days)) = row.zip(days.filter(|days| days.until() == until)) else {
         return Ok(None);
     };
+    let roles = recovery::roles_in_use(person, repos)?;
     let actor = Actor::Person {
         id: person.clone(),
-        roles: repos.people().roles(person)?,
+        roles,
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let reader = Reader { actor: &actor, now };

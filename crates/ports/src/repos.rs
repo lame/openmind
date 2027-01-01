@@ -64,6 +64,7 @@ pub mod courses;
 pub mod credit;
 pub mod directory;
 pub mod discounts;
+pub mod erasing;
 pub mod expenses;
 pub mod experiments;
 pub mod exports;
@@ -147,6 +148,7 @@ use courses::CourseRepo;
 use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
+use erasing::ErasingRepo;
 use expenses::ExpenseRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use exports::ExportRepo;
@@ -314,6 +316,7 @@ pub trait Repos {
     fn tags(&self) -> &dyn TagRepo;
     fn notes(&self) -> &dyn NoteRepo;
     fn joining(&self) -> &dyn JoiningRepo;
+    fn erasing(&self) -> &dyn ErasingRepo;
     fn history(&self) -> &dyn HistoryRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
@@ -470,6 +473,10 @@ pub enum DomainEvent {
         person: Id<Person>,
     },
     PersonRestored {
+        person: Id<Person>,
+    },
+    /// Their record was erased, and only a blank one stands in its place.
+    PersonErased {
         person: Id<Person>,
     },
     ContactsChanged {
@@ -960,6 +967,7 @@ impl DomainEvent {
             campaign campaign: CampaignChanged;
             auto_email email: AutoEmailAnswered;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
+                | PersonErased
                 | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
@@ -1011,4 +1019,6 @@ pub struct ReceiptKey {
 pub trait ReceiptRepo {
     fn find(&self, key: &ReceiptKey) -> Result<Option<Receipt>, DbFault>;
     fn keep(&self, key: &ReceiptKey, receipt: &Receipt, at: Timestamp) -> Result<(), DbFault>;
+    /// Deletes the answers older than this, because they may name people.
+    fn forget(&self, before: Timestamp) -> Result<(), DbFault>;
 }

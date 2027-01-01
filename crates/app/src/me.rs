@@ -62,6 +62,7 @@ impl Query for GetMe {
             has_password: repos.factors().password(person)?.is_some(),
             second_ways: ways(repos, person)?,
             strong,
+            needs_second_factor: ask.actor.is_held_back(),
         })
     }
 }

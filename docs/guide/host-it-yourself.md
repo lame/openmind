@@ -29,7 +29,7 @@ There are two ways. The browser way is first, and it works for most people. The 
 3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page.
 4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
 5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
-6. Sign in, and add a second way to prove that it is you.
+6. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
 7. Make the copy **private**. In the copy, open Settings, then General, and change its visibility.
 
 ### In a terminal
@@ -46,7 +46,7 @@ There are two ways. The browser way is first, and it works for most people. The 
 4. Wait. A new address can take a few minutes. If the installer says that the address does not answer yet, run the same command again later. It goes on where it stopped, and never makes anything twice.
 5. The installer prints a **recovery sheet**. Print it or put it in your password manager **now**. It is shown once.
 6. It also prints a link and a **set-up code**. Open the link, type the code, and answer the questions about your studio.
-7. Sign in, and add a second way to prove that it is you.
+7. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
 
 The terminal way also has checks (`doctor`), takes a backup before each upgrade, and puts the release before back by itself if an upgrade does not work. The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
@@ -117,6 +117,14 @@ npx openmind-host go-back
 ```
 
 Your data stays as it is. Now and then a release changes something that cannot be put back in this way. The installer tells you before it installs such a release.
+
+Before an upgrade changes your database, Openmind notes where your data was, as a **bookmark** of Cloudflare. `upgrade` and `doctor` show it for 30 days. You need it only if an upgrade damaged something and the backup from right before it is no help. Cloudflare's own tool can then write the database as it was at that moment to a file, without changing anything. We have not tried this on a real account yet:
+
+```
+npx cf durable-objects export --worker openmind --class CompanyStore --name company --bookmark <bookmark>
+```
+
+It needs version 1.2 of that tool or newer. If its answer says `incomplete`, the file lacks the end. Wait a little, and run it again.
 
 The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 

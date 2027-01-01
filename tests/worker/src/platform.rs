@@ -5,11 +5,10 @@ use std::time::Duration;
 
 use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
+use openmind_platform::moments::DurableMoments;
 use openmind_ports::database::{Database, DbFault, Row, Sql};
+use openmind_ports::moments::Moments;
 use openmind_testkit::files::faults_in;
-use worker::js_sys::{Function, Promise, Reflect};
-use worker::wasm_bindgen::{JsCast, JsValue};
-use worker::wasm_bindgen_futures::JsFuture;
 use worker::{
     Delay, DurableObject, Env, Error, Request, Response, Result, State, WebSocket,
     WebSocketIncomingMessage, WebSocketPair, durable_object, wasm_bindgen,
@@ -130,14 +129,13 @@ impl Platform {
         Response::ok("done")
     }
 
-    /// The place in the last 30 days that the database is at now. The `worker` crate has no name
-    /// for it, so the platform's own object is asked.
+    /// The place in the last 30 days that the database is at now.
     async fn bookmark(&self) -> Result<Response> {
-        let storage = self.state.storage();
-        let raw: &JsValue = storage.as_raw().as_ref();
-        let ask: Function = Reflect::get(raw, &"getCurrentBookmark".into())?.dyn_into()?;
-        let bookmark = JsFuture::from(Promise::from(ask.call0(raw)?)).await?;
-        Response::ok(bookmark.as_string().unwrap_or_default())
+        let bookmark = DurableMoments::of(&self.state).current().await;
+        bookmark.map_or_else(
+            |fault| Response::error(fault.to_string(), 500),
+            |bookmark| Response::ok(bookmark.0),
+        )
     }
 
     /// Writes, then panics, all without a pause.

@@ -30,6 +30,14 @@ it.each(made.words)('says what the server says about $is of $least to $most', (w
   expect(said).toEqual(words.says);
 });
 
+it('says what the server says about a new password', () => {
+  const rule = { is: 'password', least: 10, most: 128 } as const;
+  // Of nothing at all the server says that it is too short, and the form that it is missing.
+  const all = made.passwords.map((one, at) => (made.texts[at] === '' ? 'missing' : one));
+  expect(made.texts.map((text) => says(NONE, rule, text))).toEqual(all);
+  expect(ours.shared['SetPassword']).toEqual({ is: 'fields', of: { password: rule } });
+});
+
 it.each(made.wholes)(
   'says what the server says about $least to $most',
   ({ least, most, says: all }) => {

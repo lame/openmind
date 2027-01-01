@@ -94,7 +94,7 @@ A QR code can be downloaded as a PNG of about 2,000 pixels. The browser makes it
 - The bytes go to the bucket first, then the database hears of it, so a picture in the list can always be shown. The same picture sent twice is one picture.
 - A new picture starts as "not asked yet": no post with it can be planned until someone says that nobody is shown, or that everyone shown agreed. An assistant can't say that.
 - Only staff of marketing can load it, from our own address, until a feed shows it on a website or it goes out in an email. It comes with headers that let a browser show it and never run it. Removing it deletes the bytes by an effect, which is tried again until it worked.
-- An instance without a bucket works as before, and answers `service_unavailable` when someone adds a picture.
+- An instance without a bucket can't take a release that changes the database ([section 9](09-hosting.md)). Otherwise it works, and answers `service_unavailable` when someone adds a picture.
 - Each can have 20 tags of up to 40 letters. They are kept in small letters, without commas, and are replaced together.
 
 **Clips** (MP4 or MOV, up to 500 MB) are too long for one request, so they come in parts of 8 MB, in any order. A part that failed is sent again. When all are here, `core::clip` reads the index of the video for its size and length, and blanks where, when and with what it was filmed. Nothing in the file moves, so only the parts with the index are written again. The clip is in the list only after that.

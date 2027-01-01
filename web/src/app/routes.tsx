@@ -31,6 +31,7 @@ import type { SalesPlace } from '../features/sales/sales-page.tsx';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { inAddress, placeIn } from '../features/settings/variable-place.ts';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
+import { ShowSecond } from '../features/sign-in/again.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
@@ -280,6 +281,7 @@ const client = createRoute({
         key={person}
         personId={person}
         onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
+        onErased={() => void navigate({ to: '/clients' })}
       />
     );
   },
@@ -1041,7 +1043,9 @@ const setUp = createRoute({
   path: '/set-up',
   component: function SetUpRoute() {
     const navigate = useNavigate();
-    return <SetUp onDone={() => void navigate({ to: '/account' })} />;
+    return (
+      <SetUp onDone={() => void navigate({ to: '/staff-side', search: { to: '/account' } })} />
+    );
   },
 });
 
@@ -1057,6 +1061,14 @@ function useGoOn(): (address: string) => void {
     }
   };
 }
+
+/** The staff side never leads to itself, which would go round and round. */
+const staffSideTarget = (searchStr: string, origin: string): string => {
+  const address = cameFrom(searchStr, origin);
+  return address === '/staff-side' || address.startsWith('/staff-side?') ? '/' : address;
+};
+
+const showSecond = (onDone: () => void) => <ShowSecond onDone={onDone} />;
 
 const signIn = createRoute({
   getParentRoute: () => root,
@@ -1154,6 +1166,28 @@ const account = createRoute({
   },
 });
 
+const StaffSide = lazyRouteComponent(
+  () => import('../features/account/staff-side.tsx'),
+  'StaffSidePage',
+);
+const staffSide = createRoute({
+  getParentRoute: () => root,
+  path: '/staff-side',
+  validateSearch: (search: Record<string, unknown>): { to?: string } => {
+    const to = text(search['to']);
+    return to === '' ? {} : { to };
+  },
+  component: function StaffSideRoute() {
+    const { searchStr } = useLocation();
+    const { origin } = usePlatform();
+    const goOn = useGoOn();
+    const goTo = () => {
+      goOn(staffSideTarget(searchStr, origin));
+    };
+    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={goTo} />;
+  },
+});
+
 const routeTree = root.addChildren([
   home,
   bookings,
@@ -1200,6 +1234,7 @@ const routeTree = root.addChildren([
   signIn,
   signInReturn,
   account,
+  staffSide,
 ]);
 
 export const makeRouter = (history: RouterHistory) =>

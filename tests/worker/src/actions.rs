@@ -22,7 +22,9 @@ const COMPANY: &str =
      INSERT INTO merchants VALUES
        ('mer_00000000010000000000000000', 'Harbour', 'USD', 'America/New_York', 'none', 'setup', NULL, 0);
      INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
-     VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);";
+     VALUES ('per_00000000010000000000000000', 'Ana', 'Diaz', 'active', 0, 0);
+     INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
+     VALUES ('rol_00000000010000000000000000', 'per_00000000010000000000000000', 'owner', 0);";
 
 #[durable_object]
 #[derive(Debug)]
@@ -62,6 +64,7 @@ impl DurableObject for Actions {
         let actor = Actor::Person {
             id: Id::example(1),
             roles,
+            held_back: Vec::new(),
             strength: Strength::Strong,
         };
         let secrets = Secrets {

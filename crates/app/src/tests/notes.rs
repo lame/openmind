@@ -22,7 +22,7 @@ struct Notebook {
 
 fn says(text: &str, audience: Audience, sensitive: bool) -> NoteContent {
     NoteContent {
-        text: text.to_owned(),
+        text: text.into(),
         audience,
         sensitive,
         pinned: false,
@@ -33,7 +33,7 @@ fn texts(notes: Notes) -> Vec<String> {
     notes
         .items
         .into_iter()
-        .map(|note| note.content.text)
+        .map(|note| note.content.text.into_typed())
         .collect()
 }
 
@@ -172,7 +172,7 @@ fn whoever_wrote_it_and_managers_change_it() {
     let [note] = notes.items.as_slice() else {
         panic!("one note")
     };
-    assert_eq!(note.content.text, "Likes black tea");
+    assert_eq!(note.content.text, "Likes black tea".into());
     assert_eq!(note.author.as_deref(), Some("Cy Fox"));
     assert!(!note.can_change);
 
@@ -219,6 +219,7 @@ fn a_program_never_reads_about_health() {
     };
     let agent = Actor::Agent {
         person: id(ANA),
+        held_back: Vec::new(),
         grant: id(1),
         roles,
         scopes: vec![ApiScope::ReadPeople],

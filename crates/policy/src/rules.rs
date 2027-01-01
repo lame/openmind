@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 use std::str::FromStr;
+use std::sync::{Mutex, PoisonError};
 
-use cedar_policy::{Authorizer, Decision, Entities, Entity, PolicySet, Request};
+use cedar_policy::{Authorizer, Decision, Entities, Entity, PolicyId, PolicySet, Request};
 use openmind_core::access::{Actor, Strength};
 use openmind_core::id::{Id, Person};
 use openmind_core::role::RoleAt;
@@ -41,6 +42,8 @@ pub struct Rules {
     hidden: BTreeSet<String>,
     names: Names,
     engine: Authorizer,
+    /// The rules that settled something since the last look. Only tests note them.
+    noted: Option<Mutex<BTreeSet<String>>>,
 }
 
 /// What the rules said to one question.
@@ -96,7 +99,36 @@ impl Rules {
             policies,
             names,
             engine: Authorizer::new(),
+            noted: None,
         })
+    }
+
+    /// Notes which rules settle a question. Without a rule that settled nothing of it, each answer
+    /// to it stays as it is. Only tests ask for it.
+    #[must_use]
+    pub fn noting(self) -> Self {
+        Self {
+            noted: Some(Mutex::default()),
+            ..self
+        }
+    }
+
+    /// The `@id` of each rule that settled something since this was last asked.
+    pub fn take_noted(&self) -> BTreeSet<String> {
+        let noted = self.noted.as_ref().map(Mutex::lock);
+        let noted = noted.map(|all| all.unwrap_or_else(PoisonError::into_inner));
+        noted
+            .map(|mut all| std::mem::take(&mut *all))
+            .unwrap_or_default()
+    }
+
+    fn note<'a>(&self, settled: impl Iterator<Item = &'a PolicyId>) {
+        let Some(noted) = &self.noted else {
+            return;
+        };
+        let names = settled.filter_map(|id| self.policies.policy(id)?.annotation("id"));
+        let mut noted = noted.lock().unwrap_or_else(PoisonError::into_inner);
+        noted.extend(names.map(str::to_owned));
     }
 
     fn ask(&self, caller: &Caller, it: &Question<'_>, now: Now) -> Result<Said, Broken> {
@@ -111,7 +143,8 @@ impl Rules {
             None,
         );
         let request = request.map_err(broken)?;
-        let known = [caller.facts.clone(), action.clone(), thing];
+        let mut known = vec![caller.facts.clone(), action.clone(), thing];
+        known.extend(caller.person.clone());
         let known = Entities::from_entities(known, None).map_err(broken)?;
         let response = self.engine.is_authorized(&request, &self.policies, &known);
         let said = response.diagnostics();
@@ -119,6 +152,7 @@ impl Rules {
         if let Some(error) = said.errors().next() {
             return Err(broken(error));
         }
+        self.note(said.reason());
         let answers = said.reason().filter_map(|id| {
             let id: &str = id.as_ref();
             self.answers.get(id).cloned()
@@ -134,15 +168,25 @@ impl Rules {
         match actor {
             Actor::Visitor => Ok(Caller::without_facts(&names.visitor)),
             Actor::Job(_) => Ok(Caller::without_facts(&names.job)),
-            Actor::Person { id, roles, .. } => Caller::person(id, roles, about, names),
+            Actor::Person {
+                id,
+                roles,
+                held_back,
+                ..
+            } => Caller::person(id, roles, !held_back.is_empty(), about, names),
             // A client there, whatever roles they have.
-            Actor::OnSite { person, .. } => Caller::person(person, &[], about, names),
+            Actor::OnSite { person, .. } => Caller::person(person, &[], false, about, names),
             Actor::Agent {
                 grant,
                 person,
+                roles,
+                held_back,
                 scopes,
                 ..
-            } => Caller::agent(grant.as_str(), person, scopes, names),
+            } => {
+                let owner = Caller::person(person, roles, !held_back.is_empty(), about, names)?;
+                Caller::agent(grant.as_str(), owner, scopes, names)
+            }
         }
     }
 
@@ -151,7 +195,7 @@ impl Rules {
         let Some((owner, roles)) = owner_of(actor) else {
             return Ok(true);
         };
-        let owner = Caller::person(owner, roles, it.about, &self.names)?;
+        let owner = Caller::person(owner, roles, false, it.about, &self.names)?;
         let now = Now {
             strength: Strength::Strong,
             is_agreed: true,
@@ -167,7 +211,18 @@ impl Rules {
             is_agreed: false,
             from_elsewhere: it.from_elsewhere,
         };
-        let said = self.ask(&caller, it, now)?;
+        let verdict = self.answered(&caller, it, now)?;
+        if !matches!(verdict, Verdict::NotAllowed | Verdict::NotFound) {
+            return Ok(verdict);
+        }
+        let Some(held_back) = self.held_back_caller(it.actor, it.about)? else {
+            return Ok(verdict);
+        };
+        self.second_factor(it, &held_back)
+    }
+
+    fn answered(&self, caller: &Caller, it: &Question<'_>, now: Now) -> Result<Verdict, Broken> {
+        let said = self.ask(caller, it, now)?;
         if said.has("on_our_pages") {
             return Ok(Verdict::OnOurPages);
         }
@@ -183,23 +238,97 @@ impl Rules {
             is_agreed: true,
             ..now
         };
-        let best = self.ask(&caller, it, best)?;
-        Ok(if may_the_owner {
-            self.missing(it, &said, &best)
+        let best = self.ask(caller, it, best)?;
+        if may_the_owner {
+            let held_back = self.held_back_caller(it.actor, it.about)?;
+            self.missing(it, &said, &best, held_back.as_ref())
         } else {
-            self.refused(it, &best)
-        })
+            Ok(self.refused(it, &best))
+        }
+    }
+
+    /// The same person with the roles that this sign-in held back.
+    fn held_back_caller(&self, actor: &Actor, about: &About) -> Result<Option<Caller>, Broken> {
+        let (id, held_back) = match actor {
+            Actor::Person { id, held_back, .. }
+            | Actor::Agent {
+                person: id,
+                held_back,
+                ..
+            } => (id, held_back),
+            Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => return Ok(None),
+        };
+        if held_back.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Caller::person(
+            id,
+            held_back,
+            false,
+            about,
+            &self.names,
+        )?))
+    }
+
+    /// Whether the held-back roles would let this caller through, with two factors shown.
+    fn held_back_yes(&self, it: &Question<'_>, caller: &Caller, now: Now) -> Result<bool, Broken> {
+        if !self.ask(caller, it, now)?.is_yes {
+            return Ok(false);
+        }
+        let Actor::Agent { person, .. } = it.actor else {
+            return Ok(true);
+        };
+        let owns_own_work = it.about.owner.as_ref() == Some(person)
+            && in_group("own").any(|name| name == it.action);
+        if owns_own_work {
+            return Ok(true);
+        }
+        let baseline = Caller::person(person, &[], false, it.about, &self.names)?;
+        Ok(!self.ask(&baseline, it, now)?.is_yes)
+    }
+
+    /// What they could do if this sign-in showed a second factor.
+    fn second_factor(&self, it: &Question<'_>, caller: &Caller) -> Result<Verdict, Broken> {
+        let now = Now {
+            strength: Strength::Strong,
+            is_agreed: true,
+            from_elsewhere: it.from_elsewhere,
+        };
+        let said = self.ask(caller, it, now)?;
+        if said.is_yes && self.held_back_yes(it, caller, now)? {
+            Ok(Verdict::SecondFactor)
+        } else {
+            Ok(self.refused(it, &said))
+        }
     }
 
     /// What the caller can do about it, by what the rules said now and at best.
-    fn missing(&self, it: &Question<'_>, now: &Said, best: &Said) -> Verdict {
+    fn missing(
+        &self,
+        it: &Question<'_>,
+        now: &Said,
+        best: &Said,
+        held_back: Option<&Caller>,
+    ) -> Result<Verdict, Broken> {
         if best.has("person_only") && !best.has("not_found") {
-            Verdict::PersonOnly
-        } else if best.is_yes {
-            missing(now)
-        } else {
-            self.refused(it, best)
+            return Ok(Verdict::PersonOnly);
         }
+        if best.is_yes {
+            return Ok(missing(now));
+        }
+        if best.has("second_factor")
+            && let Some(caller) = held_back
+        {
+            let best_now = Now {
+                strength: Strength::Strong,
+                is_agreed: true,
+                from_elsewhere: it.from_elsewhere,
+            };
+            if self.held_back_yes(it, caller, best_now)? {
+                return Ok(second_factor_for(now));
+            }
+        }
+        Ok(self.refused(it, best))
     }
 
     fn refused(&self, it: &Question<'_>, best: &Said) -> Verdict {
@@ -225,6 +354,14 @@ impl Rules {
             Actor::Visitor | Actor::Job(_) => true,
         };
         !is_told && self.hidden.contains(it.action)
+    }
+}
+
+fn second_factor_for(now: &Said) -> Verdict {
+    if now.has("fresh_sign_in") {
+        Verdict::FreshSignIn
+    } else {
+        Verdict::SecondFactor
     }
 }
 

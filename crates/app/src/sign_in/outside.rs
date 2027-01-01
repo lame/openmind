@@ -24,7 +24,8 @@ use openmind_ports::service::FaultKind;
 
 use super::providers::{client_secret, return_address, row_of};
 use super::{
-    add_person, begin_challenge, first_step_done, open_challenge, started_by, ways_changed,
+    add_person, begin_challenge, first_step_done, open_challenge, recovery, started_by,
+    ways_changed,
 };
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Said, SessionChange, Stop};
 use crate::actions::Input;
@@ -209,6 +210,10 @@ fn person_of(identity: &Identity, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Id
     let email = &vouched.ok_or(ProblemCode::UseEmailCode)?.email;
     let known = repos.people().who_signs_in(email)?;
     let person = match &known {
+        // For them a service is one more way in, which has to wait for the second factor.
+        Some(person) if is_held_back(person, repos)? => {
+            return Err(ProblemCode::UseEmailCode.into());
+        }
         Some(person) => {
             repos.people().confirm_email(person, email, ask.now)?;
             person.clone()
@@ -222,6 +227,12 @@ fn person_of(identity: &Identity, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Id
         ways_changed(repos, ask, &person, Notice::ServiceAdded)?;
     }
     Ok(person)
+}
+
+/// Whether the person works here and has no second factor yet.
+fn is_held_back(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let (_, held_back) = recovery::roles_without_sign_in(person, repos)?;
+    Ok(!held_back.is_empty())
 }
 
 fn new_person(

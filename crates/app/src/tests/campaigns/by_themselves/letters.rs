@@ -319,7 +319,7 @@ fn a_reader_chooses_the_language_of_all_emails() {
     assert_eq!((page.is_answered, page.offer), (false, None));
     let other = SetLetterLanguage {
         token: token.clone(),
-        language: "es-US".to_owned(),
+        language: "es-US".into(),
     };
     assert!(office.opens(&other).is_ok());
     let page = office.sees_page(&token);
@@ -356,7 +356,7 @@ fn a_language_the_company_does_not_speak_is_refused() {
     let (office, mail) = after_long();
     let other = SetLetterLanguage {
         token: page_of(&mail, "kai"),
-        language: "fr".to_owned(),
+        language: "fr".into(),
     };
     assert_eq!(wrong_fields(office.opens(&other)), ["language"]);
 }

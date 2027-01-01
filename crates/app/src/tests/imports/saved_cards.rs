@@ -187,7 +187,7 @@ fn a_moved_card_does_not_come_to_an_account_that_others_may_open() {
         let add = AddContact {
             person_id: moving.called("Flo"),
             address: ContactAddress::Phone {
-                phone: "+13055550199".to_owned(),
+                phone: "+13055550199".into(),
             },
         };
         assert!(moving.office.act(ANA, &add).is_ok());
@@ -197,7 +197,7 @@ fn a_moved_card_does_not_come_to_an_account_that_others_may_open() {
         let add = AddContact {
             person_id: moving.called("Flo"),
             address: ContactAddress::Email {
-                email: "new@example.com".to_owned(),
+                email: "new@example.com".into(),
             },
         };
         assert!(moving.office.act(ANA, &add).is_ok());

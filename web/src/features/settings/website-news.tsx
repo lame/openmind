@@ -17,6 +17,7 @@ const KINDS = [
   'order.paid',
   'order.refunded',
   'offer.changed',
+  'person.erased',
 ] as const;
 const MOST = 10;
 

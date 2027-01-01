@@ -20,8 +20,8 @@ use crate::team::ListTeam;
 fn called(given: &str, family: &str) -> CreatePerson {
     CreatePerson {
         details: PersonDetails {
-            given_name: given.to_owned(),
-            family_name: family.to_owned(),
+            given_name: given.into(),
+            family_name: family.into(),
             ..CreatePerson::example().details
         },
         email: None,
@@ -68,7 +68,9 @@ impl Office {
         let email = email.to_owned();
         let add = AddContact {
             person_id: person.clone(),
-            address: ContactAddress::Email { email },
+            address: ContactAddress::Email {
+                email: email.into(),
+            },
         };
         self.act(by, &add)
     }
@@ -89,8 +91,8 @@ impl Office {
 fn a_person_is_found_by_name_email_or_the_end_of_the_number() {
     let office = Office::desk();
     let jose = CreatePerson {
-        email: Some("Jose@Example.com".to_owned()),
-        phone: Some("+1 305 555 0123".to_owned()),
+        email: Some("Jose@Example.com".into()),
+        phone: Some("+1 305 555 0123".into()),
         ..called("José", "García Pérez")
     };
     let jose = office.joins(&jose);
@@ -152,20 +154,22 @@ fn a_list_goes_on_where_the_page_before_ended() {
 fn a_form_about_a_person_tells_all_that_is_wrong() {
     let office = Office::desk();
     let mut person = called("", "Chen");
-    person.details.born_on = Some("2027-01-06".to_owned());
-    person.details.language = Some("Spanish".to_owned());
-    person.email = Some("bea".to_owned());
-    person.phone = Some("5550123".to_owned());
+    person.details.born_on = Some("2027-01-06".into());
+    person.details.language = Some("Spanish".into());
+    person.email = Some("bea".into());
+    person.phone = Some("5550123".into());
     let refused = wrong(office.act(BO, &person)).into_iter();
     let fields: Vec<_> = refused.map(|(field, _)| field).collect();
-    let expected = [
-        "details.given_name",
-        "details.born_on",
-        "details.language",
-        "email",
-        "phone",
-    ];
+    let expected = ["details.given_name", "details.language", "email", "phone"];
     assert_eq!(fields, expected);
+    // Nobody is born tomorrow. That is asked once each field has its form.
+    let mut person = called("Bea", "Chen");
+    person.details.born_on = Some("2027-01-06".into());
+    let refused = wrong(office.act(BO, &person));
+    assert_eq!(
+        refused,
+        [("details.born_on".to_owned(), FieldCode::WrongForm)]
+    );
 }
 
 #[test]
@@ -317,7 +321,7 @@ fn a_tag_leaves_everyone_when_it_goes_and_its_name_is_free_again() {
 /// An imported client with a card, who never signed in.
 fn with_card(office: &Office) -> Id<Person> {
     let person = office.joins(&CreatePerson {
-        email: Some("dee@example.com".to_owned()),
+        email: Some("dee@example.com".into()),
         ..called("Dee", "Moss")
     });
     let customer = format!(
@@ -459,7 +463,7 @@ fn nobody_at_the_desk_names_themselves_a_guardian() {
 fn everyone_in_a_family_hears_of_a_new_guardian() {
     let office = Office::desk();
     let child = office.joins(&CreatePerson {
-        email: Some("kit@example.com".to_owned()),
+        email: Some("kit@example.com".into()),
         ..called("Kit", "Fox")
     });
     assert!(office.act(BO, &looks_after(CY, &child)).is_ok());

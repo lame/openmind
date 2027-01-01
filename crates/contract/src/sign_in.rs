@@ -1,50 +1,56 @@
 //! The first set-up, and signing in.
 
 use jiff::Timestamp;
+use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, Id, Person};
+use openmind_core::locale::Locale;
+use openmind_core::looks::{AppCode, EmailedCode, RecoveryCode};
+use openmind_core::money::Currency;
+use openmind_core::password::NewPassword;
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::Client;
 use openmind_core::studio::StudioStyle;
+use openmind_core::zone::Zone;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Typed, or_blank};
 
 /// Everything a new instance needs to know. All of it can be changed later.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetUp {
     /// The code the installer showed.
-    pub code: String,
+    pub code: Line<1, 200>,
     pub owner: Owner,
-    #[schemars(length(min = 1, max = 80))]
-    pub company_name: String,
+    pub company_name: Line<1, 80>,
     /// The first studio. Without a name it is called as the company is.
-    pub studio_name: Option<String>,
+    pub studio_name: Option<Line<0, 80>>,
     pub studio_style: StudioStyle,
     /// Such as `en` or `es-US`.
-    pub language: String,
+    pub language: Typed<Locale>,
     /// By its IANA name, such as `America/New_York`.
-    pub time_zone: String,
+    pub time_zone: Typed<Zone>,
     /// Three letters, such as `USD`.
-    pub currency: String,
+    pub currency: Typed<Currency>,
 }
 
 /// The person who may do everything. More owners can be added later.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Owner {
-    #[schemars(length(min = 1, max = 80))]
-    pub given_name: String,
-    #[schemars(length(max = 80))]
-    pub family_name: String,
-    pub email: String,
+    pub given_name: Line<1, 80>,
+    pub family_name: Line<0, 80>,
+    pub email: Typed<Email>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartEmailSignIn {
-    pub email: String,
+    pub email: Typed<Email>,
     /// For the email, such as `es`. Without it, the company's language is used.
-    pub language: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub language: Option<Typed<Locale>>,
 }
 
 /// The same for every address, whether somebody has it or not.
@@ -60,14 +66,14 @@ pub struct CodeSent {
 pub struct FinishEmailSignIn {
     pub challenge_id: Id<Challenge>,
     /// The eight digits of the email. Spaces do not matter.
-    pub code: String,
+    pub code: Typed<EmailedCode>,
     pub client: Client,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PasswordSignIn {
-    pub email: String,
+    pub email: Typed<Email>,
     pub password: Token,
     pub client: Client,
 }
@@ -77,6 +83,7 @@ pub struct PasswordSignIn {
 #[serde(deny_unknown_fields)]
 pub struct SetPassword {
     /// Between 10 and 128 letters. No rules about signs, but not only digits.
+    #[schemars(with = "NewPassword")]
     pub password: Token,
 }
 
@@ -120,11 +127,11 @@ pub enum SecondProof {
     Passkey(PasskeyProof),
     /// The six digits the app shows now.
     Authenticator {
-        code: String,
+        code: Typed<AppCode>,
     },
     /// One of the ten codes that were shown once.
     RecoveryCode {
-        code: String,
+        code: Typed<RecoveryCode>,
     },
 }
 
@@ -150,7 +157,7 @@ pub struct AuthenticatorStarted {
 #[serde(deny_unknown_fields)]
 pub struct ConfirmAuthenticator {
     /// The six digits the app shows now, as proof that it works.
-    pub code: String,
+    pub code: Typed<AppCode>,
 }
 
 /// For the day the phone is lost. They are shown once, and each works once. Empty if the person has
@@ -245,7 +252,7 @@ pub struct PasskeyStarted {
 pub struct FinishPasskey {
     pub challenge_id: Id<Challenge>,
     /// What to call it, such as the name of the phone.
-    pub label: String,
+    pub label: Line<1, 80>,
     pub client_data: String,
     pub authenticator_data: String,
     /// What `getPublicKey()` gives. Nothing if the browser does not know this kind of key.

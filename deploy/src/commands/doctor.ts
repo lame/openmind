@@ -13,6 +13,7 @@ import { compareVersions } from '../manifest.ts';
 import { newestRelease } from '../release-source.ts';
 import { setUpAddress, type Hosted } from '../settings.ts';
 import { Stopped } from '../stopped.ts';
+import { wayBackWords } from '../way-back.ts';
 import type { World } from '../world.ts';
 import { stateNow, workerRef } from './common.ts';
 
@@ -338,6 +339,11 @@ function heldCheck(probe: Probe): readonly Check[] {
   ];
 }
 
+function wayBackCheck(world: World, probe: Probe): readonly Check[] {
+  const words = wayBackWords(probe.state?.way_back ?? null, world.now());
+  return words === null ? [] : [good(words)];
+}
+
 async function releaseCheck(
   world: World,
   trust: readonly string[],
@@ -416,7 +422,7 @@ export async function doctor(world: World, options: DoctorOptions): Promise<numb
   mark(setupCheck(probe));
   mark(emailCheck(probe));
   mark(backupCheck(world, probe));
-  for (const check of heldCheck(probe)) {
+  for (const check of [...wayBackCheck(world, probe), ...heldCheck(probe)]) {
     mark(check);
   }
   mark(await releaseCheck(world, options.trust, currentRelease(worker.now, probe)));

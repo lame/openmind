@@ -7,3 +7,5 @@ pub mod dispatch;
 pub mod files;
 pub mod http;
 pub mod messages;
+pub mod moments;
+pub mod waking;

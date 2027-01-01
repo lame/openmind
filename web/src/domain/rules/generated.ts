@@ -34,6 +34,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "AddContact": {
+   "is": "fields",
+   "of": {
+    "address": {
+     "is": "shared",
+     "name": "ContactAddress"
+    }
+   }
+  },
   "AddCourseSession": {
    "is": "fields",
    "of": {
@@ -1400,6 +1409,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "ConfirmAuthenticator": {
+   "is": "fields",
+   "of": {
+    "code": {
+     "is": "kind",
+     "kind": "app_code"
+    }
+   }
+  },
   "ConnectOldSystem": {
    "is": "fields",
    "of": {
@@ -1435,6 +1453,37 @@ export const rules: Rules = { kinds, ...{
      "kind": "text_service"
     }
    }
+  },
+  "ContactAddress": {
+   "is": "either",
+   "of": [
+    {
+     "is": "fields",
+     "of": {
+      "email": {
+       "is": "kind",
+       "kind": "email"
+      },
+      "type": {
+       "is": "word",
+       "word": "email"
+      }
+     }
+    },
+    {
+     "is": "fields",
+     "of": {
+      "phone": {
+       "is": "kind",
+       "kind": "phone"
+      },
+      "type": {
+       "is": "word",
+       "word": "phone"
+      }
+     }
+    }
+   ]
   },
   "CountCash": {
    "is": "fields",
@@ -1763,6 +1812,16 @@ export const rules: Rules = { kinds, ...{
     "details": {
      "is": "shared",
      "name": "PersonDetails"
+    },
+    "email": {
+     "is": "kind",
+     "kind": "email",
+     "maybe": true
+    },
+    "phone": {
+     "is": "kind",
+     "kind": "phone",
+     "maybe": true
     }
    }
   },
@@ -2137,6 +2196,26 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "EraseMe": {
+   "is": "fields",
+   "of": {
+    "typed_name": {
+     "is": "line",
+     "least": 1,
+     "most": 200
+    }
+   }
+  },
+  "ErasePerson": {
+   "is": "fields",
+   "of": {
+    "typed_name": {
+     "is": "line",
+     "least": 1,
+     "most": 200
+    }
+   }
+  },
   "ExplainDifference": {
    "is": "fields",
    "of": {
@@ -2149,6 +2228,70 @@ export const rules: Rules = { kinds, ...{
      "most": 500
     }
    }
+  },
+  "FinishEmailSignIn": {
+   "is": "fields",
+   "of": {
+    "code": {
+     "is": "kind",
+     "kind": "emailed_code"
+    }
+   }
+  },
+  "FinishMyEmail": {
+   "is": "fields",
+   "of": {
+    "code": {
+     "is": "kind",
+     "kind": "emailed_code"
+    }
+   }
+  },
+  "FinishPasskey": {
+   "is": "fields",
+   "of": {
+    "label": {
+     "is": "line",
+     "least": 1,
+     "most": 80
+    }
+   }
+  },
+  "FinishSecondStep": {
+   "is": "fields",
+   "of": {
+    "proof": {
+     "is": "shared",
+     "name": "SecondProof"
+    }
+   }
+  },
+  "FinishSiteSignIn": {
+   "is": "either",
+   "of": [
+    {
+     "is": "fields",
+     "of": {
+      "code": {
+       "is": "kind",
+       "kind": "emailed_code"
+      },
+      "type": {
+       "is": "word",
+       "word": "code"
+      }
+     }
+    },
+    {
+     "is": "fields",
+     "of": {
+      "type": {
+       "is": "word",
+       "word": "grant"
+      }
+     }
+    }
+   ]
   },
   "FlagStep": {
    "is": "either",
@@ -2873,7 +3016,7 @@ export const rules: Rules = { kinds, ...{
    "is": "fields",
    "of": {
     "text": {
-     "is": "text",
+     "is": "lines",
      "least": 1,
      "most": 2000
     }
@@ -3036,14 +3179,27 @@ export const rules: Rules = { kinds, ...{
   "Owner": {
    "is": "fields",
    "of": {
+    "email": {
+     "is": "kind",
+     "kind": "email"
+    },
     "family_name": {
-     "is": "text",
+     "is": "line",
      "most": 80
     },
     "given_name": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 80
+    }
+   }
+  },
+  "PasswordSignIn": {
+   "is": "fields",
+   "of": {
+    "email": {
+     "is": "kind",
+     "kind": "email"
     }
    }
   },
@@ -3289,17 +3445,27 @@ export const rules: Rules = { kinds, ...{
   "PersonDetails": {
    "is": "fields",
    "of": {
+    "born_on": {
+     "is": "kind",
+     "kind": "day",
+     "maybe": true
+    },
     "family_name": {
-     "is": "text",
+     "is": "line",
      "most": 80
     },
     "given_name": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 80
     },
+    "language": {
+     "is": "kind",
+     "kind": "language",
+     "maybe": true
+    },
     "pronouns": {
-     "is": "text",
+     "is": "line",
      "most": 40
     }
    }
@@ -3967,6 +4133,46 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "SecondProof": {
+   "is": "either",
+   "of": [
+    {
+     "is": "fields",
+     "of": {
+      "type": {
+       "is": "word",
+       "word": "passkey"
+      }
+     }
+    },
+    {
+     "is": "fields",
+     "of": {
+      "code": {
+       "is": "kind",
+       "kind": "app_code"
+      },
+      "type": {
+       "is": "word",
+       "word": "authenticator"
+      }
+     }
+    },
+    {
+     "is": "fields",
+     "of": {
+      "code": {
+       "is": "kind",
+       "kind": "recovery_code"
+      },
+      "type": {
+       "is": "word",
+       "word": "recovery_code"
+      }
+     }
+    }
+   ]
+  },
   "SegmentRule": {
    "is": "fields",
    "of": {
@@ -4208,6 +4414,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "SetLetterLanguage": {
+   "is": "fields",
+   "of": {
+    "language": {
+     "is": "kind",
+     "kind": "language"
+    }
+   }
+  },
   "SetMyReminders": {
    "is": "fields",
    "of": {
@@ -4243,6 +4458,16 @@ export const rules: Rules = { kinds, ...{
     "until": {
      "is": "kind",
      "kind": "day"
+    }
+   }
+  },
+  "SetPassword": {
+   "is": "fields",
+   "of": {
+    "password": {
+     "is": "password",
+     "least": 10,
+     "most": 128
     }
    }
   },
@@ -4366,14 +4591,35 @@ export const rules: Rules = { kinds, ...{
   "SetUp": {
    "is": "fields",
    "of": {
+    "code": {
+     "is": "line",
+     "least": 1,
+     "most": 200
+    },
     "company_name": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 80
+    },
+    "currency": {
+     "is": "kind",
+     "kind": "currency"
+    },
+    "language": {
+     "is": "kind",
+     "kind": "language"
     },
     "owner": {
      "is": "shared",
      "name": "Owner"
+    },
+    "studio_name": {
+     "is": "line",
+     "most": 80
+    },
+    "time_zone": {
+     "is": "kind",
+     "kind": "time_zone"
     }
    }
   },
@@ -4518,6 +4764,20 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "StartEmailSignIn": {
+   "is": "fields",
+   "of": {
+    "email": {
+     "is": "kind",
+     "kind": "email"
+    },
+    "language": {
+     "is": "kind",
+     "kind": "language",
+     "maybe": true
+    }
+   }
+  },
   "StartExperiment": {
    "is": "fields",
    "of": {
@@ -4559,6 +4819,11 @@ export const rules: Rules = { kinds, ...{
     "email": {
      "is": "kind",
      "kind": "email"
+    },
+    "language": {
+     "is": "kind",
+     "kind": "language",
+     "maybe": true
     }
    }
   },
@@ -4580,6 +4845,20 @@ export const rules: Rules = { kinds, ...{
      "is": "money",
      "least": -9007199254740991,
      "most": 9007199254740991
+    }
+   }
+  },
+  "StartSiteSignIn": {
+   "is": "fields",
+   "of": {
+    "email": {
+     "is": "kind",
+     "kind": "email"
+    },
+    "language": {
+     "is": "kind",
+     "kind": "language",
+     "maybe": true
     }
    }
   },
@@ -5028,9 +5307,41 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "StartStandingTime"
   },
+  "/api/v1/auth/authenticator/confirm": {
+   "is": "shared",
+   "name": "ConfirmAuthenticator"
+  },
+  "/api/v1/auth/email/finish": {
+   "is": "shared",
+   "name": "FinishEmailSignIn"
+  },
+  "/api/v1/auth/email/start": {
+   "is": "shared",
+   "name": "StartEmailSignIn"
+  },
+  "/api/v1/auth/emails/finish": {
+   "is": "shared",
+   "name": "FinishMyEmail"
+  },
   "/api/v1/auth/emails/start": {
    "is": "shared",
    "name": "StartMyEmail"
+  },
+  "/api/v1/auth/passkeys/finish": {
+   "is": "shared",
+   "name": "FinishPasskey"
+  },
+  "/api/v1/auth/password/set": {
+   "is": "shared",
+   "name": "SetPassword"
+  },
+  "/api/v1/auth/password/sign-in": {
+   "is": "shared",
+   "name": "PasswordSignIn"
+  },
+  "/api/v1/auth/second-step/finish": {
+   "is": "shared",
+   "name": "FinishSecondStep"
   },
   "/api/v1/board/set-up": {
    "is": "shared",
@@ -5220,6 +5531,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "AnswerLetter"
   },
+  "/api/v1/letters/language": {
+   "is": "shared",
+   "name": "SetLetterLanguage"
+  },
   "/api/v1/live/change": {
    "is": "shared",
    "name": "ChangeLive"
@@ -5388,6 +5703,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "SetReferralOffer"
   },
+  "/api/v1/me/erase": {
+   "is": "shared",
+   "name": "EraseMe"
+  },
   "/api/v1/me/forms/sign": {
    "is": "shared",
    "name": "SignForm"
@@ -5484,9 +5803,17 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "ChangePerson"
   },
+  "/api/v1/people/contacts/add": {
+   "is": "shared",
+   "name": "AddContact"
+  },
   "/api/v1/people/create": {
    "is": "shared",
    "name": "CreatePerson"
+  },
+  "/api/v1/people/erase": {
+   "is": "shared",
+   "name": "ErasePerson"
   },
   "/api/v1/people/forms/on-paper": {
    "is": "shared",
@@ -5591,6 +5918,14 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/sites/keys/create": {
    "is": "shared",
    "name": "CreateSiteKey"
+  },
+  "/api/v1/sites/session/finish": {
+   "is": "shared",
+   "name": "FinishSiteSignIn"
+  },
+  "/api/v1/sites/session/start": {
+   "is": "shared",
+   "name": "StartSiteSignIn"
   },
   "/api/v1/studios/booking-rules/set": {
    "is": "shared",

@@ -17,7 +17,7 @@ use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::factors::Authenticator;
 
-use super::recovery;
+use super::{end_all, recovery};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 
 pub fn confirmed(app: &Authenticator) -> bool {
@@ -39,7 +39,8 @@ pub fn shows(
 
 /// It is sealed for one record. If it came from another that went into this one, it still says so.
 fn secret_of(
-    app: &Authenticator,
+    sealed: &str,
+    column: &'static str,
     person: &Id<Person>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -47,16 +48,10 @@ fn secret_of(
     let root = &ask.secrets.root;
     let all = repos.joining().all_of(person)?.into_iter();
     let mut opened = all.filter_map(|one| {
-        root.open(
-            Purpose::AuthenticatorSecret,
-            one.as_str(),
-            &app.secret_sealed,
-        )
-        .ok()
+        root.open(Purpose::AuthenticatorSecret, one.as_str(), sealed)
+            .ok()
     });
-    opened.next().ok_or(DbFault::Corrupt {
-        column: "secret_sealed",
-    })
+    opened.next().ok_or(DbFault::Corrupt { column })
 }
 
 fn fits(
@@ -66,7 +61,7 @@ fn fits(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<bool, Stop> {
-    let secret = secret_of(app, person, repos, ask)?;
+    let secret = secret_of(&app.secret_sealed, "secret_sealed", person, repos, ask)?;
     let step = totp::check(&secret, code, app.last_step, ask.now);
     if let Some(step) = step {
         repos.factors().use_authenticator(person, step, ask.now)?;
@@ -80,7 +75,7 @@ impl Command for StartAuthenticator {
         name: "start_authenticator",
         path: "/api/v1/auth/authenticator/start",
         title: "Add an authenticator app",
-        description: "Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent.",
+        description: "Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent. Starting again while an app is on replaces it once the new one is confirmed, and needs the second factor of the last 10 minutes.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -97,10 +92,8 @@ impl Command for StartAuthenticator {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AuthenticatorStarted, Stop> {
         let person = ask.person()?;
+        recovery::check_may_add(person, repos, ask)?;
         let app = repos.factors().authenticator(person)?;
-        if app.as_ref().is_some_and(confirmed) {
-            return Err(ProblemCode::AlreadyThere.into());
-        }
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
         let mailbox = repos.people().mailbox(person)?;
         let account = mailbox.map_or_else(
@@ -117,7 +110,11 @@ impl Command for StartAuthenticator {
                 ask.random(),
             )
             .map_err(|_| DbFault::TooLarge)?;
-        repos.factors().start_authenticator(person, &sealed)?;
+        if app.as_ref().is_some_and(confirmed) {
+            repos.factors().start_other_authenticator(person, &sealed)?;
+        } else {
+            repos.factors().start_authenticator(person, &sealed)?;
+        }
         let address = Secret::new(totp::address(&company.name, &account, &secret));
         Ok(AuthenticatorStarted {
             secret: Token(secret),
@@ -132,7 +129,7 @@ impl Command for ConfirmAuthenticator {
         name: "confirm_authenticator",
         path: "/api/v1/auth/authenticator/confirm",
         title: "Confirm my authenticator app",
-        description: "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.",
+        description: "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped. Replacing an app signs out every other browser and phone too.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -141,7 +138,7 @@ impl Command for ConfirmAuthenticator {
 
     fn example() -> Self {
         Self {
-            code: "123456".to_owned(),
+            code: "123456".into(),
         }
     }
 
@@ -152,22 +149,51 @@ impl Command for ConfirmAuthenticator {
     /// Wrong codes need no limit: whoever asks was just shown the secret.
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RecoveryCodes, Stop> {
         let person = ask.person()?;
+        let before = recovery::check_may_add(person, repos, ask)?;
         let app = repos.factors().authenticator(person)?;
         let app = app.ok_or(ProblemCode::NotFound)?;
         if confirmed(&app) {
-            return Err(ProblemCode::AlreadyThere.into());
+            return confirm_other(person, &app, self.code.as_typed(), repos, ask);
         }
-        if !fits(&app, person, &self.code, repos, ask)? {
+        if !fits(&app, person, self.code.as_typed(), repos, ask)? {
             return Err(ProblemCode::WrongCode.into());
         }
         recovery::added(
             person,
-            Proof::Authenticator,
-            Notice::SecondFactorAdded,
+            (Proof::Authenticator, Notice::SecondFactorAdded),
+            before,
             repos,
             ask,
         )
     }
+}
+
+/// Turns a waiting app into the one that counts, with its first code.
+fn confirm_other(
+    person: &Id<Person>,
+    app: &Authenticator,
+    code: &str,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<RecoveryCodes, Stop> {
+    let waiting = app
+        .next_sealed
+        .as_deref()
+        .ok_or(ProblemCode::AlreadyThere)?;
+    let secret = secret_of(waiting, "next_sealed", person, repos, ask)?;
+    let step = totp::check(&secret, code, 0, ask.now).ok_or(ProblemCode::WrongCode)?;
+    repos
+        .factors()
+        .take_other_authenticator(person, step, ask.now)?;
+    // The app changes mostly because the phone is gone, and it may be signed in.
+    end_all(person, repos, ask)?;
+    recovery::added(
+        person,
+        (Proof::Authenticator, Notice::SecondFactorAdded),
+        recovery::Before::Some,
+        repos,
+        ask,
+    )
 }
 
 impl Command for RemoveAuthenticator {
@@ -176,7 +202,7 @@ impl Command for RemoveAuthenticator {
         name: "remove_authenticator",
         path: "/api/v1/auth/authenticator/remove",
         title: "Remove my authenticator app",
-        description: "Turns the authenticator app off. It needs the second factor of the last 10 minutes.",
+        description: "Turns the authenticator app off. It needs the second factor of the last 10 minutes. Whoever works here keeps at least one second factor.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

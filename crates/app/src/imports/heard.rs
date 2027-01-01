@@ -16,6 +16,7 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Repos, Store};
 
 use super::direct;
+use super::erased;
 use crate::action::Ask;
 use crate::checkout::news::News;
 
@@ -107,7 +108,7 @@ pub fn hear(
     };
     match news {
         OldNews::Notice(told) if told.site == here.row.site => {
-            keep_notice(store, ask, (&import.id, (&told.message, &told.notice)))
+            keep_notice(store, ask, (import, (&told.message, &told.notice)))
         }
         OldNews::Unknown {
             message,
@@ -121,14 +122,19 @@ pub fn hear(
 fn keep_notice(
     store: &dyn Store,
     ask: &Ask<'_>,
-    (import, told): (&Id<Import>, (&str, &Notice)),
+    (import, told): (&ImportRow, (&str, &Notice)),
 ) -> Result<News, DbFault> {
     store.change(&mut |repos| {
-        let kept = repos.old_notices().keep(import, told, ask.now)?;
+        let is_erased =
+            erased::is_notice_erased(told.1.person.as_deref(), import, repos, &ask.secrets.root)?;
+        if is_erased {
+            return Ok(Ending::Keep);
+        }
+        let kept = repos.old_notices().keep(&import.id, told, ask.now)?;
         if kept {
             let notice = told.1;
             repos.old_answers().forget_noticed(
-                import,
+                &import.id,
                 notice.class.as_deref(),
                 notice.person.as_deref(),
                 notice.at,

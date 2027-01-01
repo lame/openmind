@@ -5,12 +5,17 @@ use std::fmt;
 use std::time::Duration;
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_cloud::book::{self, Book};
+use openmind_cloud::book::{self, Book, MigrateFault};
 use openmind_cloud::run_due;
 use openmind_core::keys::{same, token_hash};
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
+use openmind_platform::archive::BucketArchive;
 use openmind_platform::database::DurableDatabase;
+use openmind_platform::moments::DurableMoments;
+use openmind_platform::waking::Waking;
 use openmind_ports::ambient::Clock;
+use openmind_store::migrations::Before;
+use openmind_store::way_back::{self, Next, NoWayBack};
 use worker::{
     DurableObject, Env, Method, Request, Response, Result, State, durable_object, wasm_bindgen,
 };
@@ -30,7 +35,9 @@ const RELEASING_RETRY: SignedDuration = SignedDuration::from_secs(10);
 pub struct ControlRoom {
     state: State,
     env: Env,
-    store: std::result::Result<Book<DurableDatabase>, String>,
+    domain: String,
+    /// Settled once: on waking, or by the first call if newer steps have to run first.
+    store: Waking<Book<DurableDatabase>>,
     is_running: Cell<bool>,
     is_releasing: Cell<bool>,
     is_ticketing: Cell<bool>,
@@ -49,20 +56,21 @@ impl DurableObject for ControlRoom {
             .ok()
             .map(|value| value.to_string())
             .unwrap_or_default();
-        let database = DurableDatabase::of(&state);
-        let store =
-            book::open(database, &domain, WorkerClock.now()).map_err(|fault| fault.to_string());
-        Self {
+        let room = Self {
             state,
             env,
-            store,
+            domain,
+            store: Waking::default(),
             is_running: Cell::new(false),
             is_releasing: Cell::new(false),
             is_ticketing: Cell::new(false),
-        }
+        };
+        room.open(Before::Unknown);
+        room
     }
 
     async fn fetch(&self, mut request: Request) -> Result<Response> {
+        self.make_ready().await;
         let settings = match Settings::read(&self.env) {
             Ok(settings) => settings,
             Err(name) => {
@@ -73,7 +81,7 @@ impl DurableObject for ControlRoom {
         if request.method() == Method::Post && request.path() == "/sweep" {
             return self.sweep().await;
         }
-        let book = match &self.store {
+        let book = match self.store() {
             Ok(book) => book,
             Err(fault) => {
                 worker::console_error!("control: {fault}");
@@ -115,6 +123,7 @@ impl DurableObject for ControlRoom {
     }
 
     async fn alarm(&self) -> Result<Response> {
+        self.make_ready().await;
         let started = WorkerClock.now().as_millisecond();
         if self.is_releasing.get() {
             self.retry_in(RELEASING_RETRY, started).await;
@@ -157,15 +166,52 @@ impl ControlRoom {
         &self.state
     }
 
-    pub(crate) fn store(&self) -> std::result::Result<&Book<DurableDatabase>, &str> {
-        self.store.as_ref().map_err(String::as_str)
+    pub(crate) fn store(&self) -> std::result::Result<&Book<DurableDatabase>, String> {
+        self.store.get()
+    }
+
+    fn open(&self, before: Before) {
+        let database = DurableDatabase::of(&self.state);
+        match book::open(database, &self.domain, WorkerClock.now(), before) {
+            Err(fault @ MigrateFault::NeedsWayBack) => {
+                self.store.wait_for(fault.to_string());
+            }
+            went => self.store.settle(went.map_err(|fault| fault.to_string())),
+        }
+    }
+
+    /// As each instance does it: newer steps run once the way back to before them is kept.
+    async fn make_ready(&self) {
+        let keep = async {
+            self.keep_way_back()
+                .await
+                .map_err(|fault| fault.to_string())
+        };
+        self.store.once(keep, || self.open(Before::Kept)).await;
+    }
+
+    async fn keep_way_back(&self) -> std::result::Result<(), NoWayBack> {
+        let database = DurableDatabase::of(&self.state);
+        let moments = DurableMoments::of(&self.state);
+        let archive = BucketArchive {
+            bucket: self.env.bucket(RELEASES).ok(),
+        };
+        let next = Next {
+            release: None,
+            steps: book::STEPS.len(),
+            newest_event: None,
+        };
+        let now = WorkerClock.now();
+        let kept = way_back::keep((&moments, &archive), &database, next, now).await?;
+        worker::console_log!("before newer steps the database was at {}", kept.bookmark);
+        Ok(())
     }
 
     async fn run_once(
         &self,
         settings: &Settings,
     ) -> std::result::Result<Option<Timestamp>, String> {
-        let book = self.store.as_ref().map_err(Clone::clone)?;
+        let book = self.store()?;
         let bucket = self.env.bucket(RELEASES).map_err(|_| RELEASES.to_owned())?;
         let kv = self.env.kv(DIRECTORY).map_err(|_| DIRECTORY.to_owned())?;
         let packages = ReleasePackages::new(bucket, settings.release_keys.clone());

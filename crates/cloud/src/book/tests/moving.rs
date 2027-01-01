@@ -81,7 +81,9 @@ fn migration_three_keeps_rows_of_the_earlier_steps_in_order() {
             Ok::<(), DbFault>(())
         })
         .unwrap();
-    let book = open(database, DOMAIN, NOW).unwrap();
+    let refused = upgrade_from(&database, (STEPS, READABLE_FROM), NOW, Before::Unknown);
+    assert_eq!(refused, Err(MigrateFault::NeedsWayBack));
+    let book = open(database, DOMAIN, NOW, Before::Kept).unwrap();
     let operations = book.operations("ins_1").unwrap();
     assert_eq!(operations.len(), 2);
     assert_eq!(operations[0].operation_id, "opr_2");

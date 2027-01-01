@@ -7,6 +7,7 @@ import { deskJourney } from './journeys/desk.ts';
 import { instructorJourney } from './journeys/instructor.ts';
 import { managerJourney } from './journeys/manager.ts';
 import { marketerJourney } from './journeys/marketer.ts';
+import { newStaffJourney } from './journeys/new-staff.ts';
 import { ownerJourney } from './journeys/owner.ts';
 import { serve } from './server.ts';
 
@@ -25,6 +26,10 @@ afterAll(() => server.close());
 
 describe('Owner', () => {
   ownerJourney(() => cast);
+});
+
+describe('New member of staff', () => {
+  newStaffJourney(() => cast);
 });
 
 describe('Front desk', () => {

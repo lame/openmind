@@ -4,7 +4,7 @@ import { useMessages } from '../../i18n/context.ts';
 import type { Entry } from '../../parts/known.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import type { Place } from '../../parts/week-of-studio.tsx';
-import { Note, Page } from '../../ui/page.tsx';
+import { Note, Onward, Page } from '../../ui/page.tsx';
 import { PublicCourses } from './public-courses.tsx';
 import { PublicWeek } from './public-week.tsx';
 
@@ -48,8 +48,8 @@ function ToPrivate() {
   const { outcome } = useRead('/api/v1/appointments/options');
   const hasSome = outcome?.type === 'ok' && outcome.value.items.length > 0;
   return hasSome ? (
-    <p>
+    <Onward>
       <Link to="/book">{texts.bookPrivate}</Link>
-    </p>
+    </Onward>
   ) : null;
 }

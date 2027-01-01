@@ -15,7 +15,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, settled_disputes, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_extras, pay_holds, pay_statements, pay_lines |
-| Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, campaign_pictures, auto_emails, auto_email_offers, auto_email_pictures, auto_email_people, auto_email_promises, auto_email_answers, messages, threads, thread_posts |
+| Messages | consents, returned_mail, message_wishes, templates, campaigns, campaign_people, campaign_pictures, auto_emails, auto_email_offers, auto_email_pictures, auto_email_people, auto_email_promises, auto_email_answers, messages, threads, thread_posts |
 | Video and live | videos, video_products, video_people, video_usual, live_events, live_guests, live_gifts |
 | Connections | variables, test_deployments, test_key, connections, calendar_links, own_calendars, task_blocks, audience_links, audience_reads, folder_files, webhook_receipts |
 | Marketing hub | channels, posting_times, marketing_plans, ideas, social_posts, social_measures, social_comments, social_replies, media_items, small_pictures, media_tags, social_feeds, social_feed_hidden, social_feed_items, short_links, plan_codes, link_codes, recipes, recipe_runs |
@@ -27,7 +27,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log, board_emails, work_hours |
 | Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails, older_browsers, browser_days |
 | Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, old_notices, unheard_bookings, old_answers, old_answer_keys, past_visits, past_sales, exports |
-| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, restores, support_access, schema_steps, schema_readers |
+| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, erased_marks, erasure_errands, backups, restores, support_access, schema_steps, schema_readers |
 
 ## Choices worth knowing
 
@@ -52,6 +52,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 - Repositories are in `store`, one module per area. They return `core` types, never rows.
 - SQL is `&'static str`, with bound values only. No query text is built from input. Filters choose between fixed statements or fixed fragments.
 - A statement binds at most 100 values (a platform limit), so lists are passed as one JSON array and read with `json_each`.
+- A statement joins at most five selects with `UNION`, also a platform limit. More obstacles or counts go into one row with a column for each. The database of the fast tests has the same limits, so a statement that Cloudflare would refuse fails there too.
 - Lists use a cursor, `(sort value, id)`, and return at most 100 rows.
 - A test runs `EXPLAIN QUERY PLAN` on every statement in the store and fails on a full scan of a table marked as large.
 
@@ -62,10 +63,15 @@ Migrations are numbered SQL files with a hash, run once each inside a transactio
 Besides that:
 
 1. **Two-step changes.** Release N adds and writes both shapes; release N+1 removes the old one. So a release can always be rolled back by one.
-2. A backup bookmark is taken before the first migration of a release.
-3. A change that must rewrite many rows is a job with a cursor, not a migration.
-4. Every migration is tested from every older version, with a filled database, and compared with `schema.sql`.
-5. All steps of a release run in one transaction. If one fails, the database is exactly as before. Because of rule 1, the new code can read the old shape, so the instance answers reads, refuses changes with `upgrade_failed`, and tells its owner. The managed service goes back to the old release by itself; `upgrade` does the same for self-hosters.
+2. **A way back is kept first.** Before the first step of a release runs on a database that holds something, the object asks Cloudflare for its bookmark of this moment and writes it to the bucket, as `upgrades/<steps before>-<steps after>.json`: the bookmark, the time, the release that is about to run, the steps before and after, and the newest event. It is not kept in the database, because that goes back in time with it. If it can't be written within 20 seconds, no step runs: everyone who waited hears that Openmind is unavailable, the next request tries again, and the installer puts the release before back at the first such answer. A new database needs none. The upkeep door, `upgrade` and `doctor` show the one from before the last steps that ran. A move to another instance leaves them behind, because only the same database understands them. What one can do with it is in [section 9](09-hosting.md#backups).
+3. A change that must read or rewrite a large table is a job with a cursor, or a table beside it, not a migration. That includes **adding a column**: SQLite reads the whole of a strict table for it, whatever the column is. `tools/upgrades/large.ts` lists the large tables with the rows that the largest company may have.
+4. Every step is tested in a database whose tables all have rows, so it is as if a company came from each older version (`tools/upgrades/walk.test.ts`). The test counts what each step throws away. The shape after the last one is compared with `schema.sql`.
+5. All steps of a release run in one transaction. If one fails, the database is exactly as before, and nobody can use the new release: it answers that it is unavailable until another one is installed. The installer and the managed service put the release before back by themselves when the new one says that it can't open the database, or does not answer within five minutes. Whoever installed with the button goes back by hand, in the Cloudflare dashboard.
+6. **What could lose data, hold everyone up or make an upgrade fail is refused** in the commit hooks, unless [risky-steps.md](../risky-steps.md) says why it is right. That covers the steps, and the settings of each Worker that keeps data: deleting or renaming the class of the object deletes the database or leaves it behind. That list also has the safe ways.
+7. A step that went out with a release never changes, because each database keeps its hash and refuses another. `released.txt` beside the steps holds those, and no package is made before it is complete.
+8. A step is SQL alone, and comes out the same each time: no chance, no clock. So a copy of the database elsewhere can run it too.
+
+**How long it may take.** While the steps run, everyone waits. All of an upgrade together get 10 seconds in the largest database, counted for someone who skipped releases and gets many at once. Cloudflare stops an object after 30 seconds of work, unless its settings say otherwise; then nothing has changed, and the next request begins again. `npm run load:upgrade` measures it. On 2026-12-31, with 130,000 bookings (806 MB), all 98 steps took 6.8 seconds, 6.1 of them in the one that made `time_lines` anew. That table pointed to itself without an index, so each row that was taken away read all of it. It has one now, and a test refuses the next table like it. With 1.3 million bookings (8 GB) one new column on `events` takes 18 seconds. These are times of SQLite on a machine with 4 cores, not of Cloudflare.
 
 ## How long things are kept
 
@@ -78,7 +84,7 @@ Besides that:
 | Health answers in forms | 730 days after the last visit, or after signing if they never came. That a form was signed stays | Later: company, shorter or longer |
 | Guests of webinars and meetings, and when they were in the room | 90 days, then only counts. Cloudflare's own record of a past session keeps the first name and the times ([section 26](26-video-live.md)) | Fixed |
 | Events | 400 days in the database, then R2 archive for 7 years | Company |
-| Command receipts | 7 days | Fixed |
+| Command receipts | 30 days, because an answer can name a person | Fixed |
 | Import rows (raw outside records) | 60 days after cut-over | Company, shorter |
 | Visitors in a test | 30 days after the test ends, then only daily counts | Fixed |
 | Social comments | 400 days | Company |
@@ -87,15 +93,30 @@ Besides that:
 
 ## Forgetting a person
 
-`EraseSubject` runs as a job with steps, each safe to repeat:
+An owner or admin of the company erases a client with `POST /people/erase`, and a client erases themself with `POST /me/erase`. Both need a strong sign-in and the full name of the record typed again. No agent and no program can do it, or propose it. It cannot be undone.
 
-1. Refuse if there is an open membership, unpaid order or future booking. The screen shows what to settle.
-2. Remove contact points, search words, notes, forms, answers, messages, threads, devices, passwords, passkeys, authenticators, recovery codes, outside identities, levels, sessions, grants, arrivals from plans, files about them, consents, wishes about messages, emails that went out to them, returned addresses, places, appointment requests, inquiries, sign-ups for webinars, passes given there, their name on videos, answers of the practice, notices of the old system with their number there, what it answered about them, texts, agreements to pay a fee, addresses that reports go to, and import rows with the raw import files. Titles, notes and comments of tasks can name anyone: the screen lists those with the person's name in them, also old titles in the log, and staff clear them by hand. Clear their name from gift card recipients, and cut the link to them in web visits and referrals. What was written by hand about their pay, as the name of something extra or the reason to hold it, is replaced.
-3. Overwrite the name with "Erased client", clear birth date and pronouns, and set the state to `erased`. Orders and journal entries stay, pointing to a person with no details, because the law asks a business to keep its books.
-4. Queue effects to remove them at each connected service that holds a copy.
-5. Store a keyed hash in `erasures` and `suppressions`. After any restore, the job runs again for every hash, so an old backup cannot bring the person back.
+**What has to be settled first.** `GET /people/erasure` says it, and `erase` refuses until it is done: a role or work for the studio, now or before; a membership, as member or payer; a booking, a wait, a course, a standing time or a request that is still open; an order or fee to pay; a payment, refund or card under way; a pass with visits left, or credit; someone they look after who has no other guardian; and an import that is in the middle of its work. Nobody loses money or a place by a slip this way, and the books need no entry for it.
 
-Backups made earlier keep the details until they expire. The screen tells the person that date.
+**What goes,** all in one transaction, for the record and for every record that was joined into it: contact points, search words, notes, forms and answers, everything about signing in, levels, tags, consents and wishes, family ties, places, requests, guests of webinars and videos, texts, emails that wait or went out, answers of the practice and notices of the old system, import rows with the import files they came in, saved cards, answers to requests that name them, and more. The list is `ERASES` in `crates/store/src/repos/erasing.rs`. **A test fails for each new column that points to a person until somebody decided about it,** and for each column whose name says that it can hold a name, an address or JSON.
+
+**What stays, with no name.** The row in `people` stays with the name "Erased client", in the language of the company, with the state `erased` and without birth date, pronouns or studio. Orders, payments, refunds, passes, visits, bookings and the journal stay and point to it, because the law asks a business to keep its books. So the books add up as before. Reasons, notes and numbers of the old system on them are cleared.
+
+**What only a person can clear.** Someone may have typed the name into a task, a note about another client, a line about pay or an expense. The screen lists these, and staff change them by hand. It does not find a name in other free text, such as a public note of a class. In logs and proposals that go by themselves, their whole name counts also inside a longer word: a remark about someone else may go, but none about them stays. An address that someone else has too is left alone, also at Mailchimp.
+
+**What other companies hold.** Each thing becomes a row in `erasure_errands`: the customer at Stripe with their cards, the member at Mailchimp (deleted for good there, not archived), each text at Twilio, and each file in the bucket. `EraseOutside` works them off and deletes the row. What fails is tried again each day, and a service that is down does not hold up the others. A text or a member that was on its way while they were erased becomes such a row too. An errand at a service that was disconnected is dropped, because we cannot reach it any more. The studio's own servers hear `person.erased` with the id. Google gets no client from us: neither calendars nor sums in Drive name one.
+
+**After a restore.** An old backup still has the person. So:
+
+- `erasures` says who was erased. For each of them the bucket also gets a sealed note, `erasures/<person_id>`, because a lost database can say nothing. The job `NoteErased` writes it at once, and tries again after a fault. The list in the settings says for whom it is not there yet.
+- A restore carries over `erasures`, reads the notes, and as its very last step erases each of them again in the same transaction. What the old copy still has open for them is closed first, because it was settled before they were erased: memberships end, bookings are cancelled, a membership they paid for somebody else waits for a card. A pass or credit that the copy still has stays on the record without a name, and a person decides about it. A bill they never paid is let go of, and is no income. One entry in the books makes up for it, as for what else a restore carries over. If the notes cannot be read, nothing is restored.
+- Cloudflare can set the database back by itself, without our code. So each night, before the backup, the notes are compared with the table, and whoever is missing is erased again in the same way, with its entry in the books.
+- Whatever is carried over by a restore must come before that last step. What it clears first, such as the addresses of today's people, it must leave alone for who was erased: the last step finds what the copy has under their addresses.
+
+**An import does not bring them back.** `erased_marks` keeps keyed hashes of their number in the old system of that merchant, and of each address together with the given name. They cannot be read back. A row or notice with such a mark is passed over without trouble. Rows that an import had read before go when the client is erased, and each night again. Someone who comes back is added as a new client, and is then found by the import as anyone else. A row that is linked to someone who is here is left alone.
+
+**Backups made earlier keep the details until they expire:** 30 days, and the first of a month a year. The screen says so. Stored answers to requests go after 30 days, for everybody.
+
+**Taking one's data along.** The account page puts what `/me/*` answers into one file, in the browser. It has the last visits and the last 50 orders; the rest staff put together from the client's page or the full export.
 
 ## Reports
 

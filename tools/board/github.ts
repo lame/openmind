@@ -2,7 +2,7 @@ import { isFields, isList, parseJson, type Fields, type Json } from '../../deplo
 
 /** The GraphQL query that reads all issues and pull requests of the repository. */
 export const QUERY =
-  'query($owner:String!,$name:String!,$issuesAfter:String,$pullsAfter:String){repository(owner:$owner,name:$name){issues(first:100,after:$issuesAfter){pageInfo{hasNextPage endCursor} nodes{number title body authorAssociation state stateReason createdAt closedAt url labels(first:20){nodes{name}} milestone{title} parent{number}}} pullRequests(first:100,after:$pullsAfter){pageInfo{hasNextPage endCursor} nodes{number title state isDraft createdAt mergedAt url headRefName isCrossRepository closingIssuesReferences(first:20){nodes{number}}}}}}';
+  'query($owner:String!,$name:String!,$issuesAfter:String,$pullsAfter:String){repository(owner:$owner,name:$name){issues(first:100,after:$issuesAfter){pageInfo{hasNextPage endCursor} nodes{number title body authorAssociation state stateReason createdAt closedAt url labels(first:20){nodes{name}} milestone{title} parent{number} timelineItems(itemTypes:[LABELED_EVENT],first:100){nodes{... on LabeledEvent{createdAt label{name}}}}}} pullRequests(first:100,after:$pullsAfter){pageInfo{hasNextPage endCursor} nodes{number title state isDraft createdAt mergedAt url headRefName isCrossRepository mergeCommit{oid messageHeadline} closingIssuesReferences(first:20){nodes{number}}}}}}';
 
 /** An issue as the GitHub query returns it. */
 export interface Issue {
@@ -13,6 +13,7 @@ export interface Issue {
   readonly closed: boolean;
   readonly notPlanned: boolean;
   readonly trusted: boolean;
+  readonly started: string | null;
   readonly opened: string;
   readonly closedAt: string | null;
   readonly labels: readonly string[];
@@ -32,6 +33,7 @@ export interface Pull {
   readonly branch: string;
   readonly outside: boolean;
   readonly closes: readonly number[];
+  readonly merge: { readonly commit: string; readonly by: number | null } | null;
 }
 
 /** One page of the GitHub answer. */
@@ -124,6 +126,45 @@ function parent(node: Fields): number | null {
   return number(field(object(value, 'The parent'), 'number', 'The parent'), 'Parent number');
 }
 
+function started(node: Fields, what: string): string | null {
+  const events = nodeList(field(node, 'timelineItems', what), `${what} timelineItems`);
+  let earliest: string | null = null;
+  for (const event of events) {
+    const labelValue = event['label'];
+    if (labelValue === undefined || labelValue === null) {
+      continue;
+    }
+    const label = object(labelValue, `${what} label`);
+    const name = text(field(label, 'name', `${what} label`), `${what} label name`);
+    if (name !== 'in progress') {
+      continue;
+    }
+    const createdAt = text(
+      field(event, 'createdAt', `${what} timeline event`),
+      `${what} timeline createdAt`,
+    );
+    if (earliest === null || Date.parse(createdAt) < Date.parse(earliest)) {
+      earliest = createdAt;
+    }
+  }
+  return earliest;
+}
+
+function mergeOf(node: Fields, what: string): Pull['merge'] {
+  const value = field(node, 'mergeCommit', what);
+  if (value === null) {
+    return null;
+  }
+  const merge = object(value, `${what} mergeCommit`);
+  const commit = text(field(merge, 'oid', `${what} mergeCommit`), `${what} merge commit`);
+  const headline = text(
+    field(merge, 'messageHeadline', `${what} mergeCommit`),
+    `${what} merge headline`,
+  );
+  const matched = /^Merge pull request #(\d+) /.exec(headline);
+  return { commit, by: matched?.[1] === undefined ? null : Number(matched[1]) };
+}
+
 function readIssue(value: Json): Issue {
   const node = object(value, 'An issue');
   const numberValue = number(field(node, 'number', 'An issue'), 'Issue number');
@@ -139,6 +180,7 @@ function readIssue(value: Json): Issue {
     closed: state === 'CLOSED',
     notPlanned: reason === 'NOT_PLANNED' || reason === 'DUPLICATE',
     trusted: association === 'OWNER' || association === 'MEMBER' || association === 'COLLABORATOR',
+    started: started(node, what),
     opened: text(field(node, 'createdAt', what), `${what} createdAt`),
     closedAt: nullableText(field(node, 'closedAt', what), `${what} closedAt`),
     labels: labels(node),
@@ -185,6 +227,7 @@ function readPull(value: Json): Pull {
     branch: text(field(node, 'headRefName', what), `${what} headRefName`),
     outside: flag(field(node, 'isCrossRepository', what), `${what} isCrossRepository`),
     closes: closes(node, what),
+    merge: mergeOf(node, what),
   };
 }
 

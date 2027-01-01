@@ -42,7 +42,7 @@ function textRule(schema: Fields, kinds: Kinds): Rule | null {
     ...(least !== undefined && { least }),
     ...(most !== undefined && { most }),
   };
-  if (kind === 'line' || kind === 'lines') {
+  if (kind === 'line' || kind === 'lines' || kind === 'password') {
     return { is: kind, ...limits };
   }
   if (kind !== undefined && pattern !== undefined) {

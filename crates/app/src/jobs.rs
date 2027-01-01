@@ -60,6 +60,8 @@ const QUARTER: SignedDuration = SignedDuration::from_hours(6);
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Then once a day is enough, because time alone will not repair it.
 const QUICK_TRIES: u32 = 5;
+/// Answers to commands can name people, so they are not kept for long.
+const RECEIPTS_KEPT: SignedDuration = SignedDuration::from_hours(24 * 30);
 
 /// Runs what is due, and answers when to come back.
 pub fn run_due(store: &dyn Store, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
@@ -108,10 +110,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 }
                 JobName::EndPasses => end_passes(repos, ask)?,
                 JobName::ForgetArrivals => forget_arrivals(repos, ask)?,
-                JobName::RewardFriends => again(
-                    referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)?,
-                    ask,
-                ),
+                JobName::RewardFriends => again(reward(repos, ask)?, ask),
                 JobName::WriteToClients => {
                     let more = auto_sending::plan(WRITTEN_AT_ONCE, repos, ask)?;
                     next_look(more, repos, ask)?
@@ -137,7 +136,9 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.
-                JobName::BackUp | JobName::TryBackup | JobName::BringOver => after(ask.now, HOUR),
+                JobName::NoteErased | JobName::BackUp | JobName::TryBackup | JobName::BringOver => {
+                    after(ask.now, HOUR)
+                }
             };
             repos.jobs().went_well(job.name, ask.now, next)?;
             Ok(Ending::Keep)
@@ -160,10 +161,17 @@ fn settle_visits(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
     Ok(more || more_fees)
 }
 
+fn reward(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, DbFault> {
+    referrals::reward(REWARDED_AT_ONCE, repos, ask).map_err(fault)
+}
+
 fn forget_arrivals(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     results::forget_old(repos, ask.now)?;
     in_box::forget_old(repos, ask)?;
     repos.consents().forget_returned()?;
+    let before = ask.now.checked_sub(RECEIPTS_KEPT).unwrap_or(ask.now);
+    repos.receipts().forget(before)?;
+    crate::erasing::plan_errands(repos, ask)?;
     Ok(after(ask.now, DAY))
 }
 

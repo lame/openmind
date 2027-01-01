@@ -57,6 +57,7 @@ impl Query for GetMyPay {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MyPay, Stop> {
+        ask.check_not_held_back()?;
         let most = u32::try_from(PAGE.saturating_add(1)).unwrap_or(u32::MAX);
         let rows = repos
             .pay()

@@ -3,6 +3,7 @@ use std::rc::Rc;
 use futures_executor::block_on;
 use openmind_core::consent::{Agreed, Consent, ConsentState, Evidence};
 use openmind_core::id::Id;
+use openmind_ports::http::NoAnswer;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
 
@@ -222,4 +223,41 @@ fn who_is_not_there_need_not_be_taken_out() {
         Written::Done(None)
     );
     assert_eq!(block_on(mailchimp.remove(list, "eve@example.com")), gone);
+}
+
+#[test]
+fn an_address_can_be_deleted_for_good() {
+    let access = kept("us19", "k");
+    let list = OurAudience {
+        access: &access,
+        id: "l1",
+    };
+    let (http, mailchimp) = scene([
+        answer(204, ""),
+        answer(404, "{}"),
+        Err(NoAnswer::ConnectionLost),
+    ]);
+    let address = "eve@example.com";
+    assert_eq!(
+        block_on(Audience::erase(&mailchimp, list, address)),
+        Written::Done(())
+    );
+    let sent = http.sent();
+    let (request, _) = &sent[0];
+    assert_eq!(request.method, Method::Post);
+    let wanted = format!(
+        "/3.0/lists/l1/members/{}/actions/delete-permanent",
+        md5(address)
+    );
+    assert!(
+        request.url.as_str().ends_with(&wanted),
+        "{}",
+        request.url.as_str()
+    );
+    assert_eq!(
+        block_on(Audience::erase(&mailchimp, list, address)),
+        Written::Done(())
+    );
+    let after_loss = block_on(Audience::erase(&mailchimp, list, address));
+    assert!(matches!(after_loss, Written::Maybe(fault) if fault.kind == FaultKind::Down));
 }

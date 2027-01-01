@@ -3,6 +3,7 @@ use jiff::Timestamp;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::Url;
+use openmind_store::migrations::Before;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, SetClock};
 use openmind_testkit::sqlite::Sqlite;
 use serde_json::json;
@@ -105,7 +106,7 @@ impl Life {
     fn new(releases: &[(&str, &str, &str)], fail_at: Option<(u32, u16)>) -> Self {
         let account = account();
         let fake = Fake::new(&account);
-        let book = book::open(Sqlite::new().unwrap(), DOMAIN, NOW).unwrap();
+        let book = book::open(Sqlite::new().unwrap(), DOMAIN, NOW, Before::Unknown).unwrap();
         let new = NewAccount {
             account_id: ACCOUNT.to_owned(),
             company_name: "Harbour Yoga".to_owned(),

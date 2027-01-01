@@ -20,11 +20,10 @@ here: they have a type of their own, and their fields are read exactly.
 | `DecidedName.*`, `Layout.columns`, `Writing.country_code` | Read from the file that is brought in |
 | `ApplyChanges.preview_hash`, `NoteArrival.*`, `NoteFlagSeen.*`, `NoteFlagsShown.shown`, `NoteGoalReached.visitor`, `NoteVersionSeen.visitor`, `PayInBox.robot_answer`, `PayWith.confirmation_token`, `SetSiteBuild.address`, `StartCheckout.site_data`, `StartVideo.*`, `TrackFlagEvent.*`, `Traits.key` | Sent by the page or by a website itself: nobody types it |
 | `*.link`, `*.token`, `AnswerLetter.answer` | Comes with a link in an email |
-| `FinishConnection.*`, `FinishOutsideSignIn.*`, `FinishSiteSignIn.*`, `GetAccessAsked.*`, `GetOpenIdAsked.*`, `GetSiteSignInAsked.*`, `RemoveProgram.client_id` | The words of OAuth and OpenID, from the address of the page |
+| `FinishConnection.*`, `FinishOutsideSignIn.*`, `FinishSiteSignIn.grant_code`, `FinishSiteSignIn.verifier`, `GetAccessAsked.*`, `GetOpenIdAsked.*`, `GetSiteSignInAsked.*`, `RemoveProgram.client_id` | The words of OAuth and OpenID, from the address of the page |
 | `FinishPasskey.authenticator_data`, `FinishPasskey.client_data`, `FinishPasskey.public_key`, `PasskeyProof.*`, `RemovePasskey.credential_id`, `SecondProof.authenticator_data`, `SecondProof.client_data`, `SecondProof.credential_id`, `SecondProof.signature` | Made by the device that holds the passkey |
 | `ConnectCardAccount.*`, `ConnectOldSystem.password`, `ConnectTexts.secret`, `ConnectWithKey.key`, `HearOldSystem.key`, `ReadTestVariables.*`, `SaveVariable.value`, `ServiceSecret.*`, `SetSignInProvider.client_id` | A secret or a name from another service, pasted as it is. Only that service knows how it looks |
-| `ConfirmAuthenticator.code`, `FinishEmailSignIn.code`, `FinishMyEmail.code`, `FinishPasskey.label`, `Owner.*`, `PasswordSignIn.*`, `SecondProof.code`, `SetPassword.password`, `SetUp.*`, `StartEmailSignIn.*`, `StartMyEmail.language`, `StartSiteSignIn.*` | Still to do in #195: how people sign in is being changed. The form says what is missing |
-| `ContactAddress.*`, `CreatePerson.*`, `NoteContent.text`, `PersonDetails.*`, `SetLetterLanguage.language` | Still to do in #195: what is known about a client is being changed |
+| `PasswordSignIn.password` | Whoever signs in has a password already. Whether it is right, only the server can tell |
 | `UseGiftCardForClient.code` | The card may come from an old system, whose codes look like anything. Only the server can tell |
 | `Answer.text` | The browser counts the letters. Tabs and line ends of pasted text are no mistake, because they are tidied |
 | `Question.key` | Made by the page, and kept. Nobody types it |

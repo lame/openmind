@@ -4,7 +4,6 @@ use openmind_contract::me::{Me, Sessions, SignOut};
 use openmind_contract::sign_in::{
     CodeSent, FinishEmailSignIn, SetUp, SignInAnswer, StartEmailSignIn,
 };
-use openmind_contract::team::RoleChoice;
 use openmind_core::sign_in::Client;
 use openmind_ports::ambient::Clock;
 use openmind_ports::messages::{MailNews, Reached};
@@ -123,7 +122,7 @@ impl Desk {
 
     pub fn start(&self, email: &str) -> Result<CodeSent, Failed> {
         let start = StartEmailSignIn {
-            email: email.to_owned(),
+            email: email.into(),
             language: None,
         };
         let answer = self.act(None, &start)?;
@@ -140,7 +139,7 @@ impl Desk {
     pub fn finish(&self, sent: &CodeSent, code: &str, client: Client) -> Outcome {
         let finish = FinishEmailSignIn {
             challenge_id: sent.challenge_id.clone(),
-            code: code.to_owned(),
+            code: code.into(),
             client,
         };
         self.act(None, &finish)
@@ -177,10 +176,9 @@ fn a_new_instance_is_set_up_once_and_its_owner_is_signed_in() {
     let token = cookie(done);
     assert!(!body.contains(&token), "scripts of the page could read it");
     let me = desk.me(&token).unwrap();
-    assert_eq!(
-        (me.given_name.as_str(), me.roles[0].role.clone()),
-        ("Ana", RoleChoice::Named { role: Role::Owner })
-    );
+    assert_eq!(me.given_name.as_str(), "Ana");
+    assert!(me.needs_second_factor);
+    assert!(me.roles.is_empty() && me.permissions.is_empty());
     assert_eq!(desk.studio.instance().unwrap().name, "Harbour Yoga");
     let again = desk.act(None, &SetUp::example());
     assert_eq!(code(again), Some(ProblemCode::AlreadySetUp));
@@ -190,7 +188,7 @@ fn a_new_instance_is_set_up_once_and_its_owner_is_signed_in() {
 fn five_wrong_set_up_codes_close_the_set_up_until_there_is_a_new_code() {
     let mut desk = Desk::of(Studio::empty());
     let wrong = SetUp {
-        code: "some-other-long-code".to_owned(),
+        code: "some-other-long-code".into(),
         ..SetUp::example()
     };
     for _ in 0..5 {
@@ -201,7 +199,7 @@ fn five_wrong_set_up_codes_close_the_set_up_until_there_is_a_new_code() {
     let new = "a-new-and-long-code";
     desk.studio.secrets.set_up_code = Some(Secret::new(new.to_owned()));
     let right = SetUp {
-        code: new.to_owned(),
+        code: new.into(),
         ..SetUp::example()
     };
     assert!(desk.act(None, &right).is_ok());
@@ -213,7 +211,7 @@ fn without_a_long_set_up_code_nobody_can_set_up() {
     for own in [None, Some(""), Some("short")] {
         desk.studio.secrets.set_up_code = own.map(|code| Secret::new(code.to_owned()));
         let typed = SetUp {
-            code: own.unwrap_or_default().to_owned(),
+            code: own.filter(|code| !code.is_empty()).unwrap_or("any").into(),
             ..SetUp::example()
         };
         assert_eq!(code(desk.act(None, &typed)), Some(ProblemCode::CodeOver));
@@ -272,7 +270,7 @@ fn an_address_that_waits_for_the_studio_begins_no_second_account() {
 fn a_currency_without_cents_is_refused() {
     let desk = Desk::of(Studio::empty());
     let of = |currency: &str| SetUp {
-        currency: currency.to_owned(),
+        currency: currency.into(),
         ..SetUp::example()
     };
     for no in ["JPY", "KWD", "usd"] {

@@ -10,7 +10,7 @@ An installation keeps its records in SQLite, inside its Durable Object. This sec
 2. **SQLite is not slow. Booking gets slower with PostgreSQL,** because each statement crosses a network. One booking: about 50 to 140 ms where the database is near, over a second where it is far. When 50 people want the same class at the same moment, the last of them waits 2 to 6 seconds.
 3. **What SQLite does run out of is room and patience.** An object holds 10 GB, and while a long report or a backup reads, everybody else waits. PostgreSQL solves both.
 4. **SQLite stays the standard.** PostgreSQL is a choice for a company that is very large, that must keep its data in a certain place, or that wants to read it with its own tools.
-5. **One thing gets harder with every feature: the SQL.** Each new statement written only for SQLite is one more to write twice. A [small check](#what-gets-harder-with-each-feature) stops that, and is the first piece to build. Ryan chose on 2026-12-31 that the rest is built before v0.1 too.
+5. **One thing gets harder with every feature: the SQL.** Each new statement written only for SQLite is one more to write twice. A [small check](#what-gets-harder-with-each-feature) stops that, and is the first piece to build. Ryan chose on 2026-12-31 that the rest is built after v0.1.
 
 ## What was measured
 
@@ -45,9 +45,9 @@ SQLite also takes them one after the other, but at a few milliseconds each. So a
 | 1.3 million | 0.5 GB | 0.01 ms | 0.5 s | 1.5 s |
 | 6.5 million | 2.4 GB | 0.01 ms | 2.4 to 2.6 s | 5.3 to 5.7 s |
 
-The report is even slower in PostgreSQL, as it is written today. The difference is who waits. In the object, every booking waits until the report is done. In PostgreSQL, nobody does. (Only the tables that the report reads were filled, so a real database of that many bookings is larger.)
+The report is even slower in PostgreSQL, as it is written today. The difference is who waits. In the object, every booking waits until the report is done. In PostgreSQL, nobody does. (Only the tables that the report reads were filled, so a real database of that many bookings is larger: 7.3 GB with everything that Openmind keeps of 1.3 million, by [section 30](30-busiest-day.md).)
 
-**How far SQLite goes.** 1.3 million bookings are about 20 studios over two years ([section 3](03-data-model.md#reports)). Our load test ran 200 requests a second with 100,000 people. Most companies never come near a limit. The first one that a large company meets is the backup, which is refused above 64 MB packed ([#108](https://github.com/lame/openmind/issues/108)), then the wait behind reports, then the 10 GB.
+**How far SQLite goes.** 1.3 million bookings are about 20 studios over two years ([section 3](03-data-model.md#reports)). Our load test ran 200 requests a second with 100,000 people. In a [rush](30-busiest-day.md), up to 1,000 people who come within a minute are served quickly, and only 40% of the time goes to SQLite. Most companies never come near a limit. The first one that a large company meets is the backup, which is refused above 64 MB packed ([#108](https://github.com/lame/openmind/issues/108)), then the wait behind reports, then the 10 GB.
 
 ## When a company should choose PostgreSQL
 
@@ -232,7 +232,7 @@ The same way leads back to SQLite, if the records fit.
 - **Steps** make the tables first. Three things are changed by the check, because each has only another name there: `INTEGER` becomes `BIGINT`, `AUTOINCREMENT` an identity, and `STRICT` and `WITHOUT ROWID` go.
 - **What is refused:** whatever PostgreSQL refuses, and three things that it takes and then gets wrong: `json_each`, which reads no list there, and a cast or a value of only 32 bits.
 - **Two ways out.** Write it so that both understand it. Or give two texts: for a statement `two_texts!(sqlite: "…", postgres: "…")`, for a step a file `0220_name.postgres.sql` beside `0220_name.sql`. Both texts of a statement use `?`, and stand there in full or as a `concat!`. Their highest placeholder has to be the same.
-- **The list** `tools/gates/only-sqlite.txt` has the 403 statements and steps that were refused when the check began. That is more than the 226 statements of the table above, because the check adds no helper functions, makes no simple changes, counts the steps and refuses `json_each`. It is the list of work for [#201](https://github.com/lame/openmind/issues/201). Whoever changes or copies one of them writes it for both. After taking some out, `node tools/gates/check-sql.ts --write` writes the list anew, and `MOST` in that file goes down with it.
+- **The list** `tools/gates/only-sqlite.txt` has the 421 statements and steps that were refused when the check began, or came from work that was older than it. That is more than the 226 statements of the table above, because the check adds no helper functions, makes no simple changes, counts the steps and refuses `json_each`. It is the list of work for [#201](https://github.com/lame/openmind/issues/201). Whoever changes or copies one of them writes it for both. After taking some out, `node tools/gates/check-sql.ts --write` writes the list anew, and `MOST` in that file goes down with it.
 
 It does not say that the answer is the same. Only the tests on both kinds do (piece 3). The managed service's own database, in `crates/cloud`, stays SQLite and is not checked. Nor is the SQL of the port itself (`crates/ports/src/database.rs`: the list of tables, and reading and filling one for a backup), which each kind has in its own version ([#203](https://github.com/lame/openmind/issues/203)), nor code that is only compiled for WebAssembly. The store has none of that.
 
@@ -259,7 +259,7 @@ It does not say that the answer is the same. Only the tests on both kinds do (pi
 
 ## Order of work
 
-Pieces 1 to 7 come before v0.1. Piece 8 comes with the [managed service](../plan.md#11-managed-service), which is later.
+Piece 1 comes before v0.1, and pieces 2 to 7 after it. Piece 8 comes with the [managed service](../plan.md#11-managed-service), which is later.
 
 | | Piece | Waits for | Size | Issue |
 |---|---|---|---|---|

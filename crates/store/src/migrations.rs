@@ -407,6 +407,18 @@ pub const ALL: &[Migration] = &[
         name: "tries_by_network",
         sql: include_str!("../migrations/0215_tries_by_network.sql"),
     },
+    Migration {
+        name: "erasures",
+        sql: include_str!("../migrations/0180_erasures.sql"),
+    },
+    Migration {
+        name: "next_authenticator",
+        sql: include_str!("../migrations/0195_next_authenticator.sql"),
+    },
+    Migration {
+        name: "replaced_lines",
+        sql: include_str!("../migrations/0230_replaced_lines.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
@@ -416,7 +428,7 @@ pub const ALL: &[Migration] = &[
 ///
 /// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
 /// must not open this database, or it would wake it.
-pub const READABLE_FROM: i64 = 98;
+pub const READABLE_FROM: i64 = 101;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
@@ -450,6 +462,17 @@ pub enum MigrateFault {
         fault: DbFault,
     },
     Db(DbFault),
+    /// It holds something, and nobody has kept a way back yet. The database is unchanged.
+    NeedsWayBack,
+}
+
+/// Whether there is a way back to before the steps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Before {
+    /// Nobody has looked. Then only a new database gets steps.
+    Unknown,
+    /// It was kept by [`crate::way_back::keep`].
+    Kept,
 }
 
 impl fmt::Display for MigrateFault {
@@ -464,6 +487,7 @@ impl fmt::Display for MigrateFault {
             Self::ChangedStep { version } => write!(f, "step {version} is not the one that ran"),
             Self::Failed { version, fault } => write!(f, "step {version} failed: {fault}"),
             Self::Db(fault) => fault.fmt(f),
+            Self::NeedsWayBack => f.write_str("no way back was kept before the steps"),
         }
     }
 }
@@ -476,7 +500,42 @@ impl From<DbFault> for MigrateFault {
     }
 }
 
-/// Runs the steps this database lacks, all in one transaction. Answers how many ran.
+/// Runs the steps that the database of a company lacks, all in one transaction. Whoever opens the
+/// one that is in use calls this.
+pub fn upgrade(
+    database: &impl Database,
+    now: Timestamp,
+    before: Before,
+) -> Result<usize, MigrateFault> {
+    upgrade_from(database, (ALL, READABLE_FROM), now, before)
+}
+
+/// The same, for another list of steps and its own oldest readable step.
+pub fn upgrade_from(
+    database: &impl Database,
+    (steps, readable_from): (&[Migration], i64),
+    now: Timestamp,
+    before: Before,
+) -> Result<usize, MigrateFault> {
+    if before == Before::Unknown {
+        let seen = seen(database)?;
+        if seen > 0 && seen < steps.len() {
+            return Err(MigrateFault::NeedsWayBack);
+        }
+    }
+    migrate_from(database, steps, now, readable_from)
+}
+
+/// How many steps a database has seen.
+pub fn seen(database: &impl Database) -> Result<usize, DbFault> {
+    database.look(|tx| {
+        tx.script(STEPS_TABLE)?;
+        applied(tx).map(|steps| steps.len())
+    })
+}
+
+/// Runs the steps this database lacks, all in one transaction. Answers how many ran. This is for a
+/// database that was filled a moment ago, as by a restore. One that is in use takes [`upgrade`].
 pub fn migrate(
     database: &impl Database,
     steps: &[Migration],
@@ -671,6 +730,23 @@ mod tests {
     }
 
     #[test]
+    fn a_database_in_use_waits_for_its_way_back() {
+        let database = Sqlite::new().unwrap();
+        let go = |steps: &[Migration], before| upgrade_from(&database, (steps, 1), NOW, before);
+        assert_eq!(go(&[ONE], Before::Unknown), Ok(1), "a new one has nothing");
+        assert_eq!(go(&[ONE], Before::Unknown), Ok(0), "nothing is left to do");
+        let was = shape(&database);
+        let waits = Err(MigrateFault::NeedsWayBack);
+        assert_eq!(go(&[ONE, TWO], Before::Unknown), waits);
+        assert_eq!(shape(&database), was);
+        assert_eq!(seen(&database), Ok(1));
+        assert_eq!(go(&[ONE, TWO], Before::Kept), Ok(1));
+        assert_eq!(seen(&database), Ok(2));
+        let older = go(&[ONE], Before::Unknown);
+        assert_eq!(older, migrate_from(&database, &[ONE], NOW, 1));
+    }
+
+    #[test]
     fn the_oldest_readable_step_is_kept_beside_the_steps() {
         let database = Sqlite::new().unwrap();
         migrate_from(&database, &[ONE], NOW, 2).unwrap();
@@ -796,9 +872,10 @@ mod tests {
         let built = Sqlite::new().unwrap();
         migrate(&built, ALL, NOW).unwrap();
         let design = Sqlite::new().unwrap();
-        design
-            .transact(|tx| tx.script(include_str!("../../../docs/design/schema.sql")))
-            .unwrap();
+        // The whole file is longer than the platform takes at once, so each part goes alone.
+        for part in include_str!("../../../docs/design/schema.sql").split_inclusive(";\n\n") {
+            design.transact(|tx| tx.script(part)).unwrap();
+        }
         let design = shape(&design);
         for (name, sql) in shape(&built) {
             let wanted = design.iter().find(|(other, _)| *other == name);

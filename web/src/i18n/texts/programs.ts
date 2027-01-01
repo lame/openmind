@@ -27,6 +27,8 @@ export const programs = both(
     allow: 'Allow',
     refuse: 'No',
     allowed: 'Done. You can go back to the program now.',
+    secondFirst:
+      'A program asks to act for you. You work here, so show your second factor first. Then you decide.',
     badAsk: 'The program did not ask in the right way, so there is nothing to decide.',
     goBack: 'Go back to it',
     yours: 'Assistants and programs',
@@ -96,6 +98,8 @@ export const programs = both(
     allow: 'Permitir',
     refuse: 'No',
     allowed: 'Listo. Ya puedes volver al programa.',
+    secondFirst:
+      'Un programa pide actuar por ti. Trabajas aquí, así que primero muestra tu segundo factor. Luego decides.',
     badAsk: 'El programa no preguntó de la forma correcta, así que no hay nada que decidir.',
     goBack: 'Volver al programa',
     yours: 'Asistentes y programas',

@@ -127,17 +127,29 @@ it('shows a client, and changes their details and contacts', async () => {
   await press('Save');
   await isClosed();
   await press('Add a phone number');
-  await type('Phone', '+1 555');
+  await type('Phone', '+1 305 555 0123');
   await press('Save');
   await isClosed();
   await press('Send messages here');
   await waitFor(() => {
     expect(inputs(sent)).toEqual([
       { person_id: 'per_5', version: 5, details: { ...dee.details, pronouns: '' } },
-      { person_id: 'per_5', address: { type: 'phone', phone: '+1 555' } },
+      { person_id: 'per_5', address: { type: 'phone', phone: '+1 305 555 0123' } },
       { person_id: 'per_5', contact_point_id: 'con_2' },
     ]);
   });
+});
+
+it('knows that nobody is born tomorrow, before anything is sent', async () => {
+  const sent = open('/clients/per_5', { ...answers, '/api/v1/people/change': {} });
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Change' }))[0] ?? document.body);
+  await type('Day of birth', '2990-06-30');
+  await press('Save');
+  expect(await screen.findByText('This day is still to come.')).toBeTruthy();
+  await type('Day of birth', '1991-06-30');
+  await press('Save');
+  await isClosed();
+  expect(inputs(sent)).toMatchObject([{ details: { born_on: '1991-06-30' } }]);
 });
 
 it('adds someone who looks after them, and changes what a guardian may do', async () => {

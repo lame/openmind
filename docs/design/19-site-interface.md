@@ -273,7 +273,7 @@ Openmind-Signature: t=1799159591,v1=…
   "ids": { "order_id": "ord_…", "person_id": "per_…" }, "site_data": { "campaign": "spring" } }
 ```
 
-- **Kinds:** `booking.changed` (with the new `state`), `class.changed`, `order.paid`, `order.refunded` (with the `state` `failed` when the money did not arrive), `offer.changed`. More may come, and a receiver passes over what it does not know. An address gets only the kinds that were chosen for it.
+- **Kinds:** `booking.changed` (with the new `state`), `class.changed`, `order.paid`, `order.refunded` (with the `state` `failed` when the money did not arrive), `offer.changed`, `person.erased` (with the `person_id` of the client who was erased). More may come, and a receiver passes over what it does not know. An address gets only the kinds that were chosen for it.
 - `v1` is HMAC-SHA-256 over `t`, a dot and the raw body, with a secret for this address. That holds against quantum computers too. The secret is made from the root key and never stored. When it is replaced, both sign for a week, so there are two `v1`, and until then there is no third one. A receiver refuses what is older than five minutes. The SDK has `readWebhook`.
 - Ids only. The receiver reads the rest with a key that has the scope for it.
 - They come in order, one after the other, and each can come twice. `id` tells repeats apart, `seq` the order, and `GET /events?after=` brings what was missed. That one is for owners and administrators, and for keys of theirs that may read about clients.

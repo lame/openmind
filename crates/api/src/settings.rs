@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use crate::made_up_cards::MadeUpCards;
+use crate::made_up_cards::NowOrLater;
 use crate::records::Records;
 use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
@@ -145,7 +145,7 @@ pub fn outside_sign_in(env: &Env) -> OpenIdConnect {
 }
 
 /// With the made-up cards of a try-out studio, if it is one.
-pub fn card_accounts(env: &Env, made_up: Option<Rc<MadeUpCards>>) -> StripeAccounts {
+pub fn card_accounts(env: &Env, made_up: Option<Rc<NowOrLater>>) -> StripeAccounts {
     let outside = outside(env);
     let http = made_up.map_or(outside.http, |cards| cards);
     StripeAccounts::new(Outside { http, ..outside })

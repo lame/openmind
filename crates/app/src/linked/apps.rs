@@ -7,7 +7,7 @@
 use async_trait::async_trait;
 use jiff::Timestamp;
 use openmind_core::id::{Connection, Id};
-use openmind_core::keys::hex;
+use openmind_core::keys::{RootKey, hex};
 use openmind_core::linked::LinkedApp;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Clock;
@@ -22,6 +22,9 @@ mod google_calendar;
 mod google_drive;
 mod mailchimp;
 mod own_calendar;
+
+#[cfg(test)]
+pub(crate) use mailchimp::seat_after_begin;
 
 /// What a look at our own database says of an app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +51,7 @@ pub enum Reached {
 pub struct Turn<'a> {
     pub link: &'a LinkRow,
     pub access: &'a Secret,
+    pub root: &'a RootKey,
     pub store: &'a dyn Store,
     pub clock: &'a dyn Clock,
     pub apps: &'a dyn OutsideApps,

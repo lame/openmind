@@ -84,7 +84,8 @@ const PAYERS: Carry = Carry {
            (SELECT json_group_array(payment_method_id) FROM payment_methods AS m
             WHERE m.person_id = c.person_id AND m.merchant_id = c.merchant_id
               AND m.state = 'usable')))
-         FROM payment_customers AS c WHERE c.person_id = people.person_id) AS known FROM people",
+         FROM payment_customers AS c WHERE c.person_id = people.person_id) AS known FROM people
+         WHERE person_id NOT IN (SELECT person_id FROM erasures)",
     columns: &[Text("person_id"), Text("known")],
     write: &[
         "DELETE FROM payment_customers WHERE person_id = ?1

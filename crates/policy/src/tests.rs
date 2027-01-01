@@ -75,6 +75,7 @@ fn owner(strength: Strength) -> Actor {
     Actor::Person {
         id: Id::example(7),
         roles: owner_role(),
+        held_back: Vec::new(),
         strength,
     }
 }
@@ -83,6 +84,7 @@ fn agent() -> Actor {
     Actor::Agent {
         person: Id::example(7),
         roles: owner_role(),
+        held_back: Vec::new(),
         grant: Id::example(1),
         scopes: ApiScope::ALL.to_vec(),
     }
@@ -122,10 +124,11 @@ fn what_the_rules_get_to_know_fits_the_types() {
         is_agreed: false,
         from_elsewhere: false,
     };
+    let owner = Caller::person(&Id::example(7), &owner_role(), false, &about(), &names).unwrap();
     let callers = [
-        Caller::person(&Id::example(7), &owner_role(), &about(), &names).unwrap(),
-        Caller::person(&Id::example(7), &[], &About::default(), &names).unwrap(),
-        Caller::agent("a", &Id::example(7), &ApiScope::ALL, &names).unwrap(),
+        Caller::person(&Id::example(7), &owner_role(), false, &about(), &names).unwrap(),
+        Caller::person(&Id::example(7), &[], true, &About::default(), &names).unwrap(),
+        Caller::agent("a", owner, &ApiScope::ALL, &names).unwrap(),
         Caller::without_facts(&names.visitor),
         Caller::without_facts(&names.job),
     ];
@@ -135,7 +138,8 @@ fn what_the_rules_get_to_know_fits_the_types() {
             let id = caller.id.clone();
             let context = context(now).unwrap();
             Request::new(id, action, names.thing.clone(), context, Some(&schema)).unwrap();
-            let facts = [caller.facts.clone(), thing(&about, &names).unwrap()];
+            let mut facts = vec![caller.facts.clone(), thing(&about, &names).unwrap()];
+            facts.extend(caller.person.clone());
             Entities::from_entities(facts, Some(&schema)).unwrap();
         }
     }
@@ -182,6 +186,7 @@ fn nobody_is_asked_for_a_better_sign_in_and_then_refused() {
     let client = Actor::Person {
         id: Id::example(7),
         roles: vec![],
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let action = "refund_order";
@@ -205,6 +210,7 @@ fn every_word_of_a_rule_is_understood() {
         "person_only",
         "person_agrees",
         "not_found",
+        "second_factor",
     ];
     assert_eq!(words, BTreeSet::from(known));
 }

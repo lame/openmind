@@ -6,6 +6,8 @@ use openmind_core::note::Audience;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::Lines;
+
 /// The notes about a client that the person who asks may read.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -40,8 +42,7 @@ pub struct NoteInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct NoteContent {
-    #[schemars(length(min = 1, max = 2000))]
-    pub text: String,
+    pub text: Lines<1, 2000>,
     pub audience: Audience,
     /// It says something about the client's health. The desk and programs never read it.
     pub sensitive: bool,
