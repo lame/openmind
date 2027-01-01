@@ -132,13 +132,16 @@ actions from which the API, the web types and the agent tools are made ([#2](htt
 the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
 ([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. A page
 that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)). A smaller Worker, and what
-its size limit is for ([#191](https://github.com/lame/openmind/issues/191)).
+its size limit is for ([#191](https://github.com/lame/openmind/issues/191)). A test of a large studio's busiest day
+([#211](https://github.com/lame/openmind/issues/211)): [section 30](design/30-busiest-day.md).
 
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
+  A large studio reaches that after about 110,000 bookings, nine months ([section 30](design/30-busiest-day.md))
+- [#214](https://github.com/lame/openmind/issues/214) Long reports make every booking wait
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
 

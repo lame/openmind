@@ -145,4 +145,4 @@ Result of 2026-12-26 in Chromium with the processor four times slower, 1.6 Mbps 
 | While a restore is tried | 11 | 178 | 494 | 809 |
 | All other time | 3 | 5 | 16 | 117 |
 
-The backup made meanwhile came out equal when it was restored. **This was the release build in Cloudflare's own runtime, but on one computer, not at Cloudflare.** There the way over the network comes on top, and the processor is another. So it is run again on the first real instance.
+The backup made meanwhile came out equal when it was restored. **This was the release build in Cloudflare's own runtime, but on one computer, not at Cloudflare.** There the way over the network comes on top, and the processor is another. So it is run again on the first real instance. What happens when booking opens and hundreds come at once is in [section 30](30-busiest-day.md).

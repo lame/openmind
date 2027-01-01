@@ -45,9 +45,9 @@ SQLite also takes them one after the other, but at a few milliseconds each. So a
 | 1.3 million | 0.5 GB | 0.01 ms | 0.5 s | 1.5 s |
 | 6.5 million | 2.4 GB | 0.01 ms | 2.4 to 2.6 s | 5.3 to 5.7 s |
 
-The report is even slower in PostgreSQL, as it is written today. The difference is who waits. In the object, every booking waits until the report is done. In PostgreSQL, nobody does. (Only the tables that the report reads were filled, so a real database of that many bookings is larger.)
+The report is even slower in PostgreSQL, as it is written today. The difference is who waits. In the object, every booking waits until the report is done. In PostgreSQL, nobody does. (Only the tables that the report reads were filled, so a real database of that many bookings is larger: 7.3 GB with everything that Openmind keeps of 1.3 million, by [section 30](30-busiest-day.md).)
 
-**How far SQLite goes.** 1.3 million bookings are about 20 studios over two years ([section 3](03-data-model.md#reports)). Our load test ran 200 requests a second with 100,000 people. Most companies never come near a limit. The first one that a large company meets is the backup, which is refused above 64 MB packed ([#108](https://github.com/lame/openmind/issues/108)), then the wait behind reports, then the 10 GB.
+**How far SQLite goes.** 1.3 million bookings are about 20 studios over two years ([section 3](03-data-model.md#reports)). Our load test ran 200 requests a second with 100,000 people. In a [rush](30-busiest-day.md), up to 1,000 people who come within a minute are served quickly, and only 40% of the time goes to SQLite. Most companies never come near a limit. The first one that a large company meets is the backup, which is refused above 64 MB packed ([#108](https://github.com/lame/openmind/issues/108)), then the wait behind reports, then the 10 GB.
 
 ## When a company should choose PostgreSQL
 

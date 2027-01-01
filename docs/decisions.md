@@ -55,6 +55,7 @@ to change **before** the first studio.
 - A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
 - A course is joined as a whole. Cancelling one pays nothing back by itself.
 - Reminders go 24 hours before, and each person can change it.
+- For one company, 1,000 people who come within a minute must be served quickly. More may wait ([30](design/30-busiest-day.md)).
 - Instructors that the studio does not show by name are never named to clients.
 - A search for a substitute is for classes, workshops and courses, never for a private session.
 

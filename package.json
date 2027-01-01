@@ -25,6 +25,7 @@
     "test:worker": "vitest run --project worker",
     "load": "node tests/load/run.ts",
     "load:import": "node tests/load/import.ts",
+    "load:rush": "node tests/load/rush/main.ts",
     "test:hooks": "vitest run --project hooks"
   },
   "devDependencies": {

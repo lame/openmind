@@ -60,6 +60,7 @@ npm run test:hooks             # does the hook refuse bad commits? takes minutes
 npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
 npm run load:import -- 100000 2000000 # and while a large studio moves in?
+npm run load:rush              # and when booking opens at a large studio? about 12 minutes
 cd crates/api && npx wrangler dev
 ```
 
