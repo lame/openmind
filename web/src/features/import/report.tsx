@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { cents } from '../../domain/cents.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
@@ -78,7 +79,7 @@ function BothSides({ known }: { known: Import }) {
         rows={known.compared.map((one) => {
           const said = (amount: number): string =>
             IN_MONEY.includes(one.measure)
-              ? moneyText(amount, known.currency, language)
+              ? moneyText(cents(amount), known.currency, language)
               : amount.toLocaleString(language);
           return {
             id: one.measure,

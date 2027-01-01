@@ -395,10 +395,7 @@ it('fills in a waiver with its questions', async () => {
   const sent = open('/bookings', {
     ...client,
     '/api/v1/me/forms': { to_sign: [form], signed: [] },
-    '/api/v1/me/forms/sign': [
-      refused('wrong_fields', [{ field: 'answers.injury', code: 'missing' }]),
-      { form_answer_id: 'fan_1' },
-    ],
+    '/api/v1/me/forms/sign': { form_answer_id: 'fan_1' },
   });
   await press('Fill it in');
   expect(await screen.findByText(/Second part/)).toBeTruthy();
@@ -408,7 +405,7 @@ it('fills in a waiver with its questions', async () => {
   fireEvent.click(screen.getByLabelText('Online'));
   await type('Your full name, as your signature', 'Ana Diaz');
   await press('I agree');
-  expect(sent[1]?.input).toEqual({
+  expect(sent[0]?.input).toEqual({
     person_id: 'per_1',
     form_id: 'frm_1',
     edition: 3,

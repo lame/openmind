@@ -2,9 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import openapiTS, { astToString } from 'openapi-typescript';
+import { centsType } from './cents-type.ts';
 import { report } from './files.ts';
 import { problemTexts, readFiles, staleFiles } from './generated.ts';
+import { moneyFields } from './money-fields.ts';
 import { nextTable, readProblems } from './problems.ts';
+import { kindsFile, rulesFile } from './rules.ts';
 import { forSites } from './site-part.ts';
 
 // Writes the files made from the list of actions. With --check it only says which are out of date.
@@ -18,25 +21,33 @@ const description = files.get('generated/openapi.json');
 if (description === undefined) {
   throw new Error('openmind-gen made no API description');
 }
-files.set('web/src/api/generated.ts', await typesOf(description));
-files.set('packages/sdk/src/generated.ts', await typesOf(forSites(description), false));
+files.set('web/src/api/generated.ts', await typesOf(description, '../domain/cents.ts'));
+files.set(
+  'packages/sdk/src/generated.ts',
+  await typesOf(forSites(description), './cents.ts', false),
+);
 files.set(
   'packages/sdk/src/next/generated.ts',
   nextTable(readProblems(files.get('generated/problems.json') ?? '')),
 );
-const CASES = 'generated/flag-cases.json';
-const cases = files.get(CASES);
-if (cases === undefined) {
-  throw new Error('openmind-gen decided no flags');
+files.set('web/src/domain/rules/generated.ts', rulesFile(description));
+files.set('web/src/domain/rules/kinds/generated.ts', kindsFile(description));
+// As TypeScript, so that their types are checked. Only tests read them.
+for (const kind of ['flag', 'typed']) {
+  const from = `generated/${kind}-cases.json`;
+  const cases = files.get(from);
+  if (cases === undefined) {
+    throw new Error(`openmind-gen made no cases: ${from}`);
+  }
+  files.delete(from);
+  files.set(
+    `web/src/testing/${kind}-cases/generated.ts`,
+    `// Made by \`npm run gen\`. Do not edit.\nimport type { Cases } from './cases.ts';\n\nexport const made: Cases = ${cases.trimEnd()};\n`,
+  );
 }
-// As TypeScript, so that its types are checked. Only a test reads it.
-files.delete(CASES);
-files.set(
-  'web/src/testing/flag-cases/generated.ts',
-  `// Made by \`npm run gen\`. Do not edit.\nimport type { Cases } from './cases.ts';\n\nexport const made: Cases = ${cases.trimEnd()};\n`,
-);
 
 files.set('packages/cli/src/generated.ts', problemTexts(description));
+files.set('web/src/features/proposals/generated.ts', moneyFields(description));
 
 if (process.argv.includes('--check')) {
   report('generate', staleFiles(files, read));
@@ -48,11 +59,16 @@ if (process.argv.includes('--check')) {
 }
 
 /** With `false`, a field that has a default can be left out of what is sent. */
-async function typesOf(api: string, defaultNonNullable = true): Promise<string> {
+async function typesOf(api: string, cents: string, defaultNonNullable = true): Promise<string> {
   const types = astToString(
-    await openapiTS(api, { alphabetize: true, immutable: true, defaultNonNullable }),
+    await openapiTS(api, {
+      alphabetize: true,
+      immutable: true,
+      defaultNonNullable,
+      transform: centsType,
+    }),
   );
-  return `// Made by \`npm run gen\`. Do not edit.\n${types}`;
+  return `// Made by \`npm run gen\`. Do not edit.\nimport type { Cents } from '${cents}';\n\n${types}`;
 }
 
 function read(path: string): string | null {

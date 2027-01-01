@@ -2,12 +2,12 @@
 
 use jiff::SignedDuration;
 use openmind_contract::me::Done;
-use openmind_contract::problem::FieldCode;
 use openmind_contract::telling::{GetMyReminders, Reminders, SetMyReminders};
+use openmind_contract::typed::Within;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::booking::policy::BookingPolicy;
 use openmind_core::sign_in::after;
-use openmind_core::telling::{EARLIEST_REMINDER_HOURS, JUST_TOLD, remind_at};
+use openmind_core::telling::{JUST_TOLD, remind_at};
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::effects::{Effect, NewEffect};
@@ -16,7 +16,7 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::news::RemindBetween;
 
 use crate::about;
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::family::on_behalf_of;
 
 /// The job looks this far to both sides, so nobody is missed if it runs late once.
@@ -112,7 +112,7 @@ impl Command for SetMyReminders {
     fn example() -> Self {
         Self {
             person_id: None,
-            hours_before: Some(2),
+            hours_before: Some(2.into()),
         }
     }
 
@@ -126,13 +126,9 @@ impl Command for SetMyReminders {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
-        if self
-            .hours_before
-            .is_some_and(|hours| hours > EARLIEST_REMINDER_HOURS)
-        {
-            return Err(Refusal::fields(&[("hours_before", FieldCode::WrongForm)]).into());
-        }
-        repos.news().set_reminder_wish(&person, self.hours_before)?;
+        repos
+            .news()
+            .set_reminder_wish(&person, self.hours_before.map(Within::get))?;
         repos.jobs().wake(JobName::PlanReminders, ask.now)?;
         Ok(Done {})
     }

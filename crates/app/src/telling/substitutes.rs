@@ -153,7 +153,11 @@ pub(crate) fn facts(
     let slot = &session.slot;
     let minutes = slot.ends_at.duration_since(slot.starts_at).as_mins();
     Ok(Some(Facts {
-        what: copy.map(|copy| copy.name.clone()).unwrap_or_default(),
+        what: copy
+            .map(|copy| copy.name.clone())
+            .unwrap_or_default()
+            .as_typed()
+            .to_owned(),
         when: format!("{when}, {minutes} {}", header.say("minutes", "minutos")),
         studio: studio.name,
         instructor: name(row.instructor.as_ref(), header, repos)?,

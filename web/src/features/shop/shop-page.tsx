@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useAct, useRead, useReadIf } from '../../api/hooks.ts';
+import type { Cents } from '../../domain/cents.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
@@ -189,7 +190,7 @@ function BuyIt({ offer, name, place }: Buying) {
   const { leave } = usePlatform();
   const acting = useAct('/api/v1/checkout/start');
   const { product_id, terms, currency } = offer;
-  const buy = async (amount: number | null) => {
+  const buy = async (amount: Cents | null) => {
     const outcome = await acting.act({
       studio_id: place.studioId,
       lines: [{ product_id, quantity: 1, for_person_id: null, amount }],

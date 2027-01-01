@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { hub, plan, planned } from '../../testing/harbour-posts.ts';
 import type { Platform } from '../../platform/platform.ts';
 import { type Answers, open, press, refused, type } from '../../testing/screen.tsx';
@@ -22,15 +23,15 @@ const link: Schemas['ShortLinkInfo'] = {
 const result: Schemas['PlanResult'] = {
   all: { visits: 1500, sign_ups: 3, bookings: 12, sales: 5, new_clients: 2 },
   income: [
-    { currency: 'USD', amount: 45_000 },
-    { currency: 'EUR', amount: 1_000 },
+    { currency: 'USD', amount: cents(45_000) },
+    { currency: 'EUR', amount: cents(1_000) },
   ],
   by_source: [
     {
       source: 'instagram',
       medium: 'social',
       counts: { visits: 1400, sign_ups: 2, bookings: 12, sales: 4, new_clients: 2 },
-      income: [{ currency: 'USD', amount: 36_000 }],
+      income: [{ currency: 'USD', amount: cents(36_000) }],
     },
     {
       source: 'front-door',
@@ -42,7 +43,7 @@ const result: Schemas['PlanResult'] = {
       source: 'code',
       medium: 'code',
       counts: { visits: 0, sign_ups: 0, bookings: 0, sales: 1, new_clients: 0 },
-      income: [{ currency: 'USD', amount: 9_000 }],
+      income: [{ currency: 'USD', amount: cents(9_000) }],
     },
   ],
 };
@@ -132,12 +133,12 @@ it('makes a link for a place it knows, and for one that someone names', async ()
 });
 
 it('marks a place without a name', async () => {
-  const wrong = refused('wrong_fields', [{ field: 'source', code: 'wrong_form' }]);
-  show({ [`${LINKS}/create`]: wrong });
+  const sent = show({ [`${LINKS}/create`]: {} });
   await press('Make a link');
   await type('Where it stands', 'other');
   await press('Save');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(await screen.findAllByText('This is missing.')).not.toHaveLength(0);
+  expect(sent).toEqual([]);
 });
 
 it('copies a link, shows its code, and leads it elsewhere', async () => {

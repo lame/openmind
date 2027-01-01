@@ -34,8 +34,6 @@ use crate::run::allow;
 pub const PART_ADDRESS: &str = "/api/v1/imports/files/part";
 /// The start of a file is in its first part, and the job reads two of them at most in one step.
 pub const PART: NonZeroU32 = NonZeroU32::new(1024 * 1024).unwrap();
-const LARGEST_FILE: u32 = 2_000_000_000;
-const LONGEST_FILE_NAME: usize = 200;
 const MOST_FILES: usize = 100;
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 
@@ -80,8 +78,8 @@ impl Command for StartImportFile {
     fn example() -> Self {
         Self {
             import_id: Id::example(1),
-            name: "clients.csv".to_owned(),
-            bytes: 4_000_000,
+            name: "clients.csv".into(),
+            bytes: 4_000_000.into(),
         }
     }
 
@@ -92,8 +90,7 @@ impl Command for StartImportFile {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ImportFileStarted, Stop> {
         let import = waiting(&self.import_id, repos)?;
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_FILE_NAME);
-        form.check("bytes", (1..=LARGEST_FILE).contains(&self.bytes));
+        let name = form.words("name", &self.name);
         form.finish()?;
         if repos.imports().files(&import.id)?.len() >= MOST_FILES {
             return Err(ProblemCode::DailyLimit.into());
@@ -102,7 +99,7 @@ impl Command for StartImportFile {
             id: ask.new_id()?,
             import: import.id,
             name,
-            bytes: self.bytes,
+            bytes: self.bytes.get(),
             part_bytes: PART.get(),
             parts_here: 0,
             layout: None,

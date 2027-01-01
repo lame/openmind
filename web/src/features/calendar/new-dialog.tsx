@@ -6,6 +6,7 @@ import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
 import { Form, SelectField, TextField } from '../../parts/form.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Dialog } from '../../ui/page.tsx';
@@ -21,6 +22,17 @@ import {
 const OFTEN = { once: 0, weekly: 1, second: 2 } as const;
 type Often = keyof typeof OFTEN;
 const isOften = (text: string): text is Often => text in OFTEN;
+
+const readOnce = (typed: Typed) => ({
+  plan: readPlan(typed),
+  day: typed.text('day'),
+  draft: typed.isOn('draft'),
+});
+const readSeries = (typed: Typed, often: Often) => ({
+  plan: readPlan(typed),
+  from: typed.text('from'),
+  repeats: readRepeats(typed, OFTEN[often]),
+});
 
 /** Plans something once, or as a series. */
 export function NewDialog({
@@ -39,6 +51,8 @@ export function NewDialog({
   const series = useAct('/api/v1/series/create');
   const [often, setOften] = useState<Often>('weekly');
   const [picked, setPicked] = useState<string>();
+  const checkOnce = useRules('/api/v1/sessions/create', readOnce);
+  const checkSeries = useRules('/api/v1/series/create', (typed) => readSeries(typed, often));
   const planned = services.filter(({ kind }) => kind !== 'appointment' && kind !== 'rental');
   const service = planned.find((one) => one.service_id === picked) ?? planned[0];
   const cancel = (
@@ -58,19 +72,11 @@ export function NewDialog({
     );
   }
   const send = async (typed: Typed) => {
-    const common = {
-      studio_id: studio.studio_id,
-      service_id: service.service_id,
-      plan: readPlan(typed),
-    };
+    const ids = { studio_id: studio.studio_id, service_id: service.service_id };
     const outcome =
       often === 'once'
-        ? await once.act({ ...common, day: typed.text('day'), draft: typed.isOn('draft') })
-        : await series.act({
-            ...common,
-            from: typed.text('from'),
-            repeats: readRepeats(typed, OFTEN[often]),
-          });
+        ? await once.act({ ...ids, ...readOnce(typed) })
+        : await series.act({ ...ids, ...readSeries(typed, often) });
     if (outcome.type === 'ok') {
       onClose();
     }
@@ -82,6 +88,7 @@ export function NewDialog({
       <Form
         acting={isOnce ? once : series}
         submit={messages.save}
+        check={isOnce ? checkOnce : checkSeries}
         onSend={(typed) => void send(typed)}
         more={cancel}
       >

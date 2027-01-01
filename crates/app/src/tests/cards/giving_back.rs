@@ -163,7 +163,7 @@ fn a_client_waits_for_credit_again_when_the_money_of_a_friend_did_not_go_back() 
     assert!(shop.till.act(ANA, &SetReferralOffer::example()).is_ok());
     let code: ReferralCode = read(shop.till.act(CY, &StartReferring {}));
     let wanted = StartCheckout {
-        code: Some(code.code),
+        code: Some(code.code.into()),
         ..shop.wants()
     };
     let begun: Checkout = read(shop.till.act(BO, &wanted));

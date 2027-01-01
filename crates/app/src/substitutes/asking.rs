@@ -26,8 +26,6 @@ use crate::form::Form;
 use crate::plan::{check_free_for_class, edits};
 use crate::telling::substitutes::tell;
 
-const LONGEST_NOTE: usize = 500;
-
 fn works_there(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::ScheduleView, Scope::Studio(studio.clone()))
 }
@@ -76,7 +74,7 @@ impl Command for AskForSubstitute {
         Self {
             studio_id: Id::example(1),
             session_id: Id::example(1),
-            note: String::new(),
+            note: String::new().into(),
         }
     }
 
@@ -90,7 +88,7 @@ impl Command for AskForSubstitute {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SubstituteAsked, Stop> {
         let mut form = Form::default();
-        let note = form.lines("note", &self.note, LONGEST_NOTE);
+        let note = form.words("note", &self.note);
         form.finish()?;
         let session = repos.schedule().session(&self.session_id)?;
         let session = session.filter(|session| session.studio == self.studio_id);

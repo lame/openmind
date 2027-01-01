@@ -30,6 +30,7 @@ impl JsonSchema for Cents {
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "integer",
+            "format": Self::FORMAT,
             "description": "Whole cents: 1999 is 19.99",
             "minimum": -Self::MAX.0,
             "maximum": Self::MAX.0,
@@ -122,6 +123,9 @@ impl Cents {
 
     pub const ZERO: Self = Self(0);
 
+    /// How the API description marks an amount, so that each program gives it a type of its own.
+    pub const FORMAT: &str = "cents";
+
     pub fn get(self) -> i64 {
         self.0
     }
@@ -206,6 +210,25 @@ impl FromStr for Currency {
             return Err(MoneyError::NotACurrency);
         }
         Ok(Self(letters))
+    }
+}
+
+/// Whose smallest unit is no hundredth, or that have none, such as gold, by ISO 4217. Stripe counts
+/// whole ariary too.
+const NOT_IN_HUNDREDTHS: [&str; 40] = [
+    "BHD", "BIF", "CLF", "CLP", "DJF", "GNF", "IQD", "ISK", "JOD", "JPY", "KMF", "KRW", "KWD",
+    "LYD", "MGA", "OMR", "PYG", "RWF", "TND", "UGX", "UYI", "UYW", "VND", "VUV", "XAF", "XAG",
+    "XAU", "XBA", "XBB", "XBC", "XBD", "XDR", "XOF", "XPD", "XPF", "XPT", "XSU", "XTS", "XUA",
+    "XXX",
+];
+
+impl Currency {
+    /// Whether [`Cents`] can count it. In any other one an amount would be off by ten times or more
+    /// wherever it is read or written as text, so nobody can sell in it.
+    pub fn has_cents(self) -> bool {
+        !NOT_IN_HUNDREDTHS
+            .iter()
+            .any(|code| code.as_bytes() == self.0)
     }
 }
 
@@ -352,6 +375,17 @@ mod tests {
         );
         for text in ["usd", "US", "USDT", "US1"] {
             assert_eq!(text.parse::<Currency>(), Err(MoneyError::NotACurrency));
+        }
+    }
+
+    #[test]
+    fn only_a_currency_with_hundredths_is_counted_in_cents() {
+        let has_cents = |code: &str| code.parse::<Currency>().unwrap().has_cents();
+        for code in ["USD", "EUR", "GBP", "MXN", "CAD", "HUF"] {
+            assert!(has_cents(code), "{code}");
+        }
+        for code in ["JPY", "KRW", "CLP", "KWD", "UYW", "XAU", "XXX"] {
+            assert!(!has_cents(code), "{code}");
         }
     }
 

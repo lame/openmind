@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
+import { type Cents, minus } from '../../domain/cents.ts';
 import { hereText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -133,8 +134,8 @@ function FillIn({
   const texts = messages.payPage;
   const language = useLanguage();
   const { order_id, total, currency } = form.order;
-  const money = (amount: number) => moneyText(amount, currency, language);
-  const byCredit = total - form.by_card;
+  const money = (amount: Cents) => moneyText(amount, currency, language);
+  const byCredit = minus(total, form.by_card);
   return (
     <>
       {form.declined && <Alert>{texts.declined}</Alert>}

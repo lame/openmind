@@ -14,16 +14,15 @@ use openmind_core::keys::{RootKey, token_hash};
 use openmind_core::sign_in::after;
 use openmind_core::variable::{Values, Variable};
 use openmind_platform::ambient::WorkerClock;
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
 use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, Replacer};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use openmind_store::migrations;
-use openmind_store::repos::SqlStore;
 use worker::{Env, Method, Request, Response, Result};
 
 use crate::company_store::CompanyStore;
+use crate::records::Records;
 use crate::routes;
 use crate::settings;
 
@@ -160,11 +159,7 @@ fn keys_of(env: &Env, root: Option<&RootKey>) -> Keys {
     }
 }
 
-fn values_for(
-    env: &Env,
-    store: Option<&SqlStore<DurableDatabase>>,
-    root: Option<&RootKey>,
-) -> Values {
+fn values_for(env: &Env, store: Option<&Records>, root: Option<&RootKey>) -> Values {
     let given = settings::given(env);
     let live = match (store, root) {
         (Some(store), Some(root)) => live_values(store, root).unwrap_or_default(),

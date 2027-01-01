@@ -1,9 +1,10 @@
 import { expect, it } from 'vitest';
+import { cents } from './cents.ts';
 import { amountsOf, giftAmount, type GiftAmounts } from './gift.ts';
 
 const terms: GiftAmounts = {
-  choices: [5_000, 50_000],
-  custom: { least: 1_000, most: 20_000 },
+  choices: [cents(5_000), cents(50_000)],
+  custom: { least: cents(1_000), most: cents(20_000) },
 };
 
 it('takes the amounts on offer and no others', () => {

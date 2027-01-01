@@ -148,7 +148,7 @@ impl Studio {
         let connection_id = self.account().connection_id;
         let limit = SetTextLimit {
             connection_id,
-            monthly_parts,
+            monthly_parts: monthly_parts.into(),
         };
         assert!(self.desk.act(ANA, &limit).is_ok());
     }
@@ -156,7 +156,7 @@ impl Studio {
     fn wants(&self, person: u8, phone: &str) -> Outcome {
         let wanted = SetMyTexts {
             wanted: true,
-            phone: Some(phone.to_owned()),
+            phone: Some(phone.to_owned().into()),
         };
         self.desk.act(person, &wanted)
     }
@@ -204,7 +204,7 @@ impl Studio {
 
     fn moves(&self, class: &Id<Session>, (day, time): (&str, &str)) {
         let mut plan = self.desk.classes.plan(time);
-        plan.capacity = 5;
+        plan.capacity = 5.into();
         let moved = self.desk.act(ANA, &change(class.clone(), day, plan, 1));
         assert!(moved.is_ok());
     }
@@ -227,10 +227,10 @@ fn keys() -> ConnectTexts {
     let sid = |kind: &str| format!("{kind}{}", "0a".repeat(16));
     ConnectTexts {
         merchant_id: id(1),
-        account: sid("AC"),
-        key: sid("SK"),
+        account: sid("AC").into(),
+        key: sid("SK").into(),
         secret: Token(Secret::new("s3cret".repeat(4))),
-        service: sid("MG"),
+        service: sid("MG").into(),
     }
 }
 
@@ -260,7 +260,7 @@ fn the_keys_are_tried_and_never_shown() {
 fn a_key_that_does_not_fit_is_told_at_its_field() {
     let studio = Studio::without_texts();
     let short = ConnectTexts {
-        service: "MG1".to_owned(),
+        service: "MG1".into(),
         ..keys()
     };
     assert_eq!(wrong(studio.connects(ANA, &short))[0].0, "service");
@@ -352,7 +352,7 @@ fn a_yes_needs_a_number() {
     // A number beside a no would be lost without a word.
     let lost = SetMyTexts {
         wanted: false,
-        phone: Some(EVES.to_owned()),
+        phone: Some(EVES.to_owned().into()),
     };
     assert_eq!(wrong(studio.desk.act(EVE, &lost))[0].0, "phone");
 }
@@ -700,7 +700,7 @@ fn a_question_for_a_substitute_comes_by_text() {
     let ask = AskForSubstitute {
         studio_id: id(1),
         session_id: class,
-        note: "I have a cold".to_owned(),
+        note: "I have a cold".into(),
     };
     assert!(studio.desk.act(ANA, &ask).is_ok());
     let sent = studio.soon();

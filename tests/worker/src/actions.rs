@@ -81,6 +81,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
     let ask = Ask {
         page: None,
         connection: Connection::Unknown,
+        network: "",
         at_box: None,
         actor,
         session: None,

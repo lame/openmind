@@ -5,6 +5,7 @@ use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries, ListSeries,
     OfficeSession, Plan, Repeats, SeriesCreated, SeriesList,
 };
+use openmind_contract::typed::Typed;
 use openmind_core::access::OwnWork;
 use openmind_core::id::{Series, Studio as StudioKind};
 use openmind_core::schedule::{Day, SessionState};
@@ -20,7 +21,7 @@ fn changed(series: &Id<Series>, from: &str, days: &[Day], plan: Plan) -> ChangeS
     ChangeSeries {
         studio_id: id(1),
         series_id: series.clone(),
-        from: from.to_owned(),
+        from: from.to_owned().into(),
         repeats: weekly(days),
         plan,
         version: 1,
@@ -30,7 +31,7 @@ fn changed(series: &Id<Series>, from: &str, days: &[Day], plan: Plan) -> ChangeS
 fn weekly(days: &[Day]) -> Repeats {
     Repeats {
         days: days.to_vec(),
-        every_weeks: 1,
+        every_weeks: 1.into(),
         until: None,
     }
 }
@@ -40,7 +41,7 @@ impl Classes {
         CreateSeries {
             studio_id: id(1),
             service_id: self.service.clone(),
-            from: from.to_owned(),
+            from: from.to_owned().into(),
             repeats: weekly(days),
             plan: self.plan(time),
         }
@@ -82,7 +83,7 @@ fn end(series: &Id<Series>, last_day: &str, version: u32) -> EndSeries {
     EndSeries {
         studio_id: id(1),
         series_id: series.clone(),
-        last_day: last_day.to_owned(),
+        last_day: last_day.to_owned().into(),
         version,
     }
 }
@@ -133,10 +134,13 @@ fn a_series_needs_a_day_to_be_held_on() {
         change(&mut series);
         wrong(classes.office.act(ANA, &series)).remove(0).0
     };
-    assert_eq!(sent(|it| it.from = "2027-01-04".to_owned()), "from");
+    assert_eq!(sent(|it| it.from = "2027-01-04".into()), "from");
     assert_eq!(sent(|it| it.repeats.days = Vec::new()), "repeats.days");
-    assert_eq!(sent(|it| it.repeats.every_weeks = 9), "repeats.every_weeks");
-    let until = |it: &mut CreateSeries| it.repeats.until = Some("2027-01-07".to_owned());
+    assert_eq!(
+        sent(|it| it.repeats.every_weeks = 9.into()),
+        "repeats.every_weeks"
+    );
+    let until = |it: &mut CreateSeries| it.repeats.until = Some("2027-01-07".into());
     assert_eq!(sent(until), "repeats.until");
 }
 
@@ -148,7 +152,7 @@ fn a_change_keeps_the_past_and_what_was_changed_by_hand() {
     let by_hand = ChangeSession {
         studio_id: id(1),
         session_id: january[2].session_id.clone(),
-        day: "2027-01-20".to_owned(),
+        day: "2027-01-20".into(),
         plan: classes.plan("18:00"),
         version: 1,
     };
@@ -156,11 +160,11 @@ fn a_change_keeps_the_past_and_what_was_changed_by_hand() {
     let cancelled = CancelSession {
         studio_id: id(1),
         session_id: january[3].session_id.clone(),
-        reason: String::new(),
+        reason: String::new().into(),
     };
     assert!(classes.office.act(ANA, &cancelled).is_ok());
     let smaller = Plan {
-        capacity: 8,
+        capacity: 8.into(),
         ..classes.plan("10:00")
     };
     let days = [Day::Tuesday, Day::Thursday];
@@ -178,12 +182,12 @@ fn a_change_keeps_the_past_and_what_was_changed_by_hand() {
     ];
     assert_eq!(times(&after), expected);
     assert_eq!(after[1].session_id, january[1].session_id);
-    assert_eq!(after[3].plan.capacity, 8);
+    assert_eq!(after[3].plan.capacity, 8.into());
     assert_eq!(after[5].state, SessionState::Cancelled);
     let list = classes.series().items;
     let ends: Vec<_> = list
         .iter()
-        .map(|one| one.repeats.until.as_deref())
+        .map(|one| one.repeats.until.as_ref().map(Typed::as_typed))
         .collect();
     assert_eq!(ends, [Some("2027-01-11"), None]);
     assert_eq!(list[1].series_id, new.series_id);
@@ -253,7 +257,7 @@ fn the_jobs_plan_further_ahead_and_finish_what_is_over() {
     let single = CreateSession {
         studio_id: id(1),
         service_id: classes.service.clone(),
-        day: "2027-05-11".to_owned(),
+        day: "2027-05-11".into(),
         plan: classes.plan("09:00"),
         draft: false,
     };

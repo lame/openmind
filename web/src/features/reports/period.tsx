@@ -1,9 +1,11 @@
-import { type SubmitEvent, useState } from 'react';
 import { dayIn, later } from '../../domain/days.ts';
+import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
+import { Form, TextField } from '../../parts/form.tsx';
+import { found } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
-import { Input, Select } from '../../ui/field.tsx';
-import { Button, Row } from '../../ui/page.tsx';
+import { Select } from '../../ui/field.tsx';
+import { Row } from '../../ui/page.tsx';
 import { type Days, PERIODS, type ReportsPlace } from './place.ts';
 
 /** Which days the report is about. */
@@ -44,38 +46,26 @@ const canBe = ({ from, until }: Days, today: string): boolean =>
 function OwnDays({ days, onPick }: { days: Days; onPick: (chosen: ReportsPlace) => void }) {
   const texts = useMessages().reportsPage;
   const { now, timeZone } = usePlatform();
-  const [isWrong, setIsWrong] = useState(false);
-  const show = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const typed = new FormData(form);
-    const day = (name: string): string => {
-      const value = typed.get(name);
-      return typeof value === 'string' ? value : '';
-    };
-    const chosen = { from: day('from'), until: day('until') };
-    const isRight =
-      chosen.from !== '' && chosen.until !== '' && canBe(chosen, dayIn(timeZone, now()));
-    setIsWrong(!isRight);
-    if (isRight) {
-      onPick({ period: 'own', ...chosen });
-    } else {
-      form.querySelector<HTMLInputElement>('[name="from"]')?.focus();
-    }
-  };
+  const read = (typed: Typed) => ({ from: typed.text('from'), until: typed.text('until') });
   return (
-    <form noValidate onSubmit={show}>
+    <Form
+      acting={{ busy: false, failure: undefined }}
+      submit={texts.show}
+      needs={() => ['from', 'until']}
+      // Said at the last day, because whoever changes the first one often goes on to that.
+      check={(typed) =>
+        canBe(read(typed), dayIn(timeZone, now()))
+          ? []
+          : [found('until', 'wrong_form', texts.wrongDays)]
+      }
+      onSend={(typed) => {
+        onPick({ period: 'own', ...read(typed) });
+      }}
+    >
       <Row>
-        <Input
-          name="from"
-          type="date"
-          label={texts.from}
-          value={days.from}
-          wrong={isWrong ? texts.wrongDays : undefined}
-        />
-        <Input name="until" type="date" label={texts.until} value={days.until} />
-        <Button>{texts.show}</Button>
+        <TextField name="from" type="date" label={texts.from} value={days.from} />
+        <TextField name="until" type="date" label={texts.until} value={days.until} />
       </Row>
-    </form>
+    </Form>
   );
 }

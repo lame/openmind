@@ -9,7 +9,10 @@ const GENERATED = new Set(['Cargo.lock', 'package-lock.json']);
 const MADE_HERE = [
   'generated/',
   'web/src/api/generated.ts',
+  'web/src/domain/rules/generated.ts',
+  'web/src/domain/rules/kinds/generated.ts',
   'web/src/testing/flag-cases/generated.ts',
+  'web/src/testing/typed-cases/generated.ts',
 ];
 
 const EMAIL = /[\w.+-]+@([a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,})\b/gi;
@@ -18,6 +21,9 @@ const PHONE =
 
 /** Domains set aside for examples (RFC 2606), so no address there is a real person's. */
 const MADE_UP_DOMAIN = /(?:^|\.)(?:example(?:\.(?:com|org|net))?|test|invalid)$/i;
+
+/** The largest that fits into 32 bits. It has the form of a phone number, and is in many limits. */
+const LARGEST_NUMBER = String(2 ** 32 - 1);
 
 /** Addresses of machines. */
 const NOBODY = new Set(['noreply@anthropic.com', 'git@github.com']);
@@ -31,6 +37,7 @@ function emails(text: string): string[] {
 /** 555-0100 to 555-0199 are never given to anyone. */
 function phones(text: string): string[] {
   return [...text.matchAll(PHONE)]
+    .filter(([found]) => found !== LARGEST_NUMBER)
     .filter(([, , exchange = '', line = '']) => !(exchange === '555' && line.startsWith('01')))
     .map(() => 'a phone number outside 555-0100 to 555-0199');
 }

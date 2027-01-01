@@ -6,6 +6,7 @@ use openmind_contract::team::{
     ArchiveRole, ChangeRole, CreateRole, CustomRoleInfo, GiveRole, GivenRole, HeldRole as Shown,
     NamedRole, RoleChoice, RoleCreated, RoleGiven, Roles, TakeRole, Team, TeamMember,
 };
+use openmind_contract::typed::Held;
 use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::contact::Email;
 use openmind_core::id::{CustomRole, Id, Studio};
@@ -179,7 +180,7 @@ impl Command for CreateRole {
 
     fn example() -> Self {
         Self {
-            name: "Weekend desk".to_owned(),
+            name: "Weekend desk".into(),
             permissions: vec![Permission::PeopleView, Permission::PeopleEdit],
         }
     }
@@ -190,7 +191,7 @@ impl Command for CreateRole {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RoleCreated, Stop> {
         let rows = repos.team().custom_roles()?;
-        let (name, permissions) = checked((&self.name, &self.permissions), None, &rows)?;
+        let (name, permissions) = checked((self.name.as_typed(), &self.permissions), None, &rows)?;
         let role = CustomRoleRow {
             id: ask.new_id()?,
             name,
@@ -222,7 +223,7 @@ impl Command for ChangeRole {
     fn example() -> Self {
         Self {
             custom_role_id: Id::example(1),
-            name: "Weekend desk".to_owned(),
+            name: "Weekend desk".into(),
             permissions: vec![Permission::PeopleView, Permission::PeopleEdit],
             version: 1,
         }
@@ -235,7 +236,8 @@ impl Command for ChangeRole {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let id = custom_role(&self.custom_role_id, repos)?.id;
         let rows = repos.team().custom_roles()?;
-        let (name, permissions) = checked((&self.name, &self.permissions), Some(&id), &rows)?;
+        let (name, permissions) =
+            checked((self.name.as_typed(), &self.permissions), Some(&id), &rows)?;
         let role = CustomRoleRow {
             id,
             name,
@@ -326,9 +328,12 @@ fn takes_email(held: &[RoleAt], new: &RoleAt) -> bool {
     held.is_empty() || is_for_owner(new) && !held.iter().any(is_for_owner)
 }
 
-fn own_email(typed: Option<&str>, is_needed: bool) -> Result<Option<Email>, Refusal> {
-    match (typed, is_needed) {
-        (Some(typed), true) => Form::default().read("email", typed).map(Some),
+fn own_email(
+    typed: &impl Held<Value = Option<Email>>,
+    is_needed: bool,
+) -> Result<Option<Email>, Refusal> {
+    match (Form::default().take("email", typed)?, is_needed) {
+        (Some(email), true) => Ok(Some(email)),
         (None, true) => Err(Refusal::fields(&[("email", FieldCode::Missing)])),
         (Some(_), false) => Err(Refusal::fields(&[("email", FieldCode::WrongForm)])),
         (None, false) => Ok(None),
@@ -356,7 +361,7 @@ impl Command for GiveRole {
                 role: Role::FrontDesk,
             },
             studio_id: None,
-            email: Some("ana@example.com".to_owned()),
+            email: Some("ana@example.com".into()),
         }
     }
 
@@ -391,7 +396,7 @@ impl Command for GiveRole {
         if held.contains(&role) {
             return Err(ProblemCode::AlreadyThere.into());
         }
-        let email = own_email(self.email.as_deref(), takes_email(&held, &role))?;
+        let email = own_email(&self.email, takes_email(&held, &role))?;
         if let Some(email) = email {
             open_only_with(person, &email, repos, ask)?;
         }

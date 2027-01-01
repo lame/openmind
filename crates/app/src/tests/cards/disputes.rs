@@ -80,7 +80,7 @@ fn settles(order: &OrderInfo) -> SettleDispute {
     SettleDispute {
         order_id: order.order_id.clone(),
         payment_id: order.payments[0].payment_id.clone(),
-        reason: "Paid in cash".to_owned(),
+        reason: "Paid in cash".into(),
     }
 }
 

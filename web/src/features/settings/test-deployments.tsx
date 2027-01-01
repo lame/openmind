@@ -1,10 +1,12 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
-import type { Failure, Schemas } from '../../api/client.ts';
+import type { Schemas } from '../../api/client.ts';
 import { momentText } from '../../domain/days.ts';
+import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
-import { Form, TextField, wrongIn } from '../../parts/form.tsx';
+import { Form, TextField } from '../../parts/form.tsx';
+import { found } from '../../parts/use-rules.ts';
 import { Button, Code, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { type Info, inAddress, isName } from './variable-place.ts';
 
@@ -51,18 +53,16 @@ export function TestDeployments({
 function AnotherForm({ onDone, cancel }: { onDone: () => void; cancel: ReactNode }) {
   const texts = useMessages().variablesPage;
   const navigate = useNavigate();
-  const [failure, setFailure] = useState<Failure>();
+  const nameIn = (typed: Typed) => typed.text('name').toLowerCase();
   return (
     <Form
-      acting={{ busy: false, failure }}
+      acting={{ busy: false, failure: undefined }}
+      needs={() => ['name']}
+      check={(typed) => (isName(nameIn(typed)) ? [] : [found('name', 'wrong_form')])}
       submit={texts.goOn}
       more={cancel}
       onSend={(typed) => {
-        const name = typed.text('name').toLowerCase();
-        if (!isName(name)) {
-          setFailure(wrongIn([{ field: 'name', code: name === '' ? 'missing' : 'wrong_form' }]));
-          return;
-        }
+        const name = nameIn(typed);
         onDone();
         void navigate({ to: '/settings/variables', search: inAddress({ of: 'deployment', name }) });
       }}

@@ -517,6 +517,36 @@ fn nobody_is_let_in_while_something_is_being_paid() {
     assert_eq!((shop.cards().len(), shop.till.stripe.cards()), (0, 0));
 }
 
+/// A card that was typed in and never read here belongs to whoever had the account before.
+#[test]
+fn whoever_is_let_in_does_not_get_the_card_that_waited_at_stripe() {
+    let shop = club();
+    let studio = &shop.till.office.studio;
+    studio.script("DELETE FROM payment_methods; DELETE FROM payment_customers;");
+    let asked = format!("studio_id={}", shop.studio());
+    let customer = || {
+        assert!(shop.till.asks::<GetSaveCardForm>(BO, &asked).is_ok());
+        let all = studio.store.0.look(|tx| {
+            let sql = "SELECT provider_customer AS known FROM payment_customers";
+            tx.rows(sql, &[], |row| row.text("known"))
+        });
+        all.unwrap().remove(0)
+    };
+    let before = customer();
+    assert_eq!(customer(), before);
+    // The form stood open for longer than we look.
+    shop.waits(minutes(16));
+    shop.till.stripe.saves_card(&before);
+    let let_in = LetClientIn {
+        person_id: id(BO),
+        contact_point_id: id(9),
+    };
+    assert_eq!(shop.till.act(ANA, &let_in).map(|_| ()), Ok(()));
+    assert_ne!(customer(), before);
+    shop.waits(minutes(16));
+    assert_eq!(shop.cards(), []);
+}
+
 /// Someone opens the form and leaves it. Once we asked, it counts as no card.
 #[test]
 fn a_form_that_was_only_opened_is_no_card() {

@@ -1,26 +1,32 @@
 //! Webinars and meetings.
 
+use jiff::civil::Date;
+use jiff::civil::Time;
+use openmind_core::contact::Email;
+use openmind_core::locale::Locale;
+use openmind_core::looks::WebAddress;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use openmind_core::id::{Id, LiveEvent, LiveGuest, Person, Product, Studio};
-use openmind_core::online::{ClaimState, LiveKind, LiveRole};
+use openmind_core::online::{ClaimState, LiveKind, LiveRole, MOST_SEATS};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::sign_in::Token;
+use crate::typed::{Line, Lines, Typed, Within, or_blank};
 use crate::videos::NamedPerson;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LiveCopy {
-    pub title: String,
+    pub title: Line<1, 120>,
     /// Several lines, or empty.
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 2000>,
     /// An `https` address of something to read, which the guests of a webinar get afterwards.
-    #[serde(default)]
-    pub handout: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub handout: Option<Typed<WebAddress>>,
 }
 
 /// What a guest of a webinar can get who stays long enough: a pass, once in a lifetime.
@@ -29,8 +35,7 @@ pub struct LiveCopy {
 pub struct LiveGift {
     pub product_id: Id<Product>,
     /// Minutes, counted from the planned start.
-    #[schemars(range(min = 1, max = 240))]
-    pub stays_for: u32,
+    pub stays_for: Within<u32, 1, 240>,
     /// Only for whoever agrees to news by email.
     pub needs_news: bool,
     /// Only for whoever never booked or bought anything here.
@@ -67,15 +72,15 @@ pub struct WebinarShown {
 #[serde(deny_unknown_fields)]
 pub struct SignUpForWebinar {
     pub live_event_id: Id<LiveEvent>,
-    pub given_name: String,
+    pub given_name: Line<1, 80>,
     #[serde(default)]
-    pub family_name: String,
-    pub email: String,
+    pub family_name: Line<0, 80>,
+    pub email: Typed<Email>,
     /// For the emails.
-    pub language: String,
+    pub language: Typed<Locale>,
     /// The very words they agreed to, if they ticked a box to get news by email. The box starts empty.
     #[serde(default)]
-    pub news_words: Option<String>,
+    pub news_words: Option<Line<1, 1000>>,
 }
 
 impl std::fmt::Debug for SignUpForWebinar {
@@ -225,7 +230,7 @@ pub struct ClaimLiveGift {
     pub link: Token,
     /// The very words they agreed to, if they ticked the box to get news by email.
     #[serde(default)]
-    pub news_words: Option<String>,
+    pub news_words: Option<Line<1, 1000>>,
 }
 
 /// The same for everyone who may ask, so it never says who is a client.
@@ -241,7 +246,7 @@ pub struct LiveGiftClaimed {
 pub struct InviteToMeeting {
     pub link: Token,
     /// It goes into this one email, and nowhere else.
-    pub email: String,
+    pub email: Typed<Email>,
 }
 
 impl std::fmt::Debug for InviteToMeeting {
@@ -278,11 +283,10 @@ pub enum LiveWhen {
     /// By the clock of the studio.
     At {
         /// Such as `2027-01-28`.
-        day: String,
+        day: Typed<Date>,
         /// Such as `19:30`.
-        time: String,
-        #[schemars(range(min = 5, max = 240))]
-        minutes: u32,
+        time: Typed<Time>,
+        minutes: Within<u32, 5, 240>,
     },
 }
 
@@ -292,17 +296,17 @@ pub struct LivePlan {
     /// By language. The company's own language must be there.
     pub copy: BTreeMap<String, LiveCopy>,
     /// The one that is spoken. The live captions are in it.
-    pub language: String,
+    pub language: Typed<Locale>,
     pub when: LiveWhen,
     /// For a webinar, and only for one.
     #[serde(default)]
-    pub seats: Option<u32>,
+    pub seats: Option<Within<u32, 1, { MOST_SEATS }>>,
     /// Who is on camera, someone from the team. A meeting without one has the person who made it.
     #[serde(default)]
     pub host_id: Option<Id<Person>>,
     /// If our own room can't be used: the `https` address of another. Every link then leads there.
-    #[serde(default)]
-    pub elsewhere: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub elsewhere: Option<Typed<WebAddress>>,
     /// Only for a webinar.
     #[serde(default)]
     pub gift: Option<LiveGift>,

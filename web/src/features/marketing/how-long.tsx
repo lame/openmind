@@ -4,8 +4,9 @@ import { useRead } from '../../api/hooks.ts';
 import { toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { Failed, Form, TextField, wrongIn } from '../../parts/form.tsx';
+import { Failed, Form, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { found } from '../../parts/use-rules.ts';
 import { Button, Note } from '../../ui/page.tsx';
 
 type Outlook = Schemas['ExperimentOutlook'];
@@ -46,7 +47,8 @@ export function HowLong({ test, close }: { test: Schemas['ExperimentInfo']; clos
   const messages = useMessages();
   const texts = messages.testsPage;
   const [said, setSaid] = useState<Said>({});
-  const [wrong, setWrong] = useState<readonly string[]>([]);
+  // What it says is about other numbers than those that are typed now.
+  const [isOld, setIsOld] = useState(false);
   const { outcome } = useAsked(test, said);
   const answer = outcome?.type === 'ok' ? outcome.value : undefined;
   return (
@@ -54,20 +56,15 @@ export function HowLong({ test, close }: { test: Schemas['ExperimentInfo']; clos
       {({ visitors_a_week, rate_bps, is_from_earlier }) => (
         <>
           <Form
-            acting={{
-              busy: false,
-              failure:
-                wrong.length === 0
-                  ? undefined
-                  : wrongIn(wrong.map((field) => ({ field, code: 'wrong_form' }))),
+            acting={{ busy: false, failure: undefined }}
+            check={(typed) => misfits(typed).map((name) => found(name, 'wrong_form'))}
+            onTyped={() => {
+              setIsOld(true);
             }}
             submit={texts.reckon}
             onSend={(typed) => {
-              const found = misfits(typed);
-              setWrong(found);
-              if (found.length === 0) {
-                setSaid(readSaid(typed));
-              }
+              setIsOld(false);
+              setSaid(readSaid(typed));
             }}
             more={
               <Button quiet onPress={close}>
@@ -91,7 +88,7 @@ export function HowLong({ test, close }: { test: Schemas['ExperimentInfo']; clos
               value={typeof rate_bps === 'number' ? rate_bps / 100 : undefined}
             />
           </Form>
-          <Answer outlook={wrong.length === 0 ? answer : undefined} moves={test.moves} />
+          <Answer outlook={isOld ? undefined : answer} moves={test.moves} />
           <Failed failure={outcome?.type === 'ok' ? undefined : outcome} />
         </>
       )}

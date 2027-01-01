@@ -38,7 +38,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
 | 2026-12-31 | Staff with a browser whose connection a quantum computer could open later are refused. Clients are warned and can go on. The share of such browsers is counted, so that clients can be refused later: a setting, not a change of the code | [10](design/10-security-privacy.md#old-browsers) |
 | 2026-12-31 | The design allows for a choice of data store, with a PostgreSQL hosted elsewhere as one | Doubt that SQLite is fast enough in the long run. [29](design/29-data-store.md), [#193](https://github.com/lame/openmind/issues/193) |
-| 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-order) |
+| 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it. A whole day on it is line 11 of the finish line | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-finish-line-for-v01) |
 
 ## Chosen while building, open to change
 
@@ -64,6 +64,7 @@ to change **before** the first studio.
 - Later periods of a membership cost the price of the day of joining, not the price for new clients.
 - A period that was wholly missed is never charged by itself.
 - Unused value of a pass is income two days after its last day. An accountant may want this as a setting.
+- A studio's currency has to have hundredths. The yen, the Korean won, the Kuwaiti dinar and others like them are refused at the set-up until amounts are written and read in their own unit everywhere.
 - Only restricted Stripe keys are taken. One Stripe account for each merchant.
 - The desk takes at most 20% off a sale by hand, until the studio sets another limit. More takes a manager.
 - Credit never becomes money again. For a check or money paid elsewhere, only an owner or an admin hands out cash. Nobody but an owner or an admin pays back or gives credit to themselves or to those they book for.
@@ -97,6 +98,10 @@ to change **before** the first studio.
 - Only owners and administrators name themselves a guardian. A link made while the guardian works here ends with their last role; one from before stays.
 - A first role, and that of an owner, goes with the email that opens the account, typed by whoever gives the role. All else that opened the account ends, also for a client who becomes staff and has to set a password or a passkey again. That is a small burden on one day, and it is then clear which one address opens the account. Other later roles need no email.
 - Only an owner changes how an owner is reached, joins a record into theirs or lets them in.
+- From one network an address gets 5 emailed codes and 10 wrong passwords an hour, from all networks together 20 and 50.
+- A Google address that Google does not run itself begins no account and opens none. The person takes the emailed code.
+- Programs that act for a person stop with the first second factor, when staff sign the person out, and when staff take the second factor away.
+  Signing out the other devices oneself leaves them running.
 
 ### Team
 
@@ -150,9 +155,17 @@ to change **before** the first studio.
 
 ### Tools
 
+- Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
+  value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to
+  the browser through the API description, and add no crate to the Worker.
+- A mistake in one field is said before one between two fields, so a form can come back twice.
+- Packages are compared with the public lists of vulnerabilities in a check that `main` does not require, because a list can
+  change overnight. `cargo audit` and not `cargo deny`: it reads only the lock file, so it needs no Rust and takes seconds.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
 - The limit for the size of the Worker is ours, 4,200 kB compressed. It makes a jump in size a decision; the start does not get slower
   up to there. `docs/design/13-open-points.md`, (h), has the figures.
+- New SQL is checked with PGlite, a PostgreSQL that `npm install` brings, so no computer needs one of its own for it. To see SQL that
+  macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

@@ -2,10 +2,10 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{AuthSession, Challenge, Id, Person};
-use openmind_core::sign_in::{ChallengeFacts, Proof, TRIES, Used};
+use openmind_core::sign_in::{ChallengeFacts, CodesSent, Proof, TRIES, Used};
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::sign_in::{
-    ChallengeKind, ChallengeRow, NewChallenge, NewSession, SessionRow, SignInRepo,
+    ChallengeKind, ChallengeRow, CodeAsked, NewChallenge, NewSession, SessionRow, SignInRepo,
 };
 
 use super::SqlRepos;
@@ -21,6 +21,14 @@ fn challenge(row: &dyn Row) -> Result<ChallengeRow, DbFault> {
             expires_at: time(row, "expires_at")?,
             used: used.map_or(Used::No, |_| Used::Yes),
         },
+    })
+}
+
+/// Also read from the codes for websites.
+pub(super) fn counted(row: &dyn Row) -> Result<CodesSent, DbFault> {
+    Ok(CodesSent {
+        from_here: number(row, "from_here")?,
+        in_all: number(row, "in_all")?,
     })
 }
 
@@ -41,12 +49,13 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         let data = serde_json::to_string(&new.data).map_err(|_| DbFault::TooLarge)?;
         self.0.run(
             "INSERT INTO auth_challenges
-             (challenge_id, kind, subject_hash, data_json, attempts_left, expires_at)
-             VALUES (?, ?, ?, ?, ?, ?)",
+             (challenge_id, kind, subject_hash, from_hash, data_json, attempts_left, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
             &[
                 new.id.as_str().into(),
                 word(&new.kind)?,
                 new.subject_hash.as_str().into(),
+                new.from_hash.as_deref().into(),
                 data.as_str().into(),
                 i64::from(new.tries_left).into(),
                 at(new.expires_at),
@@ -84,19 +93,24 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn count_challenges(
+    fn codes_sent(
         &self,
         kind: ChallengeKind,
-        subject_hash: &str,
+        asked: CodeAsked<'_>,
         ending_after: Timestamp,
-    ) -> Result<u32, DbFault> {
+    ) -> Result<CodesSent, DbFault> {
         let found = self.0.rows(
-            "SELECT count(*) AS n FROM auth_challenges
-             WHERE subject_hash = ? AND kind = ? AND expires_at > ?",
-            &[subject_hash.into(), word(&kind)?, at(ending_after)],
-            |row| number(row, "n"),
+            "SELECT count(*) AS in_all, count(CASE WHEN from_hash = ? THEN 1 END) AS from_here
+             FROM auth_challenges WHERE subject_hash = ? AND kind = ? AND expires_at > ?",
+            &[
+                asked.from.into(),
+                asked.subject.into(),
+                word(&kind)?,
+                at(ending_after),
+            ],
+            counted,
         )?;
-        Ok(first(found).unwrap_or_default())
+        first(found).ok_or(DbFault::Corrupt { column: "in_all" })
     }
 
     fn count_failed(

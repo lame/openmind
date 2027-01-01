@@ -2,6 +2,7 @@
 //! there is an answer.
 
 use jiff::Timestamp;
+use openmind_contract::typed::Line;
 use openmind_core::appointment::request::RequestState;
 use openmind_core::business::Business;
 use openmind_core::id::{AppointmentRequest, Id, Merchant, Person};
@@ -204,7 +205,11 @@ fn facts(row: &RequestRow, to: &Recipient, repos: &dyn Repos) -> Result<Option<F
         None => None,
     };
     Ok(Some(Facts {
-        what: names.join(", "),
+        what: names
+            .iter()
+            .map(Line::as_typed)
+            .collect::<Vec<_>>()
+            .join(", "),
         client: full_name(&client, &to.locale),
         times: times.into_iter().map(say).collect(),
         with,

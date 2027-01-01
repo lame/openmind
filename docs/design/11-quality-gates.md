@@ -13,20 +13,23 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 3 | TypeScript types | `tsc -b` | TypeScript changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
 | 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web) | Rust, a `Cargo.toml` or web code changed |
-| 6 | Generated files are current | `tools/gates/generate.ts --check`: OpenAPI, TypeScript types, agent tools, permissions, the groups of actions for the rules of access | always |
+| 6 | Generated files are current | `tools/gates/generate.ts --check`: OpenAPI, TypeScript types, what the forms check, agent tools, permissions, the groups of actions for the rules of access | always |
 | 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit --project web` | always |
 | 8 | Integration tests, in the Workers runtime | `vitest run --project worker` | Rust, SQL or the Worker's settings changed |
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
 | 10 | Exceptions to a rule are listed | `check-exceptions` | always |
 | 11 | No usual name of, or package for, a kind of key that a quantum computer can break, no usual name of an old or short kind (SHA-1, MD5, 128-bit keys), and no setting that weakens a connection, outside a short list | `check-cryptography` | always |
+| 12 | Money stays exact: in Rust no number with parts outside a short list of statistics, and no bare number for an amount (an `amount` without a sign counts units of use); in SQL whole amounts, strict tables, and no calculation with parts. The rule `openmind/exact-money` of ESLint (gate 4) does the same for TypeScript | `check-exact-money` | always |
+| 13 | Every field of a request says what fits in it, and every form tells people while they type, or it is listed | `check-fields` | always |
+| 14 | Each step and each statement of the store is understood by PostgreSQL too, or has a second text, or is on the list of older ones, which only gets shorter ([section 29](29-data-store.md#the-check-of-new-sql)) | `check-sql` | Rust or SQL changed |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 
 **Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. Measured in M0: 17 seconds warm and 102 with an empty cache, on 4 cores (section 13). If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
 
-`tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that a good one passes every gate, and that each kind of bad commit is refused, by the gate meant for it and for the right reason. For a bad commit only that gate runs. The gates that run tests get one crate and one test file to run there: running all the tests inside a test of the hooks proved nothing more, and took most of an hour. A new gate needs a bad commit here too.
+`tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that a good one passes every gate, and that each kind of bad commit is refused, by the gate meant for it and for the right reason. For a bad commit only that gate runs. The gates that run tests get one crate and one test file to run there: running all the tests inside a test of the hooks proved nothing more, and took most of an hour. A new gate needs a bad commit here too. Only `clippy for wasm` has none, because it is `clippy` once more for another machine.
 
-**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests.
+**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests. Known vulnerabilities in packages are checked there too, because the lists are on the network and change by themselves; a merge does not wait for that check.
 
 `--no-verify` is not used. CI is required to merge, and it checks everything again.
 
@@ -90,7 +93,7 @@ disallowed-types = [
 
 **The cap is 10.** Older code often allows 15. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So `tools/complexity` also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, `let ... else`, loop, `&&`, `||`, match guard and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
 
-An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. Gate 10 compares all of them with `docs/lint-exceptions.md`, in both directions. The composition root and wasm glue are the expected places.
+An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. Gate 10 compares all of them with `docs/lint-exceptions.md`, in both directions. Gate 13 does the same with `docs/untyped-fields.md`. The composition root and wasm glue are the expected places.
 
 ## TypeScript settings
 

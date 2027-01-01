@@ -1,24 +1,23 @@
 import { type ReactNode, useState } from 'react';
-import type { ActAnswer, ActInput, ActPath, Schemas } from '../api/client.ts';
+import type { ActAnswer, ActInput, ActPath } from '../api/client.ts';
 import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
-import { Failed, Form, wrongIn } from './form.tsx';
+import { Failed, Form } from './form.tsx';
+import { found, useRules } from './use-rules.ts';
 
-type Wrong = readonly Schemas['FieldProblem'][];
+/** So many digits as every number of ours has, or fewer. */
+const isWhole = (text: string): boolean => /^\d{1,9}$/.test(text);
 
-/** The server cannot read a larger one everywhere, and nothing here needs one. */
-const MOST = 65_535;
-const isWhole = (text: string): boolean => /^\d{1,9}$/.test(text) && Number(text) <= MOST;
-
-const wrongOnes = (typed: Typed, needs: readonly string[], misfits: readonly string[]): Wrong => {
+/** What the form itself knows of, before it is held against what the server takes. */
+const ownMistakes = (typed: Typed, needs: readonly string[], misfits: readonly string[]) => {
   const missing = needs.filter((field) => typed.text(field) === '');
   return [
-    ...missing.map((field) => ({ field, code: 'missing' }) as const),
+    ...missing.map((field) => found(field, 'missing')),
     ...misfits
       .filter((field) => !missing.includes(field))
-      .map((field) => ({ field, code: 'wrong_form' }) as const),
+      .map((field) => found(field, 'wrong_form')),
   ];
 };
 
@@ -67,7 +66,7 @@ export function ActForm<Path extends ActPath>({
   const messages = useMessages();
   const [opened] = useState(version);
   const acting = useAct(path);
-  const [wrong, setWrong] = useState<Wrong>([]);
+  const byRules = useRules(path, (typed) => read(typed, opened));
   const send = async (input: ActInput<Path>) => {
     const outcome = await acting.act(input);
     if (outcome.type === 'ok') {
@@ -76,20 +75,20 @@ export function ActForm<Path extends ActPath>({
   };
   return (
     <Form
-      acting={wrong.length > 0 ? { busy: false, failure: wrongIn(wrong) } : acting}
+      acting={acting}
       submit={submit ?? messages.save}
       marks={marks}
       needs={(typed) => [...wholes, ...(isEither ? [] : (needs?.(typed) ?? []))]}
-      onSend={(typed) => {
-        const found = wrongOnes(
+      check={(typed) => [
+        ...ownMistakes(
           typed,
           needs?.(typed) ?? [],
           misfits(typed).concat(wholes.filter((name) => !isWhole(typed.text(name)))),
-        );
-        setWrong(found);
-        if (found.length === 0) {
-          void send(read(typed, opened));
-        }
+        ),
+        ...byRules(typed),
+      ]}
+      onSend={(typed) => {
+        void send(read(typed, opened));
       }}
       onTyped={onTyped}
       more={more}

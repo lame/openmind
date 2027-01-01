@@ -6,6 +6,7 @@ use openmind_contract::board::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Within;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::board::{
     Priority, Review, TaskState, check_move, check_review, may_have_days, planned_minutes,
@@ -18,13 +19,8 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use super::{changes, fits_person, fits_project, reviewer, task, works, works_in, zone};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_DESCRIPTION};
+use crate::form::Form;
 use crate::places::kept;
-
-const LONGEST_TITLE: usize = 200;
-pub(super) const LONGEST_COMMENT: usize = 2000;
-/// Two hundred hours. What takes longer is a project.
-pub(super) const MOST_MINUTES: u16 = 12_000;
 
 pub(super) fn note(
     task: Id<Task>,
@@ -62,31 +58,29 @@ fn read_plan(
 ) -> Result<TaskPlan, Stop> {
     let lists = repos.board().lists()?;
     let mut form = Form::default();
-    let title = form.text("title", &plan.title, LONGEST_TITLE);
-    let notes = form.lines("notes", &plan.notes, LONGEST_DESCRIPTION);
-    form.check("task_lane_id", fits_lane(plan, before, &lists));
-    form.check("task_kind_id", fits_kind(plan, before, &lists));
+    let title = form.words("plan.title", &plan.title);
+    let notes = form.words("plan.notes", &plan.notes);
+    form.check("plan.task_lane_id", fits_lane(plan, before, &lists));
+    form.check("plan.task_kind_id", fits_kind(plan, before, &lists));
     let was = before.and_then(|plan| plan.project_id.as_ref());
     let fits = fits_project(plan.project_id.as_ref(), was, studio, repos)?;
-    form.check("project_id", fits);
+    form.check("plan.project_id", fits);
     let was = before.and_then(|plan| plan.person_id.as_ref());
     let works_here = fits_person(plan.person_id.as_ref(), was, studio, repos)?;
-    form.check("person_id", works_here);
+    form.check("plan.person_id", works_here);
     let is_in_order = plan
         .starts_on
         .zip(plan.due_on)
         .is_none_or(|(start, due)| start <= due);
-    form.check("due_on", is_in_order);
+    form.check("plan.due_on", is_in_order);
     if !may_have_days(state) {
-        form.check("starts_on", plan.starts_on.is_none());
-        form.check("due_on", plan.due_on.is_none());
+        form.check("plan.starts_on", plan.starts_on.is_none());
+        form.check("plan.due_on", plan.due_on.is_none());
     }
-    let fits = |minutes| (1..=MOST_MINUTES).contains(&minutes);
-    form.check("minutes", plan.minutes.is_none_or(fits));
     form.finish()?;
     Ok(TaskPlan {
-        title,
-        notes,
+        title: title.into(),
+        notes: notes.into(),
         ..plan.clone()
     })
 }
@@ -97,8 +91,8 @@ pub(super) fn closed_at(state: TaskState, ask: &Ask<'_>) -> Option<Timestamp> {
 
 fn plan_example() -> TaskPlan {
     TaskPlan {
-        title: "Photos for the January newsletter".to_owned(),
-        notes: String::new(),
+        title: "Photos for the January newsletter".into(),
+        notes: String::new().into(),
         task_lane_id: None,
         task_kind_id: None,
         project_id: None,
@@ -107,7 +101,7 @@ fn plan_example() -> TaskPlan {
         review: Review::NotNeeded,
         starts_on: None,
         due_on: None,
-        minutes: Some(90),
+        minutes: Some(90.into()),
     }
 }
 
@@ -144,7 +138,7 @@ impl Command for CreateTask {
             studio: self.studio_id.clone(),
             info: TaskInfo {
                 task_id: ask.new_id()?,
-                planned_minutes: planned_minutes(plan.minutes, None),
+                planned_minutes: planned_minutes(plan.minutes.map(Within::get), None),
                 plan,
                 // Read from the person when it is shown.
                 person: None,
@@ -236,7 +230,7 @@ impl Command for CommentOnTask {
     fn example() -> Self {
         Self {
             task_id: Id::example(1),
-            text: "The first three photos are ready.".to_owned(),
+            text: "The first three photos are ready.".into(),
         }
     }
 
@@ -252,7 +246,7 @@ impl Command for CommentOnTask {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = task(&self.task_id, repos, ask)?;
         let mut form = Form::default();
-        let text = form.lines("text", &self.text, LONGEST_COMMENT);
+        let text = form.words("text", &self.text);
         form.must_be_there("text", &text);
         form.finish()?;
         let said = (TaskLogKind::Comment, None, Some(text));

@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client.ts';
+import { cents } from '../domain/cents.ts';
 import { bay } from './harbour-week.ts';
 import { ana } from './screen.tsx';
 
@@ -12,9 +13,9 @@ export const bo: Schemas['PaySum'] = {
   person: 'Bo Lin',
   state: 'ready',
   statement_id: null,
-  total: 11_500,
-  carried: 0,
-  to_pay: 11_500,
+  total: cents(11_500),
+  carried: cents(0),
+  to_pay: cents(11_500),
   gaps: [],
   late: [],
   held_because: null,
@@ -27,8 +28,8 @@ export const cy: Schemas['PaySum'] = {
   person_id: 'per_3',
   person: 'Cy Fox',
   state: 'open',
-  total: 0,
-  to_pay: 0,
+  total: cents(0),
+  to_pay: cents(0),
   gaps: [
     { type: 'no_terms_for_session', session_id: 'ses_1', label: 'Flow', day: '2027-01-05' },
     { type: 'hours_not_approved', monday: '2027-01-11' },
@@ -41,24 +42,29 @@ export const flow: Schemas['OwedLine'] = {
   day: '2027-01-04',
   basis: {
     type: 'session',
-    terms: { type: 'per_session', base: 5000, bonus: { above: 10, each: 500 }, who: 'came' },
+    terms: {
+      type: 'per_session',
+      base: cents(5000),
+      bonus: { above: 10, each: cents(500) },
+      who: 'came',
+    },
     people: 12,
     minutes: 60,
     income: null,
   },
-  worth: 6000,
-  paid_before: 0,
-  amount: 6000,
+  worth: cents(6000),
+  paid_before: cents(0),
+  amount: cents(6000),
 };
 
 export const hours: Schemas['OwedLine'] = {
   about: { type: 'hours', of: '2027-01-04' },
   label: '',
   day: '2027-01-04',
-  basis: { type: 'hours', parts: [{ rate: 2000, minutes: 150 }] },
-  worth: 5000,
-  paid_before: 0,
-  amount: 5000,
+  basis: { type: 'hours', parts: [{ rate: cents(2000), minutes: 150 }] },
+  worth: cents(5000),
+  paid_before: cents(0),
+  amount: cents(5000),
 };
 
 export const candles: Schemas['OwedLine'] = {
@@ -66,9 +72,9 @@ export const candles: Schemas['OwedLine'] = {
   label: 'Candles',
   day: '2027-01-06',
   basis: { type: 'extra' },
-  worth: 500,
-  paid_before: 0,
-  amount: 500,
+  worth: cents(500),
+  paid_before: cents(0),
+  amount: cents(500),
 };
 
 export const detail: Schemas['PayDetail'] = {
@@ -89,7 +95,7 @@ export const period: Schemas['PeriodPay'] = {
       person: 'Bo Lin',
       from: '2026-12-14',
       until: '2026-12-20',
-      to_pay: 4000,
+      to_pay: cents(4000),
       paid: null,
       may_change: true,
     },
@@ -110,7 +116,7 @@ export const terms: Schemas['StudioPayTerms'] = {
           agreement_id: 'agr_3',
           service_id: null,
           service: null,
-          terms: { type: 'salary', yearly: 5_200_000 },
+          terms: { type: 'salary', yearly: cents(5_200_000) },
           from: '2027-02-01',
           until: null,
         },
@@ -118,7 +124,7 @@ export const terms: Schemas['StudioPayTerms'] = {
           agreement_id: 'agr_2',
           service_id: null,
           service: null,
-          terms: { type: 'per_taught_hour', rate: 4000, who: 'had_a_place' },
+          terms: { type: 'per_taught_hour', rate: cents(4000), who: 'had_a_place' },
           from: '2027-01-01',
           until: null,
         },
@@ -126,7 +132,13 @@ export const terms: Schemas['StudioPayTerms'] = {
           agreement_id: 'agr_1',
           service_id: null,
           service: null,
-          terms: { type: 'per_person', each: 800, least: 3000, most: 10_000, who: 'came' },
+          terms: {
+            type: 'per_person',
+            each: cents(800),
+            least: cents(3000),
+            most: cents(10_000),
+            who: 'came',
+          },
           from: '2026-06-01',
           until: null,
         },

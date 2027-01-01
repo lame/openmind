@@ -118,7 +118,37 @@ const refused: readonly Refused[] = [
     'code that is not formatted',
     { 'tools/bad.ts': 'export const a   = 1\n' },
     'format web',
-    [/format/],
+    [/tools\/bad\.ts format/],
+  ],
+  [
+    'Rust that is not formatted',
+    inCore('bad', '//! Test.\n\npub const  ONE: u8 = 1;\n'),
+    'format rust',
+    [/Diff in .*bad\.rs/],
+  ],
+  [
+    'an old kind of cryptography',
+    { 'tools/bad.ts': `export const kind = '${['sha', '1'].join('')}';\n` },
+    'cryptography',
+    [/tools\/bad\.ts:1: /],
+  ],
+  [
+    'a shared part of the screens that uses one screen',
+    { 'web/src/ui/bad.ts': "export * from '../domain/money.ts';\n" },
+    'borders web',
+    [/ui-uses-only-what-it-may/],
+  ],
+  [
+    'an amount with parts',
+    inCore('bad', '//! Test.\n\npub const PRICE: f64 = 12.5;\n'),
+    'exact money',
+    [/crates\/core\/src\/bad\.rs:3: a number with parts/],
+  ],
+  [
+    'a form that says nothing while someone types',
+    { 'web/src/parts/bad.tsx': 'export const Bad = () => <form />;\n' },
+    'typed fields',
+    [/see docs\/untyped-fields\.md: web\/src\/parts\/bad\.tsx/],
   ],
   [
     'an exception that is not listed',
@@ -155,6 +185,16 @@ const refused: readonly Refused[] = [
     { ...fewTests, ...scriptTest('bad-sum', 3), 'web/bad.css': '' },
     'tests in the Workers runtime',
     [/expected 2 to be 3/],
+  ],
+  [
+    'SQL that only SQLite understands',
+    {
+      'crates/store/src/columns.rs': `${readFileSync('crates/store/src/columns.rs', 'utf8')}
+pub const BAD: &str = "INSERT OR IGNORE INTO people (person_id) VALUES (?)";
+`,
+    },
+    'sql for both databases',
+    [/columns::BAD: PostgreSQL refuses this: syntax error at or near "OR"/],
   ],
 ];
 

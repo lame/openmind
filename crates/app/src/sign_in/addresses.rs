@@ -19,12 +19,12 @@ use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect, Notice};
 use openmind_ports::repos::directory::{ContactRow, Reach};
 use openmind_ports::repos::people::{NewEmail, SignsIn};
-use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, NewChallenge};
+use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, CodeAsked, NewChallenge};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::email::{address_hash, limit_codes, read_address};
+use super::email::{address_hash, from_hash, limit_codes, read_address};
 use super::{end_all, tell_at, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::effects::address;
@@ -113,7 +113,7 @@ impl Command for StartMyEmail {
 
     fn example() -> Self {
         Self {
-            email: "ana.diaz@example.com".to_owned(),
+            email: "ana.diaz@example.com".into(),
             language: Some("en".to_owned()),
         }
     }
@@ -125,12 +125,16 @@ impl Command for StartMyEmail {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CodeSent, Stop> {
         let person = ask.person()?;
         let typed = StartEmailSignIn {
-            email: self.email.clone(),
+            email: self.email.as_typed().to_owned(),
             language: self.language.clone(),
         };
         let (email, language) = read_address(&typed, repos)?;
-        let subject = address_hash(&email, ask);
-        limit_codes((ChallengeKind::NewAddress, &subject), repos, ask)?;
+        let (subject, from) = (address_hash(&email, ask), from_hash(&email, ask));
+        let asked = CodeAsked {
+            subject: &subject,
+            from: &from,
+        };
+        limit_codes(ChallengeKind::NewAddress, asked, repos, ask)?;
         let rows = emails_of(person, repos)?;
         let same = rows.iter().find(|row| is_at(row, &email));
         if same.is_some_and(|row| row.signs_in) {
@@ -148,6 +152,7 @@ impl Command for StartMyEmail {
             id: Id::clone(&id),
             kind: ChallengeKind::NewAddress,
             subject_hash: subject,
+            from_hash: Some(from),
             data: ChallengeData {
                 sealed: Some(sealed.map_err(|_| DbFault::TooLarge)?),
                 language: Some(language.as_str().to_owned()),

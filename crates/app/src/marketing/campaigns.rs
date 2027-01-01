@@ -10,6 +10,7 @@ use openmind_contract::campaigns::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Within;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::campaign::{CampaignState, CampaignStep};
 use openmind_core::id::{Campaign, Id, MediaItem, Merchant, Service, Studio, Tag};
@@ -26,12 +27,8 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Ruled
 use crate::form::{Form, LONGEST_NAME};
 use crate::passes::worth::earliest_today;
 
-pub(super) const LONGEST_SUBJECT: usize = 150;
-pub(super) const LONGEST_TEXT: usize = 10_000;
 const MOST_TAGS: usize = 50;
 const MOST_SERVICES: usize = 50;
-const MOST_DAYS: u16 = 3650;
-const MOST_VISITS: u16 = 10_000;
 pub(super) const MOST_LANGUAGES: usize = 10;
 const MOST_LISTED: u16 = 200;
 /// A click takes a moment, and clocks differ.
@@ -96,45 +93,19 @@ struct Written {
     letters: BTreeMap<String, CampaignLetter>,
 }
 
-/// The numbers of a group, each with the least and the most it can be.
-fn numbers(audience: &Audience) -> [(&'static str, Option<u16>, u16, u16); 7] {
-    let within = audience.visited_within_days;
-    let first = audience.first_visit_within_days;
-    let ends = audience.pass_ends_within_days;
-    let left = audience.max_visits_left;
-    // Who came five times at least and twice at most is nobody.
-    let fewest = audience.min_visits.unwrap_or(0);
-    [
-        ("audience.visited_within_days", within, 1, MOST_DAYS),
-        (
-            "audience.away_for_days",
-            audience.away_for_days,
-            1,
-            MOST_DAYS,
-        ),
-        ("audience.first_visit_within_days", first, 1, MOST_DAYS),
-        ("audience.pass_ends_within_days", ends, 0, MOST_DAYS),
-        ("audience.max_visits_left", left, 1, MOST_VISITS),
-        ("audience.min_visits", audience.min_visits, 1, MOST_VISITS),
-        (
-            "audience.max_visits",
-            audience.max_visits,
-            fewest,
-            MOST_VISITS,
-        ),
-    ]
-}
-
 /// What the email asked for before stays allowed, also when the tag or the class was removed since.
 fn check_audience(
     form: &mut Form,
     (audience, before): (&Audience, &Audience),
     repos: &dyn Repos,
 ) -> Result<(), Stop> {
-    for (field, number, least, most) in numbers(audience) {
-        let fits = number.is_none_or(|number| (least..=most).contains(&number));
-        form.check(field, fits);
-    }
+    // Who came five times at least and twice at most is nobody.
+    let fewest = audience.min_visits.map_or(0, Within::get);
+    let most = audience.max_visits.map(Within::get);
+    form.check(
+        "audience.max_visits",
+        most.is_none_or(|most| fewest <= most),
+    );
     let tags = repos.tags().all()?;
     let fits = |ids: &[Id<Tag>], before: &[Id<Tag>]| {
         let known = |id: &Id<Tag>| before.contains(id) || tags.iter().any(|tag| tag.id == *id);
@@ -167,10 +138,16 @@ fn written(
     form.check("letters", letters.len() <= MOST_LANGUAGES);
     let mut kept = BTreeMap::new();
     for (language, letter) in letters {
-        let subject = form.text("letters.subject", &letter.subject, LONGEST_SUBJECT);
-        let text = form.lines("letters.text", &letter.text, LONGEST_TEXT);
+        let subject = form.words("letters.subject", &letter.subject);
+        let text = form.words("letters.text", &letter.text);
         form.must_be_there("letters.text", &text);
-        kept.insert(language.clone(), CampaignLetter { subject, text });
+        kept.insert(
+            language.clone(),
+            CampaignLetter {
+                subject: subject.into(),
+                text: text.into(),
+            },
+        );
     }
     check_audience(&mut form, audiences, repos)?;
     email_pictures::check(&mut form, pictures, repos)?;
@@ -201,8 +178,8 @@ fn info((row, people): (CampaignRow, CampaignCounts)) -> CampaignInfo {
 
 fn example_letters() -> BTreeMap<String, CampaignLetter> {
     let letter = CampaignLetter {
-        subject: "Our spring schedule is here".to_owned(),
-        text: "Hi {name},\n\nThe new classes start on Monday.".to_owned(),
+        subject: "Our spring schedule is here".into(),
+        text: "Hi {name},\n\nThe new classes start on Monday.".into(),
     };
     BTreeMap::from([("en".to_owned(), letter)])
 }
@@ -301,9 +278,9 @@ impl Command for CreateCampaign {
         Self {
             studio_id: Id::example(1),
             plan_id: None,
-            name: "Spring schedule".to_owned(),
+            name: "Spring schedule".into(),
             audience: Audience {
-                visited_within_days: Some(180),
+                visited_within_days: Some(180.into()),
                 ..Audience::default()
             },
             letters: example_letters(),
@@ -335,7 +312,7 @@ impl Command for CreateCampaign {
         check_plan(self.plan_id.as_ref(), repos)?;
         let audiences = (&self.audience, &Audience::default());
         let written = written(
-            (&self.name, &self.letters),
+            (self.name.as_typed(), &self.letters),
             &self.pictures,
             audiences,
             repos,
@@ -381,7 +358,7 @@ impl Command for ChangeCampaign {
         Self {
             campaign_id: Id::example(1),
             plan_id: None,
-            name: "Spring schedule".to_owned(),
+            name: "Spring schedule".into(),
             audience: Audience::default(),
             letters: example_letters(),
             pictures: Vec::new(),
@@ -411,7 +388,7 @@ impl Command for ChangeCampaign {
         }
         let audiences = (&self.audience, &row.audience);
         let written = written(
-            (&self.name, &self.letters),
+            (self.name.as_typed(), &self.letters),
             &self.pictures,
             audiences,
             repos,

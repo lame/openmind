@@ -46,7 +46,6 @@ use crate::sessions::take_out;
 const DAYS_AHEAD: i32 = 28;
 /// How far ahead it is told what is in the way.
 const DAYS_TOLD: i32 = 120;
-const LONGEST_TURN: u8 = 8;
 const AT_ONCE: u32 = 5;
 
 fn horizon(today: Date) -> Date {
@@ -197,17 +196,14 @@ pub fn keep(repos: &dyn Repos, ask: &Ask<'_>) -> Result<bool, Stop> {
 /// The days it is held, once the form has passed.
 fn rule(asked: &StartStandingTime, setting: &Setting) -> Result<Rule, Stop> {
     let mut form = Form::default();
-    let from: Result<Date, _> = form.read("from", &asked.from);
+    let from: Result<Date, _> = form.take("from", &asked.from);
     let last = setting.today.saturating_add(DAYS_TOLD.days());
     let fits = |day: &Date| *day >= setting.today && *day <= last;
     form.check("from", from.as_ref().map_or(true, fits));
-    let time: Result<Time, _> = form.read("time", &asked.time);
+    let time: Result<Time, _> = form.take("time", &asked.time);
     let is_minute = |time: &Time| time.second() == 0 && time.subsec_nanosecond() == 0;
     form.check("time", time.as_ref().map_or(true, is_minute));
-    let turn = (1..=LONGEST_TURN).contains(&asked.every_weeks);
-    form.check("every_weeks", turn);
-    let until = asked.until.as_deref();
-    let until: Option<Date> = until.and_then(|day| form.read("until", day).ok());
+    let until = form.take("until", &asked.until).ok().flatten();
     let first = from.as_ref().copied().unwrap_or(setting.today);
     form.check("until", until.is_none_or(|until| until >= first));
     form.finish()?;
@@ -215,7 +211,7 @@ fn rule(asked: &StartStandingTime, setting: &Setting) -> Result<Rule, Stop> {
     let weekday = from_on.weekday().into();
     Ok(Rule {
         days: Days::of(&[weekday]).map_err(|_| ProblemCode::WrongFields)?,
-        every_weeks: asked.every_weeks,
+        every_weeks: asked.every_weeks.get(),
         time: time?,
         from_on,
         until_on: until,
@@ -240,9 +236,9 @@ impl Command for StartStandingTime {
             appointment_option_id: Id::example(1),
             instructor_id: Id::example(1),
             person_id: Id::example(1),
-            from: "2027-01-05".to_owned(),
-            time: "10:00".to_owned(),
-            every_weeks: 1,
+            from: "2027-01-05".into(),
+            time: "10:00".into(),
+            every_weeks: 1.into(),
             until: None,
             client_place_id: None,
         }
@@ -396,7 +392,7 @@ impl Command for EndStandingTime {
         Self {
             studio_id: Id::example(1),
             standing_id: Id::example(1),
-            last_day: "2027-02-23".to_owned(),
+            last_day: "2027-02-23".into(),
             version: 1,
         }
     }
@@ -421,7 +417,7 @@ impl Command for EndStandingTime {
             return Err(ProblemCode::NotFound.into());
         }
         let mut form = Form::default();
-        let last_day: Result<Date, _> = form.read("last_day", &self.last_day);
+        let last_day: Result<Date, _> = form.take("last_day", &self.last_day);
         let fits = |day: &Date| {
             *day >= setting.today && row.rule.until_on.is_none_or(|until| *day <= until)
         };

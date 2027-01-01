@@ -45,26 +45,31 @@ export function clock(at: number): string {
   return `${hour % 12 === 0 ? 12 : hour % 12}:${minutes} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
-const digitsOf = (currency: string) =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-    .maximumFractionDigits ?? 2;
+/** Openmind counts each currency in hundredths, also where `Intl` would leave them out. */
+const DIGITS = 2;
 
 export const money = (amount: number, currency: string): string =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).format(
-    amount / 10 ** digitsOf(currency),
-  );
+  new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: DIGITS,
+  }).format(amount / 100);
 
-/** `150` or `150.00`, as programs write it, in the smallest unit. */
-export const unitsIn = (price: number, currency: string) =>
-  Math.round(price * 10 ** digitsOf(currency));
+/** `150` or `150.00`, as programs write it, in cents. `null` for what is no price. It is read digit by
+ * digit, because a fraction would only come near. */
+export function unitsIn(price: string): number | null {
+  const [, whole, part = ''] = /^(\d{1,12})(?:\.(\d+?)0*)?$/.exec(price.trim()) ?? [];
+  const units =
+    whole === undefined || part.length > DIGITS ? null : whole + part.padEnd(DIGITS, '0');
+  return units === null ? null : Number(units);
+}
 
 const quoted = (text: string) => text.replaceAll(/[$.*+?^{}()|[\]\\]/g, '\\$&');
 
 /** `1,500.00`, `1.500,00` and `1500` are the same. */
-function amountOf(said: string, digits: number): number {
+function amountOf(said: string): number {
   const [, whole = said, part = ''] = /^(.*)[.,](\d{1,2})$/.exec(said) ?? [];
-  const units = Number(whole.replaceAll(/\D/g, ''));
-  return units * 10 ** digits + Number(part.padEnd(digits, '0').slice(0, digits));
+  return Number(whole.replaceAll(/\D/g, '') + part.padEnd(DIGITS, '0'));
 }
 
 export interface Amount {
@@ -89,7 +94,6 @@ export function moneyIn(text: string, currency: string): readonly Amount[] {
   }).formatToParts(1);
   const symbol = parts.find(({ type }) => type === 'currency')?.value ?? currency;
   const sign = `(?:${quoted(symbol)}|${quoted(currency)})`;
-  const digits = digitsOf(currency);
   const numbers = [
     String.raw`(?<!\d)\d[\d.,]*(?<=\d)`,
     String.raw`(?<!\d)\d{1,3}(?:[\s'’]\d{3})+(?:[.,]\d{1,2})?(?!\d)`,
@@ -101,6 +105,6 @@ export function moneyIn(text: string, currency: string): readonly Amount[] {
         ({ 0: said, index }) =>
           !isSaved(text.slice(0, index).slice(-20), text.slice(index + said.length)),
       )
-      .map(({ 0: said, 1: number = '' }) => ({ said, amount: amountOf(number, digits) })),
+      .map(({ 0: said, 1: number = '' }) => ({ said, amount: amountOf(number) })),
   );
 }

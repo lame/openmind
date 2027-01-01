@@ -1,5 +1,7 @@
 //! Private sessions: what can be booked, when, and with whom.
 
+use jiff::civil::Date;
+use jiff::civil::Time;
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 
@@ -8,6 +10,7 @@ use openmind_core::appointment::{Deposit, HeldAt, PaidWhen, TimeRules, Way};
 use openmind_core::id::{
     AppointmentOption, Booking, ClientPlace, Id, Pass, Person, Product, Room, Service, Studio,
 };
+use openmind_core::looks::As;
 use openmind_core::money::Cents;
 use openmind_core::schedule::Day;
 use schemars::JsonSchema;
@@ -15,17 +18,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::bookings::AgreedFees;
 use crate::schedule::When;
+use crate::typed::{Line, Typed, Within};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OptionCopy {
     /// Such as "60 minutes".
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// One or two sentences for a list.
     #[serde(default)]
-    #[schemars(length(max = 300))]
-    pub summary: String,
+    pub summary: Line<0, 300>,
 }
 
 /// Someone who gives the session.
@@ -48,19 +50,15 @@ pub struct OptionPlan {
     pub product_id: Id<Product>,
     /// By language. It must have the company's own.
     pub copy: BTreeMap<String, OptionCopy>,
-    #[schemars(range(min = 5, max = 1440))]
-    pub minutes: u32,
+    pub minutes: Within<u32, 5, 1440>,
     /// How many the client can bring, and the client too.
-    #[schemars(range(min = 1, max = 50))]
-    pub people_max: u16,
+    pub people_max: Within<u16, 1, 50>,
     pub held_at: HeldAt,
     /// Minutes to set up. They block the calendar, and clients do not see them.
     #[serde(default)]
-    #[schemars(range(max = 240))]
-    pub before_minutes: u16,
+    pub before_minutes: Within<u16, 0, 240>,
     #[serde(default)]
-    #[schemars(range(max = 240))]
-    pub after_minutes: u16,
+    pub after_minutes: Within<u16, 0, 240>,
     pub way: Way,
     pub paid: PaidWhen,
     /// How many days someone has to pay the bill. Only for `invoice`, and needed there.
@@ -174,7 +172,7 @@ pub enum OnDays {
     },
     Only {
         /// Such as `2027-01-05`.
-        day: String,
+        day: Typed<Date>,
     },
 }
 
@@ -184,9 +182,9 @@ pub enum OnDays {
 pub struct OpenHours {
     pub on: OnDays,
     /// Such as `09:30`.
-    pub from: String,
+    pub from: Typed<Time>,
     /// `00:00` is the end of the day.
-    pub until: String,
+    pub until: Typed<Time>,
     /// False takes these hours out of the usual ones, only for a single day.
     pub open: bool,
 }
@@ -239,9 +237,9 @@ pub struct ListFreeTimes {
     pub studio_id: Id<Studio>,
     pub appointment_option_id: Id<AppointmentOption>,
     /// Such as `2027-01-04`.
-    pub from: String,
+    pub from: Typed<Date>,
     /// Included. At most 31 days in all.
-    pub to: String,
+    pub to: Typed<Date>,
     /// Only with them.
     #[serde(default)]
     pub instructor_id: Option<Id<Person>>,
@@ -279,7 +277,7 @@ pub struct FreeTimeInfo {
 pub struct BookAppointment {
     pub studio_id: Id<Studio>,
     pub appointment_option_id: Id<AppointmentOption>,
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Timestamp>")]
     pub starts_at: Timestamp,
     /// Nothing means anyone who is free.
     #[serde(default)]
@@ -304,7 +302,7 @@ pub struct BookAppointment {
 pub struct BookAppointmentForClient {
     pub studio_id: Id<Studio>,
     pub appointment_option_id: Id<AppointmentOption>,
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Timestamp>")]
     pub starts_at: Timestamp,
     pub instructor_id: Id<Person>,
     pub person_id: Id<Person>,
@@ -325,7 +323,7 @@ pub struct BookAppointmentForClient {
 #[serde(deny_unknown_fields)]
 pub struct MoveAppointment {
     pub booking_id: Id<Booking>,
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Timestamp>")]
     pub starts_at: Timestamp,
     /// Nothing means whoever it is with now.
     #[serde(default)]
@@ -338,7 +336,7 @@ pub struct MoveAppointment {
 pub struct MoveAppointmentForClient {
     pub studio_id: Id<Studio>,
     pub booking_id: Id<Booking>,
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Timestamp>")]
     pub starts_at: Timestamp,
     #[serde(default)]
     pub instructor_id: Option<Id<Person>>,

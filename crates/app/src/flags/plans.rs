@@ -24,7 +24,7 @@ use super::watching::serve_at;
 use super::{approves, makes, setting_of, tell};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_SUMMARY};
+use crate::form::Form;
 
 /// Of all flags together.
 const MOST_WAITING: u32 = 200;
@@ -131,10 +131,10 @@ impl Command for PlanFlagChange {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             environment: Environment::Live,
             steps: vec![FlagStep::TurnOn],
-            note: "The new season starts.".to_owned(),
+            note: "The new season starts.".into(),
             at: None,
         }
     }
@@ -144,11 +144,11 @@ impl Command for PlanFlagChange {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagChangePlanned, Stop> {
-        let flag = repos.flags().flag(&self.key)?;
+        let flag = repos.flags().flag(self.key.as_typed())?;
         let flag = flag.ok_or(ProblemCode::NotFound)?;
         let is_live = self.environment == Environment::Live;
         let mut form = Form::default();
-        let note = form.maybe_text("note", &self.note, LONGEST_SUMMARY);
+        let note = form.words("note", &self.note);
         form.check("steps", (1..=MOST_STEPS).contains(&self.steps.len()));
         // It would undo whatever was changed until then, such as turning it off in a hurry.
         let is_whole = |step: &FlagStep| matches!(step, FlagStep::Replace { .. });
@@ -158,7 +158,7 @@ impl Command for PlanFlagChange {
         if repos.flag_plans().waiting()? >= MOST_WAITING {
             return Err(ProblemCode::WrongMoment.into());
         }
-        let row = setting_of(&self.key, self.environment, repos)?;
+        let row = setting_of(self.key.as_typed(), self.environment, repos)?;
         stepped(&flag, &row, &self.steps, repos, ask)?;
         let plan = PlanRow {
             id: ask.new_id()?,

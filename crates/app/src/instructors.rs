@@ -18,7 +18,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
-use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME, LONGEST_SUMMARY};
+use crate::form::Form;
 use crate::people::known;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -113,9 +113,9 @@ impl Query for ListStaff {
 
 fn read_copy(form: &mut Form, copy: &InstructorCopy) -> InstructorCopy {
     InstructorCopy {
-        name: form.text("copy.name", &copy.name, LONGEST_NAME),
-        summary: form.maybe_text("copy.summary", &copy.summary, LONGEST_SUMMARY),
-        description: form.lines("copy.description", &copy.description, LONGEST_DESCRIPTION),
+        name: form.words("copy.name", &copy.name).into(),
+        summary: form.words("copy.summary", &copy.summary).into(),
+        description: form.words("copy.description", &copy.description).into(),
     }
 }
 
@@ -144,9 +144,9 @@ impl Command for SetInstructor {
 
     fn example() -> Self {
         let copy = InstructorCopy {
-            name: "Ana".to_owned(),
-            summary: "Teaches slow classes.".to_owned(),
-            description: String::new(),
+            name: "Ana".into(),
+            summary: "Teaches slow classes.".into(),
+            description: String::new().into(),
         };
         Self {
             person_id: Id::example(1),
@@ -172,7 +172,9 @@ impl Command for SetInstructor {
         let copy = copy.map(|(language, copy)| (language.clone(), read_copy(&mut form, copy)));
         let copy: BTreeMap<_, _> = copy.collect();
         form.finish()?;
-        let name = copy.get(own.as_str()).map_or("", |copy| &copy.name);
+        let name = copy
+            .get(own.as_str())
+            .map_or("", |copy| copy.name.as_typed());
         let profile = Profile {
             person: self.person_id.clone(),
             slug: slug(name, self, repos)?,

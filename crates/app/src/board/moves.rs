@@ -17,7 +17,7 @@ use openmind_ports::repos::board::{BoardLists, TaskMove, TaskRow};
 
 use super::changes::{self, Changed};
 use super::emails;
-use super::tasks::{LONGEST_COMMENT, closed_at, fits_lane, note};
+use super::tasks::{closed_at, fits_lane, note};
 use super::{reviewer, task, works, zone};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
@@ -74,7 +74,7 @@ fn read_move(
         ..before.plan.clone()
     };
     let mut form = Form::default();
-    let comment = form.lines("comment", &asked.comment, LONGEST_COMMENT);
+    let comment = form.words("comment", &asked.comment);
     if needs_reason(before.state, asked.state) {
         form.must_be_there("comment", &comment);
     }
@@ -137,7 +137,7 @@ impl Command for MoveTask {
             before: None,
             days: None,
             priority: None,
-            comment: String::new(),
+            comment: String::new().into(),
             version: 1,
         }
     }
@@ -224,7 +224,7 @@ impl Command for PostponeTask {
         Self {
             task_id: Id::example(1),
             to: PostponeTo::NextWeek,
-            reason: "Two photo days this week.".to_owned(),
+            reason: "Two photo days this week.".into(),
             version: 1,
         }
     }
@@ -245,7 +245,7 @@ impl Command for PostponeTask {
             return Err(ProblemCode::WrongMoment.into());
         }
         let mut form = Form::default();
-        let reason = form.lines("reason", &self.reason, LONGEST_COMMENT);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         let today = zone(&row.studio, repos)?.day(ask.now);
         let was_due = before.plan.due_on;

@@ -22,7 +22,7 @@ use super::accounts::working;
 use super::planning::plan_welcome;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::actions::Input;
-use crate::form::too_many;
+use crate::form::{Form, too_many};
 use crate::run::read;
 
 /// Whoever types the number of someone else sends them a first text. That is all they can do, and not
@@ -169,14 +169,9 @@ fn keep_phone(
 
 /// The number they typed. `None` if it is to stay.
 fn typed(wanted: &SetMyTexts) -> Result<Option<Phone>, Stop> {
-    let Some(typed) = wanted.phone.as_deref().map(str::trim) else {
-        return Ok(None);
-    };
-    if typed.is_empty() {
-        return Err(Refusal::fields(&[("phone", FieldCode::Missing)]).into());
-    }
-    let phone = typed.parse().map_err(|_| Refusal::wrong("phone"))?;
-    Ok(Some(phone))
+    let mut form = Form::default();
+    let phone = wanted.phone.as_ref();
+    Ok(phone.map(|typed| form.take("phone", typed)).transpose()?)
 }
 
 fn turn_on(
@@ -225,7 +220,7 @@ impl Command for SetMyTexts {
     fn example() -> Self {
         Self {
             wanted: true,
-            phone: Some("+13055550123".to_owned()),
+            phone: Some("+13055550123".into()),
         }
     }
 

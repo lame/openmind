@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
+import type { Cents } from '../../domain/cents.ts';
 import { dayText, momentOn, timeText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -146,7 +147,7 @@ const wishOf = ({ option, studio, instructor, place, person }: Acting) => ({
 function dueFor(
   { takes_cards, price, instructors }: Option,
   instructor: string | null,
-): number | null {
+): Cents | null {
   const own = instructors.find(({ instructor_id }) => instructor_id === instructor)?.own_price;
   return takes_cards ? (own ?? price ?? null) : null;
 }
@@ -157,8 +158,8 @@ function howPaid(
   { bookingPage: texts, shopPage: { plusTax } }: Messages,
   language: AppLanguage,
 ): string {
-  const amount = (cents: number) =>
-    moneyText(cents, currency, language) + (adds_tax ? ` ${plusTax}` : '');
+  const amount = (owed: Cents) =>
+    moneyText(owed, currency, language) + (adds_tax ? ` ${plusTax}` : '');
   const price = dueFor(option, instructor);
   switch (paid) {
     case 'deposit':

@@ -1,5 +1,6 @@
 //! Metrics, and tests on a flag that compare its variations by them.
 
+use openmind_core::slug::Slug;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
@@ -9,16 +10,17 @@ use openmind_core::measure::{Judging, Measure, Reading, Says, Versus};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines, Typed, Within};
+
 /// What tests are judged by. How it counts never changes, so make another one for that.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateMetric {
     /// Such as `trial-booked`. Small letters, digits and dashes. It never changes.
-    pub key: String,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub key: Typed<Slug>,
+    pub name: Line<1, 80>,
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 5000>,
     pub measure: Measure,
 }
 
@@ -30,11 +32,10 @@ pub struct MetricCreated {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeMetric {
-    pub key: String,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub key: Typed<Slug>,
+    pub name: Line<1, 80>,
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 5000>,
     /// Not to be used for new tests any more. Those that run go on with it.
     pub is_archived: bool,
     pub version: u32,
@@ -69,22 +70,19 @@ pub enum WhenWorse {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FlagTestPlan {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// What we expect, and why. Write it down before the start.
     #[serde(default)]
-    pub hypothesis: String,
+    pub hypothesis: Lines<0, 5000>,
     /// The variation that is there today, which the others are compared with.
     pub present: String,
     /// The keys of 1 to 10 metrics. The first one decides, and the others must not get worse.
     pub metrics: Vec<String>,
     pub judging: Judging,
     /// How long it must run before `chances` and `fixed` say anything. Two full weeks are usual.
-    #[schemars(range(min = 1, max = 92))]
-    pub days: u16,
+    pub days: Within<u16, 1, 92>,
     /// How many visitors each variation needs before anything is said.
-    #[schemars(range(min = 20, max = 1_000_000))]
-    pub visitors: u32,
+    pub visitors: Within<u32, 20, 1_000_000>,
     /// Up to 3 things to know of each visitor, such as `country` of a `visitor` or `level` of a
     /// `person`, as it was at the first view. The result then also says what each group did. Never
     /// anything that names someone, and nothing inside another attribute.
@@ -102,7 +100,7 @@ pub struct FlagTestPlan {
 #[serde(deny_unknown_fields)]
 pub struct CreateFlagTest {
     /// Of the flag.
-    pub key: String,
+    pub key: Typed<Slug>,
     pub environment: Environment,
     /// The rule whose split or gradual change is tested. Without it, that of everyone else.
     #[serde(default)]
@@ -279,7 +277,7 @@ pub struct TrackFlagEvent {
     /// request that got no answer can be sent once more.
     pub event_id: String,
     /// Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`.
-    pub event: String,
+    pub event: Typed<Slug>,
     /// A whole number for metrics that add up amounts: money in cents, time in milliseconds.
     #[serde(default)]
     pub amount: Option<i64>,

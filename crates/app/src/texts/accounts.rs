@@ -14,7 +14,7 @@ use openmind_core::card_account::AccountState;
 use openmind_core::id::{Connection, Id, Merchant};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::secret::Secret;
-use openmind_core::texting::{MOST_PARTS, TextKeys, USUAL_PARTS, WrongTextKeys, answers_at};
+use openmind_core::texting::{TextKeys, USUAL_PARTS, WrongTextKeys, answers_at};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::texts::TextAccountRow;
@@ -134,8 +134,8 @@ pub(crate) async fn try_keys(
     if !merchants.iter().any(|one| one.id == wanted.merchant_id) {
         return Err(ProblemCode::NotFound.into());
     }
-    let key = (wanted.key.as_str(), &wanted.secret.0);
-    let keys = TextKeys::read(&wanted.account, key, &wanted.service);
+    let key = (wanted.key.as_typed(), &wanted.secret.0);
+    let keys = TextKeys::read(wanted.account.as_typed(), key, wanted.service.as_typed());
     let keys = keys.map_err(|wrong| {
         Refusal::wrong(match wrong {
             WrongTextKeys::Account => "account",
@@ -280,10 +280,10 @@ impl Command for ConnectTexts {
     fn example() -> Self {
         Self {
             merchant_id: Id::example(1),
-            account: "AC00000000000000000000000000000000".to_owned(),
-            key: "SK00000000000000000000000000000000".to_owned(),
+            account: "AC00000000000000000000000000000000".into(),
+            key: "SK00000000000000000000000000000000".into(),
             secret: Token(Secret::new("from-twilio".to_owned())),
-            service: "MG00000000000000000000000000000000".to_owned(),
+            service: "MG00000000000000000000000000000000".into(),
         }
     }
 
@@ -377,7 +377,7 @@ impl Command for SetTextLimit {
     fn example() -> Self {
         Self {
             connection_id: Id::example(1),
-            monthly_parts: USUAL_PARTS,
+            monthly_parts: USUAL_PARTS.into(),
         }
     }
 
@@ -387,10 +387,7 @@ impl Command for SetTextLimit {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = row(&self.connection_id, repos)?;
-        if self.monthly_parts > MOST_PARTS {
-            return Err(Refusal::wrong("monthly_parts").into());
-        }
-        let monthly_parts = self.monthly_parts;
+        let monthly_parts = self.monthly_parts.get();
         let event = DomainEvent::TextLimitSet {
             merchant: row.merchant.clone(),
             monthly_parts,

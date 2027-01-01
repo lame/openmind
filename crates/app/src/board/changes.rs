@@ -2,6 +2,7 @@
 
 use openmind_contract::board::{TaskLogKind, TaskPlan};
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Within;
 use openmind_core::access::Actor;
 use openmind_core::id::{Id, Task};
 use openmind_ports::repos::Repos;
@@ -30,7 +31,7 @@ fn text<T: ToString>(value: Option<&T>) -> Option<String> {
 
 fn parts(plan: &TaskPlan) -> Result<[Part; 10], ProblemCode> {
     Ok([
-        (TaskLogKind::Title, Some(plan.title.clone())),
+        (TaskLogKind::Title, Some(plan.title.as_typed().to_owned())),
         (TaskLogKind::Lane, text(plan.task_lane_id.as_ref())),
         (TaskLogKind::Kind, text(plan.task_kind_id.as_ref())),
         (TaskLogKind::Project, text(plan.project_id.as_ref())),
@@ -39,7 +40,10 @@ fn parts(plan: &TaskPlan) -> Result<[Part; 10], ProblemCode> {
         (TaskLogKind::Review, word(plan.review)?),
         (TaskLogKind::StartsOn, text(plan.starts_on.as_ref())),
         (TaskLogKind::DueOn, text(plan.due_on.as_ref())),
-        (TaskLogKind::Minutes, text(plan.minutes.as_ref())),
+        (
+            TaskLogKind::Minutes,
+            text(plan.minutes.map(Within::get).as_ref()),
+        ),
     ])
 }
 

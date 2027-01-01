@@ -45,7 +45,7 @@ fn count(counted: i64, banked: i64) -> CountCash {
         expected: cents(10_000),
         counted: cents(counted),
         banked: cents(banked),
-        note: Some(" A coin was lost ".to_owned()),
+        note: Some(" A coin was lost ".into()),
     }
 }
 

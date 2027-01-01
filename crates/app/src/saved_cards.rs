@@ -12,6 +12,7 @@ use openmind_contract::saved_cards::{
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::id::{Id, Merchant, PaymentMethod, Person, Studio};
+use openmind_core::keys::token;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
@@ -235,11 +236,12 @@ pub fn plan_to_read(
     plan(effect, (format!("cards:{once}"), lane), at, (repos, ask))
 }
 
-/// How the account knows someone. Whoever is new to it is made known first.
+/// How the account knows someone. Whoever is new to it is made known first. `once` is of this try
+/// alone: after their cards were forgotten, the account must not give the customer of before again.
 pub async fn customer(
     account: &dyn Payments,
     store: &dyn Store,
-    payer: &Payer,
+    (payer, once): (&Payer, &str),
 ) -> Result<Written<ProviderCustomer>, DbFault> {
     let stored = || {
         let mut stored = None;
@@ -252,7 +254,7 @@ pub async fn customer(
     if let Some(known) = stored()? {
         return Ok(Written::Done(known));
     }
-    let made = match account.customer(&payer.person).await {
+    let made = match account.customer(&payer.person, once).await {
         Written::Done(made) => made,
         other @ (Written::Maybe(_) | Written::Not(_)) => return Ok(other),
     };
@@ -307,7 +309,9 @@ pub async fn form_for(
     ask: &Ask<'_>,
 ) -> Result<Said, Stop> {
     let (payer, account) = opened(accounts, store, studio, ask)?;
-    let customer = done(customer(&*account, store, &payer).await?)?;
+    let once = token(ask.random());
+    let customer = customer(&*account, store, (&payer, once.reveal())).await?;
+    let customer = done(customer)?;
     let secret = done(account.save_method(&customer).await)?;
     store.change(&mut |repos| {
         plan_to_read(&payer, after(ask.now, LOOKS_AFTER), repos, ask)?;

@@ -5,6 +5,7 @@ import { useAct, useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Note, Row, Section } from '../../ui/page.tsx';
@@ -105,6 +106,7 @@ function Start({
       <Form
         acting={sending}
         submit={texts.sendCode}
+        check={useRules('/api/v1/auth/email/start', (typed) => ({ email: typed.text('email') }))}
         onSend={(typed) => void send(typed.text('email'))}
       >
         <TextField
@@ -205,6 +207,7 @@ function CodeStep({
       <Form
         acting={finishing}
         submit={texts.goOn}
+        check={useRules('/api/v1/auth/email/finish', (typed) => ({ code: typed.text('code') }))}
         onSend={(typed) => void finish(typed.text('code'))}
         more={<StartOver onPress={onStartOver} />}
       >
@@ -240,6 +243,10 @@ function PasswordStep({
     <Form
       acting={signing}
       submit={texts.goOn}
+      check={useRules('/api/v1/auth/password/sign-in', (typed) => ({
+        email: typed.text('email'),
+        password: typed.exact('password'),
+      }))}
       onSend={(typed) => void sign(typed.text('email'), typed.exact('password'))}
       more={<StartOver onPress={onStartOver} />}
     >
@@ -261,6 +268,10 @@ export function NameStep({ onDone }: { onDone: () => void }) {
   const naming = useAct('/api/v1/me/update');
   const agreeing = useAct('/api/v1/me/consents/set');
   const saidYes = useRef(false);
+  const read = (typed: Typed) => ({
+    given_name: typed.text('given_name'),
+    family_name: typed.text('family_name'),
+  });
   const save = async (typed: Typed) => {
     const marketing_email = typed.isOn('marketing_email');
     // First, because this step can be gone as soon as there is a name. An empty box is no answer,
@@ -272,8 +283,7 @@ export function NameStep({ onDone }: { onDone: () => void }) {
         return;
       }
     }
-    const [given_name, family_name] = [typed.text('given_name'), typed.text('family_name')];
-    const outcome = await naming.act({ given_name, family_name });
+    const outcome = await naming.act(read(typed));
     if (outcome.type === 'ok') {
       onDone();
     }
@@ -287,6 +297,7 @@ export function NameStep({ onDone }: { onDone: () => void }) {
           failure: agreeing.failure ?? naming.failure,
         }}
         submit={texts.goOn}
+        check={useRules('/api/v1/me/update', read)}
         onSend={(typed) => void save(typed)}
       >
         <TextField name="given_name" label={texts.givenName} autoComplete="given-name" required />

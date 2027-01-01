@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import type { Cents } from '../../domain/cents.ts';
 import { dateText, momentText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -140,7 +141,7 @@ function LetGo({ order }: { order: Order }) {
 function Payments({ order, maySettle }: { order: Order; maySettle: boolean }) {
   const texts = useMessages().salesPage;
   const language = useLanguage();
-  const money = (amount: number) => moneyText(amount, order.currency, language);
+  const money = (amount: Cents) => moneyText(amount, order.currency, language);
   return (
     <Section title={texts.payments}>
       <List>

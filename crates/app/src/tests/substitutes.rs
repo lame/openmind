@@ -75,7 +75,7 @@ impl Cover {
         let ask = AskForSubstitute {
             studio_id: id(1),
             session_id: self.class.clone(),
-            note: "I have a cold".to_owned(),
+            note: "I have a cold".into(),
         };
         self.desk.act(person, &ask)
     }
@@ -421,7 +421,7 @@ fn managers_hear_at_once_when_nobody_is_left_to_say_yes() {
     // Who changes their mind can still say it to a manager, who gives it to them.
     let version = cover.desk.classes.all(DAY, DAY)[0].version;
     let mut plan = cover.desk.classes.plan("18:00");
-    plan.capacity = 5;
+    plan.capacity = 5.into();
     plan.instructor_id = Some(id(JON));
     let by_hand = change(cover.class.clone(), DAY, plan, version);
     assert!(cover.desk.act(KIM, &by_hand).is_ok());
@@ -443,7 +443,7 @@ fn at_another_time_everyone_who_is_free_then_is_asked_again() {
     assert_eq!(cover.state(IDA, &of, true), SubstituteState::Waiting);
     cover.mail();
     let mut plan = cover.desk.classes.plan("19:00");
-    plan.capacity = 5;
+    plan.capacity = 5.into();
     let version = cover.desk.classes.all(DAY, DAY)[0].version;
     let later = change(cover.class.clone(), DAY, plan, version);
     assert!(cover.desk.act(ANA, &later).is_ok());
@@ -478,10 +478,10 @@ fn a_change_of_the_whole_series_leaves_the_substitute_and_a_removed_class_leaves
     let series = CreateSeries {
         studio_id: id(1),
         service_id: cover.service(),
-        from: "2027-01-12".to_owned(),
+        from: "2027-01-12".into(),
         repeats: Repeats {
             days: vec![Day::Tuesday],
-            every_weeks: 1,
+            every_weeks: 1.into(),
             until: None,
         },
         plan: cover.desk.classes.plan("09:00"),
@@ -499,10 +499,10 @@ fn a_change_of_the_whole_series_leaves_the_substitute_and_a_removed_class_leaves
     let change = ChangeSeries {
         studio_id: id(1),
         series_id: made.series_id,
-        from: "2027-01-12".to_owned(),
+        from: "2027-01-12".into(),
         repeats: Repeats {
             days: vec![Day::Tuesday],
-            every_weeks: 2,
+            every_weeks: 2.into(),
             until: None,
         },
         plan: cover.desk.classes.plan("10:00"),
@@ -512,7 +512,7 @@ fn a_change_of_the_whole_series_leaves_the_substitute_and_a_removed_class_leaves
     let left = tuesdays(&cover);
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].plan.instructor_id, Some(id(IDA)));
-    assert_eq!(left[0].plan.time, "10:00");
+    assert_eq!(left[0].plan.time, "10:00".into());
     assert_eq!(cover.list(ANA), []);
 }
 
@@ -590,7 +590,7 @@ fn whoever_said_yes_hears_that_the_new_time_is_not_for_them() {
     assert_eq!(cover.state(IDA, &of, true), SubstituteState::Waiting);
     cover.mail();
     let mut plan = cover.desk.classes.plan("20:00");
-    plan.capacity = 5;
+    plan.capacity = 5.into();
     let later = change(cover.class.clone(), DAY, plan, 1);
     assert!(cover.desk.act(ANA, &later).is_ok());
     let told = cover.mail();
@@ -609,8 +609,8 @@ fn a_yes_is_for_the_length_they_saw() {
     let seen = cover.version();
     cover.mail();
     let mut plan = cover.desk.classes.plan("18:00");
-    plan.capacity = 5;
-    plan.minutes = 180;
+    plan.capacity = 5.into();
+    plan.minutes = 180.into();
     let longer = change(cover.class.clone(), DAY, plan, 1);
     assert!(cover.desk.act(ANA, &longer).is_ok());
     let old = cover.answer_as(IDA, &of, (true, seen));

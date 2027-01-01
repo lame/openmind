@@ -4,6 +4,7 @@ use crate::levels::LevelNow;
 use crate::sign_in::SecondWay;
 use crate::site_sessions::SiteSessionInfo;
 use crate::team::HeldRole;
+use crate::typed::Line;
 use jiff::Timestamp;
 use openmind_core::access::Permission;
 use openmind_core::id::{AuthSession, Id, Person, Studio};
@@ -39,11 +40,9 @@ pub struct HeldPermission {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct UpdateMe {
-    #[schemars(length(min = 1, max = 80))]
-    pub given_name: String,
+    pub given_name: Line<1, 80>,
     /// May be empty.
-    #[schemars(length(max = 80))]
-    pub family_name: String,
+    pub family_name: Line<0, 80>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

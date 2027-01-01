@@ -445,8 +445,8 @@ impl Payments for Stripe {
         refund.seen().ok_or_else(|| changed(LOOK_REFUND))
     }
 
-    async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer> {
-        self.make_customer(person).await
+    async fn customer(&self, person: &Id<Person>, once: &str) -> Written<ProviderCustomer> {
+        self.make_customer(person, once).await
     }
 
     async fn save_method(&self, customer: &ProviderCustomer) -> Written<Secret> {

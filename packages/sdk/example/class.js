@@ -45,9 +45,11 @@ const form = (fields, submit, send) => {
 const link = (label, url) =>
   Object.assign(document.createElement('a'), { textContent: label, href: url });
 
-/** Amounts are whole cents. */
+/** Amounts are whole cents. This only moves the point, so nothing is rounded. */
 const money = (cents, currency) =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).format(cents / 100);
+  new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: 2 }).format(
+    `${cents}e-2`,
+  );
 
 /** Name and price, and for a membership what the visitor agrees to. */
 const describe = ({ copy, price, new_client_price: first, currency, tax_mode, terms }) => {

@@ -75,8 +75,8 @@ pub(super) fn campaign(facts: CampaignFacts<'_>) -> Written {
         pause: None,
     };
     let end = words::end_of_marketing(language, ending, &why);
-    let subject = for_person(&letter.subject, given);
-    let body = for_person(&letter.text, given);
+    let subject = for_person(letter.subject.as_typed(), given);
+    let body = for_person(letter.text.as_typed(), given);
     let (subject, before) = if is_test {
         let note = words::test_note(language, false);
         (
@@ -129,7 +129,7 @@ pub(super) fn automatic(facts: AutoFacts<'_>) -> Written {
     let filled = |text: &str| fill(text, given, pass, language);
     let others_line = words::in_another_language(others, page);
     let more = more(letter, offer, language, page);
-    let subject = filled(&letter.subject);
+    let subject = filled(letter.subject.as_typed());
     let (subject, before) = if is_test {
         let note = words::test_note(language, true);
         let before = format!("{note}\n\n{others_line}");
@@ -138,7 +138,7 @@ pub(super) fn automatic(facts: AutoFacts<'_>) -> Written {
         (subject, others_line)
     };
     let link = button((occasion, link), origin, page);
-    let body = filled(&letter.text);
+    let body = filled(letter.text.as_typed());
     let after = format!("{}: {link}\n\n{more}{end}", letter.button);
     let page = MailPage {
         language,

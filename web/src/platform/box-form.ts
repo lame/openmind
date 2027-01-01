@@ -1,5 +1,6 @@
 import type { Appearance, Stripe, StripeElements } from '@stripe/stripe-js';
 import { loadStripe } from '@stripe/stripe-js/pure';
+import { type Cents, plainOf } from '../domain/cents.ts';
 
 /** The part of Stripe that our payment box needs. It never gets a secret that could take money. */
 export interface BoxStripe {
@@ -14,7 +15,7 @@ export interface BoxStripe {
 
 export interface BoxFormAsk {
   readonly place: HTMLElement;
-  readonly amount: number;
+  readonly amount: Cents;
   readonly currency: string;
   readonly keepsCard: boolean;
   readonly language: string;
@@ -57,7 +58,7 @@ function formOf(stripe: Stripe, elements: StripeElements, close: () => void): Bo
 async function put(stripe: Stripe, asked: BoxFormAsk): Promise<BoxForm | null> {
   const elements = stripe.elements({
     mode: 'payment',
-    amount: asked.amount,
+    amount: plainOf(asked.amount),
     currency: asked.currency.toLowerCase(),
     allowedPaymentMethodTypes: ['card'],
     setupFutureUsage: asked.keepsCard ? 'off_session' : null,

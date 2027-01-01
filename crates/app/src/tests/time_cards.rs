@@ -29,7 +29,7 @@ const TUESDAY: Date = Date::constant(2027, 1, 5);
 fn something(day: Date, minutes: u16) -> TimeLinePlan {
     TimeLinePlan {
         day,
-        minutes,
+        minutes: minutes.into(),
         ..SaveTimeLine::example().plan
     }
 }
@@ -37,7 +37,7 @@ fn something(day: Date, minutes: u16) -> TimeLinePlan {
 fn on_task(task: &Id<Task>, minutes: u16) -> TimeLinePlan {
     TimeLinePlan {
         task_id: Some(task.clone()),
-        note: String::new(),
+        note: String::new().into(),
         ..something(MONDAY, minutes)
     }
 }
@@ -95,7 +95,7 @@ impl Office {
             person_id: id(BO),
             studio_id: id(HERE),
             monday: MONDAY,
-            reason: reason.to_owned(),
+            reason: reason.to_owned().into(),
             version: version.try_into().unwrap(),
         };
         self.act(by, &send)
@@ -116,7 +116,7 @@ impl Office {
             studio_id: id(HERE),
             person_id: id(BO),
             monday: MONDAY,
-            because: because.to_owned(),
+            because: because.to_owned().into(),
             version: self.card(BO).week.version,
         };
         self.act(CY, &back)
@@ -161,7 +161,7 @@ fn time_is_written_for_a_task_or_for_something_else() {
     let lines: Vec<_> = card
         .lines
         .iter()
-        .map(|line| (line.task.as_deref(), line.plan.minutes))
+        .map(|line| (line.task.as_deref(), line.plan.minutes.get()))
         .collect();
     assert_eq!(lines, [(Some("Order mats"), 90), (None, 45)]);
     assert_eq!((card.monday, card.today), (MONDAY, TUESDAY));
@@ -187,18 +187,21 @@ fn time_never_finishes_a_task_nor_opens_it_again() {
 fn a_line_that_cannot_be_is_refused() {
     let office = Office::with_staff();
     let field = |plan| wrong(office.act(BO, &save(plan)))[0].0.clone();
-    assert_eq!(field(something(TUESDAY.tomorrow().unwrap(), 15)), "day");
-    assert_eq!(field(something(Date::constant(26, 1, 5), 15)), "day");
-    assert_eq!(field(something(MONDAY, 1441)), "minutes");
-    assert_eq!(field(something(MONDAY, 0)), "minutes");
+    assert_eq!(
+        field(something(TUESDAY.tomorrow().unwrap(), 15)),
+        "plan.day"
+    );
+    assert_eq!(field(something(Date::constant(26, 1, 5), 15)), "plan.day");
+    assert_eq!(field(something(MONDAY, 1441)), "plan.minutes");
+    assert_eq!(field(something(MONDAY, 0)), "plan.minutes");
     let silent = TimeLinePlan {
-        note: "  ".to_owned(),
+        note: "  ".into(),
         ..something(MONDAY, 15)
     };
-    assert_eq!(field(silent), "note");
-    assert_eq!(field(on_task(&id(9), 15)), "task_id");
+    assert_eq!(field(silent), "plan.note");
+    assert_eq!(field(on_task(&id(9), 15)), "plan.task_id");
     let cancelled = office.has(TaskState::Cancelled, "Never");
-    assert_eq!(field(on_task(&cancelled, 15)), "task_id");
+    assert_eq!(field(on_task(&cancelled, 15)), "plan.task_id");
     assert_eq!(office.card(BO).week.version, 0);
 }
 
@@ -210,7 +213,7 @@ fn a_task_finished_long_ago_gets_no_more_time() {
     let later = jiff::SignedDuration::from_hours(24 * 15);
     office.now = office.now.checked_add(later).unwrap();
     let refused = wrong(office.act(BO, &save(on_task(&task, 15))));
-    assert_eq!(refused[0].0, "task_id");
+    assert_eq!(refused[0].0, "plan.task_id");
     // What was written for it can still be put right.
     let change = SaveTimeLine {
         time_line_id: Some(line),
@@ -228,7 +231,7 @@ fn a_day_has_no_more_than_its_hours_in_all_studios_together() {
         studio_id: id(THERE),
         ..save(something(MONDAY, 30))
     };
-    assert_eq!(wrong(office.act(BO, &there))[0].0, "minutes");
+    assert_eq!(wrong(office.act(BO, &there))[0].0, "plan.minutes");
     // The line that is replaced does not count.
     let change = SaveTimeLine {
         time_line_id: Some(line),
@@ -250,7 +253,7 @@ fn a_changed_line_takes_the_place_of_the_old_one_and_both_are_kept() {
     assert!(office.act(BO, &change).is_ok());
     let card = office.card(BO);
     assert_eq!(card.lines.len(), 1);
-    assert_eq!(card.lines[0].plan.minutes, 45);
+    assert_eq!(card.lines[0].plan.minutes, 45.into());
     assert_eq!(office.task(&task).task.spent_minutes, 0);
     let count = office
         .studio
@@ -263,7 +266,7 @@ fn a_changed_line_takes_the_place_of_the_old_one_and_both_are_kept() {
         time_line_id: Some(card.lines[0].time_line_id.clone()),
         ..save(something(MONDAY.yesterday().unwrap(), 45))
     };
-    assert_eq!(wrong(office.act(BO, &other_week))[0].0, "day");
+    assert_eq!(wrong(office.act(BO, &other_week))[0].0, "plan.day");
 }
 
 #[test]
@@ -441,7 +444,7 @@ fn who_leads_one_studio_sees_no_cards_of_another() {
         person_id: id(ANA),
         ..save(on_task(&task, 15))
     };
-    assert_eq!(wrong(office.act(ANA, &foreign))[0].0, "task_id");
+    assert_eq!(wrong(office.act(ANA, &foreign))[0].0, "plan.task_id");
 }
 
 #[test]
@@ -453,9 +456,9 @@ fn the_card_proposes_what_was_finished_and_says_what_is_left() {
         due_on: Some(TUESDAY),
         ..called(title)
     };
-    let done = office.adds(BO, TaskState::Done, own("Order mats", Some(50)));
+    let done = office.adds(BO, TaskState::Done, own("Order mats", Some(50.into())));
     assert!(done.is_ok());
-    let open = office.adds(BO, TaskState::Todo, own("Newsletter", Some(120)));
+    let open = office.adds(BO, TaskState::Todo, own("Newsletter", Some(120.into())));
     let open = read::<openmind_contract::board::TaskCreated>(open).task_id;
     office.has(TaskState::Todo, "Someone's");
     office.logs(on_task(&open, 45));
@@ -526,7 +529,7 @@ fn nobody_but_a_manager_sends_the_week_of_someone_else() {
         studio_id: id(HERE),
         person_id: id(CY),
         monday: MONDAY,
-        reason: String::new(),
+        reason: String::new().into(),
         version: 0,
     };
     let no = Some(ProblemCode::NotAllowed);
@@ -541,7 +544,7 @@ fn hours_that_were_proposed_go_to_the_card_they_name() {
         panic!("no object");
     };
     let propose = ProposeChanges {
-        title: "Hours of Monday".to_owned(),
+        title: "Hours of Monday".into(),
         changes: vec![ProposedChange {
             action: "save_time_line".to_owned(),
             input,

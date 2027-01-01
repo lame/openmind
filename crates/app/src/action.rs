@@ -122,6 +122,8 @@ pub struct Ask<'a> {
     pub page: Option<&'a Page>,
     /// How the browser of whoever asks reached us.
     pub connection: Connection,
+    /// The network address of whoever asks, to count tries by. Empty where nobody knows it.
+    pub network: &'a str,
     /// What our payment box brings. It is on our own page, in a frame of a website.
     pub at_box: Option<&'a AtBox>,
     /// The sign-in the request came with. An agent has none.

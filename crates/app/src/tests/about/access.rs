@@ -247,7 +247,7 @@ fn give_roles() -> Vec<Case> {
             person_id: id(6),
             role,
             studio_id,
-            email: Some("flo@example.com".to_owned()),
+            email: Some("flo@example.com".into()),
         };
         cases.push(staff_command(&give));
     }
@@ -268,7 +268,7 @@ fn give_roles() -> Vec<Case> {
             person_id: id(person),
             role,
             studio_id: studio,
-            email: Some("flo@example.com".to_owned()),
+            email: Some("flo@example.com".into()),
         };
         cases.push(missing(staff_command(&give)));
     }
@@ -296,7 +296,7 @@ fn accounts() -> Vec<Case> {
         }));
         cases.push(staff_command(&BlockSignIn {
             person_id: id(person),
-            reason: "Someone else reads their email.".to_owned(),
+            reason: "Someone else reads their email.".into(),
         }));
         cases.push(staff_command(&AllowSignIn {
             person_id: id(person),
@@ -307,13 +307,13 @@ fn accounts() -> Vec<Case> {
     }
     cases.push(staff_command(&BlockSignIn {
         person_id: id(EVE),
-        reason: "Someone else reads their email.".to_owned(),
+        reason: "Someone else reads their email.".into(),
     }));
     cases.push(staff_command(&ResetSecondFactor { person_id: id(EVE) }));
     cases.push(missing(staff_command(&SignOutPerson { person_id: id(99) })));
     cases.push(missing(staff_command(&BlockSignIn {
         person_id: id(99),
-        reason: "Someone else reads their email.".to_owned(),
+        reason: "Someone else reads their email.".into(),
     })));
     cases.push(missing(staff_command(&AllowSignIn { person_id: id(99) })));
     cases.push(missing(staff_command(&ResetSecondFactor {

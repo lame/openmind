@@ -4,6 +4,7 @@ import a11y from 'eslint-plugin-jsx-a11y';
 import hooks from 'eslint-plugin-react-hooks';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import { exactMoney } from './tools/lint/exact-money.ts';
 
 const limits = {
   complexity: ['error', 10],
@@ -57,6 +58,13 @@ export default defineConfig(
       '@eslint-community/eslint-comments/require-description': 'error',
       '@eslint-community/eslint-comments/no-unlimited-disable': 'error',
     },
+  },
+  {
+    // Only these define what an amount is, and how it is written, with plain numbers.
+    files: ['web/src/**/*.ts', 'web/src/**/*.tsx', 'packages/**/*.ts'],
+    ignores: ['**/cents.ts', 'web/src/domain/money.ts'],
+    plugins: { openmind: { rules: { 'exact-money': exactMoney } } },
+    rules: { 'openmind/exact-money': 'error' },
   },
   {
     files: ['**/*.tsx'],

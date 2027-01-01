@@ -223,7 +223,7 @@ impl Command for FinishPasskey {
         name: "finish_passkey",
         path: "/api/v1/auth/passkeys/finish",
         title: "Add a passkey",
-        description: "Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, and every other browser and phone is signed out.",
+        description: "Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

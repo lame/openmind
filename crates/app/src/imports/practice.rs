@@ -21,7 +21,7 @@ use openmind_ports::repos::imports::ImportRow;
 use openmind_ports::repos::practice::{PracticeKey, PracticePlace, PracticeRow};
 use openmind_ports::repos::services::ServiceRow;
 
-use super::{LONGEST_NOTE, found, runs_it, sees_it};
+use super::{found, runs_it, sees_it};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::books::merchant;
 use crate::form::Form;
@@ -140,7 +140,7 @@ type Named = (Id<Service>, String);
 fn named(service: ServiceRow, language: &str) -> Named {
     let copy = service.copy.get(language);
     let copy = copy.or_else(|| service.copy.values().next());
-    let name = copy.map_or_else(String::new, |copy| copy.name.clone());
+    let name = copy.map_or_else(String::new, |copy| copy.name.as_typed().to_owned());
     (service.id, name)
 }
 
@@ -193,8 +193,8 @@ impl Command for ExplainDifference {
             import_id: Id::example(1),
             question: PracticeQuestion::Booking,
             part: ImportPart::Bookings,
-            outside_id: "4711".to_owned(),
-            note: Some("The front desk booked it".to_owned()),
+            outside_id: "4711".into(),
+            note: Some("The front desk booked it".into()),
         }
     }
 
@@ -205,17 +205,18 @@ impl Command for ExplainDifference {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let import = found(&self.import_id, repos)?;
         let mut form = Form::default();
-        let note = self.note.as_deref().unwrap_or_default();
-        let note = form.lines("note", note, LONGEST_NOTE);
+        let note = form.maybe_words("note", self.note.as_ref());
         form.finish()?;
         let key = PracticeKey {
             question: self.question,
             part: self.part,
-            outside_id: self.outside_id.clone(),
+            outside_id: self.outside_id.as_typed().to_owned(),
         };
-        let note = Some(note.as_str()).filter(|note| !note.is_empty());
         let by = (ask.person()?, ask.now);
-        if repos.practice().explain(&import.id, &key, note, by)? {
+        if repos
+            .practice()
+            .explain(&import.id, &key, note.as_deref(), by)?
+        {
             Ok(Done {})
         } else {
             Err(ProblemCode::NotFound.into())

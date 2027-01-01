@@ -9,6 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schedule::When;
+use crate::typed::Lines;
 
 /// Asks the studio for a time. It holds nothing until the studio answers. Asking again for the same
 /// thing replaces what was asked before.
@@ -29,8 +30,7 @@ pub struct RequestAppointment {
     pub times: Vec<Timestamp>,
     /// Such as "Tuesday mornings are best".
     #[serde(default)]
-    #[schemars(length(max = 1000))]
-    pub message: String,
+    pub message: Lines<0, 1000>,
     /// Where, if the option is held at the client's place. One of the client's own places.
     #[serde(default)]
     pub client_place_id: Option<Id<ClientPlace>>,
@@ -134,8 +134,7 @@ pub struct AnswerRequest {
     pub answer: RequestAnswer,
     /// The client reads it with the answer.
     #[serde(default)]
-    #[schemars(length(max = 1000))]
-    pub note: String,
+    pub note: Lines<0, 1000>,
 }
 
 /// Takes the time that the studio offered. It is booked like any other. If the studio changed the

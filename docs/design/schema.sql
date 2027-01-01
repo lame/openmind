@@ -220,7 +220,8 @@ CREATE TABLE auth_challenges (
   data_json TEXT,                           -- ChallengeData. The code itself is not stored: it is worked out from the id and the root key
   attempts_left INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
-  used_at INTEGER
+  used_at INTEGER,
+  from_hash TEXT                            -- a code: of the address together with the network that asked for it
 ) STRICT;
 CREATE INDEX auth_challenges_expiry ON auth_challenges (expires_at);
 
@@ -2505,6 +2506,7 @@ CREATE TABLE site_challenges (
   attempts_left INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   used_at INTEGER,
+  from_hash TEXT,                           -- a code to sign in: of the address together with the network that asked for it
   CHECK ((kind = 'grant') = (verifier_challenge IS NOT NULL)),
   CHECK ((kind = 'saved_card') = (order_id IS NOT NULL)),
   CHECK ((kind = 'email_code') = (person_id IS NULL)),

@@ -7,6 +7,7 @@ use openmind_contract::marketing::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Held;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Channel, Id};
 use openmind_core::posting::PostState;
@@ -19,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{about_channel, channel, kept, makes, may, scope, zone};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 
 /// Of one channel in a week: eight a day.
 const MOST_TIMES: usize = 56;
@@ -80,7 +81,7 @@ fn info(row: ChannelRow, repos: &dyn Repos) -> Result<ChannelInfo, Stop> {
         let (day, _) = DAYS.into_iter().find(|(_, other)| *other == weekday)?;
         Some(PostingTime {
             weekday: day,
-            time: time.strftime("%H:%M").to_string(),
+            time: time.strftime("%H:%M").to_string().into(),
         })
     });
     Ok(ChannelInfo {
@@ -142,8 +143,8 @@ impl Command for CreateChannel {
     fn example() -> Self {
         Self {
             network: Network::Instagram,
-            name: "Harbour Yoga".to_owned(),
-            link: Some("https://www.instagram.com/example".to_owned()),
+            name: "Harbour Yoga".into(),
+            link: Some("https://www.instagram.com/example".into()),
             studio_id: None,
         }
     }
@@ -154,8 +155,8 @@ impl Command for CreateChannel {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChannelCreated, Stop> {
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        let link = form.web_address("link", self.link.as_deref());
+        let name = form.words("name", &self.name);
+        let link = form.link("link", &self.link);
         form.finish()?;
         if let Some(studio) = &self.studio_id
             && !repos.company().has_studio(studio)?
@@ -194,7 +195,7 @@ impl Command for ChangeChannel {
     fn example() -> Self {
         Self {
             channel_id: Id::example(1),
-            name: "Harbour Yoga".to_owned(),
+            name: "Harbour Yoga".into(),
             link: None,
             version: 1,
         }
@@ -211,8 +212,8 @@ impl Command for ChangeChannel {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = channel(&self.channel_id, Permission::MarketingEdit, repos, ask)?;
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        let link = form.web_address("link", self.link.as_deref());
+        let name = form.words("name", &self.name);
+        let link = form.link("link", &self.link);
         form.finish()?;
         let row = ChannelRow {
             name,
@@ -227,7 +228,8 @@ impl Command for ChangeChannel {
 
 fn read_time(time: &PostingTime) -> Option<(Weekday, Time)> {
     let (_, weekday) = DAYS.into_iter().find(|(day, _)| *day == time.weekday)?;
-    let clock = Time::strptime("%H:%M", time.time.trim()).ok()?;
+    // Only whole minutes are kept.
+    let clock = time.time.held().ok().filter(|time| time.second() == 0)?;
     Some((weekday, clock))
 }
 
@@ -248,7 +250,7 @@ impl Command for SetPostingTimes {
     fn example() -> Self {
         let time = |weekday, time: &str| PostingTime {
             weekday,
-            time: time.to_owned(),
+            time: time.into(),
         };
         Self {
             channel_id: Id::example(1),

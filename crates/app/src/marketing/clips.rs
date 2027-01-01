@@ -28,7 +28,7 @@ use super::media::{info, note, outcome, same_as};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::actions::Outcome;
 use crate::effects::delete;
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 use crate::parts::Parts;
 use crate::run::allow;
 
@@ -38,8 +38,6 @@ pub const PART_ADDRESS: &str = "/api/v1/marketing/media/clips/part";
 pub const FINISH_ADDRESS: &str = "/api/v1/marketing/media/clips/finish";
 /// Fits in memory a few times over, and is sent again quickly when the line breaks.
 pub const PART: NonZeroU32 = NonZeroU32::new(8 * 1024 * 1024).unwrap();
-/// More than any network takes for a short clip.
-const LARGEST_CLIP: u32 = 500_000_000;
 /// The index of an hour is shorter.
 const LARGEST_INDEX: u64 = 8 * 1024 * 1024;
 /// A video has a handful.
@@ -81,8 +79,8 @@ impl Command for StartClip {
 
     fn example() -> Self {
         Self {
-            title: "One minute of stretching".to_owned(),
-            bytes: 30_000_000,
+            title: "One minute of stretching".into(),
+            bytes: 30_000_000.into(),
         }
     }
 
@@ -92,13 +90,12 @@ impl Command for StartClip {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ClipStarted, Stop> {
         let mut form = Form::default();
-        let title = form.text("title", &self.title, LONGEST_NAME);
-        form.check("bytes", (1..=LARGEST_CLIP).contains(&self.bytes));
+        let title = form.words("title", &self.title);
         form.finish()?;
         let upload = UploadRow {
             file: ask.new_id()?,
             title,
-            bytes: self.bytes,
+            bytes: self.bytes.get(),
             part_bytes: PART,
             state: UploadState::Open,
         };

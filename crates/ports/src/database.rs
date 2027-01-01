@@ -194,6 +194,18 @@ fn quoted(columns: &[String]) -> String {
     columns.join(", ")
 }
 
+/// A statement that `SQLite` and `PostgreSQL` need in different words. One text that both understand
+/// is better, and `tools/gates/check-sql.ts` says when it is not one. Only `SQLite` is built so far,
+/// so the second text is checked and then left out of the program. The check reads only text that is
+/// written here, also with `concat!`, and not the name of a constant.
+#[macro_export]
+macro_rules! two_texts {
+    (sqlite: $sqlite:expr, postgres: $postgres:expr $(,)?) => {{
+        const _: &str = $postgres;
+        $sqlite
+    }};
+}
+
 /// SQL is always `&'static str`, so no statement is ever built from what someone typed. Only a
 /// [`Table`] writes its own.
 pub trait Sql {
@@ -327,6 +339,12 @@ impl<D: Database + ?Sized> Database for &D {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn of_two_texts_sqlite_gets_its_own() {
+        const TEXT: &str = two_texts!(sqlite: "SELECT ifnull(?, 1)", postgres: "SELECT 2");
+        assert_eq!(TEXT, "SELECT ifnull(?, 1)");
+    }
 
     #[test]
     fn a_rule_is_read_from_either_sqlites_message() {

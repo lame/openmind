@@ -1,6 +1,7 @@
 //! The one path of every action: read it, ask whether it is allowed, run it, keep the receipt.
 
-use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_contract::problem::{FieldProblem, Problem, ProblemCode};
+use openmind_contract::typed;
 use openmind_core::access::{Actor, Denied, Need};
 use openmind_core::keys::Purpose;
 use openmind_ports::database::DbFault;
@@ -8,7 +9,7 @@ use openmind_ports::repos::{Ending, Receipt, ReceiptKey, Repos, Store};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, SessionChange, Stop};
 use crate::actions::{Answer, Failed, Input, Outcome, Sent};
 
 const SHORTEST_KEY: usize = 16;
@@ -19,11 +20,17 @@ const LONGEST_KEY: usize = 128;
 
 /// Answers a question.
 pub fn answer<Q: Query>(store: &dyn Store, ask: &Ask<'_>, sent: Sent<'_>) -> Outcome {
-    let query = read::<Q>(sent.input);
+    let query = read_whole::<Q>(sent.input);
     look(store, ask, &|repos| {
-        let query = query.as_ref().map_err(|code| Stop::from(*code))?;
+        let Whole {
+            input: query,
+            wrong,
+        } = query.as_ref().map_err(|code| Stop::from(*code))?;
         match repos {
-            None => allow(ask, &Q::FACTS, &query.needs()).map(|()| String::new()),
+            None => {
+                allow(ask, &Q::FACTS, &query.needs())?;
+                fits(wrong).map(|()| String::new())
+            }
             Some(repos) => json(&query.run(repos, ask)?),
         }
     })
@@ -53,6 +60,8 @@ fn look(store: &dyn Store, ask: &Ask<'_>, work: &LookWork<'_>) -> Outcome {
 trait Ready {
     fn about(&self) -> About;
     fn needs(&self) -> Need;
+    /// The fields that are outside the limits of their types.
+    fn wrong(&self) -> &[FieldProblem];
     /// What was understood, as JSON.
     fn understood(&self) -> Result<String, Stop>;
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop>;
@@ -65,26 +74,36 @@ struct About {
     is_remembered: bool,
 }
 
-impl<C: Command> Ready for C {
+/// A request that was read, with the fields that do not fit.
+struct Whole<T> {
+    input: T,
+    wrong: Vec<FieldProblem>,
+}
+
+impl<C: Command> Ready for Whole<C> {
     fn about(&self) -> About {
         About {
             facts: C::FACTS,
-            risk: self.risk(),
+            risk: self.input.risk(),
             is_secret: C::SHOWN_ONCE,
             is_remembered: C::IS_REMEMBERED,
         }
     }
 
     fn needs(&self) -> Need {
-        Command::needs(self)
+        self.input.needs()
+    }
+
+    fn wrong(&self) -> &[FieldProblem] {
+        &self.wrong
     }
 
     fn understood(&self) -> Result<String, Stop> {
-        json(self)
+        json(&self.input)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop> {
-        let done = Command::run(self, repos, ask)?;
+        let done = self.input.run(repos, ask)?;
         Ok(Answer {
             body: json(&done)?,
             session: C::session(&done),
@@ -185,6 +204,7 @@ fn change(store: &dyn Store, ending: Ending, work: &ChangeWork<'_>) -> Result<An
 fn permitted(command: &dyn Ready, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Answer, Stop> {
     let about = command.about();
     admit(ask, &about.facts, about.risk, &command.needs())?;
+    fits(command.wrong())?;
     command.run(repos, ask)
 }
 
@@ -320,13 +340,36 @@ pub(crate) fn read<T: DeserializeOwned>(input: Input<'_>) -> Result<T, ProblemCo
     read.ok_or(ProblemCode::UnreadableRequest)
 }
 
-/// A command never stands in an address.
-fn read_command<C: Command>(input: Input<'_>) -> Result<C, ProblemCode> {
-    match input {
-        Input::Json(text) => serde_json::from_str(text).ok(),
-        Input::Pairs(_) => None,
+/// The same, with the fields that are outside the limits of their types. It is still read, so that
+/// whoever may not do it hears that first.
+fn read_whole<T: DeserializeOwned + Serialize>(input: Input<'_>) -> Result<Whole<T>, ProblemCode> {
+    let (input, has_misfits) = typed::read(|| read::<T>(input));
+    let input = input?;
+    let wrong = if has_misfits {
+        typed::misfits(|| serde_json::to_string(&input).ok())
+    } else {
+        Vec::new()
+    };
+    Ok(Whole { input, wrong })
+}
+
+fn fits(wrong: &[FieldProblem]) -> Result<(), Stop> {
+    if wrong.is_empty() {
+        return Ok(());
     }
-    .ok_or(ProblemCode::UnreadableRequest)
+    Err(Refusal {
+        fields: wrong.to_vec(),
+        ..ProblemCode::WrongFields.into()
+    }
+    .into())
+}
+
+/// A command never stands in an address.
+fn read_command<C: Command>(input: Input<'_>) -> Result<Whole<C>, ProblemCode> {
+    match input {
+        Input::Json(_) => read_whole(input),
+        Input::Pairs(_) => Err(ProblemCode::UnreadableRequest),
+    }
 }
 
 fn json(value: &impl Serialize) -> Result<String, Stop> {

@@ -117,6 +117,31 @@ describe('the CI workflow', () => {
   });
 });
 
+describe('the check of packages', () => {
+  const packages = workflowOf(read(`${FOLDER}/packages.yml`));
+
+  it('runs when a package changes and once a week, on the same machines', () => {
+    const { pull_request: change, schedule, ...rest } = fields(packages['on']);
+    expect(rest).toEqual({});
+    expect(schedule).toHaveLength(1);
+    expect(fields(change)['types']).toEqual(fields(fields(ci['on'])['pull_request'])['types']);
+    expect(fields(change)['paths']).toEqual(
+      expect.arrayContaining(['Cargo.lock', 'package-lock.json', 'docs/package-exceptions.md']),
+    );
+    const [job, ...others] = jobsOf(packages).map((one) => one.job);
+    expect(others).toEqual([]);
+    expect(job?.['runs-on']).toBe(RUNNER);
+    expect(job?.['if']).toBe('${{ !github.event.pull_request.draft }}');
+  });
+
+  it('checks the sum of what it fetches, and prints no finding where everybody can read', () => {
+    const runs = stepsOf(packages).flatMap(({ run }) => (typeof run === 'string' ? [run] : []));
+    expect(runs).toHaveLength(2);
+    expect(runs[0]).toContain('sha256sum --check');
+    expect(runs[1]).toBe('node tools/gates/check-packages.ts --public');
+  });
+});
+
 describe('the rules for main', () => {
   it('require a pull request and the same six checks, up to date, from everyone', () => {
     const { rules, ...rest } = workflowOf(read('.github/main-ruleset.json')); // JSON is YAML too

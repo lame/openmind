@@ -31,7 +31,7 @@ fn role(role: Role, email: Option<&str>) -> GiveRole {
         person_id: id(EVE),
         role: RoleChoice::Named { role },
         studio_id: None,
-        email: email.map(str::to_owned),
+        email: email.map(Into::into),
     }
 }
 

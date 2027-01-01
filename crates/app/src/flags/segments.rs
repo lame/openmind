@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use super::{approves, kept, known, makes, wrong};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
+use crate::form::Form;
 use crate::run::require;
 
 const MOST_SEGMENTS: usize = 200;
@@ -163,9 +163,9 @@ impl Command for SaveFlagSegment {
             not: false,
         };
         Self {
-            key: "from-the-us".to_owned(),
-            name: "From the US".to_owned(),
-            description: String::new(),
+            key: "from-the-us".into(),
+            name: "From the US".into(),
+            description: String::new().into(),
             rules: vec![SegmentRule {
                 all: vec![clause],
                 share: None,
@@ -182,7 +182,7 @@ impl Command for SaveFlagSegment {
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
         let others = known::others(Environment::Live, repos)?;
         // Read as `run` reads it, so that both speak of the same segment.
-        let key = self.key.trim();
+        let key = self.key.as_typed().trim();
         let is_there = others.segments.contains_key(key);
         match (is_there, self.version) {
             (false, 0) => Ok(about::takes(vec![Permission::MarketingEdit], self.risk())),
@@ -193,9 +193,9 @@ impl Command for SaveFlagSegment {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let key = form.read::<Slug>("key", &self.key);
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        let description = form.lines("description", &self.description, LONGEST_DESCRIPTION);
+        let key = form.take("key", &self.key);
+        let name = form.words("name", &self.name);
+        let description = form.words("description", &self.description);
         form.finish()?;
         let row = SegmentRow {
             key: key?.as_str().to_owned(),
@@ -245,7 +245,7 @@ impl Command for RemoveFlagSegment {
 
     fn example() -> Self {
         Self {
-            key: "from-the-us".to_owned(),
+            key: "from-the-us".into(),
             version: 1,
         }
     }
@@ -255,7 +255,7 @@ impl Command for RemoveFlagSegment {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let row = find(&self.key, repos)?;
+        let row = find(self.key.as_typed(), repos)?;
         if row.version != self.version {
             return Err(ProblemCode::ChangedMeanwhile.into());
         }
