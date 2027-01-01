@@ -8,7 +8,7 @@ There are two ways. Either way you set three values at Cloudflare [at the end](#
 
 | | Your own computer | A service |
 |---|---|---|
-| What you need | A computer that is always on, with Docker, 2 GB of free memory and about 20 GB of disk | An account at a service that takes OpenTelemetry over HTTP, as JSON |
+| What you need | A computer that is always on, with Docker or Podman, 2 GB of free memory and about 20 GB of disk | An account at a service that takes OpenTelemetry over HTTP, as JSON |
 | Dashboard and alerts | Come with it | You bring them in, or make your own |
 | Who has the measurements | Only you | That service too |
 
@@ -28,9 +28,9 @@ Use another computer and another network than the one you open Openmind with. So
    Several sites go between the brackets, with a comma and a space between. Each ends with `/api/health`.
 3. Copy `settings/alertmanager.example.yaml` to `settings/alertmanager.yaml`, and write in it who is told and through which mail server. The password of the mail server goes alone into `settings/mail-password`. For a phone, use any service that takes a webhook: put its address into `settings/phone-address`, and take the `#` away before the line with that name. Take away only the `#`, because the spaces count.
 4. Give it an address. Either way, only HTTPS may reach it.
-   - **With Cloudflare Tunnel,** no port has to be open. At Cloudflare, under **Zero Trust**, **Networks**, **Tunnels**, make a tunnel, and lead an address such as `otel.example.com` to `http://collector:4318`. Put its token as `TUNNEL_TOKEN` into `.env`. This tunnel refuses a connection that a quantum computer could open later.
+   - **With Cloudflare Tunnel,** no port has to be open. At Cloudflare, under **Zero Trust**, **Networks**, **Tunnels**, make a tunnel, and lead an address such as `otel.example.com` to `http://collector:4318`. Put its token as `TUNNEL_TOKEN` into `.env`. The tunnel is in `compose.tunnel.yaml`, which step 5 names. This tunnel refuses a connection that a quantum computer could open later.
    - **With a web server of your own** that has a certificate, lead the address to `http://127.0.0.1:4318`. It should offer `X25519MLKEM768`, as current versions of Caddy and nginx can.
-5. Start it: `docker compose --profile tunnel up -d`, or without `--profile tunnel` if you have your own web server.
+5. Start it: `docker compose -f compose.yaml -f compose.tunnel.yaml up -d`, or only `docker compose up -d` if you have your own web server.
 6. Open `http://localhost:3000` on that computer. The name is `admin`, the password is the one from `.env`. Don't lead a public address to this page. From elsewhere, use a VPN or `ssh -L 3000:localhost:3000`. Then set `DASHBOARD_URL` to the address that you open, because the alerts link to it.
 
 **After each change** to one of these files, run the command of step 5 with `--force-recreate` at its end. Without that, the old one stays in use. Then look at `docker compose ps -a`: all lines have to say `Up`. If `alertmanager` keeps restarting, nobody is told anything, and `docker compose logs alertmanager` names the line that is wrong.
@@ -41,7 +41,43 @@ Use another computer and another network than the one you open Openmind with. So
 
 **If that computer breaks,** nobody tells you about your site either. A service that expects a sign of life can: put the address it gives you into `settings/heartbeat-address`, and take the `#` away before the line with that name in `alertmanager.yaml`. It gets a call every five minutes.
 
+**On a server that does something else too,** it takes at most 2 GB of memory, and the other work goes first when the processor is busy. To change that, put any of these into `.env`. The values here are the usual ones:
+
+```
+COLLECTOR_MEMORY=256
+PROMETHEUS_MEMORY=512
+ALERTMANAGER_MEMORY=96
+TEMPO_MEMORY=384
+LOKI_MEMORY=384
+GRAFANA_MEMORY=320
+TUNNEL_MEMORY=96
+CPUS=0.5
+```
+
+The memory is in MiB. `CPUS` is for each of them: half of one processor at most. A program that needs more memory than its limit is stopped and starts again, and then its line in `docker compose ps -a` says that it is up for a short time only. Give it more.
+
+**To keep the data on another disk,** make a folder there for each part, and name the place in `.env`, with the slash at its end:
+
+```
+mkdir -p /mnt/disk/monitoring/{prometheus,alertmanager,tempo,loki,grafana}
+chmod 700 /mnt/disk/monitoring
+DATA=/mnt/disk/monitoring/
+```
+
+The first two lines are commands, the third goes into `.env`. The second keeps other users of the server out. Do it before the first start: what was measured until then stays where it was, and the dashboards no longer show it. After the start, look into the folders. If they are empty, the slash is missing. The disk has to be there before the monitoring starts, also after the computer was off: otherwise new folders are made on the first disk, and the dashboards look empty. `findmnt /mnt/disk` shows if it is.
+
 **To update it,** take the folder of a newer release, and run the command of step 5 with `--force-recreate`. Your `.env` and the other files in `settings` stay.
+
+### With Podman
+
+It is the same, with these differences. They were tried with Podman 4.9 and `podman-compose` 1.0.6, as Ubuntu 24.04 has them, and as root.
+
+- Write `podman-compose` wherever a command here says `docker compose`, and `podman-compose ps` without `-a`: it shows all by itself.
+- The limit of memory leaves swap out. If the server has swap, the programs may take up to 2 GB of that too.
+- Podman starts nothing by itself after the computer was off. `systemctl enable podman-restart` makes it do so.
+- Podman hands the proxy of your shell on to the programs, and then they don't find each other. If `env | grep -i _proxy` shows one, unset those before you start it.
+- On Fedora, Red Hat and others with SELinux, the programs may not be allowed to read the files of the folder. `chcon -R -t container_file_t .` in it allows that, and the same is needed for the folder in `DATA`. We have not tried it there.
+- We have not tried it without root. Where the system doesn't let users limit the processor, nothing starts.
 
 ## With a service
 

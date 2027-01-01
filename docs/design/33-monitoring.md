@@ -93,6 +93,15 @@ Then the installation writes to its owners by email when something needs a perso
 
 **It doesn't replace the look from outside.** If the emails are what is broken, if timed work stands still or if the site is down, no email comes. The guide says so to whoever relies on it.
 
+## The receiver beside other work
+
+`deploy/monitoring` is often put on a server that does something else too ([#248](https://github.com/lame/openmind/issues/248)).
+
+- **Each program has a limit of its own,** for memory and processor. Together they may take 2 GB. No program gets more than half a processor, and when the processor is short, each gets only a small part of what another program gets. Loki, Tempo and Grafana are told their limit, because they don't ask for it themselves. The collector refuses what comes in before it reaches its limit, and Openmind doesn't send again what was refused.
+- **The data lies** in volumes, or in a folder that `DATA` names, on any disk.
+- **As root inside, but without its rights.** In a folder of the operator's the programs could not write under their own users. So they run as root in their container, and may do nothing of what root may but read and write files.
+- **Docker and Podman** both run the same file. So it has no profiles, no default inside a default and no short names of images: the `podman-compose` of Ubuntu 24.04 does not know the first two, and Podman may refuse the third.
+
 ## The dashboard
 
 `deploy/monitoring/grafana/dashboards/overview.json`, in the order of the questions that someone has at night: Is it up? What fails, and why? What is slow? Which other service is it? How are timed work, backups and the database? A point leads to its trace, and a reference that a client read out finds the fault.

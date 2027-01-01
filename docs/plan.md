@@ -144,6 +144,7 @@ fields without a type have their reason in [untyped-fields.md](untyped-fields.md
 jobs pause, emails to groups are planned in steps, and each new SQL statement is refused if it reads all of a large table ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
 ([#114](https://github.com/lame/openmind/issues/114)): [section 32](design/32-slow-work.md). Measurements, alerts and dashboards, and
 the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
+Its receiver can share a server with other work ([#248](https://github.com/lame/openmind/issues/248)).
 Where nothing else watches an installation, it emails its owners what needs a person ([#227](https://github.com/lame/openmind/issues/227)).
 
 **For v0.1:**

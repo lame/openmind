@@ -1,19 +1,38 @@
 # A receiver for Openmind's measurements, with dashboards and alerts, on a computer of your own.
 # docs/guide/monitoring.md has the steps. Anything else that takes OpenTelemetry over HTTP works too.
 name: openmind-monitoring
+# It may share a server with other work. So each part has a limit of its own, about 2 GB together, and
+# the work beside it goes first when both want the processor. `.env` can change the limits. Memory is in
+# MiB. GOMEMLIMIT is the same number in MB, so a little below: there a program begins to tidy up harder.
+x-shares: &shares
+  cpus: ${CPUS:-0.5}
+  cpu_shares: 16
+  restart: always
+# These write as root, or a folder of yours on another disk would not let them, nor Alertmanager read the
+# passwords in `settings`. To read and write any file is all they may do of what root may.
+x-keeps: &keeps
+  <<: *shares
+  user: "0"
+  cap_drop: [ALL]
+  cap_add: [DAC_OVERRIDE]
 services:
   collector:
-    image: otel/opentelemetry-collector-contrib:0.140.0
+    <<: *shares
+    mem_limit: ${COLLECTOR_MEMORY:-256}m
+    memswap_limit: ${COLLECTOR_MEMORY:-256}m
+    image: docker.io/otel/opentelemetry-collector-contrib:0.140.0
     command: ["--config=/etc/openmind/collector.yaml"]
     environment:
       RECEIVER_KEY: ${RECEIVER_KEY:?a long random key, which Openmind sends with its measurements}
       SITES: ${SITES:?the addresses to look at from outside, such as [https://book.example.com/api/health]}
     volumes: ["./collector.yaml:/etc/openmind/collector.yaml:ro"]
-    # Only this computer. Something in front of it has to speak HTTPS: the tunnel below, or your own.
+    # Only this computer. Something in front of it has to speak HTTPS: `compose.tunnel.yaml`, or your own.
     ports: ["127.0.0.1:${RECEIVER_PORT:-4318}:4318"]
-    restart: unless-stopped
   prometheus:
-    image: prom/prometheus:v3.8.0
+    <<: *keeps
+    mem_limit: ${PROMETHEUS_MEMORY:-512}m
+    memswap_limit: ${PROMETHEUS_MEMORY:-512}m
+    image: docker.io/prom/prometheus:v3.8.0
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
       - --storage.tsdb.retention.time=${KEEP_NUMBERS:-180d}
@@ -22,37 +41,44 @@ services:
     volumes:
       - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
       - ./rules:/etc/prometheus/rules:ro
-      - prometheus:/prometheus
-    restart: unless-stopped
+      - ${DATA:-}prometheus:/prometheus
   alertmanager:
-    image: prom/alertmanager:v0.29.0
-    # So that it can read the passwords in `settings` while nobody else on this computer may.
-    user: "0"
+    <<: *keeps
+    mem_limit: ${ALERTMANAGER_MEMORY:-96}m
+    memswap_limit: ${ALERTMANAGER_MEMORY:-96}m
+    image: docker.io/prom/alertmanager:v0.29.0
     command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager"]
     volumes:
       # alertmanager.yaml is copied from the example. Who is told is yours to say, and stays out of git.
       - ./settings:/etc/alertmanager:ro
-      - alertmanager:/alertmanager
-    restart: unless-stopped
+      - ${DATA:-}alertmanager:/alertmanager
   tempo:
-    image: grafana/tempo:2.9.0
+    <<: *keeps
+    mem_limit: ${TEMPO_MEMORY:-384}m
+    memswap_limit: ${TEMPO_MEMORY:-384}m
+    image: docker.io/grafana/tempo:2.9.0
     command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
     environment:
+      GOMEMLIMIT: ${TEMPO_MEMORY:-384}000000
       KEEP_TRACES: ${KEEP_TRACES:-336h}
-    volumes: ["./tempo.yaml:/etc/tempo.yaml:ro", "tempo:/var/tempo"]
-    restart: unless-stopped
+    volumes: ["./tempo.yaml:/etc/tempo.yaml:ro", "${DATA:-}tempo:/var/tempo"]
   loki:
-    image: grafana/loki:3.6.0
-    # Its own user may not write to a new volume.
-    user: "0"
+    <<: *keeps
+    mem_limit: ${LOKI_MEMORY:-384}m
+    memswap_limit: ${LOKI_MEMORY:-384}m
+    image: docker.io/grafana/loki:3.6.0
     command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
     environment:
+      GOMEMLIMIT: ${LOKI_MEMORY:-384}000000
       KEEP_FAULTS: ${KEEP_FAULTS:-720h}
-    volumes: ["./loki.yaml:/etc/loki/loki.yaml:ro", "loki:/loki"]
-    restart: unless-stopped
+    volumes: ["./loki.yaml:/etc/loki/loki.yaml:ro", "${DATA:-}loki:/loki"]
   grafana:
-    image: grafana/grafana:12.3.0
+    <<: *keeps
+    mem_limit: ${GRAFANA_MEMORY:-320}m
+    memswap_limit: ${GRAFANA_MEMORY:-320}m
+    image: docker.io/grafana/grafana:12.3.0
     environment:
+      GOMEMLIMIT: ${GRAFANA_MEMORY:-320}000000
       GF_SECURITY_ADMIN_PASSWORD: ${DASHBOARD_PASSWORD:?a password for the dashboards}
       GF_SERVER_ROOT_URL: ${DASHBOARD_URL:-http://localhost:3000}
       GF_ANALYTICS_REPORTING_ENABLED: "false"
@@ -61,20 +87,9 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/openmind:ro
-      - grafana:/var/lib/grafana
+      - ${DATA:-}grafana:/var/lib/grafana
     ports: ["127.0.0.1:${DASHBOARD_PORT:-3000}:3000"]
-    restart: unless-stopped
-  # `docker compose --profile tunnel up -d`: Cloudflare Tunnel leads an address of yours to
-  # http://collector:4318, with no open port here.
-  tunnel:
-    profiles: [tunnel]
-    image: cloudflare/cloudflared:2025.11.1
-    command: ["tunnel", "--no-autoupdate", "run"]
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
-      # Refuses a connection that is not post-quantum.
-      TUNNEL_POST_QUANTUM: "true"
-    restart: unless-stopped
+# With `DATA` in `.env` these stay empty, and the data lies in the folder that it names.
 volumes:
   prometheus:
   alertmanager:
