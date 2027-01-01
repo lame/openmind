@@ -83,9 +83,12 @@ fn note_restore(tx: &impl Sql, manifest: &Manifest, now: Timestamp) -> Result<()
     let id = manifest.backup_id.as_str();
     tx.run("DELETE FROM restores WHERE newest_id = ?", &[id.into()])?;
     tx.run(
-        "INSERT OR REPLACE INTO restores (at, backup_id, newest_id)
+        "INSERT INTO restores (at, backup_id, newest_id)
          SELECT ?1, ?2, max(backup_id) FROM backups WHERE state = 'checked'
-         HAVING max(backup_id) > ?2",
+           AND coalesce(manifest_json, '') NOT LIKE '%\"is_rebuilt\":true%'
+         HAVING max(backup_id) > ?2
+         ON CONFLICT (at) DO UPDATE SET backup_id = excluded.backup_id,
+           newest_id = excluded.newest_id",
         &[at(now), id.into()],
     )?;
     Ok(())
@@ -605,7 +608,13 @@ fn after_accident(
     }
     let today = Today::read(tx, made_at(manifest)?).ok().flatten();
     let last = last_event(tx).ok();
-    exchange::exchange(database, tx, (manifest.schema_version, shape), now).map_err(plain)?;
+    exchange::exchange(
+        database,
+        tx,
+        (manifest.schema_version, shape),
+        (migrations::ALL, now),
+    )
+    .map_err(plain)?;
     // The copy of a stopped instance may carry its move. After an accident it is not shut.
     tx.run("DELETE FROM moves", &[])?;
     // Opens nothing any more, unless it is the one of today.
@@ -645,7 +654,13 @@ fn after_move(
     moved: MovedHere,
 ) -> Result<Replaced, DbFault> {
     check_turn(tx, &moved.new_side)?;
-    exchange::exchange(database, tx, (manifest.schema_version, shape), now).map_err(plain)?;
+    exchange::exchange(
+        database,
+        tx,
+        (manifest.schema_version, shape),
+        (migrations::ALL, now),
+    )
+    .map_err(plain)?;
     tx.run("UPDATE erasures SET kept_at = NULL", &[])?;
     note_erased_soon(tx)?;
     tx.run("DELETE FROM test_key", &[])?;

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead, useReadIf } from '../../api/hooks.ts';
@@ -7,9 +8,10 @@ import type { Messages } from '../../i18n/messages.ts';
 import { useOffer } from '../../parts/company.ts';
 import { useInstructors } from '../../parts/instructors.ts';
 import type { Entry } from '../../parts/known.tsx';
-import { useMe } from '../../parts/me.ts';
+import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { type Place, StudioWeek, useWeek } from '../../parts/week-of-studio.tsx';
+import { Note } from '../../ui/page.tsx';
 import type { Card } from '../../ui/week.tsx';
 import { BookDialog } from '../../parts/book-dialog.tsx';
 
@@ -37,9 +39,23 @@ export function PublicWeek(moving: Moving) {
     <Shown reading={useRead('/api/v1/studios')}>
       {({ items }) => {
         const studios = withTimetable(items);
+        if (items.length === 0) {
+          return <NothingShown />;
+        }
         return studios.length === 0 ? null : <Weeks studios={studios} {...moving} />;
       }}
     </Shown>
+  );
+}
+
+/** No studio is open to everyone yet, and whoever can change that is told where. */
+function NothingShown() {
+  const texts = useMessages().settingsPage;
+  const canShow = canFor(useMe(), 'company.edit', null);
+  return (
+    <Note>
+      {texts.nothingShown} {canShow && <Link to="/settings/studios">{texts.toStudios}</Link>}
+    </Note>
   );
 }
 

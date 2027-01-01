@@ -6,12 +6,16 @@ export interface LedgerFacts {
   readonly is_set: 'off' | 'wrong' | 'on';
   readonly is_late: boolean;
   readonly is_copy_late: boolean;
+  /** The weekly proof found a difference, or none came to an end for a long time. */
+  readonly is_unproven: boolean;
   /** It was on not long ago and is not any more. */
   readonly is_off: boolean;
   /** When something last arrived there. */
   readonly arrived_at: string | null;
   /** The moment that the newest full copy there shows. */
   readonly copied_at: string | null;
+  /** The moment of the last full copy that was proven, or of the first one. */
+  readonly proven_at: string | null;
 }
 
 const textOrNull = (value: Json | undefined): string | null =>
@@ -22,7 +26,7 @@ export function ledgerOf(value: Json | undefined): LedgerFacts | null {
   if (value === undefined || !isFields(value)) {
     return null;
   }
-  const { is_set, is_late, is_copy_late, is_off, arrived_at, copied_at } = value;
+  const { is_set, is_late, is_copy_late, proof, is_off } = value;
   if (is_set !== 'off' && is_set !== 'wrong' && is_set !== 'on') {
     return null;
   }
@@ -30,9 +34,11 @@ export function ledgerOf(value: Json | undefined): LedgerFacts | null {
     is_set,
     is_late: is_late === true,
     is_copy_late: is_copy_late === true,
+    is_unproven: proof === 'wrong',
     is_off: is_off === true,
-    arrived_at: textOrNull(arrived_at),
-    copied_at: textOrNull(copied_at),
+    arrived_at: textOrNull(value['arrived_at']),
+    copied_at: textOrNull(value['copied_at']),
+    proven_at: textOrNull(value['proven_at']),
   };
 }
 
@@ -64,13 +70,22 @@ function whileOn(ledger: LedgerFacts): Said {
       text: `The copy with the other company gets every change, but no new full copy. ${copy} Run npx openmind-host backup, and wait a quarter of an hour. If this stays, look in the logs of the Worker at Cloudflare.`,
     };
   }
+  if (ledger.is_unproven) {
+    return {
+      status: 'wrong',
+      text: `The weekly check of the copy with the other company did not end well, has not ended for two weeks, or what it replaced could not be cleared. The last copy that is known to be good is from ${ledger.proven_at ?? 'an unknown time'}. Nothing is deleted there meanwhile. Look in the logs of the Worker at Cloudflare for "ledger.": a line with "proof" says what differs, and one with "ledger.mark" that our key there lacks the right to mark files as replaced. If a proof failed and you know why, npx openmind-host ledger-anew --yes begins with a new full copy.`,
+    };
+  }
   if (arrived_at === null || copied_at === null) {
     return {
       status: 'look',
       text: `The copy of every change with another company has just begun. ${since} ${copy} Run doctor again in a quarter of an hour.`,
     };
   }
-  return { status: 'ok', text: `Every change is copied to another company. ${since} ${copy}` };
+  return {
+    status: 'ok',
+    text: `Every change is copied to another company. ${since} ${copy}`,
+  };
 }
 
 /** What doctor says of it. Nothing where there is none, because a studio can run without it. */

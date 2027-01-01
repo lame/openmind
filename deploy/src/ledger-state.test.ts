@@ -5,9 +5,11 @@ const well = {
   is_set: 'on',
   is_late: false,
   is_copy_late: false,
+  proof: 'good',
   is_off: false,
   arrived_at: '2027-01-05T14:00:00Z',
   copied_at: '2027-01-04T08:00:00Z',
+  proven_at: '2026-12-28T08:00:00Z',
 };
 const words = (change: Record<string, string | boolean | null>) =>
   ledgerWords(ledgerOf({ ...well, ...change }));
@@ -32,6 +34,8 @@ it('says how it stands and what to do', () => {
     [{ is_set: 'wrong', is_off: true }, "can't be right"],
     [{ is_set: 'off', is_off: true }, 'its settings are gone'],
     [{ is_late: true, is_copy_late: true }, 'do not reach'],
+    [{ proof: 'wrong' }, 'known to be good is from 2026-12-28T08:00:00Z'],
+    [{ proof: 'wrong', proven_at: null }, 'an unknown time'],
     [{ is_copy_late: true }, 'no new full copy'],
     [{ is_copy_late: true, copied_at: null }, 'nothing could be rebuilt'],
   ] as const) {

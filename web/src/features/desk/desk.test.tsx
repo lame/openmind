@@ -510,6 +510,17 @@ it('sets the hours in which someone can be booked, and keeps the others', async 
   ]);
 });
 
+it('says whose hours they are to someone who plans for the only one who gives them', async () => {
+  open('/private', {
+    ...answers,
+    '/api/v1/me': {
+      ...ana,
+      permissions: [{ permission: 'schedule.view' }, { permission: 'schedule.edit' }],
+    },
+  });
+  expect(await screen.findByText('Hours of Bo Lee')).toBeTruthy();
+});
+
 it('gives an instructor the notes about the people in their class', async () => {
   open(AT, {
     ...answers,

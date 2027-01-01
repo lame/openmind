@@ -3,7 +3,7 @@
 #   docker compose -f compose.yaml -f compose.tunnel.yaml up -d
 services:
   tunnel:
-    image: docker.io/cloudflare/cloudflared:2025.11.1
+    image: docker.io/cloudflare/cloudflared:2026.12.2
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?the token that Cloudflare shows for your tunnel}

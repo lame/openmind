@@ -71,6 +71,7 @@ mod plan;
 pub mod prices;
 pub mod products;
 mod proposal;
+pub mod rebuild;
 pub mod reports;
 pub mod restore;
 pub mod run;

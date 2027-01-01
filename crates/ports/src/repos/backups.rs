@@ -19,6 +19,22 @@ pub struct BackupRow {
     pub started_at: Timestamp,
 }
 
+impl BackupRow {
+    /// A good one of what was there when it was made. One that was made from the ledger to show an
+    /// earlier moment says nothing about today.
+    pub fn is_of_its_day(&self) -> bool {
+        self.is_good() && !self.says_rebuilt()
+    }
+
+    fn is_good(&self) -> bool {
+        self.state == BackupState::Checked
+    }
+
+    fn says_rebuilt(&self) -> bool {
+        self.manifest.as_ref().is_some_and(|it| it.is_rebuilt)
+    }
+}
+
 pub trait BackupRepo {
     fn start(&self, id: &Id<Backup>, schema_version: u32, at: Timestamp) -> Result<(), DbFault>;
     fn set_state(&self, id: &Id<Backup>, state: BackupState) -> Result<(), DbFault>;

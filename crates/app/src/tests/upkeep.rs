@@ -20,6 +20,7 @@ fn checked(studio: &Studio, id: &Id<Backup>, at: Timestamp) {
         parts: 0,
         tables: Vec::new(),
         until: None,
+        is_rebuilt: false,
     };
     studio
         .store

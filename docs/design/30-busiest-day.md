@@ -2,7 +2,7 @@
 
 Booking for the next week opens at noon, and hundreds of people want the same few evening classes. At the desk, people are checked in and passes are sold. Someone reads a long report, and a backup is made. This section says what happens then. It was measured for [#211](https://github.com/lame/openmind/issues/211) on 2026-12-31 and 2027-01-01.
 
-> **Status:** measured on one computer with 4 cores, with the release build in Cloudflare's own runtime. Nothing was tried at Cloudflare. What that leaves open is [below](#what-these-numbers-do-not-show).
+> **Status:** measured on one computer with 4 cores, with the release build in Cloudflare's own runtime. A new, nearly empty studio was also tried [at Cloudflare](#at-cloudflare) on 2027-01-01. What is open is [below](#what-these-numbers-do-not-show).
 
 ## In short
 
@@ -36,6 +36,20 @@ No real studio stands behind these numbers. They are a guess with a reason, in `
 Openmind itself adds a client, sells them a pass, books a class and checks them in. What that leaves in the database is the pattern for all others: the visit, the books, the history, the emails, and the answers that are kept in case a request comes again. Together that is about 5.4 kB for a booking, so the 10 GB of an object are enough for about 1.8 million: less than three years for the 20 studios, and twelve for the large one.
 
 Each rush is for 12 classes of 20 places. Everyone looks at the week, opens a class and books. Half of those who find it full wait in line. One in 20 presses twice, one in 30 has two tabs open, and one in 20 of those who got a place cancels. Meanwhile, each second someone is checked in, and every two seconds one pass is sold at the desk and one online. Those who all press at the same moment do it alone.
+
+Since 2027-01-01, after these measurements, more goes on. One in 20 of those who got a place changes to another class. Every two seconds somebody leaves a class of the same day, too late to get the visit back. The desk is paid in five ways in turn: cash, with a discount code, partly with a gift card, for nothing with a code, and only after the class was booked and the client came. Every second buyer online has a code. Afterwards the visits of each, what each card paid, and the cash, the cards, the credit and the gift cards in the books have to be what they should be, to the cent.
+
+With that, a large studio on one computer, each line one run. Nothing was wrong in any, and no request broke:
+
+| Everyone comes within a minute | Half of the bookings | 95 of 100 | The last |
+|---|---|---|---|
+| 200 | 14 ms | 44 ms | 86 ms |
+| 600 | 9 ms | 49 ms | 76 ms |
+| 1,000 | 99 ms | 641 ms | 711 ms |
+| 1,000, another run | 509 ms | 2,151 ms | 2,365 ms |
+| 1,000, without what was added | 55 ms | 388 ms | 460 ms |
+
+So **600 is quick with room to spare, and 1,000 is now the edge itself,** where a little more work makes a line. What asks the limits on requests first is slowest there, as before: starting to pay online took up to 18 seconds, and turning a gift card into credit up to 14. Whether that is so at Cloudflare is open ([#259](https://github.com/lame/openmind/issues/259)).
 
 ## How long a booking takes
 
@@ -120,15 +134,36 @@ Measured on 2027-01-01 with the same test, on the same kind of machine. A large 
 
 How it is made is in [section 31](31-ledger.md#how-it-is-sent). How large a database can be restored is in [section 9](09-hosting.md#restore).
 
+## At Cloudflare
+
+Measured on 2027-01-01 in a real account, with release 0.1.1 and `--near enam`. Each run had a new try-out studio, with no past and no long
+reports or backup beside it. All the made-up people asked from one computer at home, so the way over the network is in these times.
+Milliseconds, for everyone who comes within a minute:
+
+| People | Half of the bookings | 95 of 100 | The last | Slowest request of any kind | Most answers in a second | Places taken | On the waitlist | Requests |
+|---|---|---|---|---|---|---|---|---|
+| 200 | 43 | 110 | 223 | 334 | 47 | 142 | 21 | 2,965 |
+| 600 | 44 | 111 | 268 | 480 | 90 | 237 | 111 | 5,967 |
+| 1,000 | 40 | 124 | 234 | 325 | 138 | 240 | 185 | 9,001 |
+
+- **No class was oversold, and no request broke.** In each run the desk also took cash 30 times, each payment sent twice at once, and nobody paid twice.
+- **With 1,000 people a booking is as quick as with 200.** Where that ends was not looked for.
+- **It is less than the rush above.** Elsewhere nobody can sign in as a made-up client, so the desk booked for everyone with one sign-in. Nobody paid
+  online, opened a class, looked at their own bookings or was checked in. So whether starting to pay is slow there too is **still open**
+  ([#259](https://github.com/lame/openmind/issues/259)).
+- A request took 2 to 3 ms of computing by Cloudflare's count, which did not show all requests. How many rows were written is not known.
+- **Where the database is matters more than the crowd.** Before `--near`, it was made on another continent, and half of the simplest requests took
+  more than 853 ms. Then it was 80. In the same region Cloudflare chose one city for two of these runs and another for a different installation.
+
 ## What these numbers do not show
 
-They show the order of things, and what is right or wrong: that nothing is oversold does not depend on the machine. But **none of the times may be promised** before the same test has run at Cloudflare, which waits for the account ([#131](https://github.com/lame/openmind/issues/131)).
+They show the order of things, and what is right or wrong: that nothing is oversold does not depend on the machine. But **none of the times may be promised** yet. At Cloudflare only [bookings through the desk in a new studio](#at-cloudflare) were tried ([#131](https://github.com/lame/openmind/issues/131)).
 
 | Here | There |
 |---|---|
 | No way over the network | It comes on top of every request, and a place booked is also stored on other machines before the answer |
 | One thread for the Worker, its object, the made-up cards and the limits on requests | The Worker and the limits run beside the object, so the object has less to do. Its processor is another |
-| Starting to pay online is slow in a rush: up to 7 seconds with 1,200 people, 18 with 1,500 and 48 with 2,400 | Probably that is only here. It is the one step that asks the limits on requests first, and here they stand in the same line. That was not shown, so look at it first |
+| Starting to pay online is slow in a rush: up to 7 seconds with 1,200 people, 18 with 1,500 and 48 with 2,400 | Probably that is only here. It is the one step that asks the limits on requests first, and here they stand in the same line. That was not shown, also not in the first runs at Cloudflare ([#259](https://github.com/lame/openmind/issues/259)) |
 | Requests wait as long as it takes | Cloudflare refuses some once too many wait, or for too long (["overloaded"](https://developers.cloudflare.com/durable-objects/observability/troubleshooting/)). Where that begins is not published. Above our limit, people may be told to try again |
 | A report takes as long as it takes | One request has [30 seconds of processor time](https://developers.cloudflare.com/durable-objects/platform/limits/), unless we ask for more. The 14 to 22 seconds of the longest are near |
 | Memory is not limited | 128 MB, which a backup near 64 MB packed may pass |
@@ -150,6 +185,6 @@ Somebody pays for what runs elsewhere. So with `--at` the test ends at once, wit
 
 It ends with a fault when a class is oversold, when someone is told something that is not so, pays twice or loses a visit, or when a request breaks. That a backup was not made is said, and is no fault of the rush. It says which rushes were slow, and does not fail for it, because that depends on the machine.
 
-**When:** by hand, before a release that changes booking, the database, reports or backups, and once at Cloudflare as soon as there is an account. **Not in CI:** it would hold a machine for 12 minutes, and its times there would say little. That nothing is oversold is also tested in small on every commit, in `tests/worker/booking.test.ts`.
+**When:** by hand, before a release that changes booking, the database, reports or backups, and at Cloudflare with a studio that has a past, which was not done yet. **Not in CI:** it would hold a machine for 12 minutes, and its times there would say little. That nothing is oversold is also tested in small on every commit, in `tests/worker/booking.test.ts`.
 
 **Elsewhere** it refuses everything but a try-out studio, so it can never load a real one. It fills the studio through the API, so the studio has no past, and the desk books for everyone, because nobody can sign in there as a made-up client. To try one with a past, restore a backup of a made-up one first. That part was not tried. After the filling, the test speaks only HTTP. So it will run unchanged against an installation with a PostgreSQL ([#193](https://github.com/lame/openmind/issues/193)).

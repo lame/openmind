@@ -37,6 +37,13 @@ pub const LATE_COPY: SignedDuration = SignedDuration::from_hours(48);
 /// Without its first full copy nothing could be brought back from the ledger alone.
 pub const LATE_FIRST_COPY: SignedDuration = SignedDuration::from_hours(2);
 
+/// A full copy comes each week, and is proven within hours. So one week more went by than should.
+pub const LATE_PROOF: SignedDuration = SignedDuration::from_hours(15 * 24);
+
+/// What was replaced is marked within an hour of the proof, or else a deleted client stays there. And
+/// notes of deleted clients arrive within an hour, or else a rebuild could bring them back.
+pub const LATE_CARE: SignedDuration = SignedDuration::from_hours(72);
+
 /// What a person has to look at.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -61,12 +68,14 @@ pub enum Trouble {
     LedgerLate,
     /// The ledger has no full copy yet, or no new one.
     LedgerCopyLate,
+    /// The weekly proof found a difference, or none came to an end for a long time.
+    LedgerUnproven,
     /// The settings of the ledger were taken away or can't be right, so nothing is sent.
     LedgerOff,
 }
 
 impl Trouble {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::BackupOld,
         Self::WorkLate,
         Self::WorkFails,
@@ -76,6 +85,7 @@ impl Trouble {
         Self::WorkHeld,
         Self::LedgerLate,
         Self::LedgerCopyLate,
+        Self::LedgerUnproven,
         Self::LedgerOff,
     ];
 
@@ -90,6 +100,7 @@ impl Trouble {
             Self::WorkHeld => "work_held",
             Self::LedgerLate => "ledger_late",
             Self::LedgerCopyLate => "ledger_copy_late",
+            Self::LedgerUnproven => "ledger_unproven",
             Self::LedgerOff => "ledger_off",
         }
     }
@@ -126,6 +137,9 @@ pub struct LedgerSeen {
     /// How long a full copy is missing.
     pub copy_late: SignedDuration,
     pub has_copy: bool,
+    /// Since the last copy that was proven. Nothing without a copy.
+    pub proof_age: SignedDuration,
+    pub is_unfit: bool,
     /// It was on not long ago and is not any more, or someone meant to turn it on.
     pub is_off: bool,
 }
@@ -133,6 +147,10 @@ pub struct LedgerSeen {
 impl LedgerSeen {
     fn is_late(self) -> bool {
         !self.is_off && self.late > LATE_LEDGER
+    }
+
+    fn is_unproven(self) -> bool {
+        !self.is_off && (self.is_unfit || self.proof_age > LATE_PROOF)
     }
 
     fn lacks_copy(self) -> bool {
@@ -164,6 +182,7 @@ pub fn troubles(seen: &Seen) -> Vec<Trouble> {
         Trouble::WorkHeld => seen.work_held,
         Trouble::LedgerLate => seen.ledger.is_some_and(LedgerSeen::is_late),
         Trouble::LedgerCopyLate => seen.ledger.is_some_and(LedgerSeen::lacks_copy),
+        Trouble::LedgerUnproven => seen.ledger.is_some_and(LedgerSeen::is_unproven),
         Trouble::LedgerOff => seen.ledger.is_some_and(|ledger| ledger.is_off),
     };
     Trouble::ALL.into_iter().filter(is).collect()
@@ -447,6 +466,8 @@ mod tests {
         late: SignedDuration::from_mins(5),
         copy_late: SignedDuration::from_hours(48),
         has_copy: true,
+        proof_age: SignedDuration::from_hours(15 * 24),
+        is_unfit: false,
         is_off: false,
     };
 
@@ -472,11 +493,22 @@ mod tests {
             has_copy: false,
             ..GOOD_LEDGER
         };
+        const UNFIT: LedgerSeen = LedgerSeen {
+            is_unfit: true,
+            ..GOOD_LEDGER
+        };
+        const NO_PROOF: LedgerSeen = LedgerSeen {
+            proof_age: SignedDuration::from_hours(15 * 24 + 1),
+            ..GOOD_LEDGER
+        };
         const OFF: LedgerSeen = LedgerSeen {
             is_off: true,
+            is_unfit: true,
             ..NO_COPY
         };
-        let faults: [(Happens, Trouble); 13] = [
+        let faults: [(Happens, Trouble); 15] = [
+            (|seen| seen.ledger = Some(UNFIT), Trouble::LedgerUnproven),
+            (|seen| seen.ledger = Some(NO_PROOF), Trouble::LedgerUnproven),
             (|seen| seen.ledger = Some(LATE), Trouble::LedgerLate),
             (|seen| seen.ledger = Some(OFF), Trouble::LedgerOff),
             (|seen| seen.ledger = Some(NO_FIRST), Trouble::LedgerCopyLate),

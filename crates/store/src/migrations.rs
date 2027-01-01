@@ -431,13 +431,12 @@ pub const ALL: &[Migration] = &[
     },
 ];
 
-/// The fewest steps a release must know to work with a database of this release. It is the length
-/// of [`ALL`] today, and is set to that once more when the first release is made. After that, raise
-/// it only when a step takes away or changes something an older release reads, which comes at least
-/// one release after the last code that read it.
+/// The fewest steps a release must know to work with a database of this release. New steps leave it
+/// alone. Raise it only when a step takes away or changes something an older release reads, which
+/// comes at least one release after the last code that read it.
 ///
-/// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
-/// must not open this database, or it would wake it.
+/// It is the count of [`ALL`] when the steps were first written down for a release. A release before
+/// the move tables must not open this database, or it would wake an instance that a move shut.
 pub const READABLE_FROM: i64 = 103;
 
 const STEPS_TABLE: &str = "
@@ -705,7 +704,7 @@ fn note(
     .map(drop)
 }
 
-fn hash(sql: &str) -> String {
+pub(crate) fn hash(sql: &str) -> String {
     let mut text = String::new();
     for byte in Sha256::digest(sql.as_bytes()) {
         // Writing to a String cannot fail.

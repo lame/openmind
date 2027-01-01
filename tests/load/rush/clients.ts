@@ -21,6 +21,7 @@ export interface Classes {
 export interface Told {
   readonly client: Client;
   readonly session_id: string;
+  /** Whoever changed to another class has one of these for each. */
   readonly state: 'booked' | 'waitlisted' | 'refused' | 'cancelled' | 'broken';
 }
 
@@ -39,6 +40,17 @@ const choice = (below: Below, classes: Classes): string => {
   return classes.session_ids[place] ?? '';
 };
 
+/** What each of them does besides booking. */
+function habitsOf(below: Below, classes: Classes, session_id: string) {
+  return {
+    waits: below(2) === 0,
+    isImpatient: below(20) === 0,
+    hasTwoTabs: below(30) === 0,
+    thinksAgain: below(20) === 0,
+    changesTo: below(20) === 0 ? another(below, classes, session_id) : undefined,
+  };
+}
+
 export async function comes(
   asking: Asking,
   client: Client,
@@ -46,61 +58,102 @@ export async function comes(
   { below, after, isReady }: { below: Below; after: number; isReady: boolean },
 ): Promise<readonly Told[]> {
   const session_id = choice(below, classes);
-  const habits = {
-    waits: below(2) === 0,
-    isImpatient: below(20) === 0,
-    hasTwoTabs: below(30) === 0,
-    thinksAgain: below(20) === 0,
-    changes: below(20) === 0,
-    instead: choice(below, classes),
-  };
+  const habits = habitsOf(below, classes, session_id);
   await sleep(after);
   const { studio_id } = classes;
   if (!isReady) {
     await looks(asking, client, { classes, session_id });
   }
-  const book = pressing(asking, client, { studio_id, session_id });
-  const first = await Promise.all([
-    book(false),
-    ...(habits.hasTwoTabs ? [book(false)] : []),
-    ...(habits.isImpatient ? [book(false, true)] : []),
-  ]);
-  const best = first.find(({ status }) => status === 200) ?? first[0];
-  const answer = isFull(best) && habits.waits ? await book(true) : best;
+  const answer = await tries(pressing(asking, client, { studio_id, session_id }), habits);
   const state = stateOf(answer);
   if (client.hasBrowser) {
     await asking.ask({ kind: 'my bookings', who: client, path: '/api/v1/me/bookings' });
   }
-  return state === 'booked'
-    ? later(asking, client, { ...habits, classes, session_id, answer })
-    : [{ client, session_id, state }];
+  const has = { client, session_id, state };
+  if (state !== 'booked' || !(habits.thinksAgain || habits.changesTo !== undefined)) {
+    return [has];
+  }
+  return leaves(asking, has, { classes, answer, to: habits.changesTo });
 }
 
-interface HasBooked {
+/** Presses once or more, and stands in line where it is full. */
+async function tries(
+  book: ReturnType<typeof pressing>,
+  { waits, isImpatient, hasTwoTabs }: ReturnType<typeof habitsOf>,
+): Promise<Answered> {
+  const first = await Promise.all([
+    book(false),
+    ...(hasTwoTabs ? [book(false)] : []),
+    ...(isImpatient ? [book(false, true)] : []),
+  ]);
+  const best = first.find(({ status }) => status === 200) ?? first[0];
+  return isFull(best) && waits ? book(true) : best;
+}
+
+interface Leaving {
   readonly classes: Classes;
-  readonly session_id: string;
   readonly answer: Answered;
-  /** What they ask for where no page tells them what fits. */
-  readonly instead: string;
+  readonly to: string | undefined;
 }
 
-/** What some do soon after they booked. */
-async function later(
+/** Cancels in time, or changes to another class in one step. */
+async function leaves(
   asking: Asking,
-  client: Client,
-  about: HasBooked & { thinksAgain: boolean; changes: boolean },
+  { client, session_id }: Told,
+  { classes, answer, to }: Leaving,
 ): Promise<readonly Told[]> {
-  const { classes, session_id, answer } = about;
-  if (about.thinksAgain) {
-    await sleep(2_000);
-    const { studio_id } = classes;
+  await sleep(2_000);
+  const { studio_id } = classes;
+  if (to === undefined) {
     return [{ client, session_id, state: await cancels(asking, client, { studio_id, answer }) }];
   }
-  if (about.changes) {
-    await sleep(1_000);
-    return changes(asking, client, about);
+  const booking_id = String(at(answer.answer, ['booking_id']));
+  const next = client.hasBrowser ? await fitting(asking, client, { classes, booking_id }) : to;
+  const before = { client, session_id };
+  if (next === undefined) {
+    return [{ ...before, state: 'booked' }];
   }
-  return [{ client, session_id, state: 'booked' }];
+  const input = { booking_id, session_id: next };
+  const { status } = await asking.ask({
+    kind: 'change class',
+    who: client,
+    path: client.hasBrowser ? '/api/v1/bookings/change' : '/api/v1/desk/change',
+    input: client.hasBrowser ? input : { ...input, studio_id },
+  });
+  switch (status) {
+    case 200:
+      return [
+        { ...before, state: 'cancelled' },
+        { client, session_id: next, state: 'booked' },
+      ];
+    case 409:
+      // Somebody was faster, so they keep what they have.
+      return [{ ...before, state: 'booked' }];
+    default:
+      return [{ ...before, state: 'broken' }];
+  }
+}
+
+/** The first of the wanted classes that the page offers them. */
+async function fitting(
+  asking: Asking,
+  who: Client,
+  { classes, booking_id }: { classes: Classes; booking_id: string },
+): Promise<string | undefined> {
+  const { from, to, session_ids } = classes;
+  const path = `/api/v1/bookings/change-to?booking_id=${booking_id}&from=${from}&to=${to}`;
+  const { answer } = await asking.ask({ kind: 'what to change to', who, path });
+  const items = at(answer, ['items']);
+  const offered = Array.isArray(items)
+    ? items.map((one: unknown) => String(at(one, ['session_id'])))
+    : [];
+  return offered.find((id) => session_ids.includes(id));
+}
+
+/** A class besides the one that they have, if there is one. */
+function another(below: Below, { session_ids }: Classes, session_id: string): string | undefined {
+  const others = session_ids.filter((one) => one !== session_id);
+  return others[below(Math.max(1, others.length))];
 }
 
 /** What the pages ask for until the button to book is there. */
@@ -161,53 +214,4 @@ async function cancels(
   const path = client.hasBrowser ? '/api/v1/bookings/cancel' : '/api/v1/desk/cancel';
   const { status } = await asking.ask({ kind: 'cancel', who: client, path, input });
   return status === 200 ? 'cancelled' : 'broken';
-}
-
-/** To one of the other wanted classes, if there is a place. Otherwise they keep what they have. */
-async function changes(asking: Asking, client: Client, about: HasBooked): Promise<readonly Told[]> {
-  const { classes, session_id } = about;
-  const { studio_id } = classes;
-  const booking_id = at(about.answer.answer, ['booking_id']);
-  const to = client.hasBrowser
-    ? await fitting(asking, client, { classes, booking_id: String(booking_id) })
-    : about.instead;
-  const before = { client, session_id };
-  if (to === undefined || to === session_id) {
-    return [{ ...before, state: 'booked' }];
-  }
-  const input = { booking_id, session_id: to };
-  const { status } = await asking.ask({
-    kind: 'change class',
-    who: client,
-    path: client.hasBrowser ? '/api/v1/bookings/change' : '/api/v1/desk/change',
-    input: client.hasBrowser ? input : { ...input, studio_id },
-  });
-  switch (status) {
-    case 200:
-      return [
-        { ...before, state: 'cancelled' },
-        { client, session_id: to, state: 'booked' },
-      ];
-    case 409:
-      // Somebody was faster.
-      return [{ ...before, state: 'booked' }];
-    default:
-      return [{ ...before, state: 'broken' }];
-  }
-}
-
-/** The first of the wanted classes that the page offers them. */
-async function fitting(
-  asking: Asking,
-  who: Client,
-  { classes, booking_id }: { classes: Classes; booking_id: string },
-): Promise<string | undefined> {
-  const { from, to, session_ids } = classes;
-  const path = `/api/v1/bookings/change-to?booking_id=${booking_id}&from=${from}&to=${to}`;
-  const { answer } = await asking.ask({ kind: 'what to change to', who, path });
-  const items = at(answer, ['items']);
-  const offered = Array.isArray(items)
-    ? items.map((one: unknown) => String(at(one, ['session_id'])))
-    : [];
-  return offered.find((id) => session_ids.includes(id));
 }

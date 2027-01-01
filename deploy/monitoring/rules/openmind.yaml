@@ -149,6 +149,18 @@ groups:
             yet, and with an old one it takes longer. It is made from a backup: if BackupOld is on too, begin
             there. If not, look under Faults for "full copy".
 
+      - alert: LedgerUnproven
+        expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="ledger_unproven"}[11m])) > 0
+        for: 30m
+        labels: { severity: today }
+        annotations:
+          summary: "{{ .Labels.service_name }}: the copy with the other company is not proven"
+          do: >-
+            Each week an older full copy and the changes since are compared with the newest full copy. That
+            found a difference or a missing file, or did not end for two weeks, or what it replaced could not be
+            marked for three days. Nothing is deleted there until it is settled. The log of the Worker has the
+            tables, the file or the other company's answer: look for "ledger.".
+
       - alert: LedgerOff
         expr: max by (service_name) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble="ledger_off"}[11m])) > 0
         for: 5m

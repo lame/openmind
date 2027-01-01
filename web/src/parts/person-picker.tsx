@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { fullName } from '../domain/names.ts';
@@ -43,26 +43,40 @@ export function SearchForm({
 export function PersonPicker({
   label,
   onPick,
+  ifNobody,
 }: {
   label: string;
   onPick: (person: Person) => void;
+  /** How to go on when nobody is found. */
+  ifNobody?: ReactNode;
 }) {
   const [search, setSearch] = useState('');
   return (
     <>
       <SearchForm label={label} onSearch={setSearch} />
-      {search !== '' && <Found search={search} onPick={onPick} />}
+      {search !== '' && <Found search={search} onPick={onPick} ifNobody={ifNobody} />}
     </>
   );
 }
 
-function Found({ search, onPick }: { search: string; onPick: (person: Person) => void }) {
+function Found({
+  search,
+  onPick,
+  ifNobody,
+}: {
+  search: string;
+  onPick: (person: Person) => void;
+  ifNobody: ReactNode;
+}) {
   const texts = useMessages().settingsPage;
   return (
     <Shown reading={useRead('/api/v1/people', { search, limit: 10 })}>
       {({ items }) =>
         items.length === 0 ? (
-          <Note>{texts.nobody}</Note>
+          <>
+            <Note>{texts.nobody}</Note>
+            {ifNobody}
+          </>
         ) : (
           <List>
             {items.map((person) => (

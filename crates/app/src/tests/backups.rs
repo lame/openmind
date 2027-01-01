@@ -13,12 +13,13 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 use openmind_store::exchange::settle;
+use openmind_store::migrations::ALL;
 use openmind_testkit::archive::Shelf;
 
 use super::office::{ANA, Office};
 use super::second_factor::read;
 use super::*;
-use crate::backups::{CompareBackup, ListBackups, Stuck, Tools, bring, run_due};
+use crate::backups::{CompareBackup, ListBackups, OwnBackups, Stuck, Tools, bring, run_due};
 
 /// Really restores, in a database of its own.
 pub(super) struct Room<'a> {
@@ -41,7 +42,7 @@ impl TrialRestore for Room<'_> {
 
 /// Restores in a new database. `None` if that cannot be. If it `forgets`, a row is lost on the way.
 pub(super) async fn restored(
-    from: (&dyn Archive, &dyn Breath),
+    (archive, breath): (&dyn Archive, &dyn Breath),
     seal: Seal<'_>,
     manifest: &Manifest,
     mut forgets: bool,
@@ -52,7 +53,13 @@ pub(super) async fn restored(
         let mut take = |feed: Feed<'_>| {
             staging.take(&mut |each| feed(&mut |line| pass_on(line, &mut forgets, each)))
         };
-        bring(from, seal, manifest.parts, &mut take).await
+        bring(
+            (&OwnBackups(archive), breath),
+            seal,
+            manifest.parts,
+            &mut take,
+        )
+        .await
     };
     let brought = match brought {
         Ok(brought) => brought,
@@ -60,7 +67,7 @@ pub(super) async fn restored(
         Err(Stuck::Db(_) | Stuck::Broken) => return Ok(None),
     };
     let now = || Timestamp::UNIX_EPOCH;
-    let settled = settle(&store.0, manifest.schema_version, (&now, &NoBreath));
+    let settled = settle(&store.0, (manifest.schema_version, ALL), (&now, &NoBreath));
     let Ok(shape) = settled.await else {
         return Ok(None);
     };

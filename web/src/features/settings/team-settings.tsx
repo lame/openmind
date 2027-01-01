@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -118,7 +119,15 @@ function GiveRole({
   if (person === undefined) {
     return (
       <>
-        <PersonPicker label={texts.findPerson} onPick={setPerson} />
+        <PersonPicker
+          label={texts.findPerson}
+          onPick={setPerson}
+          ifNobody={
+            <p>
+              {texts.addFirst} <Link to="/clients">{texts.toClients}</Link>
+            </p>
+          }
+        />
         {cancel}
       </>
     );

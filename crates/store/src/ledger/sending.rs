@@ -2,13 +2,15 @@
 
 use base64::{Engine, engine::general_purpose::STANDARD_NO_PAD};
 use jiff::Timestamp;
-use openmind_core::id::{Generation, Id};
+use openmind_core::id::{Generation, Id, Person};
 use openmind_ports::database::{Database, DbFault, Row, Sql};
-use openmind_ports::ledger::{LedgerBook, Pack, Sending};
+use openmind_ports::ledger::{Care, LedgerBook, Pack, Sending};
 use openmind_ports::repos::watch::LedgerLook;
 
 use super::{lines, look_over, read_until, sign_off, sign_up};
-use crate::columns::{at, first, maybe_time, number, parsed, time};
+use crate::columns::{as_json, at, first, json, maybe_time, number, parsed, time};
+use openmind_ports::repos::erasing::KeptNote;
+
 use crate::repos::SqlStore;
 
 /// Who reads the ledger to send it on.
@@ -58,7 +60,7 @@ fn has_come_to(tx: &impl Sql) -> Result<i64, DbFault> {
 pub(crate) fn look(tx: &impl Sql) -> Result<Option<LedgerLook>, DbFault> {
     // The lines have no holes between them, so two numbers say how many wait.
     let found = tx.rows(
-        "SELECT coalesce(begun_at, since) AS begun_at, arrived_at, copied_at, off_at,
+        "SELECT coalesce(begun_at, since) AS begun_at, arrived_at, copied_at, off_at, care_json,
            since IS NOT NULL AS is_wrong,
            (SELECT max(n) FROM _ledger) - read_until AS waits,
            (SELECT at FROM _ledger WHERE n > read_until AND kind IN ('end', 'by_hand')
@@ -66,11 +68,16 @@ pub(crate) fn look(tx: &impl Sql) -> Result<Option<LedgerLook>, DbFault> {
          FROM (SELECT 1 AS only_one) AS one
          LEFT JOIN _ledger_sender AS sender ON sender.only_one = one.only_one
          LEFT JOIN _ledger_wrong AS wrong ON wrong.only_one = one.only_one
+         LEFT JOIN _ledger_care AS care ON care.only_one = one.only_one
          LEFT JOIN _ledger_readers ON reader = ?
          WHERE begun_at IS NOT NULL OR since IS NOT NULL",
         &[READER.into()],
         |row| {
             let waits = row.maybe_int("waits")?;
+            let care = row.maybe_text("care_json")?;
+            let care: Option<Care> = care.map(|_| json(row, "care_json")).transpose()?;
+            let base = care.as_ref().and_then(|care| care.base.as_ref());
+            let base = base.and_then(|base| i64::try_from(base.made_at_ms()).ok());
             Ok(LedgerLook {
                 begun_at: time(row, "begun_at")?,
                 arrived_at: maybe_time(row, "arrived_at")?,
@@ -79,6 +86,12 @@ pub(crate) fn look(tx: &impl Sql) -> Result<Option<LedgerLook>, DbFault> {
                 waits: waits.and_then(|waits| waits.try_into().ok()).unwrap_or(0),
                 waits_since: maybe_time(row, "waits_since")?,
                 is_wrong: row.int("is_wrong")? == 1,
+                proven_at: base.and_then(|ms| Timestamp::from_millisecond(ms).ok()),
+                stuck_since: care.as_ref().and_then(|care| {
+                    let both = [care.marks_since, care.notes_since];
+                    both.into_iter().flatten().min()
+                }),
+                is_unfit: care.is_some_and(|care| care.failed.is_some()),
             })
         },
     )?;
@@ -115,6 +128,8 @@ impl<D: Database> LedgerBook for SqlStore<D> {
             forget_packed(tx)?;
             let place = sign_up(tx, READER)?;
             tx.run("DELETE FROM _ledger_sender", &[])?;
+            // It may be another bucket now.
+            tx.run("DELETE FROM _ledger_notes", &[])?;
             tx.run(
                 "INSERT INTO _ledger_sender
                    (only_one, generation, begun_at, begins_after, next_try_at, copy_next_at)
@@ -242,5 +257,63 @@ impl<D: Database> LedgerBook for SqlStore<D> {
             )
             .map(drop)
         })
+    }
+
+    fn care(&self) -> Result<Option<Care>, DbFault> {
+        let found = self.0.look(|tx| {
+            tx.rows("SELECT care_json FROM _ledger_care", &[], |row| {
+                json(row, "care_json")
+            })
+        })?;
+        Ok(first(found))
+    }
+
+    fn keep_care(&self, care: &Care) -> Result<bool, DbFault> {
+        let kept = self.0.transact(|tx| {
+            tx.run(
+                "INSERT INTO _ledger_care (only_one, care_json)
+                 SELECT 1, ?1 FROM _ledger_sender WHERE generation = ?2
+                 ON CONFLICT (only_one) DO UPDATE SET care_json = excluded.care_json",
+                &[as_json(care)?, care.generation.as_str().into()],
+            )
+        })?;
+        Ok(kept > 0)
+    }
+
+    fn unsent_notes(
+        &self,
+        after: Option<&Id<Person>>,
+        most: u32,
+    ) -> Result<Vec<KeptNote>, DbFault> {
+        self.0.look(|tx| {
+            tx.rows(
+                "SELECT person_id, kept_at FROM erasures
+                 WHERE kept_at IS NOT NULL AND person_id > ?1
+                   AND NOT EXISTS (SELECT 1 FROM _ledger_notes AS sent
+                     WHERE sent.person_id = erasures.person_id AND sent.kept_at = erasures.kept_at)
+                 ORDER BY person_id LIMIT ?2",
+                &[
+                    after.map_or("", |id| id.as_str()).into(),
+                    i64::from(most).into(),
+                ],
+                |row| Ok((time(row, "kept_at")?, parsed(row, "person_id")?)),
+            )
+        })
+    }
+
+    fn note_sent(&self, (kept_at, person): &KeptNote) -> Result<(), DbFault> {
+        self.0.transact(|tx| {
+            tx.run(
+                "INSERT INTO _ledger_notes (person_id, kept_at) VALUES (?1, ?2)
+                 ON CONFLICT (person_id) DO UPDATE SET kept_at = excluded.kept_at",
+                &[person.as_str().into(), at(*kept_at)],
+            )
+            .map(drop)
+        })
+    }
+
+    fn forget_care(&self) -> Result<(), DbFault> {
+        self.0
+            .transact(|tx| tx.run("DELETE FROM _ledger_care", &[]).map(drop))
     }
 }

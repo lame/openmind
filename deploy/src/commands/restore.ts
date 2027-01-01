@@ -128,7 +128,8 @@ function sayTables(world: World, tables: readonly TableThen[]): void {
   }
 }
 
-async function preview(world: World, door: Door, id: string): Promise<void> {
+/** Shows what a backup would bring back. */
+export async function preview(world: World, door: Door, id: string): Promise<void> {
   const { backup, tables } = await door.preview(id);
   if (backup.can !== 'restore') {
     throw refused(backup.can);
@@ -212,7 +213,8 @@ async function replace(
   }
 }
 
-async function throughDoor(
+/** Opens the door of this instance, and closes it after the work. */
+export async function throughDoor(
   world: World,
   options: { readonly name: string; readonly account: string | undefined },
   work: (door: Door) => Promise<void>,

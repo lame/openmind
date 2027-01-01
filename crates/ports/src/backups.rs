@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use futures_util::Stream;
 use jiff::Timestamp;
 use openmind_core::access::Actor;
-use openmind_core::backup::{Line, Manifest, TableSum};
+use openmind_core::backup::{Contents, Line, Manifest, TableSum};
 use openmind_core::id::{EffectRow, Id};
 use openmind_core::ledger::Place;
 use openmind_core::moving::NewSide;
@@ -112,6 +112,9 @@ pub type Feed<'a> = &'a mut dyn FnMut(Each<'_>) -> Result<(), DbFault>;
 pub trait Staging {
     /// Takes some lines, in one short transaction.
     fn take(&mut self, hand_in: Feed<'_>) -> Result<(), DbFault>;
+    /// Adds a little more of what was gathered. Answers whether there is more. Nothing may be taken
+    /// in once this began.
+    fn sum_up(&mut self, into: &mut Contents) -> Result<bool, DbFault>;
 }
 
 /// What the tables of a backup are made of: the shape that its release gave them. It comes from the
@@ -258,6 +261,33 @@ impl Found {
     pub fn is_all_of(&self, manifest: &Manifest) -> bool {
         self.tables == manifest.tables
     }
+}
+
+/// An empty database in which a state is put together from a full copy and the changes after it.
+#[async_trait(?Send)]
+pub trait Bench {
+    fn copier(&self) -> &dyn Copier;
+    fn begin_staging(&self) -> Result<Box<dyn Staging + '_>, DbFault>;
+    /// What was gathered becomes its true tables, if all rules hold. It had seen `from` steps, and
+    /// the next ones run until it has seen `to`.
+    async fn settle(&self, from: u32, to: u32) -> Result<(), DbFault>;
+}
+
+/// What a step is called, and what its text sums up to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct StepName<'a> {
+    pub name: &'a str,
+    pub sha256: &'a str,
+}
+
+#[async_trait(?Send)]
+pub trait Workshop {
+    /// Wipes what was there before.
+    async fn empty(&self) -> Result<Box<dyn Bench>, ServiceFault>;
+    /// How many steps this release knows.
+    fn knows(&self) -> u32;
+    /// Whether this is the step that a database runs next that has seen so many.
+    fn is_next(&self, seen: u32, step: StepName<'_>) -> bool;
 }
 
 /// An empty database of its own, which sends nothing and is wiped afterwards.
