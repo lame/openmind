@@ -24,7 +24,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 
 **Time budget:** 90 seconds for a usual commit on a laptop with a warm cache, 5 seconds for text only. CI reports the times. Measured in M0: 17 seconds warm and 102 with an empty cache, on 4 cores (section 13). If the budget is passed, the hook first runs only the tests of changed crates and those that depend on them (`cargo nextest -E 'rdeps(...)'`, `vitest --changed`), and CI runs all. Unit and integration tests both stay in the commit hook. Moving any gate out of it is Ryan's decision.
 
-`tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that each kind of bad commit is refused, for the right reason.
+`tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that a good one passes every gate, and that each kind of bad commit is refused, by the gate meant for it and for the right reason. For a bad commit only that gate runs. The gates that run tests get one crate and one test file to run there: running all the tests inside a test of the hooks proved nothing more, and took most of an hour. A new gate needs a bad commit here too.
 
 **In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests.
 

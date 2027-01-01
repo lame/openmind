@@ -70,7 +70,7 @@ one new agent that gets the branch and what the change is for, and not the autho
 | `js-tests` | `npm test` |
 | `rust-tests` | `cargo test --locked` |
 | `worker-tests` | `npm run test:worker`: the Worker inside Cloudflare's runtime |
-| `hook-tests` | `npm run test:hooks`: a bad commit is refused |
+| `hook-tests` | `npm run test:hooks`: a good commit passes every gate, and bad ones are refused. The gates that run tests get one test each here, because the checks above run them all |
 | `worker-bundle` | Builds the Worker for release with `wrangler deploy --dry-run` and checks its size. It uploads nothing |
 
 `main` has no run of its own. It does not need one while only branches that are up to date may merge: what

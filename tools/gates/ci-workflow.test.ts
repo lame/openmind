@@ -11,7 +11,7 @@ const CHECKS: Readonly<Record<string, readonly object[]>> = {
   'js-tests': [INSTALL, { run: 'npm test' }],
   'rust-tests': [{ run: 'cargo test --locked -q' }],
   'worker-tests': [INSTALL, WORKER_BUILD, { run: 'npm run test:worker' }],
-  'hook-tests': [INSTALL, WORKER_BUILD, { run: 'npm run test:hooks' }],
+  'hook-tests': [INSTALL, { run: 'npm run test:hooks' }],
   'worker-bundle': [
     INSTALL,
     WORKER_BUILD,
