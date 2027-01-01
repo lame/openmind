@@ -1,6 +1,6 @@
 # Work plan
 
-The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-31.
+The epics, the finish line of v0.1, the order, and how to take up work. As of 2027-01-01.
 
 - **Each open piece of work is one [issue](https://github.com/lame/openmind/issues),** and its state is only there: branch,
   next step, traps, when it is done. This file links to the issues and does not repeat them.
@@ -181,6 +181,7 @@ booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), o
 
 **Later:**
 
+- [#233](https://github.com/lame/openmind/issues/233) Keep a studio working while payments, email or texts are down
 - [#111](https://github.com/lame/openmind/issues/111) Try the card reader at the desk with a real reader
 - [#112](https://github.com/lame/openmind/issues/112) Pay a membership from a bank account
 - [#113](https://github.com/lame/openmind/issues/113) Franchise: hide buttons for passes that another owner sold
@@ -417,6 +418,8 @@ Each piece of work takes a range, so that two never use the same number.
 | 0231 to 0234 | Backups of large databases, and a copy of every change | |
 | 0235 to 0239 | Monitoring | |
 | 0240 to 0244 | Slow tasks beside bookings | |
-| **From 0245** | **The next work. Write your range here** | |
+| 0245 to 0249 | Outages of services for payments, email and texts | |
+| 0250 to 0254 | Staff work in real browsers | |
+| **From 0255** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.
