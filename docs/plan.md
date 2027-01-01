@@ -435,4 +435,4 @@ Each piece of work takes a range, so that two never use the same number.
 | 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
 | **From 0250** | **The next work. Write your range here** | |
 
-`READABLE_FROM` in the same file is the number of steps, until the first release.
+`READABLE_FROM` in the same file stays as it is: [when it is raised](ci-and-releases.md#the-signed-package).

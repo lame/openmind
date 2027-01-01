@@ -16,7 +16,7 @@ batch, by feature where that is possible, and only the batch is marked ready.
 - **Join by hand what git can't see:** the order of the migrations (those on `main` stay first), lists that count
   their lines, and rules that one branch added and another does not know. Generated files are never joined by
   hand: take either side, then `npm run gen`.
-- **What has bitten us:** `READABLE_FROM` in `crates/store/src/migrations.rs` is the number of steps. Lists with a count, or
+- **What has bitten us:** the steps in `crates/store/src/migrations.rs` are only added to, at the end. Lists with a count, or
   that need a line for each new thing: `repos/jobs.rs`, `Variable::ALL`, `CARRIES` in `replace/today.rs` and its two parts, `LATER` in
   `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, `MOVES` and `STAY` in `repos/joining.rs`, and `ERASES`
   in `repos/erasing.rs`: a new table that names a person needs a line there. In `after_accident` in `replace.rs`, erasing comes last, after all that
@@ -177,8 +177,9 @@ because CI may hold no key:
 ```bash
 npm run load:upgrade -- 1 99              # how long do the steps after the 99th hold the largest database? 10 seconds at most
 npm run release:steps                      # writes down the steps that go out; commit that first
+rm -rf target/release-worker               # an older build leaves files that packing refuses
 npm ci && npm run release:build            # compiles the Worker and the web app; uploads nothing
-npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 1.0.0
+npm run release:pack -- 1.2.0 docs/releases/1.2.0.md   # add --security, or --upgrades-from 1.0.0
 npm run release:sign -- target/releases/openmind-1.2.0 op://<vault id>/<item id>/seed
 ```
 
@@ -189,11 +190,55 @@ rows. The second number is how many steps the oldest release had that may still 
 `release:steps` adds to `released.txt` beside the steps of each database. From then on, a changed, moved or removed one
 is refused. When merges to `main` are deployed somewhere, run it in each batch with new steps too.
 
-Before the very first release, set `READABLE_FROM` in `crates/store/src/migrations.rs` to the number of steps there
-are then.
+The notes are for the owner of a studio, in plain words. They are in the package, on GitHub and in the pull request that
+the button's repository gets.
+
+The steps were first written down on 2027-01-01, and `READABLE_FROM` in `crates/store/src/migrations.rs` is their number
+then, 103. From now on a new step leaves it alone. It is raised only when a step takes away or changes something
+that an older release reads.
 
 The result is `target/releases/openmind-1.2.0.tar.gz`. Whoever has the key can make a package that every installer
 accepts.
+
+#### The installer
+
+`openmind-host` on npm is what people run. It is separate from the release, and has to go out again only when something
+in `deploy/src` changed, a trusted key included. Raise `version` in `deploy/package.json` first.
+
+```bash
+npm run release:installer                  # one file, ready for npm. With --trial also while no key is trusted
+npx --yes --package ./target/releases/openmind-host-0.1.4.tgz openmind-host --help   # does it start?
+npm publish ./target/releases/openmind-host-0.1.4.tgz --access public                # only its owner, signed in
+```
+
+The account at npm needs two-factor sign-in. After the first time, set the package to
+["Require two-factor authentication and disallow tokens"](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/):
+whoever can publish it can change what every installer does.
+
+#### The first release, in order
+
+It is 0.1.4. The numbers before it were trials in one studio, signed with a throwaway key that no installer trusts.
+
+| | Step | Who |
+|---|---|---|
+| 1 | [Make the key](#the-key), and give its public half | Its owner |
+| 2 | Open an account at [npm](https://www.npmjs.com/signup) with two-factor sign-in | Its owner |
+| 3 | The public half into `deploy/src/trusted-keys.ts`, merged to `main` | Anyone |
+| 4 | On that `main`: `release:steps` (it must change nothing), `release:build`, and `release:pack -- 0.1.4 docs/releases/0.1.4.md --upgrades-from 0.1.3` | Anyone |
+| 5 | `release:sign`. It refuses a key that is not in `trusted-keys.ts` | The key's owner |
+| 6 | `release:installer`, and the look whether it starts | Anyone |
+| 7 | The release on GitHub, below. Before the installer, which looks for it there | With the owner's yes |
+| 8 | `npm publish`, and the setting for two-factor sign-in | The owner of the npm account |
+| 9 | In an empty folder: `npx openmind-host create …` in a test account | Anyone |
+| 10 | The studio of the trial moves over: `npx openmind-host upgrade`, without `--trust`. An installation is not tied to a key: the installer checks each release anew | Whoever runs it |
+
+```bash
+gh release create v0.1.4 target/releases/openmind-0.1.4.tar.gz --repo lame/openmind \
+  --target <commit of main> --title "Openmind 0.1.4" --notes-file docs/releases/0.1.4.md --latest
+```
+
+Never mark it as a pre-release: the installer takes what GitHub calls the latest, and that is never one. The file and the
+tag keep these names, because the installer looks for them.
 
 #### The key
 
@@ -201,7 +246,8 @@ The private half is kept in 1Password. The tools hand it to 1Password's command 
 there, through pipes only. So it is never in a file, in the arguments of a command, in the history of the shell or in
 anything printed. While a tool runs, it is in the memory of that program.
 
-**There is no real key yet.** Its owner makes it once, by hand, on a Mac. No agent and no CI job does this or reads the key:
+**There is no real key yet.** Until there is, no installer trusts any release by itself. Its owner makes it once, by hand,
+on a Mac. No agent and no CI job does this or reads the key:
 
 1. Install [`op`](https://www.1password.dev/cli/get-started/). In the 1Password app, under Settings, Developer, turn on
    "Integrate with 1Password CLI". [Linux](https://www.1password.dev/cli/app-integration/) needs a little more, and Windows does not work.

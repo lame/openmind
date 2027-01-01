@@ -114,6 +114,12 @@ function longWay(way: string, rest: string): string | null {
   return looksFor !== undefined && isLong ? looksFor : null;
 }
 
+/**
+ * Whether it reads everything through an index, and which, differs between the versions of SQLite that
+ * Node brings. It reads everything either way.
+ */
+const inAnyVersion = (read: LongRead): LongRead => read.replace(/ \| scan of \w+$/, ' | scan');
+
 /** Compares with the list, in both directions. */
 export function notInList(
   reads: readonly LongRead[],
@@ -121,14 +127,14 @@ export function notInList(
   most: number,
 ): readonly string[] {
   const listed = list.split('\n').filter((line) => line !== '' && !line.startsWith('#'));
-  const known = new Set(listed);
-  const found = new Set(reads);
+  const known = new Set(listed.map(inAnyVersion));
+  const found = new Set(reads.map(inAnyVersion));
   return [
     ...reads
-      .filter((read) => !known.has(read))
+      .filter((read) => !known.has(inAnyVersion(read)))
       .map((read) => `${read}: reads a large table. Use an index, or a part at a time`),
     ...listed
-      .filter((line) => !found.has(line))
+      .filter((line) => !found.has(inAnyVersion(line)))
       .map((line) => `${line}: is short now. Take the line out of the list`),
     ...(listed.length > most
       ? [`the list has ${listed.length} lines, and at most ${most} may be`]

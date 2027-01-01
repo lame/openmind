@@ -57,4 +57,10 @@ describe('the list of those that do', () => {
       'the list has 2 lines, and at most 1 may be',
     ]);
   });
+
+  it('takes a scan for the same, whichever index SQLite goes through', () => {
+    expect(notInList(['a | t | scan'], 'a | t | scan of by_state\n', 1)).toEqual([]);
+    expect(notInList(['a | t | scan of by_state'], 'a | t | scan\n', 1)).toEqual([]);
+    expect(notInList(['a | t | scan for an index'], 'a | t | scan\n', 1)).toHaveLength(2);
+  });
 });

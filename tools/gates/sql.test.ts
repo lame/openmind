@@ -1,6 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { apart, asTable, listOf, notAsListed, numbered, Postgres, type Refusal } from './sql.ts';
+import {
+  apart,
+  asTable,
+  listOf,
+  notAsListed,
+  numbered,
+  Postgres,
+  type Refusal,
+  stepFiles,
+} from './sql.ts';
 
 const shared = (sqlite: string) => ({
   place: 'repos::pay::owed',
@@ -139,4 +148,11 @@ it('names the kind of database once in `crates/api`', () => {
     readFileSync(`${folder}/${name}`, 'utf8').includes('DurableDatabase'),
   );
   expect(naming).toEqual(['records.rs']);
+});
+
+it('takes only the SQL files for steps, in their order', () => {
+  expect(stepFiles(['released.txt', '0002_b.sql', '0001_a.sql'])).toEqual([
+    '0001_a.sql',
+    '0002_b.sql',
+  ]);
 });

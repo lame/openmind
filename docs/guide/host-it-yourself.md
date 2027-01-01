@@ -2,7 +2,9 @@
 
 For someone who runs a studio, or helps one, and does not write code. You copy a few commands and answer a few questions.
 
-> **Not ready for a real studio yet.** There is no public release, no package `openmind-host` to download, and no public repository, keys page or Deploy to Cloudflare button yet. The steps below are how it will work. Until then, use it only to try things out from the source, with `npm run host --` in place of `npx openmind-host`.
+> **Look first whether there is a release.** It is out when [this page](https://github.com/lame/openmind/releases) lists one. Until then the commands below find nothing to install.
+>
+> **The releases that begin with 0.1 are for trying out,** with made-up clients. Do not run a studio on them yet. What nobody has tried for real is [at the end](#what-was-never-tried-for-real).
 
 Openmind then runs in your own Cloudflare account. You pay Cloudflare directly, the data is yours, and nobody else can open it. In return you install new releases and keep one secret safe.
 
@@ -20,26 +22,16 @@ Without a domain you get an address that ends in `workers.dev`. You can add a do
 
 ## Install it
 
-There are two ways. The browser way is first, and it works for most people. The terminal way uses a few commands and has extra checks.
+You type one command, and the installer does the rest.
 
-### In the browser
-
-1. Open the Openmind keys page, and save the **recovery sheet** it shows. Print it or put it in your password manager **now**.
-2. Press the **Deploy to Cloudflare** button on the small public Openmind repository.
-3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page. For `NEAR`, type the region where most of the studio's people are, such as `enam` for the east of North America, `wnam` for the west, or `weur` for western Europe. It cannot be changed later.
-4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
-5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
-6. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
-7. Make the copy **private**. In the copy, open Settings, then General, and change its visibility.
-
-### In a terminal
-
-1. Open a terminal. On a Mac that is the app Terminal, on Windows it is PowerShell.
+1. Open a terminal. On a Mac that is the app **Terminal**, on Windows **Command Prompt**.
 2. Run this, with your own address:
 
    ```
    npx openmind-host create --near enam --domain book.yourstudio.com
    ```
+
+   The first time, it asks whether it may install the package `openmind-host`. Type `y` and press Enter.
 
    After `--near` comes the region where most of the studio's people are. The database is made there, and it cannot be moved later: far away, every page is slow. `enam` is the east of North America, `wnam` the west, `weur` western Europe. Run the command without `--near` to see all of them.
 
@@ -50,11 +42,21 @@ There are two ways. The browser way is first, and it works for most people. The 
 6. It also prints a link and a **set-up code**. Open the link, type the code, and answer the questions about your studio.
 7. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
 
-The terminal way also has checks (`doctor`), takes a backup before each upgrade, and puts the release before back by itself if an upgrade does not work. The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
-
 ### The recovery sheet
 
 It has the **root secret**. Every backup is locked with it. If your Cloudflare account is lost and you do not have the root secret, no one can open your backups, and that includes us. Keep it outside Cloudflare, and never send it to anyone.
+
+### In the browser, with a button
+
+**This way is not out yet.** It needs no terminal. But the commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an installation that was made with it, so nothing takes a backup before an upgrade or puts the release before back by itself.
+
+1. Open the Openmind keys page, and save the **recovery sheet** it shows. Print it or put it in your password manager **now**.
+2. Press the **Deploy to Cloudflare** button on the small public Openmind repository.
+3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page. For `NEAR`, type the region where most of the studio's people are, such as `enam` for the east of North America, `wnam` for the west, or `weur` for western Europe. It cannot be changed later.
+4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
+5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
+6. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
+7. Make the copy **private**. In the copy, open Settings, then General, and change its visibility.
 
 ## Send email
 
@@ -122,7 +124,7 @@ npx openmind-host go-back
 
 Your data stays as it is. Now and then a release changes something that cannot be put back in this way. The installer tells you before it installs such a release.
 
-Before an upgrade changes your database, Openmind notes where your data was, as a **bookmark** of Cloudflare. `upgrade` and `doctor` show it for 30 days. You need it only if an upgrade damaged something and the backup from right before it is no help. Cloudflare's own tool can then write the database as it was at that moment to a file, without changing anything. We have not tried this on a real account yet:
+Before an upgrade changes your database, Openmind notes where your data was, as a **bookmark** of Cloudflare. `upgrade` and `doctor` show it for 30 days. You need it only if an upgrade damaged something and the backup from right before it is no help. Cloudflare's own tool can then write the database as it was at that moment to a file, without changing anything. Nobody has tried this on a real account yet:
 
 ```
 npx cf durable-objects export --worker openmind --class CompanyStore --name company --bookmark <bookmark>
@@ -254,6 +256,26 @@ With the recovery sheet and a downloaded backup you can begin again in a new acc
 | A command stopped half way | Run it again |
 | You have several Cloudflare accounts | Add `--account <id>`. The installer lists the ids |
 | You lost the recovery sheet, and Openmind still runs | Nothing is lost yet. But Cloudflare does not show a secret again, so a backup will not open in a new account. Use **Settings**, then **Export**, for a copy of your data without that lock, and keep it safe |
+
+## What was never tried for real
+
+The installer ran in a real Cloudflare account on 2027-01-01, used by the people who make Openmind: it installed, sent a code to sign in, made a backup and brought it back, upgraded, went back and upgraded again. That was a new studio with almost nothing in it. All of this passes its tests, but **nobody has yet tried it for real:**
+
+| What | What to do about it |
+|---|---|
+| Following this guide without writing code otherwise | Tell us where you got stuck |
+| The installer on Windows | Use a Mac or Linux if you can |
+| An upgrade or a restore of a studio with years of data | Download a backup first |
+| Reading the database at a bookmark | Use a backup |
+| Taking cards, memberships and refunds with a real Stripe account | Compare with Stripe each day |
+| A whole day at the desk, and real phones | Keep your present system beside it |
+| Bringing data over from Mindbody or Arketa | Look at the report before you accept it |
+| Moving a studio between two installations | Keep the old one for 90 days |
+| Text messages, emails that send themselves, videos and webinars | Try them with your own number and address first |
+| The check for robots, and monitoring | Look at Settings, then System health, yourself |
+| Signing in with Google or Apple, Google Calendar, Google Drive and Mailchimp | Keep a password and an authenticator app |
+
+Tell us what breaks by [opening an issue](https://github.com/lame/openmind/issues). Anyone can read it, so write nothing about a client there.
 
 ## Take it down
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { run } from '../main.ts';
-import { makeRelease, OTHER_SEED, type BuiltRelease } from '../release-fixture.ts';
+import { GOOD_SEED, makeRelease, OTHER_SEED, type BuiltRelease } from '../release-fixture.ts';
 import {
   createFakeWorld,
   type FakeCloudflare,
@@ -253,6 +253,21 @@ describe('upgrade', () => {
     expect(await run(upgradeArgs(), fake)).toBe(1);
     expect(fake.lines.join('\n')).toContain('Release 1.2.0 still runs, as before.');
     expect(fake.wranglerCalls.some((call) => call.args[0] === 'rollback')).toBe(false);
+  });
+
+  it('upgrades to a release signed with another key, giving only the new key', async () => {
+    const first = makeRelease({ version: '1.2.0', schema_version: 1, seed: GOOD_SEED });
+    const next = makeRelease({
+      version: '1.3.0',
+      schema_version: 2,
+      upgrades_from: '1.0.0',
+      seed: OTHER_SEED,
+    });
+    expect(next.public_key).not.toBe(first.public_key);
+    const fake = setup(first, next);
+    expect(await run(upgradeArgs(), fake)).toBe(0);
+    expect(fake.current('openmind')?.release).toBe('1.3.0');
+    expect(fake.secretValue('openmind', 'ROOT_SECRET')).toBe('r'.repeat(43));
   });
 
   it('says beforehand when there is no way back, and does not offer one after', async () => {

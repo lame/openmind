@@ -1,3 +1,4 @@
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { BrokenRelease } from './broken.ts';
 import { backup, type BackupOptions } from './commands/backup.ts';
@@ -493,7 +494,8 @@ function invokedDirectly(): boolean {
     return false;
   }
   try {
-    return pathToFileURL(entry).href === import.meta.url;
+    // npm starts a program through a link, which points elsewhere.
+    return pathToFileURL(realpathSync(entry)).href === import.meta.url;
   } catch {
     return false;
   }

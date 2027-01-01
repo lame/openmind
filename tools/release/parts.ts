@@ -110,6 +110,11 @@ export function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+/** Whether a package may be made to publish, or only as a trial. Publishing needs a key installers trust. */
+export function mayPublish(keys: readonly TrustedKey[], trial: boolean): boolean {
+  return trial || keys.length > 0;
+}
+
 /** An installer refuses a release that a key it doesn't know has signed. Until it names one, any does. */
 export function refuseUnknownKey(trusted: readonly TrustedKey[], publicKey: string): void {
   if (trusted.length > 0 && !trusted.some((key) => key.public_key === publicKey)) {

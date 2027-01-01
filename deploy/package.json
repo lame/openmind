@@ -1,9 +1,15 @@
 {
   "name": "openmind-host",
-  "version": "0.1.0",
+  "version": "0.1.4",
   "private": true,
   "description": "Installs and looks after a self-hosted Openmind",
   "license": "Elastic-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lame/openmind.git",
+    "directory": "deploy"
+  },
+  "homepage": "https://github.com/lame/openmind/blob/main/docs/guide/host-it-yourself.md",
   "type": "module",
   "engines": {
     "node": "^22.20 || >=24.5"
