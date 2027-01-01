@@ -2,6 +2,10 @@
 import type { Rules } from '../rules.ts';
 
 export const kinds = {
+ "app_code": {
+  "pattern": "^\\p{White_Space}*([0-9]\\p{White_Space}*){6}$",
+  "most": 20
+ },
  "color": {
   "pattern": "^#[0-9A-Fa-f]{6}$",
   "most": 7
@@ -9,6 +13,10 @@ export const kinds = {
  "country": {
   "pattern": "^[A-Z]{2}$",
   "most": 2
+ },
+ "currency": {
+  "pattern": "^[A-Z]{3}$",
+  "most": 3
  },
  "day": {
   "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
@@ -44,6 +52,10 @@ export const kinds = {
  },
  "phone": {
   "pattern": "^\\+[ .()\\-]*[1-9](?:[ .()\\-]*[0-9]){7,14}[ .()\\-]*$",
+  "most": 60
+ },
+ "recovery_code": {
+  "pattern": "^[^0-9A-Za-z]*([0-9A-Za-z][^0-9A-Za-z]*){16}$",
   "most": 60
  },
  "slug": {

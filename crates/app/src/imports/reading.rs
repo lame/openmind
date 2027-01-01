@@ -16,6 +16,7 @@ use openmind_ports::files::Files;
 use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, KeptRow, Outside, ReadRow};
 use openmind_ports::repos::{Repos, Store};
 
+use super::erased;
 use super::files::parts;
 use super::job::{PAST_AT_ONCE as SWEPT_AT_ONCE, Went, change, in_step};
 use super::round::Round;
@@ -150,6 +151,9 @@ fn keep(
     let mut count = 0_u32;
     for cells in &piece.rows.rows {
         if let Some(mut row) = translate(cells, reading) {
+            if erased::is_erased(reading.part, &row.record, &round)? {
+                continue;
+            }
             if reading.part == ImportPart::People && import.round > 1 {
                 add_said_before(&mut row, (reading.part, &piece.layout.columns), &round)?;
             }

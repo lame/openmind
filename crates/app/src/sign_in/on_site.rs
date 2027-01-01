@@ -148,8 +148,8 @@ impl Command for StartSiteSignIn {
 
     fn example() -> Self {
         Self {
-            email: "ana@example.com".to_owned(),
-            language: Some("en".to_owned()),
+            email: "ana@example.com".into(),
+            language: Some("en".into()),
         }
     }
 
@@ -362,7 +362,7 @@ impl Command for FinishSiteSignIn {
     fn example() -> Self {
         Self::Code {
             challenge_id: Id::example(1),
-            code: "0123 4567".to_owned(),
+            code: "0123 4567".into(),
         }
     }
 
@@ -374,7 +374,7 @@ impl Command for FinishSiteSignIn {
         let place = place(ask)?;
         let person = match self {
             Self::Code { challenge_id, code } => {
-                let person = by_code((challenge_id, code), &place, repos, ask)?;
+                let person = by_code((challenge_id, code.as_typed()), &place, repos, ask)?;
                 if !ways(repos, &person)?.is_empty() {
                     let url = format!("{}{OUR_PAGE}", ask.origin);
                     return Ok(SiteSignIn::Continue { url });

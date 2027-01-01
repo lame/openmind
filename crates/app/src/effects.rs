@@ -296,11 +296,7 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), now),
-        Effect::TellOfSubstitute {
-            person,
-            substitution,
-            news,
-        } => telling::substitutes::letter(repos, person, (substitution, *news), &beside),
+        Effect::TellOfSubstitute { .. } => substitute_letter(repos, &claimed.effect, &beside),
         Effect::SendReceipt { .. } | Effect::TellOfBill { .. } | Effect::RemindOfCard { .. } => {
             letter_about_money(repos, &claimed.effect, now)
         }
@@ -325,6 +321,7 @@ fn write(
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
+        | Effect::EraseOutside { .. }
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
         | Effect::TellServer(_)
@@ -336,6 +333,23 @@ fn write(
         | Effect::TellOldSide { .. } => Ok(None),
         Effect::SendLive(mail) => online::letters::write(repos, &outside.secrets.root, now, mail),
     }
+}
+
+/// What someone hears about a class that needs someone else.
+fn substitute_letter(
+    repos: &dyn Repos,
+    effect: &Effect,
+    beside: &Beside<'_>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Effect::TellOfSubstitute {
+        person,
+        substitution,
+        news,
+    } = effect
+    else {
+        return Ok(None);
+    };
+    telling::substitutes::letter(repos, person, (substitution, *news), beside)
 }
 
 /// What was paid, what is to be paid, and a card that no longer pays.
@@ -411,6 +425,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
+        | Effect::EraseOutside { .. }
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
         | Effect::CatchUpApp(_)
@@ -460,7 +475,8 @@ async fn act_outside(
         | Effect::TendLiveRoom { .. }
         | Effect::TellServer(_)
         | Effect::CatchUpApp(_)
-        | Effect::GiveBackAccess { .. } => call_theirs(outside, &claimed.effect).await?,
+        | Effect::GiveBackAccess { .. }
+        | Effect::EraseOutside { .. } => call_theirs(outside, &claimed.effect).await?,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendAddressCode(_)
@@ -582,6 +598,9 @@ async fn call_theirs(
     }
     if let Effect::TendLiveRoom { event, work } = effect {
         return online::rooms::carry_out(outside, event, work.clone()).await;
+    }
+    if let Effect::EraseOutside { person } = effect {
+        return Ok(Some(crate::erasing::erase_outside(outside, person).await?));
     }
     linked::carry_out(outside, effect).await
 }

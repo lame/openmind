@@ -113,10 +113,10 @@ The owner is to see the use and the expected invoice on one page, every day.
 
 ## Backups
 
-- **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly.
+- **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly. Openmind keeps the bookmark of the moment before each upgrade that changes the database ([section 3](03-data-model.md#changing-the-schema)). With it, `cf durable-objects export` reads the database as it was then, and changes nothing. Bringing the live database itself back to a bookmark needs code in the object, which is not written. It would also undo everything since, and the release of that time has to be in place first, because the steps are undone too. **Neither was tried:** both need a real Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)).
 - **Our own backup** goes to R2 nightly, encrypted, and can be opened without Cloudflare's help.
 
-*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 1 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. A copy of more than 64 MB packed is refused, and the settings page says that it failed: the platform gives 128 MB of memory. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
+*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 1 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. A copy of more than 64 MB packed is refused, and the settings page says that it failed: the platform gives 128 MB of memory. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size. A large studio comes near after about 110,000 bookings, which is nine months ([section 30](30-busiest-day.md)), so that method is needed soon ([#108](https://github.com/lame/openmind/issues/108)).
 
 *The form:* a gzip file of lines of JSON, cut into parts. Each part is sealed with a key made from `ROOT_SECRET`, for its backup and its place in it, so a part that is changed, swapped or missing is noticed. `tools/open-backup` opens a downloaded one on any computer. **Without `ROOT_SECRET` no backup opens,** so the recovery sheet of the installer matters.
 
@@ -124,7 +124,7 @@ Cloudflare also has an export of an object's database, new this month. Its page 
 
 Then the copy is read back from R2: every part must open, and every table must have as many rows as were read. From M3 on the journal sums are compared too. Only then is the manifest written, read back too, and the copy called a backup. Each week one is restored in an empty database: a Durable Object of a class of its own (`TrialDatabase`), which can send nothing and is wiped afterwards. There the foreign keys are checked, and every table must come out with the same hash. A person can ask for both on the settings page.
 
-An instance without a bucket makes no backups, and the settings page says that the last try failed.
+An instance without a bucket makes no backups, and the settings page says that the last try failed. It also can't take a release that changes the database, because the way back is kept there: until it has a bucket, or the release before is back, it answers nothing.
 
 ## Restore
 
@@ -142,7 +142,7 @@ An instance without a bucket makes no backups, and the settings page says that t
 
 *The wrong backup, and then the right one:* a restore forgets what is newer than its backup, also that it was paid back. So a backup from between that one and the moment of the restore is refused until the newest one from before that moment has come back (`restores`). `--without-backup` goes on anyway.
 
-When a person can be erased, `erasures` stays too, and the erasures run again.
+Who was erased stays erased: `erasures` stays, and the last step of a restore erases them in the copy again. The bucket says it too, in `erasures/`, so this holds also when today's data is lost ([section 3](03-data-model.md#forgetting-a-person)).
 
 *What is held,* so that nothing is sent or charged twice:
 

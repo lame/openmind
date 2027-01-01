@@ -48,7 +48,7 @@ it('adds a server, and shows its secret once', async () => {
   await sendForm();
   expect(await screen.findByText('ows_made')).toBeTruthy();
   expect(screen.getByText(/It is shown only this once/)).toBeTruthy();
-  const kinds = ['booking.changed', 'order.paid'];
+  const kinds = ['booking.changed', 'order.paid', 'person.erased'];
   expect(sent.at(-1)).toMatchObject({ path: ADD, input: { address: ADDRESS, kinds } });
 });
 

@@ -20,6 +20,7 @@ import { Authenticator, Recovery } from './authenticator.tsx';
 import { OwnEmails } from './emails.tsx';
 import { News } from './news.tsx';
 import { OwnTexts } from './texts.tsx';
+import { OwnData } from './own-data.tsx';
 import { Passkeys } from './passkeys.tsx';
 
 export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
@@ -48,6 +49,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Recovery me={me} codes={codes} onCodes={setCodes} />
             <Programs me={me} />
             <Sessions />
+            <OwnData me={me} onSignedOut={onSignedOut} />
             <SignOut onSignedOut={onSignedOut} />
           </>
         )}

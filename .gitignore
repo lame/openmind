@@ -29,6 +29,7 @@ node_modules
 .dev.vars*
 .env*
 /tests/worker/build
+/tests/browser/results
 /web/dist
 /packages/*/dist
 

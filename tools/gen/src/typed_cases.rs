@@ -3,6 +3,8 @@
 
 use openmind_contract::typed::{Line, Lines, Within, misfits};
 use openmind_core::looks::{Form, forms};
+use openmind_core::password::{WeakPassword, check_strength};
+use openmind_core::secret::Secret;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -147,6 +149,18 @@ const TEXTS: &[&str] = &[
     "1234567",
     "123456789",
     "１２３４５６７８",
+    "123456",
+    " 123 456 ",
+    "123-456",
+    "12345",
+    "１２３４５６",
+    "abcd.efgh/2345+wxyz",
+    "aaaaaaaaaaa",
+    "ab-ab-ab-ab",
+    "abcabcabcd",
+    "  three te ",
+    "three blue teapots",
+    "İİİİİİİİİİabc",
     "SK00000000000000000000000000000000",
     "MG00000000000000000000000000000000",
     "MG0000000000000000000000000000000g",
@@ -179,6 +193,7 @@ pub fn cases() -> Value {
             words::<Lines<1, 6>>("lines", 1, 6),
             words::<Lines<0, 200>>("lines", 0, 200),
         ],
+        "passwords": TEXTS.iter().map(|text| password(text)).collect::<Vec<_>>(),
         "numbers": NUMBERS,
         "wholes": [
             wholes::<Within<u8, 0, 255>>(0, 255),
@@ -186,6 +201,16 @@ pub fn cases() -> Value {
             wholes::<Within<u32, 1, { u32::MAX }>>(1, u32::MAX),
         ],
     })
+}
+
+/// What is wrong with it as a new password.
+fn password(text: &str) -> Value {
+    let wrong = check_strength(&Secret::new(text.to_owned())).err();
+    json!(wrong.map(|weak| match weak {
+        WeakPassword::TooShort => "too_short",
+        WeakPassword::TooLong => "too_long",
+        WeakPassword::WellKnown => "well_known",
+    }))
 }
 
 /// Which of the texts it can be read from.

@@ -690,7 +690,7 @@ fn an_address_from_staff_does_not_open_an_account_with_answers() {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "new@example.com".to_owned(),
+            email: "new@example.com".into(),
         },
     };
     assert!(office.act(CY, &add).is_ok());

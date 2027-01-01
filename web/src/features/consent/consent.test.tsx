@@ -70,6 +70,21 @@ it('sends nobody away by itself when a program asks in a wrong way', async () =>
   expect(left).toEqual([back]);
 });
 
+it('asks someone who works here for the second factor first, and comes back', async () => {
+  const held = { ...ana, needs_second_factor: true, second_ways: ['authenticator' as const] };
+  visit({
+    '/api/v1/me': [held, { ...held, needs_second_factor: false }],
+    '/api/v1/auth/second-step/start': { challenge_id: 'cha_1', ways: ['authenticator'] },
+    '/api/v1/auth/second-step/finish': { type: 'signed_in', person_id: 'per_1', needs_name: false },
+  });
+  expect(await screen.findByText(/show your second factor first/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Continue' }));
+  await type('Code from your authenticator app', '123456');
+  await press('Continue');
+  expect(await screen.findByRole('heading', { name: 'Helper wants to act for you' })).toBeTruthy();
+});
+
 it('says when a program is unknown', async () => {
   visit({ '/api/v1/agents/asked': refused('unknown_program') });
   expect(await screen.findByText(/does not say who it is/)).toBeTruthy();

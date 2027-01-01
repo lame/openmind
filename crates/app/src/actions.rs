@@ -57,6 +57,9 @@ use openmind_contract::courses::{
 };
 use openmind_contract::credit::{ChangeCredit, ListClientCredit, ListMyCredit};
 use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
+use openmind_contract::erasing::{
+    EraseMe, ErasePerson, ListErasures, LookAtErasure, LookAtMyErasure,
+};
 use openmind_contract::expenses::{AddExpense, RemoveExpense};
 use openmind_contract::experiments::{
     CancelExperiment, ChangeExperiment, CreateExperiment, DecideExperiment, ForeseeExperiment,
@@ -538,6 +541,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<ListSessions>();
     visitor.command::<EndSession>();
     visitor.command::<SignOutElsewhere>();
+    visitor.query::<LookAtMyErasure>();
+    visitor.command::<EraseMe>();
     visitor.query::<ListMyEmails>();
     visitor.command::<StartMyEmail>();
     visitor.command::<FinishMyEmail>();
@@ -900,6 +905,9 @@ fn people(visitor: &mut impl Visit) {
     visitor.query::<CompareRecords>();
     visitor.command::<JoinRecords>();
     visitor.command::<KeepApart>();
+    visitor.query::<LookAtErasure>();
+    visitor.command::<ErasePerson>();
+    visitor.query::<ListErasures>();
     visitor.command::<WriteNote>();
     visitor.command::<ChangeNote>();
     visitor.command::<RemoveNote>();

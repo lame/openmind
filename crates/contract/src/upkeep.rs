@@ -129,6 +129,26 @@ pub struct InstanceState {
     pub held: Option<HeldBack>,
     /// Where a move stands, if there is one.
     pub moving: Option<MovingInfo>,
+    /// The way back to before the newest steps, also if the database was refused. `None` if there
+    /// were none since it is new, or nobody can tell.
+    pub way_back: Option<WayBack>,
+}
+
+/// Where a database stood just before the steps of a newer release. It is kept outside of it,
+/// because a database that goes back forgets what it knew later.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct WayBack {
+    /// The platform's name for that moment. It understands it for 30 days.
+    pub bookmark: String,
+    /// In milliseconds since 1970.
+    pub at_ms: i64,
+    /// The release whose steps came next, if it has a name.
+    pub release: Option<String>,
+    /// How many steps the database had seen. A release that knows only these can read it.
+    pub steps_before: u32,
+    pub steps_after: u32,
+    /// The last of the company's events. Later ones are missing there.
+    pub newest_event: Option<i64>,
 }
 
 /// Where a move stands, for whoever looks after the instance.

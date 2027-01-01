@@ -123,6 +123,9 @@ fn is_as_good(asked: &Asked, new: Verdict) -> bool {
     if new == asked.today || asked.today == Verdict::Yes {
         return new == asked.today;
     }
+    if new == Verdict::SecondFactor {
+        return true;
+    }
     if asked.case.is_missing {
         return new != Verdict::Yes || asked.today == Verdict::NotFound;
     }
@@ -148,6 +151,8 @@ fn comes_later(asked: &Asked, new: Verdict) -> bool {
             let is_told = matches!(new, Verdict::FreshSignIn | Verdict::StrongSignIn);
             is_told || is_no && asked.is_refused_anyway
         }
+        // Today stops at the door before reading what the action is about.
+        Verdict::SecondFactor => is_no,
         Verdict::Yes | Verdict::NotFound | Verdict::PersonAgrees => false,
     }
 }
@@ -260,6 +265,7 @@ fn callers(roles: &[Vec<RoleAt>], who: &[u8]) -> Vec<Actor> {
                 callers.push(Actor::Person {
                     id: id(number),
                     roles: roles.clone(),
+                    held_back: Vec::new(),
                     strength,
                 });
             }
@@ -267,13 +273,36 @@ fn callers(roles: &[Vec<RoleAt>], who: &[u8]) -> Vec<Actor> {
                 callers.push(Actor::Agent {
                     person: id(number),
                     roles: roles.clone(),
+                    held_back: Vec::new(),
                     grant: id(number),
                     scopes,
                 });
             }
         }
+        callers.extend(held_back_callers(number));
     }
     callers
+}
+
+fn held_back_callers(number: u8) -> Vec<Actor> {
+    let mut callers = Vec::new();
+    for role in Role::ALL {
+        for at in &places() {
+            for strength in [Strength::Usual, Strength::Fresh] {
+                callers.push(held_back_person(number, role, at, strength));
+            }
+        }
+    }
+    callers
+}
+
+fn held_back_person(number: u8, role: Role, at: &Scope, strength: Strength) -> Actor {
+    Actor::Person {
+        id: id(number),
+        roles: Vec::new(),
+        held_back: vec![named(role, at)],
+        strength,
+    }
 }
 
 /// How the whole action answers. Whatever comes from behind the door is a yes.
@@ -292,6 +321,7 @@ fn of_whole(case: &Case, outcome: Outcome) -> Verdict {
         (ProblemCode::NeedsPerson, Verdict::PersonOnly),
         (ProblemCode::NeedsFreshSignIn, Verdict::FreshSignIn),
         (ProblemCode::NeedsStrongSignIn, Verdict::StrongSignIn),
+        (ProblemCode::NeedsSecondFactor, Verdict::SecondFactor),
         (ProblemCode::OnOurPagesOnly, Verdict::OnOurPages),
     ];
     let code = failed.problem.code;
@@ -327,11 +357,43 @@ static ASKED: LazyLock<Vec<Asked>> = LazyLock::new(|| {
     })
 });
 
+/// What the rules said to one of them, and which rules settled it.
+struct Answered {
+    new: Verdict,
+    settled_by: BTreeSet<String>,
+}
+
+/// The answers to all of `ASKED`, in the same order. Worked out once too.
+static ANSWERED: LazyLock<Vec<Answered>> = LazyLock::new(|| {
+    let answers = |part: &[Asked]| {
+        let rules = Rules::read().unwrap().noting();
+        let answer = |asked: &Asked| Answered {
+            new: asked.answer(&rules),
+            settled_by: rules.take_noted(),
+        };
+        part.iter().map(answer).collect::<Vec<_>>()
+    };
+    thread::scope(|scope| {
+        let parts = ASKED.chunks(ASKED.len().div_ceil(8));
+        let parts: Vec<_> = parts
+            .map(|part| scope.spawn(move || answers(part)))
+            .collect();
+        let answered = parts.into_iter().map(|one| one.join().unwrap());
+        answered.flatten().collect()
+    })
+});
+
 /// The same one with the same roles, however they signed in.
 fn is_same_person(one: &Actor, other: &Actor) -> bool {
     let who = |actor: &Actor| {
-        if let Actor::Person { id, roles, .. } = actor {
-            return Some((id.clone(), roles.clone()));
+        if let Actor::Person {
+            id,
+            roles,
+            held_back,
+            ..
+        } = actor
+        {
+            return Some((id.clone(), roles.clone(), held_back.clone()));
         }
         None
     };
@@ -416,28 +478,13 @@ impl Asked {
 
 #[test]
 fn the_rules_agree_with_the_whole_action() {
-    let answers = |part: &[Asked]| {
-        let rules = Rules::read().unwrap();
-        let (mut different, mut allowed) = (Vec::new(), BTreeSet::new());
-        for asked in part {
-            let new = asked.answer(&rules);
-            different.extend(asked.differs(new));
-            if new == Verdict::Yes && asked.today == Verdict::Yes {
-                allowed.insert(asked.case.facts.name);
-            }
+    let (mut different, mut allowed) = (Vec::new(), BTreeSet::new());
+    for (asked, answered) in ASKED.iter().zip(ANSWERED.iter()) {
+        different.extend(asked.differs(answered.new));
+        if answered.new == Verdict::Yes && asked.today == Verdict::Yes {
+            allowed.insert(asked.case.facts.name);
         }
-        (different, allowed)
-    };
-    let part = ASKED.len().div_ceil(8);
-    let (different, allowed): (Vec<_>, Vec<_>) = thread::scope(|scope| {
-        let parts: Vec<_> = ASKED
-            .chunks(part)
-            .map(|part| scope.spawn(move || answers(part)))
-            .collect();
-        parts.into_iter().map(|one| one.join().unwrap()).unzip()
-    });
-    let different: Vec<_> = different.into_iter().flatten().collect();
-    let allowed: BTreeSet<_> = allowed.into_iter().flatten().collect();
+    }
     let first: Vec<_> = different.iter().step_by(different.len() / 40 + 1).collect();
     assert!(first.is_empty(), "{} differ: {first:#?}", different.len());
     let lines = ACTIONS.lines().filter(|line| line.contains("by.about"));
@@ -445,21 +492,19 @@ fn the_rules_agree_with_the_whole_action() {
     assert_eq!(allowed, known, "each is allowed to someone here");
 }
 
-const STEP: usize = 7_919;
-
-/// Whether a comparison notices that this rule is gone.
+/// Whether a comparison notices that this rule is gone. Only where the rule settled something can
+/// an answer change without it, so only that is asked again.
 fn is_missed(rule: &str, parts: &[&str]) -> bool {
     let others = parts.iter().filter(|part| **part != rule).copied();
     let others = others.collect::<Vec<_>>().join("\n\n");
     let others = Rules::from_text(&others).unwrap();
-    let speaks_of = |name| {
-        let mut groups = groups_of(name).split(' ').chain([name]);
-        groups.any(|one| rule.contains(&format!("Action::\"{one}\"")))
-    };
-    // In long steps, because those who differ come together.
-    let mixed = (0..STEP).flat_map(|from| ASKED.iter().skip(from).step_by(STEP));
-    let mut answers = mixed.filter(|asked| speaks_of(asked.case.facts.name));
-    answers.any(|asked| asked.differs(asked.answer(&others)).is_some())
+    let id = rule
+        .split_once("@id(\"")
+        .and_then(|(_, rest)| rest.split('"').next());
+    let id = id.expect("each rule has a name");
+    let all = ASKED.iter().zip(ANSWERED.iter());
+    let mut settled = all.filter(|(_, answered)| answered.settled_by.contains(id));
+    settled.any(|(asked, _)| asked.differs(asked.answer(&others)).is_some())
 }
 
 #[test]
@@ -475,5 +520,5 @@ fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
             scope.spawn(move || some.iter().for_each(missed));
         }
     });
-    assert_eq!(about.len(), 38);
+    assert_eq!(about.len(), 39);
 }

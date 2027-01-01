@@ -139,7 +139,7 @@ function fileFor(files: Files, route: string): ServerFile | undefined {
   if (route === '/') {
     return files.get('/index.html') ?? files.get('index.html');
   }
-  if (route === '/page.css' || route === '/page.js') {
+  if (route === '/page.css' || route === '/page.js' || route === '/day.js') {
     return files.get(route) ?? files.get(route.slice(1));
   }
   return undefined;

@@ -46,6 +46,10 @@ pub trait TextAccount {
 
     /// It is sent once. `Done` means taken over, not that it arrived.
     async fn send(&self, text: &OutgoingText) -> Written<TextTaken>;
+
+    /// Deletes one message at the provider. An id that is not letters and digits is refused before
+    /// anything is sent.
+    async fn remove(&self, id: &str) -> Written<()>;
 }
 
 pub trait Texting {

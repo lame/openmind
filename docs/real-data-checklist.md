@@ -64,9 +64,9 @@ and clients sign in.
 ## 4. Nothing can reach a client
 
 - [ ] `EMAIL_FROM` is not set, and no other email service is connected.
-- [ ] **Within ten minutes of typing the set-up code,** the owner's account got a password, then an authenticator app, and the
-      recovery codes are in the password manager. Without email there is no other way back in. If it took longer, delete the
-      installation and begin again: there is nothing in it yet.
+- [ ] **Within a day of typing the set-up code, and in the same browser,** the owner's account got a password, then an
+      authenticator app, and the recovery codes are in the password manager. Without email there is no other way back in. If
+      that did not happen, delete the installation and begin again: there is nothing in it yet.
 - [ ] That one account is the only one. Someone else could not sign in without an email. It is used by one person, on a device
       that is theirs.
 - [ ] Stripe, Twilio, Google, Mailchimp and social networks are not connected. So saved cards are left out of this rehearsal.

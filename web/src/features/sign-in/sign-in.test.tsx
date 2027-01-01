@@ -117,6 +117,48 @@ it('takes back a yes when the box is empty at the next try', async () => {
   ]);
 });
 
+it('says what is no code and no email address before it is sent', async () => {
+  const sent = open('/sign-in', {
+    '/api/v1/auth/email/start': { challenge_id: 'cha_1', minutes: 10 },
+  });
+  await type('Email', 'bea@example');
+  await press('Email me a code');
+  expect(await screen.findByText(/email address looks like/)).toBeTruthy();
+  await type('Email', 'bea@example.com');
+  await press('Email me a code');
+  await type('Code', '1234 567');
+  await press('Continue');
+  expect(await screen.findByText('The code from the email has 8 digits.')).toBeTruthy();
+  await type('Code', '1234 5678');
+  expect(screen.queryByText('The code from the email has 8 digits.')).toBeNull();
+  expect(sent).toHaveLength(1);
+});
+
+it('forgets what was wrong with one kind of code when someone takes the other', async () => {
+  open('/sign-in', { '/api/v1/auth/password/sign-in': second });
+  await withPassword();
+  await type('Code from your authenticator app', '123');
+  await press('Continue');
+  expect(await screen.findByText('The code from the app has 6 digits.')).toBeTruthy();
+  await press('I do not have it here');
+  expect(await screen.findByLabelText('Recovery code')).toBeTruthy();
+  expect(screen.queryByText('The code from the app has 6 digits.')).toBeNull();
+});
+
+it('leaves what was wrong with one way behind, and goes on in the field of the other', async () => {
+  open('/sign-in', {
+    '/api/v1/auth/password/sign-in': second,
+    '/api/v1/auth/second-step/finish': refused('wrong_code'),
+  });
+  await withPassword();
+  await type('Code from your authenticator app', '123456');
+  await press('Continue');
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  await press('I do not have it here');
+  expect(document.activeElement).toBe(await screen.findByLabelText('Recovery code'));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('asks for the second step, by app or by recovery code', async () => {
   const sent = open('/sign-in', {
     '/api/v1/auth/password/sign-in': second,
@@ -125,12 +167,12 @@ it('asks for the second step, by app or by recovery code', async () => {
   await withPassword();
   expect(await screen.findByLabelText('Code from your authenticator app')).toBeTruthy();
   await press('I do not have it here');
-  await type('Recovery code', 'abcd-efgh');
+  await type('Recovery code', 'abcd-efgh-2345-wxyz');
   await press('Continue');
   await atHome();
   expect(sent[1]?.input).toEqual({
     challenge_id: 'cha_2',
-    proof: { type: 'recovery_code', code: 'abcd-efgh' },
+    proof: { type: 'recovery_code', code: 'abcd-efgh-2345-wxyz' },
     client: 'web',
   });
 });
@@ -277,11 +319,42 @@ it('tells staff to add a second step when they have none', async () => {
     '/api/v1/auth/password/set': refused('needs_strong_sign_in'),
     '/api/v1/auth/second-step/start': refused('not_found'),
   });
-  await type('New password', 'two long words');
+  await type('New password', 'three blue teapots');
   await press('Set a password');
   expect(await screen.findByText(/Staff need a second step/)).toBeTruthy();
   await press('Cancel');
   expect(await alertText()).toContain('You can add one in your account');
+});
+
+it('asks for the second step when an action says a second factor is missing, and keeps the key', async () => {
+  const sent = open('/account', {
+    '/api/v1/me': owner,
+    '/api/v1/auth/password/set': [refused('needs_second_factor'), {}],
+    '/api/v1/auth/second-step/start': { challenge_id: 'cha_6', ways: ['authenticator'] },
+    '/api/v1/auth/second-step/finish': signedIn,
+  });
+  await type('New password', 'a short sentence');
+  await press('Set a password');
+  await type('Code from your authenticator app', '123456');
+  await press('Continue');
+  expect(await screen.findByText('Saved.')).toBeTruthy();
+  const set = sent.filter(({ path }) => path === '/api/v1/auth/password/set');
+  expect(set).toHaveLength(2);
+  expect(set[0]?.key).toBe(set[1]?.key);
+});
+
+it('treats someone held back by a second factor as staff and leads to the staff side', async () => {
+  const held = { ...ana, needs_second_factor: true };
+  open('/account', {
+    '/api/v1/me': held,
+    '/api/v1/auth/password/set': refused('needs_strong_sign_in'),
+    '/api/v1/auth/second-step/start': refused('not_found'),
+  });
+  await type('New password', 'three blue teapots');
+  await press('Set a password');
+  expect(await screen.findByText(/Staff need a second step/)).toBeTruthy();
+  await press('Add one now');
+  expect(await screen.findByRole('heading', { name: 'Staff side' })).toBeTruthy();
 });
 
 it('goes on where someone was before, and never to another site', async () => {

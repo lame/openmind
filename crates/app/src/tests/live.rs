@@ -17,6 +17,7 @@ fn heard_by(role: Option<Role>) -> Vec<String> {
     let actor = Actor::Person {
         id: id(BO),
         roles: roles.into_iter().collect(),
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let session = id::<AuthSession>(1);

@@ -138,6 +138,7 @@ describe('handler', () => {
     ],
     ['/page.css', { body: 'body { color: red; }', type: 'text/css; charset=utf-8' }],
     ['/page.js', { body: 'console.log(1);', type: 'text/javascript; charset=utf-8' }],
+    ['/day.js', { body: 'export const DAY_MS = 1;', type: 'text/javascript; charset=utf-8' }],
   ]);
   let server: Server | undefined;
   let port = 0;
@@ -214,6 +215,11 @@ describe('handler', () => {
     expect(js.headers['content-type']).toBe('text/javascript; charset=utf-8');
     expect(js.body).toBe('console.log(1);');
     expectSecurity(js.headers);
+    const day = await ask('GET', '/day.js');
+    expect(day.status).toBe(200);
+    expect(day.headers['content-type']).toBe('text/javascript; charset=utf-8');
+    expect(day.body).toBe('export const DAY_MS = 1;');
+    expectSecurity(day.headers);
   });
 
   it('answers /api/board with the feed answer', async () => {

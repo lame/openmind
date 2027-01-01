@@ -97,7 +97,7 @@ pub async fn answer(company: &CompanyStore, mut request: Request) -> Result<Resp
     if settings::is_try_out(&company.env) || settings::for_tests(&company.env).is_some() {
         return routes::problem(ProblemCode::NotFound);
     }
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     let Ok(with) = company.in_use.now(store).await else {

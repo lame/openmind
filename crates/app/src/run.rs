@@ -250,6 +250,7 @@ fn permit(verdict: Result<(), Denied>) -> Result<(), Stop> {
         Err(Denied::SignIn) => ProblemCode::NeedsSignIn,
         Err(Denied::FreshSignIn) => ProblemCode::NeedsFreshSignIn,
         Err(Denied::StrongSignIn) => ProblemCode::NeedsStrongSignIn,
+        Err(Denied::SecondFactor) => ProblemCode::NeedsSecondFactor,
         Err(Denied::NotAllowed) => ProblemCode::NotAllowed,
         Err(Denied::PersonOnly) => ProblemCode::NeedsPerson,
     };

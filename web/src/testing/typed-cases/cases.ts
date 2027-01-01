@@ -20,6 +20,8 @@ export interface Cases {
     readonly most: number;
     readonly says: Says;
   }[];
+  /** What is wrong with each text as a new password. */
+  readonly passwords: Says;
   readonly numbers: readonly number[];
   readonly wholes: readonly {
     readonly least: number;

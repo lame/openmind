@@ -41,7 +41,7 @@ impl Command for PasswordSignIn {
 
     fn example() -> Self {
         Self {
-            email: "ana@example.com".to_owned(),
+            email: "ana@example.com".into(),
             password: example_password(),
             client: Client::Web,
         }
@@ -53,7 +53,7 @@ impl Command for PasswordSignIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SignInAnswer, Stop> {
         let mut form = Form::default();
-        let email: Result<Email, _> = form.read("email", &self.email);
+        let email = form.take("email", &self.email);
         form.finish()?;
         let email = email?;
         let from_here = tries(from_hash(&email, ask), PASSWORD_TRIES, repos, ask)?;

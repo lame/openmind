@@ -5,6 +5,7 @@ import { moveDoor, type MoveDoor } from './move-door.ts';
 import { heldOf, restoreDoor, type HeldKind, type RestoreDoor } from './restore-door.ts';
 import { httpBase } from './settings.ts';
 import { Stopped } from './stopped.ts';
+import { wayBackOf, type WayBack } from './way-back.ts';
 import type { AskAnswer, AskRequest, World } from './world.ts';
 
 const STATE_PATH = '/api/upkeep/state';
@@ -57,6 +58,8 @@ export interface InstanceState {
   readonly held: readonly HeldKind[] | null;
   /** Where a move stands, if there is one. Releases from before that say nothing of it. */
   readonly moving: Moving | null;
+  /** Kept before a release last changed the database. Releases from before that say nothing of it. */
+  readonly way_back: WayBack | null;
 }
 
 /** A backup that finished after it was asked for. */
@@ -246,7 +249,8 @@ function instanceStateOf(fields: Fields): InstanceState | null {
   if (core === null || flags === null || backup === undefined || moving === undefined) {
     return null;
   }
-  return { ...core, ...flags, backup, held: heldOf(fields['held']), moving };
+  const way_back = wayBackOf(fields['way_back']);
+  return { ...core, ...flags, backup, held: heldOf(fields['held']), moving, way_back };
 }
 
 function stateOf(body: string): InstanceState | null {

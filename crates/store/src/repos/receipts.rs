@@ -42,4 +42,12 @@ impl<S: Sql> ReceiptRepo for SqlRepos<'_, S> {
         )?;
         Ok(())
     }
+
+    fn forget(&self, before: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "DELETE FROM command_receipts WHERE at < ?",
+            &[before.as_millisecond().into()],
+        )?;
+        Ok(())
+    }
 }

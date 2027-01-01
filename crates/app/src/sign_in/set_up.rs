@@ -6,8 +6,7 @@ use openmind_contract::sign_in::{Owner, SetUp, SignedIn};
 use openmind_core::access::{HeldRole, Need, Role, RoleAt, Scope};
 use openmind_core::contact::Email;
 use openmind_core::keys::{Purpose, same};
-use openmind_core::money::Currency;
-use openmind_core::sign_in::{Client, Proof, TRIES};
+use openmind_core::sign_in::{Client, Proof, SET_UP_LASTS, TRIES};
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
 use openmind_ports::repos::people::PersonName;
@@ -18,7 +17,7 @@ use openmind_ports::repos::{DomainEvent, NewCompany, Repos};
 use super::{add_person, start_session, started};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
 use crate::card_accounts::made_up;
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 
 /// A shorter set-up code could be guessed, so it opens nothing.
 pub const SHORTEST_SET_UP_CODE: usize = 16;
@@ -41,18 +40,18 @@ impl Command for SetUp {
 
     fn example() -> Self {
         Self {
-            code: EXAMPLE_SET_UP_CODE.to_owned(),
+            code: EXAMPLE_SET_UP_CODE.into(),
             owner: Owner {
-                given_name: "Ana".to_owned(),
-                family_name: "Diaz".to_owned(),
-                email: "ana@example.com".to_owned(),
+                given_name: "Ana".into(),
+                family_name: "Diaz".into(),
+                email: "ana@example.com".into(),
             },
-            company_name: "Harbour Yoga".to_owned(),
+            company_name: "Harbour Yoga".into(),
             studio_name: None,
             studio_style: StudioStyle::Classes,
-            language: "en".to_owned(),
-            time_zone: "America/New_York".to_owned(),
-            currency: "USD".to_owned(),
+            language: "en".into(),
+            time_zone: "America/New_York".into(),
+            currency: "USD".into(),
         }
     }
 
@@ -65,7 +64,7 @@ impl Command for SetUp {
         if repos.company().get()?.is_some() {
             return Err(ProblemCode::AlreadySetUp.into());
         }
-        check_set_up_code(&self.code, repos, ask)?;
+        check_set_up_code(self.code.as_typed(), repos, ask)?;
         let (company, name, email) = checked(self, ask)?;
         repos.company().found(&company, ask.now)?;
         // Nobody can connect a real account there, so without this one it could never take a card.
@@ -88,7 +87,13 @@ impl Command for SetUp {
             by: None,
         };
         repos.team().give(&first, ask.now)?;
-        start_session(repos, ask, person, (Client::Web, Proof::EmailCode))
+        start_session(
+            repos,
+            ask,
+            person,
+            (Client::Web, Proof::EmailCode),
+            SET_UP_LASTS,
+        )
     }
 
     fn session(done: &SignedIn) -> SessionChange {
@@ -133,26 +138,21 @@ fn check_set_up_code(typed: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
 fn checked(input: &SetUp, ask: &Ask<'_>) -> Result<(NewCompany, PersonName, Email), Stop> {
     let mut form = Form::default();
     let person = PersonName {
-        given: form.text("owner.given_name", &input.owner.given_name, LONGEST_NAME),
-        family: form.maybe_text("owner.family_name", &input.owner.family_name, LONGEST_NAME),
+        given: form.words("owner.given_name", &input.owner.given_name),
+        family: form.words("owner.family_name", &input.owner.family_name),
     };
-    let email = form.read("owner.email", &input.owner.email);
-    let name = form.text("company_name", &input.company_name, LONGEST_NAME);
-    let studio = input.studio_name.as_deref().unwrap_or_default();
-    let studio = form.maybe_text("studio_name", studio, LONGEST_NAME);
-    let locale = form.read("language", &input.language);
-    let time_zone = form.read("time_zone", &input.time_zone);
-    let currency = form.read::<Currency>("currency", &input.currency);
+    let email = form.take("owner.email", &input.owner.email);
+    let name = form.words("company_name", &input.company_name);
+    let studio = form.maybe_words("studio_name", input.studio_name.as_ref());
+    let locale = form.take("language", &input.language);
+    let time_zone = form.take("time_zone", &input.time_zone);
+    let currency = form.take("currency", &input.currency);
     form.check(
         "currency",
         currency.as_ref().map_or(true, |one| one.has_cents()),
     );
     form.finish()?;
-    let studio_name = if studio.is_empty() {
-        name.clone()
-    } else {
-        studio
-    };
+    let studio_name = studio.unwrap_or_else(|| name.clone());
     let otherwise: Slug = "studio".parse().map_err(|_| ProblemCode::Unavailable)?;
     let company = NewCompany {
         company: ask.new_id()?,

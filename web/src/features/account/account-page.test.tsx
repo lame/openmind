@@ -46,6 +46,104 @@ it('adds an authenticator app and shows the recovery codes once', async () => {
   expect(sent.at(-1)?.input).toEqual({ code: '123456' });
 });
 
+it('replaces the authenticator app by starting again and confirming the new one', async () => {
+  const on = { ...ana, second_ways: ['authenticator' as const] };
+  const sent = open('/account', {
+    '/api/v1/me': on,
+    '/api/v1/auth/authenticator/start': {
+      secret: 'WXYZ 1234',
+      address: 'otpauth://totp/y?secret=WXYZ1234',
+    },
+    '/api/v1/auth/authenticator/confirm': { codes: [] },
+  });
+  expect(await screen.findByText('It is on.')).toBeTruthy();
+  await press('Use another phone or app');
+  expect(
+    await screen.findByText('The old app keeps working until you confirm the new one.'),
+  ).toBeTruthy();
+  expect(await screen.findByRole('img', { name: /QR code/ })).toBeTruthy();
+  expect(screen.getByText('WXYZ 1234')).toBeTruthy();
+  await type('Code from the app', '654321');
+  await press('Turn it on');
+  expect(await screen.findByText('It is on.')).toBeTruthy();
+  expect(sent.map(({ input }) => input)).toEqual([{}, { code: '654321' }]);
+});
+
+it('goes back to the old app when someone changes their mind', async () => {
+  const on = { ...ana, second_ways: ['authenticator' as const] };
+  open('/account', {
+    '/api/v1/me': on,
+    '/api/v1/auth/authenticator/start': {
+      secret: 'WXYZ 1234',
+      address: 'otpauth://totp/y?secret=WXYZ1234',
+    },
+  });
+  await press('Use another phone or app');
+  expect(await screen.findByText('WXYZ 1234')).toBeTruthy();
+  await press('Cancel');
+  expect(await screen.findByText('It is on.')).toBeTruthy();
+  expect(screen.queryByText('WXYZ 1234')).toBeNull();
+});
+
+it('keeps the recovery codes shown when a replacement app sends none', async () => {
+  const on = { ...ana, second_ways: ['authenticator' as const] };
+  open('/account', {
+    '/api/v1/me': on,
+    '/api/v1/auth/recovery-codes/renew': { codes: ['cccc-3333'] },
+    '/api/v1/auth/authenticator/start': {
+      secret: 'WXYZ 1234',
+      address: 'otpauth://totp/y?secret=WXYZ1234',
+    },
+    '/api/v1/auth/authenticator/confirm': { codes: [] },
+  });
+  await press('Make new recovery codes');
+  expect(await screen.findByText('cccc-3333')).toBeTruthy();
+  await press('Use another phone or app');
+  await type('Code from the app', '654321');
+  await press('Turn it on');
+  expect(await screen.findByText('It is on.')).toBeTruthy();
+  expect(screen.getByText('cccc-3333')).toBeTruthy();
+});
+
+it('keeps the recovery codes shown when a new passkey sends none', async () => {
+  const made = { client_data: 'a', authenticator_data: 'b', public_key: 'c' };
+  const passkeys = { ...noPasskeys, works: true, make: () => Promise.resolve(made) };
+  const on = { ...ana, second_ways: ['authenticator' as const] };
+  open(
+    '/account',
+    {
+      '/api/v1/me': on,
+      '/api/v1/auth/recovery-codes/renew': { codes: ['cccc-3333'] },
+      '/api/v1/auth/passkeys/start': { challenge_id: 'cha_1' },
+      '/api/v1/auth/passkeys/finish': { codes: [] },
+    },
+    { passkeys },
+  );
+  await press('Make new recovery codes');
+  expect(await screen.findByText('cccc-3333')).toBeTruthy();
+  await type('What to call this device', 'My phone');
+  await press('Add a passkey');
+  await waitFor(() => {
+    expect(screen.getByLabelText<HTMLInputElement>('What to call this device').value).toBe('');
+  });
+  expect(screen.getByText('cccc-3333')).toBeTruthy();
+});
+
+it('says at once why a new password is not good enough', async () => {
+  const sent = open('/account', { '/api/v1/me': ana, '/api/v1/auth/password/set': {} });
+  const leave = async (password: string) => {
+    await type('New password', password);
+    fireEvent.blur(screen.getByLabelText('New password'));
+  };
+  await leave('short');
+  expect(await screen.findByText('At least 10 letters are needed.')).toBeTruthy();
+  await leave('2027 0108 2027');
+  expect(await screen.findByText(/Too many people use this one/)).toBeTruthy();
+  await leave('three blue teapots');
+  expect(screen.queryByText(/Too many people use this one/)).toBeNull();
+  expect(sent).toEqual([]);
+});
+
 it('adds and removes a passkey', async () => {
   const made = { client_data: 'a', authenticator_data: 'b', public_key: 'c' };
   const told: unknown[] = [];

@@ -66,7 +66,7 @@ fn new_instance(account_id: &str, name: &str, version: &str) -> NewInstance {
 
 fn opened() -> Book<Sqlite> {
     let database = Sqlite::new().unwrap();
-    open(database, DOMAIN, NOW).unwrap()
+    open(database, DOMAIN, NOW, Before::Unknown).unwrap()
 }
 
 fn add_company<D: Database>(book: &Book<D>, account_id: &str, email: &str) {
@@ -189,7 +189,7 @@ fn a_company_is_made_from_nothing_to_an_open_door() {
 
 #[test]
 fn the_domain_is_data_of_the_book() {
-    let book = open(Sqlite::new().unwrap(), "studios.test", NOW).unwrap();
+    let book = open(Sqlite::new().unwrap(), "studios.test", NOW, Before::Unknown).unwrap();
     add_company(&book, ACCOUNT, "owner@example.com");
     offer_release(&book, "1.0.0", "1.0.0");
     let id = add_instance(&book, "harbour-yoga", "1.0.0");
@@ -346,7 +346,13 @@ fn ending<D: Database>(book: &Book<D>, id: &str, platform: &Platform) -> Ending 
 }
 
 fn lossy_flow(lose_at: u32) -> (Ending, u32) {
-    let book = open(Losing::new(Sqlite::new().unwrap()), DOMAIN, NOW).unwrap();
+    let book = open(
+        Losing::new(Sqlite::new().unwrap()),
+        DOMAIN,
+        NOW,
+        Before::Unknown,
+    )
+    .unwrap();
     book.database().attempts.set(0);
     book.database().lose_at.set(lose_at);
     let ids = CountedIds::default();

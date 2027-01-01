@@ -21,6 +21,18 @@ fn comes_in(office: &Office, actor: &Actor, connection: Connection) -> Option<Pr
     check(&office.studio.store, &ask).err()
 }
 
+fn with_one_factor(actor: &Actor) -> Actor {
+    let Actor::Person { id, roles, .. } = actor else {
+        panic!("not a person");
+    };
+    Actor::Person {
+        id: id.clone(),
+        roles: Vec::new(),
+        held_back: roles.clone(),
+        strength: Strength::Fresh,
+    }
+}
+
 fn use_of(office: &Office, days: u16) -> BrowserUse {
     let days = format!("days={days}");
     let sent = Sent {
@@ -68,12 +80,20 @@ fn staff_are_refused_and_clients_are_not_until_the_studio_says_so() {
 }
 
 #[test]
+fn staff_are_refused_before_they_show_their_second_factor_too() {
+    let office = Office::open();
+    let held = with_one_factor(&office.person(ANA));
+    assert_eq!(comes_in(&office, &held, Connection::Older), OLD);
+    assert_eq!(comes_in(&office, &held, Connection::PostQuantum), None);
+}
+
+#[test]
 fn whoever_works_here_cannot_sign_in_and_the_code_stays_good_for_another_browser() {
     let desk = Desk::open();
     let finish = |code: String, sent: &openmind_contract::sign_in::CodeSent, connection| {
         let finish = FinishEmailSignIn {
             challenge_id: sent.challenge_id.clone(),
-            code,
+            code: code.into(),
             client: Client::Web,
         };
         let sent = Sent {

@@ -744,7 +744,7 @@ pub async fn names(
     let items = page
         .items
         .into_iter()
-        .filter(|entry| !entry.name.starts_with("upkeep/") && !entry.name.starts_with("backups/"))
+        .filter(|entry| is_carried(&entry.name))
         .map(|entry| MoveObject {
             name: entry.name,
             size_bytes: entry.size_bytes,
@@ -755,6 +755,14 @@ pub async fn names(
         items,
         cursor: page.cursor,
     })
+}
+
+/// Not what belongs to one instance alone: who may come in from outside, its backups, and where its
+/// database was before each upgrade, which no other database understands.
+pub fn is_carried(name: &str) -> bool {
+    !["upkeep/", "backups/", "upgrades/"]
+        .iter()
+        .any(|folder| name.starts_with(folder))
 }
 
 /// One object of the bucket, if a move may read it.
@@ -784,11 +792,8 @@ fn may_read_object(
     taken_at: Option<Timestamp>,
     name: &str,
 ) -> Result<bool, Stop> {
-    if name.starts_with("upkeep/") {
-        return Ok(false);
-    }
     if !name.starts_with("backups/") {
-        return Ok(true);
+        return Ok(is_carried(name));
     }
     let mut allowed = false;
     store.look(&mut |repos| {

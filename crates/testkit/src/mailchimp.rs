@@ -308,6 +308,22 @@ impl FakeMailchimp {
         Ok(shown(&one))
     }
 
+    fn erase(&self, account: &str, hash: &str) -> Outcome {
+        let mut people = self.people.borrow_mut();
+        let found = people
+            .keys()
+            .find(|(of, address)| of == account && md5(address) == hash)
+            .cloned();
+        let Some(key) = found else {
+            return Err(refusal(404, "Resource Not Found"));
+        };
+        if self.fixed.borrow().contains(&key.1) {
+            return Err(refusal(405, "Method Not Allowed"));
+        }
+        people.remove(&key);
+        Ok(json!({}))
+    }
+
     fn api(&self, request: &Request, path: &str) -> Outcome {
         let account = self.account(request, "Bearer ")?;
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
@@ -324,6 +340,11 @@ impl FakeMailchimp {
             (Method::Get, ["lists"]) if has_list => Ok(json!({ "lists": [{ "id": LIST }] })),
             (Method::Get, ["lists"]) => Ok(json!({ "lists": [] })),
             (Method::Get, ["lists", LIST, "members"]) if has_list => self.page(&account, &query),
+            (Method::Post, ["lists", LIST, "members", one, "actions", "delete-permanent"])
+                if has_list =>
+            {
+                self.erase(&account, one)
+            }
             (method, ["lists", LIST, "members", one]) if has_list => {
                 let address = word(&sent, "/email_address").to_lowercase();
                 let mut known = self.list(&account).into_iter().map(|one| one.address);

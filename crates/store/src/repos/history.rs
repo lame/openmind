@@ -53,6 +53,7 @@ told AS (
       WHEN 'RecordsJoined' THEN 'records_joined'
       WHEN 'PersonArchived' THEN 'archived'
       WHEN 'PersonRestored' THEN 'restored'
+      WHEN 'PersonErased' THEN 'erased'
       WHEN 'CourseJoined' THEN 'course_joined'
       WHEN 'CourseLeft' THEN 'course_left'
       WHEN 'CreditChanged' THEN 'credit_changed'

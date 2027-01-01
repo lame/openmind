@@ -15,6 +15,7 @@ function issue(number: number, more: Partial<Issue> = {}): Issue {
     closed: false,
     notPlanned: false,
     trusted: true,
+    started: null,
     opened: '2026-01-01T00:00:00Z',
     closedAt: null,
     labels: [],
@@ -36,6 +37,7 @@ function pull(number: number, more: Partial<Pull> = {}): Pull {
     branch: `pull-${number}`,
     outside: false,
     closes: [],
+    merge: null,
     ...more,
   };
 }
@@ -695,5 +697,339 @@ describe('open ended worked spans', () => {
     ];
     const board = makeBoard(source({ plan, issues }), NOW);
     expect(board.epics[0]?.worked).toEqual([{ start: '2026-01-15T00:00:00Z', end: null }]);
+  });
+});
+
+describe('new board lists', () => {
+  it('starts an issue at the earliest started label or pull request, else its opened time', () => {
+    const issues = [
+      issue(1, { started: '2026-01-10T00:00:00Z' }),
+      issue(2, { started: '2026-01-10T00:00:00Z' }),
+      issue(3),
+      issue(4, {
+        started: '2026-01-20T00:00:00Z',
+        closed: true,
+        closedAt: '2026-01-15T00:00:00Z',
+      }),
+    ];
+    const pulls = [pull(20, { closes: [2], opened: '2026-01-05T00:00:00Z' })];
+    const board = makeBoard(source({ issues, pulls }), NOW);
+    expect(itemOf(board.others, 1).start).toBe('2026-01-10T00:00:00Z');
+    expect(itemOf(board.others, 2).start).toBe('2026-01-05T00:00:00Z');
+    expect(itemOf(board.others, 3).start).toBe('2026-01-01T00:00:00Z');
+    expect(itemOf(board.others, 4).start).toBe('2026-01-15T00:00:00Z');
+  });
+
+  it('leaves out batches from finished', () => {
+    const pulls = [
+      pull(16, { state: 'closed', merge: { commit: 'c4', by: null } }),
+      pull(15, {
+        state: 'merged',
+        merge: { commit: 'c4', by: 15 },
+        mergedAt: '2026-03-01T05:00:00Z',
+      }),
+      pull(14, {
+        state: 'merged',
+        merge: { commit: 'c3', by: 13 },
+        mergedAt: '2026-03-01T04:00:00Z',
+      }),
+      pull(13, {
+        state: 'merged',
+        merge: { commit: 'c3', by: 13 },
+        mergedAt: '2026-03-01T03:00:00Z',
+      }),
+      pull(12, {
+        state: 'merged',
+        merge: { commit: 'c2', by: 12 },
+        mergedAt: '2026-03-01T02:00:00Z',
+      }),
+      pull(11, {
+        state: 'merged',
+        merge: { commit: 'c1', by: null },
+        mergedAt: '2026-03-01T01:00:00Z',
+      }),
+      pull(10, {
+        state: 'merged',
+        merge: { commit: 'c1', by: 10 },
+        mergedAt: '2026-03-01T00:00:00Z',
+      }),
+    ];
+    const board = makeBoard(source({ pulls }), NOW);
+    expect(board.finished.map((piece) => [piece.kind, piece.number])).toEqual([
+      ['pull', 15],
+      ['pull', 14],
+      ['pull', 12],
+      ['pull', 11],
+    ]);
+  });
+
+  it('lists finished, opened and active pieces with epics and checks', () => {
+    const plan: Plan = {
+      checks: [
+        check(1, { n: 1, proven: true, built: true, issues: [1] }),
+        check(2, { n: 3, proven: false, built: false, issues: [1] }),
+        check(3, { n: 8, proven: false, built: true, issues: [1] }),
+        check(4, { n: 4, proven: false, built: false, issues: [2] }),
+        check(5, { n: 5, proven: false, built: false, issues: [3] }),
+      ],
+      epics: [epic(0, { n: 0, name: 'Access', issue: 100, issues: [1, 2, 3, 4], pulls: [16] })],
+      problems: [],
+    };
+    const issues = [
+      issue(1, {
+        closed: true,
+        closedAt: '2026-02-01T00:00:00Z',
+        body: 'see branch/1 here',
+      }),
+      issue(2, {
+        closed: true,
+        closedAt: '2026-02-02T00:00:00Z',
+        trusted: false,
+        body: 'branch/2',
+      }),
+      issue(3, { closed: true, closedAt: '2026-02-03T00:00:00Z', notPlanned: true }),
+      issue(4, { closed: true, closedAt: '2026-02-04T00:00:00Z', labels: ['epic'] }),
+      issue(5, { opened: '2026-02-05T00:00:00Z' }),
+      issue(6, { opened: '2026-02-06T00:00:00Z', parent: 100, milestone: 'v0.1' }),
+      issue(7, { opened: '2026-02-07T00:00:00Z', trusted: false }),
+    ];
+    const pulls = [
+      pull(10, { state: 'merged', mergedAt: '2026-02-01T00:30:00Z', closes: [1] }),
+      pull(11, {
+        state: 'merged',
+        mergedAt: '2026-02-01T00:45:00Z',
+        branch: 'branch/1',
+      }),
+      pull(12, {
+        state: 'merged',
+        mergedAt: '2026-03-01T02:00:00Z',
+        branch: 'branch/2',
+      }),
+      pull(13, { state: 'merged', mergedAt: '2026-03-01T03:00:00Z', closes: [3] }),
+      pull(14, { state: 'merged', mergedAt: '2026-03-01T04:00:00Z', closes: [4] }),
+      pull(15, { state: 'merged', mergedAt: '2026-03-01T05:00:00Z', closes: [5] }),
+      pull(16, { state: 'merged', mergedAt: '2026-03-01T06:00:00Z' }),
+    ];
+    const board = makeBoard(source({ plan, issues, pulls }), NOW);
+    expect(board.finished.map((piece) => piece.number)).toEqual([16, 15, 14, 13, 12, 2, 1]);
+    expect(board.finished.find((piece) => piece.number === 16)?.epic).toBe('Access');
+    expect(board.finished.find((piece) => piece.number === 12)?.epic).toBeNull();
+    expect(board.finished.find((piece) => piece.number === 1)?.v01).toBe(false);
+    expect(board.opened.map((piece) => piece.number)).toEqual([6, 5, 1]);
+    expect(board.opened.find((piece) => piece.number === 6)).toMatchObject({
+      kind: 'issue',
+      v01: true,
+      epic: 'Access',
+    });
+    expect(board.opened.some((piece) => piece.number === 2)).toBe(false);
+  });
+
+  it('orders active pieces and counts the checks they can finish', () => {
+    const plan: Plan = {
+      checks: [
+        check(1, { n: 3, proven: false, built: false, issues: [1] }),
+        check(2, { n: 8, proven: false, built: true, issues: [1] }),
+        check(3, { n: 4, proven: false, built: false, issues: [2] }),
+        check(4, { n: 5, proven: false, built: false, issues: [3] }),
+      ],
+      epics: [epic(0, { n: 0, name: 'Access', issue: 100, issues: [1, 2, 3, 4] })],
+      problems: [],
+    };
+    const issues = [
+      issue(1, {
+        opened: '2026-01-01T00:00:00Z',
+        started: '2026-01-05T00:00:00Z',
+      }),
+      issue(2, {
+        opened: '2026-01-01T00:00:00Z',
+        started: '2026-01-10T00:00:00Z',
+        labels: ['in progress'],
+        milestone: 'v0.1',
+      }),
+      issue(3, { labels: ['waiting'] }),
+      issue(4),
+      issue(5, { closed: true, closedAt: '2026-01-02T00:00:00Z' }),
+      issue(6, { opened: '2026-01-12T00:00:00Z', labels: ['in progress'], milestone: 'v0.1' }),
+      issue(7, { opened: '2026-01-11T00:00:00Z', labels: ['in progress'] }),
+      issue(8, { opened: '2026-01-13T00:00:00Z', labels: ['in progress'], milestone: 'v0.1' }),
+    ];
+    const pulls = [
+      pull(20, { closes: [1], opened: '2026-01-02T00:00:00Z' }),
+      pull(30, { draft: true, opened: '2026-01-14T00:00:00Z' }),
+      pull(31, { opened: '2026-01-09T00:00:00Z' }),
+      pull(32, { closes: [5] }),
+      pull(33, { outside: true }),
+    ];
+    const board = makeBoard(source({ plan, issues, pulls }), NOW);
+    expect(board.active.map((piece) => [piece.kind, piece.number])).toEqual([
+      ['issue', 1],
+      ['issue', 2],
+      ['issue', 8],
+      ['issue', 6],
+      ['pull', 30],
+      ['issue', 7],
+      ['pull', 31],
+      ['pull', 32],
+    ]);
+    const one = board.active[0];
+    expect(one).toMatchObject({
+      state: 'review',
+      at: '2026-01-02T00:00:00Z',
+      pulls: [20],
+      checks: [3, 8],
+      epic: 'Access',
+    });
+    const two = board.active[1];
+    expect(two).toMatchObject({
+      state: 'building',
+      at: '2026-01-10T00:00:00Z',
+      pulls: [],
+      checks: [4],
+      v01: true,
+      epic: 'Access',
+    });
+    expect(board.active.find((piece) => piece.number === 30)).toMatchObject({
+      kind: 'pull',
+      state: 'building',
+      checks: [],
+      pulls: [],
+      epic: null,
+    });
+    expect(board.active.find((piece) => piece.number === 31)?.state).toBe('review');
+    expect(board.pointsNext).toBe(2);
+  });
+
+  it('still shows an open pull request when its issue is closed or an epic', () => {
+    const issues = [
+      issue(1, { closed: true, closedAt: '2026-01-05T00:00:00Z' }),
+      issue(2, { labels: ['epic'] }),
+    ];
+    const pulls = [pull(10, { closes: [1] }), pull(11, { closes: [2] })];
+    const board = makeBoard(source({ issues, pulls }), NOW);
+    expect(board.active.map((piece) => piece.number)).toEqual([10, 11]);
+  });
+});
+
+describe('finished together and started pieces', () => {
+  it('keeps a merged pull when the same branch is used again later, by name and by closes', () => {
+    const plan: Plan = {
+      checks: [],
+      epics: [epic(0, { n: 0, name: 'Access', issue: 100, issues: [1, 2] })],
+      problems: [],
+    };
+    const issues = [
+      issue(1, {
+        closed: true,
+        closedAt: '2026-01-05T12:00:00Z',
+        body: 'see branch/one here',
+      }),
+      issue(2, { closed: true, closedAt: '2026-01-05T12:00:00Z' }),
+    ];
+    const pulls = [
+      pull(10, {
+        state: 'merged',
+        branch: 'branch/one',
+        opened: '2026-01-05T10:00:00Z',
+        mergedAt: '2026-01-05T12:30:00Z',
+      }),
+      pull(11, {
+        state: 'merged',
+        branch: 'branch/one',
+        opened: '2026-01-05T11:00:00Z',
+        mergedAt: '2026-01-08T12:00:00Z',
+      }),
+      pull(12, {
+        state: 'merged',
+        closes: [2],
+        opened: '2026-01-05T10:00:00Z',
+        mergedAt: '2026-01-05T12:30:00Z',
+      }),
+      pull(13, {
+        state: 'merged',
+        closes: [2],
+        opened: '2026-01-08T10:00:00Z',
+        mergedAt: '2026-01-08T12:00:00Z',
+      }),
+      pull(14, {
+        state: 'merged',
+        branch: 'branch/one',
+        opened: '2026-01-05T12:10:00Z',
+        mergedAt: '2026-01-05T12:20:00Z',
+      }),
+    ];
+    const board = makeBoard(source({ plan, issues, pulls }), NOW);
+    expect(board.finished.map((piece) => piece.number)).toEqual([11, 13, 14, 1, 2]);
+    expect(board.finished.find((piece) => piece.number === 11)?.epic).toBeNull();
+    expect(board.finished.find((piece) => piece.number === 13)?.epic).toBe('Access');
+    expect(board.finished.find((piece) => piece.number === 14)?.epic).toBeNull();
+  });
+
+  it('lists started pieces for finished and active work, newest first and without doubles', () => {
+    const plan: Plan = {
+      checks: [],
+      epics: [epic(0, { n: 0, name: 'Access', issue: 100, issues: [1, 3] })],
+      problems: [],
+    };
+    const issues = [
+      issue(1, {
+        closed: true,
+        closedAt: '2026-01-10T00:00:00Z',
+        started: '2026-01-03T00:00:00Z',
+      }),
+      issue(2, { closed: true, closedAt: '2026-01-11T00:00:00Z' }),
+      issue(3, { closed: true, closedAt: '2026-01-12T00:00:00Z' }),
+      issue(4, {
+        started: '2026-01-05T00:00:00Z',
+        labels: ['in progress'],
+      }),
+      issue(5, { labels: ['waiting'] }),
+      issue(6, { labels: ['epic'] }),
+      issue(7),
+      issue(8, { opened: '2026-01-01T00:00:00Z' }),
+      issue(9, { closed: true, closedAt: '2026-01-13T00:00:00Z', notPlanned: true }),
+    ];
+    const pulls = [
+      pull(20, {
+        state: 'merged',
+        closes: [3],
+        opened: '2026-01-02T00:00:00Z',
+        mergedAt: '2026-01-12T00:00:00Z',
+      }),
+      pull(21, { closes: [8], opened: '2026-01-04T00:00:00Z' }),
+      pull(22, { draft: true, opened: '2026-01-06T00:00:00Z' }),
+      pull(23, {
+        state: 'merged',
+        opened: '2026-01-07T00:00:00Z',
+        mergedAt: '2026-01-08T00:00:00Z',
+      }),
+    ];
+    const board = makeBoard(source({ plan, issues, pulls }), NOW);
+    expect(board.started.map((piece) => [piece.kind, piece.number])).toEqual([
+      ['pull', 23],
+      ['pull', 22],
+      ['issue', 4],
+      ['issue', 8],
+      ['issue', 1],
+      ['issue', 3],
+    ]);
+    expect(board.started.find((piece) => piece.number === 1)).toMatchObject({
+      at: '2026-01-03T00:00:00Z',
+      epic: 'Access',
+    });
+    expect(board.started.find((piece) => piece.number === 3)).toMatchObject({
+      at: '2026-01-02T00:00:00Z',
+      epic: 'Access',
+    });
+    expect(board.started.find((piece) => piece.number === 23)).toMatchObject({
+      kind: 'pull',
+      at: '2026-01-07T00:00:00Z',
+      epic: null,
+    });
+    expect(board.started.some((piece) => piece.number === 2)).toBe(false);
+    expect(board.started.some((piece) => piece.number === 5)).toBe(false);
+    expect(board.started.some((piece) => piece.number === 6)).toBe(false);
+    expect(board.started.some((piece) => piece.number === 7)).toBe(false);
+    expect(board.started.some((piece) => piece.number === 9)).toBe(false);
+    expect(board.started.some((piece) => piece.kind === 'pull' && piece.number === 21)).toBe(false);
   });
 });

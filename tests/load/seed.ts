@@ -38,7 +38,7 @@ export const isStudio = (file: string): boolean => {
 export function seed(file: string, now: number): void {
   const db = new DatabaseSync(file);
   db.exec('BEGIN');
-  seedPeople(db, now);
+  seedPeople(db, now, PEOPLE);
   seedClasses(db, now);
   seedEvents(db, now);
   db.exec('COMMIT');
@@ -64,7 +64,13 @@ export function addNewcomer(file: string, now: number): void {
   db.close();
 }
 
-function seedPeople(db: DatabaseSync, now: number): void {
+/** People with an email address, a phone number and the words they are found by. */
+export function seedPeople(
+  db: DatabaseSync,
+  now: number,
+  count: number,
+  idOf: (prefix: string, number: number) => string = id,
+): void {
   const people = db.prepare(
     `INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
      VALUES (?, ?, ?, 'active', ?, ?)`,
@@ -74,14 +80,14 @@ function seedPeople(db: DatabaseSync, now: number): void {
      VALUES (?, ?, ?, ?, 0, 1)`,
   );
   const word = db.prepare('INSERT OR IGNORE INTO person_words (word, person_id) VALUES (?, ?)');
-  for (let number = 0; number < PEOPLE; number += 1) {
-    const key = person(number);
+  for (let number = 0; number < count; number += 1) {
+    const key = idOf('per', number + 1);
     const [given, last] = [name(number), family(number)];
     const email = `${given}.${last}.${String(number)}@example.com`.toLowerCase();
     const phone = `1555${String(number).padStart(7, '0')}`;
     people.run(key, given, last, now, now);
-    contact.run(id('cnt', number * 2 + 1), key, 'email', email);
-    contact.run(id('cnt', number * 2 + 2), key, 'phone', `+${phone}`);
+    contact.run(idOf('cnt', number * 2 + 1), key, 'email', email);
+    contact.run(idOf('cnt', number * 2 + 2), key, 'phone', `+${phone}`);
     const words = [given.toLowerCase(), last.toLowerCase(), email, phone, phone.slice(-7)];
     for (const one of [...words, phone.slice(-4)]) {
       word.run(one, key);

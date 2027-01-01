@@ -178,6 +178,11 @@ export function Entry({ children, actions }: { children: ReactNode; actions: Rea
   );
 }
 
+/** A link that stands alone, to where one goes from here. A finger needs more room than a mouse. */
+export function Onward({ children }: { children: ReactNode }) {
+  return <p className={style['onward']}>{children}</p>;
+}
+
 /** What someone wrote, with its lines and paragraphs. */
 export function Prose({ children }: { children: string }) {
   return <p className={style['prose']}>{children}</p>;

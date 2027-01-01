@@ -192,6 +192,8 @@ pub trait ImportRepo {
         part: ImportPart,
         name: Outside<'_>,
     ) -> Result<Vec<StagedRow>, DbFault>;
+    /// Every people row of an import.
+    fn people_rows(&self, import: &Id<Import>) -> Result<Vec<StagedRow>, DbFault>;
     /// Whether a row of this part is about this client.
     fn has_of(&self, import: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault>;
     /// The classes of booking rows that could not come over, so their places here are short.
