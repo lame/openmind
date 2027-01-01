@@ -57,6 +57,8 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
     { path: '/accounts', search: '?show=blocked', title: 'Accounts' },
     { path: '/sell', search: '?person=$person', title: 'Sell' },
     { path: '/sales', title: 'Sales' },
+    { path: '/sales', search: '?show=unpaid', title: 'Sales' },
+    { path: '/sales', search: '?show=all', title: 'Sales' },
     { path: '/sales/$order', title: 'Sale 1' },
     { path: '/cash', title: 'Cash drawer' },
     { path: '/books', title: 'Books' },

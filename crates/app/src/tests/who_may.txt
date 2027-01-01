@@ -95,6 +95,8 @@ people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Man
 sign-in: usual
 agents: with ReadMoney
   list_sales
+  get_sales_days
+  list_unfinished_sales
   list_owed
   list_unused_money
 

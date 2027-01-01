@@ -259,3 +259,11 @@ to change **before** the first studio.
 - Someone who came to a class and never paid gets a bill a day later, for the cheapest single visit that is sold for that class, because
   that is the least they would have paid at the desk. The email is on by default, as for a private session, and each studio can turn it
   off. A class for which no single visit is sold makes no bill: a share of a pack or a membership would be a price that nobody was told.
+- The page of sales opens on today. What is not paid, and everything else by its month, are one step away. A day is told with what was
+  paid on it, tax and tips included, and what went back on it stands beside that and is not taken off. Credit and gift cards count as
+  paid, so this is no count of new money: that is in the reports.
+- In the search for a sale, fewer than 7 digits are the number of a sale, and more are a phone number. An area code alone would
+  otherwise bring up everyone who lives there.
+- A sale that someone began at the desk and left is listed for the half hour that its prices hold, and then it is gone,
+  because nobody owes it. Only while a card payment is on its way does it stay, for a month at most.
+- On a phone the calendar is a list that begins with today and goes on for a week. Side by side, it stays the week from Monday.

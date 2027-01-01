@@ -4,7 +4,7 @@ import { useLanguage, useMessages } from '../i18n/context.ts';
 import { type Platform, usePlatform } from '../platform/platform.ts';
 import { Select } from '../ui/field.tsx';
 import { Button, Note } from '../ui/page.tsx';
-import { type Card, Week } from '../ui/week.tsx';
+import { type Card, type ListFrom, Week } from '../ui/week.tsx';
 
 /** What the address says: which studio, and any day of the week to show. */
 export interface Place {
@@ -35,11 +35,14 @@ export const useWeek = <T extends Named>(studios: readonly T[], place: Place) =>
 /** Goes a week back or on. Without a day, to this week. */
 export function WeekSteps({
   first,
+  isNow = false,
   onGo,
   children,
 }: {
   /** The first day that is shown. */
   first: string;
+  /** It is this week already, so there is no need for a way to it. */
+  isNow?: boolean;
   onGo: (day: string | undefined) => void;
   children: ReactNode;
 }) {
@@ -52,15 +55,25 @@ export function WeekSteps({
       <Button quiet onPress={go(later(first, -7))}>
         {texts.earlier}
       </Button>
-      <Button quiet onPress={go(undefined)}>
-        {texts.today}
-      </Button>
+      {!isNow && (
+        <Button quiet onPress={go(undefined)}>
+          {texts.today}
+        </Button>
+      )}
       <Button quiet onPress={go(later(first, 7))}>
         {texts.later}
       </Button>
       {children}
     </>
   );
+}
+
+/** For a list on a phone: what is over is not what someone opens it for. */
+function useListFrom(today: string | undefined, days: readonly string[]): ListFrom | undefined {
+  const texts = useMessages().schedulePage;
+  return today !== undefined && days.slice(0, 7).includes(today)
+    ? { day: today, title: texts.fromToday, showEarlier: texts.earlierDays }
+    : undefined;
 }
 
 export function StudioWeek({
@@ -72,6 +85,7 @@ export function StudioWeek({
   onGo,
   actions,
   isOffice = false,
+  today,
 }: {
   studios: readonly Named[];
   studio: Named;
@@ -83,11 +97,14 @@ export function StudioWeek({
   actions?: ReactNode;
   /** Shows every day, side by side where there is room. */
   isOffice?: boolean;
+  /** When it is in the week, a list on a phone begins with it. */
+  today?: string | undefined;
 }) {
   const texts = useMessages().schedulePage;
   const language = useLanguage();
   const { timeZone } = usePlatform();
   const monday = days[0] ?? '';
+  const list = useListFrom(today, days);
   return (
     <>
       {studios.length > 1 && (
@@ -108,10 +125,12 @@ export function StudioWeek({
         cards={cards}
         pending={pending}
         wide={isOffice}
+        list={list}
         {...(isOffice ? { empty: texts.nothingDay } : {})}
         controls={
           <WeekSteps
             first={monday}
+            isNow={list !== undefined}
             onGo={(day) => {
               onGo({ studio: studio.studio_id, day });
             }}

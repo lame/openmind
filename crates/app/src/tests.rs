@@ -460,6 +460,8 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
+    // The example names a studio that is not there.
+    ("get_sales_days", ProblemCode::NotFound),
     // The example has no address yet.
     ("let_client_in", ProblemCode::NotFound),
     // Only an email has a link that opens something.

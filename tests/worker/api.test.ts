@@ -378,6 +378,7 @@ it("runs every action's example on the platform's database", async () => {
     'freeze_pass failed: NotFound',
     'unfreeze_pass failed: NotFound',
     'end_pass failed: NotFound',
+    'get_sales_days failed: NotFound',
     'get_order failed: NotFound',
     'start_sale failed: NotFound',
     'pay_sale failed: NotFound',

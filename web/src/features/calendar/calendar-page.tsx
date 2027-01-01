@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { timeText } from '../../domain/days.ts';
+import { later, timeText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
@@ -12,6 +12,7 @@ import { type Place, StudioWeek, useWeek } from '../../parts/week-of-studio.tsx'
 import { Button, Page } from '../../ui/page.tsx';
 import type { Card } from '../../ui/week.tsx';
 import { NewDialog } from './new-dialog.tsx';
+import { useIsOwn } from './own.ts';
 import { SessionDialog } from './session-dialog.tsx';
 
 type Session = Schemas['OfficeSession'];
@@ -69,14 +70,21 @@ interface Week {
 }
 
 const useOffice = ({ studio_id }: Studio, days: readonly string[]) =>
-  useRead('/api/v1/schedule/office', { studio_id, from: days[0] ?? '', to: days[6] ?? '' });
+  useRead('/api/v1/schedule/office', { studio_id, from: days[0] ?? '', to: days.at(-1) ?? '' });
+
+/** This week goes on until a week from today, for the list on a phone. */
+const withWeekFrom = (today: string, days: readonly string[]): readonly string[] =>
+  days.includes(today)
+    ? [...new Set([...days, ...[1, 2, 3, 4, 5, 6].map((more) => later(today, more))])]
+    : days;
 
 function OfficeWeek({
   studios,
   onGo,
   ...week
 }: Week & { studios: readonly Studio[]; onGo: (place: Place) => void }) {
-  const { studio, days, canEdit } = week;
+  const { studio, today, canEdit } = week;
+  const days = withWeekFrom(today, week.days);
   const toCard = useCard(studio);
   const [opened, setOpened] = useState<string>();
   const reading = useOffice(studio, days);
@@ -95,6 +103,7 @@ function OfficeWeek({
         isOffice
         studios={studios}
         studio={studio}
+        today={today}
         days={days}
         cards={cards ?? []}
         pending={cards ? null : <Shown reading={reading}>{() => null}</Shown>}
@@ -140,18 +149,21 @@ function PlanNew({ studio, today, days }: Week) {
 }
 
 function useCard({ studio_id, rooms }: Studio): (session: Session) => Card {
-  const texts = useMessages().schedulePage;
+  const { schedulePage: texts, deskPage } = useMessages();
   const language = useLanguage();
+  const isOwn = useIsOwn();
   const { nameOf } = useOffer();
   const { outcome } = useRead('/api/v1/instructors/staff', { studio_id });
   const staff = outcome?.type === 'ok' ? outcome.value.items : [];
-  return ({ session_id, service_id, when, state, plan }) => {
+  return (session) => {
+    const { session_id, service_id, when, state, plan, booked, waiting } = session;
     const instructor = staff.find(({ person_id }) => person_id === plan.instructor_id);
     const facts = [
       state === 'open' ? undefined : texts.states[state],
       instructor && fullName(instructor),
       rooms.find(({ room_id }) => room_id === plan.room_id)?.name,
-      `${texts.minutes(plan.minutes)} · ${texts.places(plan.capacity + plan.online_capacity)}`,
+      `${texts.minutes(plan.minutes)} · ${deskPage.booked(booked, plan.capacity + plan.online_capacity)}`,
+      waiting > 0 ? deskPage.waiting(waiting) : undefined,
     ];
     return {
       id: session_id,
@@ -159,6 +171,7 @@ function useCard({ studio_id, rooms }: Studio): (session: Session) => Card {
       title: `${timeText(when.time, language)} ${nameOf(service_id)}`,
       lines: facts.filter((fact) => fact !== undefined),
       isOff: state === 'cancelled',
+      mark: isOwn(session) ? texts.yours : undefined,
     };
   };
 }

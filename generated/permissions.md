@@ -436,6 +436,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `my_referrals` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_referring` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `get_sales_days` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `list_unfinished_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_credit` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |

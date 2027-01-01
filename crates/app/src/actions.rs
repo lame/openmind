@@ -153,8 +153,9 @@ use openmind_contract::requests::{
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetDeskRules, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders,
-    ListSales, PaySale, RefundOrder, SetDeskRules, SettleDispute, StartSale,
+    DropSale, GetDeskRules, GetOrder, GetSalesDays, LetBillGo, ListClientOrders, ListMyBills,
+    ListMyOrders, ListSales, ListUnfinishedSales, PaySale, RefundOrder, SetDeskRules,
+    SettleDispute, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -414,6 +415,8 @@ fn sales(visitor: &mut impl Visit) {
     visitor.query::<GetMyReferrals>();
     visitor.command::<StartReferring>();
     visitor.query::<ListSales>();
+    visitor.query::<GetSalesDays>();
+    visitor.query::<ListUnfinishedSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
     visitor.query::<ListClientCredit>();

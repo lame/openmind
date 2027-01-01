@@ -30,7 +30,7 @@ import type { Asked as AskedOpenId } from '../features/openid/openid-page.tsx';
 import type { SignOutAsked } from '../features/openid/sign-out-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import type { BooksPlace } from '../features/books/books-page.tsx';
-import type { SalesPlace } from '../features/sales/sales-page.tsx';
+import type { SalesPlace } from '../features/sales/place.ts';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { inAddress, placeIn } from '../features/settings/variable-place.ts';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
@@ -334,8 +334,15 @@ const sales = createRoute({
   getParentRoute: () => root,
   path: '/sales',
   validateSearch: (search: Record<string, unknown>): SalesPlace => {
-    const [studio, below] = [text(search['studio']), Number(search['below'])];
-    return { ...(studio !== '' && { studio }), ...(below > 0 && { below }) };
+    const [month, wanted] = [text(search['month']), text(search['search'])];
+    const [show, below] = [search['show'], Number(search['below'])];
+    return {
+      ...readPlace(search),
+      ...((show === 'unpaid' || show === 'all') && { show }),
+      ...(isMonth(month) && { month }),
+      ...(wanted !== '' && { search: wanted }),
+      ...(below > 0 && { below }),
+    };
   },
   component: function SalesRoute() {
     const navigate = useNavigate();
@@ -1282,7 +1289,8 @@ export const makeRouter = (history: RouterHistory) =>
     },
     stringifySearch: (search) => {
       const pairs = Object.entries(search).flatMap(([name, value]) =>
-        texts(value).map((one) => [name, one]),
+        // What is not chosen has no place in an address, not even an empty one.
+        value === undefined ? [] : texts(value).map((one) => [name, one]),
       );
       const query = new URLSearchParams(pairs).toString();
       return query === '' ? '' : `?${query}`;

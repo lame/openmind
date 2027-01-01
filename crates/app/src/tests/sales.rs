@@ -2,6 +2,7 @@
 
 mod codes;
 pub mod counted;
+mod days;
 mod members;
 mod receipts;
 mod referrals;

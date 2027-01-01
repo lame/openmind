@@ -3,6 +3,7 @@
 
 pub mod at_reader;
 pub mod billing;
+pub mod days;
 pub mod disputes;
 pub mod lists;
 pub mod refund;

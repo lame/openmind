@@ -29629,6 +29629,59 @@
         ],
         "type": "string"
       },
+      "SalesDay": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`. A day with sales in two currencies is there twice.",
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "paid_back": {
+            "description": "What went back on this day, also of older sales.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sales": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "What was paid for them, with tax and tips.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "currency",
+          "sales",
+          "total",
+          "paid_back"
+        ],
+        "type": "object"
+      },
+      "SalesDays": {
+        "properties": {
+          "items": {
+            "description": "The newest first. A day on which nothing was sold or paid back is not in it.",
+            "items": {
+              "$ref": "#/components/schemas/SalesDay"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "SalesReport": {
         "description": "What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so.",
         "properties": {
@@ -45556,7 +45609,7 @@
     },
     "/api/v1/desk/sales": {
       "get": {
-        "description": "What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.",
+        "description": "What a studio sold, the newest first, 50 at a time: all of it, what was paid on one day, or what fits a search for a number or a buyer. Give the number of the last one of a page as `below` to see the next page.",
         "operationId": "list_sales",
         "parameters": [
           {
@@ -45565,10 +45618,39 @@
             "required": false,
             "schema": {
               "default": null,
-              "description": "Only those with a lower number, for the next page.",
+              "description": "The number of the last one of a page, to see the next page.",
               "format": "int64",
               "type": [
                 "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only what was paid on this day, on the clock of the studio.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-typed": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The number of a sale, or the start of a name, an email or a phone number of who bought. Fewer than\n7 digits, or any after a `#`, are the number of a sale.",
+              "type": [
+                "string",
                 "null"
               ]
             }
@@ -45606,6 +45688,111 @@
           }
         },
         "summary": "The sales of a studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/desk/sales/days": {
+      "get": {
+        "description": "How many sales a studio made on each day, what was paid for them with tax and tips, and what went back on that day. At most 31 days, on the clock of the studio. What was paid with credit or a gift card counts too, so this is no sum of new money.",
+        "operationId": "get_sales_days",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The last day, at most 31 with the first.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDays"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What each day brought in",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/desk/sales/unfinished": {
+      "get": {
+        "description": "What someone began to sell at a desk and nobody has paid yet, the newest first. Each holds its prices for half an hour and can be paid or called off until then. One whose card payment is still on its way stays until that is settled.",
+        "operationId": "list_unfinished_sales",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sales that wait to be paid",
         "x-studio-sites": false
       }
     },

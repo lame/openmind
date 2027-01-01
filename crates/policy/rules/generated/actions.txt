@@ -432,6 +432,8 @@ list_my_credit: open.signed_in people.only
 my_referrals: open.signed_in people.only
 start_referring: open.signed_in people.only
 list_sales: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
+get_sales_days: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
+list_unfinished_sales: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
 get_order: at.sales.create at.money.view at.money.refund by.about pages.ours scope.read_money
 list_client_orders: any.sales.create any.money.view any.money.refund pages.ours scope.read_money
 list_client_credit: any.sales.create any.money.view any.money.refund pages.ours scope.read_money

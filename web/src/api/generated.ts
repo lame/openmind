@@ -2891,9 +2891,49 @@ export interface paths {
         };
         /**
          * The sales of a studio
-         * @description What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.
+         * @description What a studio sold, the newest first, 50 at a time: all of it, what was paid on one day, or what fits a search for a number or a buyer. Give the number of the last one of a page as `below` to see the next page.
          */
         readonly get: operations["list_sales"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/sales/days": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What each day brought in
+         * @description How many sales a studio made on each day, what was paid for them with tax and tips, and what went back on that day. At most 31 days, on the clock of the studio. What was paid with credit or a gift card counts too, so this is no sum of new money.
+         */
+        readonly get: operations["get_sales_days"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/sales/unfinished": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Sales that wait to be paid
+         * @description What someone began to sell at a desk and nobody has paid yet, the newest first. Each holds its prices for half an hour and can be paid or called off until then. One whose card payment is still on its way stays until that is settled.
+         */
+        readonly get: operations["list_unfinished_sales"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -20155,6 +20195,27 @@ export interface components {
          * @enum {string}
          */
         readonly SalesBehind: "sold" | "discounts" | "gift_cards" | "tips" | "refunded";
+        readonly SalesDay: {
+            /** @description Three letters, such as `USD`. A day with sales in two currencies is there twice. */
+            readonly currency: string;
+            readonly day: string;
+            /**
+             * Format: cents
+             * @description What went back on this day, also of older sales.
+             */
+            readonly paid_back: Cents;
+            /** Format: uint32 */
+            readonly sales: number;
+            /**
+             * Format: cents
+             * @description What was paid for them, with tax and tips.
+             */
+            readonly total: Cents;
+        };
+        readonly SalesDays: {
+            /** @description The newest first. A day on which nothing was sold or paid back is not in it. */
+            readonly items: readonly components["schemas"]["SalesDay"][];
+        };
         /** @description What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so. */
         readonly SalesReport: {
             readonly before: components["schemas"]["SalesBefore"];
@@ -28335,6 +28396,72 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly below?: number | null;
+                readonly on?: string | null;
+                readonly search?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Orders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_sales_days: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly studio_id: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SalesDays"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_unfinished_sales: {
+        readonly parameters: {
+            readonly query: {
                 readonly studio_id: string;
             };
             readonly header?: never;

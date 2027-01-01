@@ -61,6 +61,18 @@ button.card:focus-visible {
   color: var(--quiet);
 }
 
+.marked {
+  composes: card;
+  background: color-mix(in oklab, var(--accent) 12%, var(--paper));
+}
+
+.marked em {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
 .off strong {
   text-decoration: line-through;
 }
@@ -80,7 +92,17 @@ button.card:focus-visible {
   display: none;
 }
 
+@media (max-width: 63.99rem) {
+  [data-only="week"] {
+    display: none;
+  }
+}
+
 @media (min-width: 64rem) {
+  [data-only="list"] {
+    display: none;
+  }
+
   .wide {
     composes: week;
     grid-template-columns: repeat(7, minmax(0, 1fr));

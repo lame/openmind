@@ -91,6 +91,63 @@ test('the desk takes in someone new, sells a pass and checks them in', async ({ 
   await expect(line(page, 'Willa Walker')).toContainText('Here');
 });
 
+test('the desk leaves a sale, and finds it again to take the money', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const person = await makeClient(cast.owner, 'Lena');
+  await sitsDown(await cast.hires('Dex', 'front_desk'), `/sell?person=${person}`);
+  await hands.press(button(page, 'Add Ten visits'));
+  await hands.press(button(page, 'Work out the total'));
+  await expect(button(page, 'They paid $150.00')).toBeVisible();
+
+  await goTo(desk, 'Sales');
+  await hands.press(page.getByRole('link', { name: /^Unpaid \(\d+\)$/ }));
+  await expect(line(page, 'Lena')).toContainText('Not paid');
+  await check('what is not paid');
+  await hands.press(line(page, 'Lena').getByRole('link'));
+  await hands.press(button(page, 'They paid $150.00'));
+  await expect(page.getByText(/^Paid · /)).toBeVisible();
+
+  await goTo(desk, 'Sales');
+  await expect(line(page, 'Lena')).toContainText('$150.00 · Paid');
+  await hands.press(page.getByRole('link', { name: 'All', exact: true }));
+  await hands.type(page.getByLabel('Number of the sale, or name, email or phone'), 'Lena');
+  await hands.press(button(page, 'Search'));
+  await expect(line(page, 'Lena')).toHaveCount(1);
+  await hands.press(button(page, 'Back to the months'));
+  await hands.press(page.getByRole('main').getByRole('listitem').first().getByRole('link'));
+  await expect(line(page, 'Lena')).toContainText('$150.00 · Paid');
+});
+
+test('the calendar says how full a class is, and leads to who comes', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Full flow' });
+  const day = localDay();
+  const session_id = await classOn(owner, {
+    studio_id,
+    service_id,
+    day,
+    time: '23:45',
+    capacity: 3,
+  });
+  await book(owner, { studio_id, session_id, person_id: await makeClient(owner, 'Gil') });
+  await sitsDown(await cast.hires('Dot', 'front_desk'), '/calendar');
+  const card = button(page, /Full flow/);
+  await expect(card).toContainText('1 of 3 booked');
+  // Under each other, the days begin with today. Side by side, they are the week.
+  const isNarrow = (page.viewportSize()?.width ?? 0) < 1024;
+  await expect(page.getByRole('heading', { name: 'From today' })).toBeVisible({
+    visible: isNarrow,
+  });
+  const days = page.getByRole('region', { name: /day, / }).filter({ visible: true });
+  await expect(days).toHaveCount(7);
+  await expect(isNarrow ? days.first() : days.filter({ has: card })).toContainText('Full flow');
+  await check('the calendar of this week');
+  await hands.press(card);
+  await hands.press(page.getByRole('dialog').getByRole('link', { name: 'Who comes' }));
+  await expect(line(page, 'Gil')).toBeVisible();
+});
+
 test('the desk counts the cash', async ({ desk }) => {
   const { page, hands, cast, check, sitsDown } = desk;
   const { owner, studio_id } = cast;
