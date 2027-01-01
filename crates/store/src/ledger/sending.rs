@@ -88,8 +88,8 @@ pub(crate) fn look(tx: &impl Sql) -> Result<Option<LedgerLook>, DbFault> {
                 is_wrong: row.int("is_wrong")? == 1,
                 proven_at: base.and_then(|ms| Timestamp::from_millisecond(ms).ok()),
                 stuck_since: care.as_ref().and_then(|care| {
-                    let both = [care.marks_since, care.notes_since];
-                    both.into_iter().flatten().min()
+                    let all = [care.marks_since, care.notes_since, care.files_since];
+                    all.into_iter().flatten().min()
                 }),
                 is_unfit: care.is_some_and(|care| care.failed.is_some()),
             })

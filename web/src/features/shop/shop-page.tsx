@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Failure, Schemas } from '../../api/client.ts';
 import { useAct, useRead, useReadIf } from '../../api/hooks.ts';
-import type { Cents } from '../../domain/cents.ts';
+import { type Cents, ZERO } from '../../domain/cents.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { NotNow } from '../../parts/outages.tsx';
@@ -70,9 +70,7 @@ export function ShopPage({
 }
 
 function Offers({ studioId }: { studioId: string }) {
-  const messages = useMessages();
-  const texts = messages.shopPage;
-  const { haveOne, haveOneHint } = messages.discountsPage;
+  const texts = useMessages().shopPage;
   const { kept } = usePlatform();
   const me = useMe();
   const [code, setCode] = useState(() => broughtCode(kept));
@@ -84,30 +82,24 @@ function Offers({ studioId }: { studioId: string }) {
   const [usesCredit, setUsesCredit] = useState(false);
   const mine = useReadIf(me !== null, '/api/v1/me/credit').outcome;
   const credit = mine?.type === 'ok' ? creditAt(mine.value.items, studioId) : undefined;
-  const place = { studioId, code, usesCredit: usesCredit && credit !== undefined };
+  const creditUsed = usesCredit ? credit?.left : undefined;
   return (
     <Shown reading={useRead('/api/v1/products', { studio_id: studioId })}>
-      {({ items }) => {
+      {({ items, takes_cards }) => {
+        const place = {
+          studioId,
+          code,
+          credit: creditUsed,
+          takesCards: takes_cards,
+        };
         const offers = items.filter(({ terms }) => BOUGHT_HERE.includes(terms.type));
         return offers.length === 0 ? (
           <Note>{texts.nothing}</Note>
         ) : (
           <>
-            {me !== null && (
-              <Input
-                name="code"
-                value={code}
-                label={haveOne}
-                hint={
-                  code !== '' && code === brought
-                    ? `${messages.codesPage.fromLink} ${haveOneHint}`
-                    : haveOneHint
-                }
-                onType={typeCode}
-              />
-            )}
+            {!takes_cards && <NoCards studioId={studioId} />}
+            <MyCode code={code} brought={brought} onType={typeCode} />
             {credit !== undefined && <MyCredit credit={credit} onTick={setUsesCredit} />}
-            {me === null && code !== '' && <Note>{messages.codesPage.filledIn(code)}</Note>}
             <List>
               {offers.map((offer) => (
                 <OneOffer key={offer.product_id} offer={offer} place={place} />
@@ -117,6 +109,52 @@ function Offers({ studioId }: { studioId: string }) {
         );
       }}
     </Shown>
+  );
+}
+
+/** A visitor only reads that it is filled in once they have signed in. */
+function MyCode({
+  code,
+  brought,
+  onType,
+}: {
+  code: string;
+  /** The one that came with a link. */
+  brought: string;
+  onType: (code: string) => void;
+}) {
+  const { codesPage, discountsPage } = useMessages();
+  const { haveOne, haveOneHint } = discountsPage;
+  if (useMe() === null) {
+    return code === '' ? null : <Note>{codesPage.filledIn(code)}</Note>;
+  }
+  const isBrought = code !== '' && code === brought;
+  return (
+    <Input
+      name="code"
+      value={code}
+      label={haveOne}
+      hint={isBrought ? `${codesPage.fromLink} ${haveOneHint}` : haveOneHint}
+      onType={onType}
+    />
+  );
+}
+
+/** Said once, before anyone chooses something and finds out only then. */
+function NoCards({ studioId }: { studioId: string }) {
+  const texts = useMessages().shopPage;
+  return (
+    <p>
+      {texts.noCards}{' '}
+      {useMe() === null && (
+        <>
+          {texts.noCardsCode}{' '}
+          <Link to="/sign-in" search={{ to: `/prices?studio=${studioId}` }}>
+            {texts.signInForCode}
+          </Link>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -141,13 +179,33 @@ function MyCredit({
 interface Place {
   readonly studioId: string;
   readonly code: string;
-  readonly usesCredit: boolean;
+  /** What they have, once they want to pay with it. */
+  readonly credit: Cents | undefined;
+  readonly takesCards: boolean;
+}
+
+/** Whether there is a way to get it here. Without cards, something else has to pay all of it. */
+function canGet({ terms, price, new_client_price }: Offer, place: Place): boolean {
+  if (place.takesCards) {
+    return true;
+  }
+  // Each period of a membership is charged to a card, and no code pays for a gift card.
+  if (terms.type === 'membership') {
+    return false;
+  }
+  const isFree = price === 0 || new_client_price === 0;
+  const hasCode = place.code.trim() !== '' && terms.type !== 'gift_card';
+  // Tax may come on top, and then the server says that it is not enough.
+  const isPaidByCredit = price != null && price <= (place.credit ?? ZERO);
+  return isFree || hasCode || isPaidByCredit;
 }
 
 function OneOffer({ offer, place }: { offer: Offer; place: Place }) {
   const name = useOfferName()(offer);
   return (
-    <Item actions={<Buy offer={offer} name={name} place={place} />}>
+    <Item
+      actions={canGet(offer, place) ? <Buy offer={offer} name={name} place={place} /> : undefined}
+    >
       <AboutOffer offer={offer} />
     </Item>
   );
@@ -198,7 +256,7 @@ function BuyIt({ offer, name, place }: Buying) {
       lines: [{ product_id, quantity: 1, for_person_id: null, amount }],
       code: place.code.trim() === '' ? null : place.code.trim(),
       // Each period of a membership is charged to a card.
-      use_credit: place.usesCredit && terms.type !== 'membership',
+      use_credit: place.credit !== undefined && terms.type !== 'membership',
       booking_id: null,
       site_data: {},
     });

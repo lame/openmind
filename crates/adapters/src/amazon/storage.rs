@@ -369,5 +369,7 @@ impl Ledger for AmazonS3 {
     }
 }
 
+mod trying;
+
 #[cfg(test)]
 mod tests;

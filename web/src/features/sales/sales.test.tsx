@@ -328,6 +328,26 @@ it('lists what members owe, and the sales page by page', async () => {
   expect(await screen.findByRole('link', { name: 'Sale 100' })).toBeTruthy();
 });
 
+it('shows open bills page by page, so none is left out', async () => {
+  const bills = Array.from({ length: 100 }, (_, place) => ({
+    ...started,
+    order_id: `ord_${place + 1}`,
+    number: place + 1,
+    state: 'awaiting_payment',
+  }));
+  const last = { ...bills[0], order_id: 'ord_101', number: 101 };
+  open('/sales', {
+    ...counter,
+    '/api/v1/desk/owed': { items: bills },
+    '/api/v1/desk/owed?studio_id=stu_1&above=100': { items: [last] },
+    '/api/v1/desk/sales': { items: [] },
+  });
+  await press('Newer ones');
+  expect(await screen.findByRole('link', { name: 'Sale 101' })).toBeTruthy();
+  await press('The oldest');
+  expect(await screen.findByRole('link', { name: 'Sale 1' })).toBeTruthy();
+});
+
 it('has nothing for someone who may not sell here', async () => {
   open('/sell', { ...counter, '/api/v1/me': ana });
   expect(await screen.findByText(/no open studio where you can do this/)).toBeTruthy();

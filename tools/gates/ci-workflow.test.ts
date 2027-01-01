@@ -10,7 +10,12 @@ const CHECKS: Readonly<Record<string, readonly object[]>> = {
   lint: [INSTALL, { run: 'npm run gate', env: { LEFTHOOK_EXCLUDE: 'tests' } }],
   'js-tests': [INSTALL, { run: 'npm test' }],
   'rust-tests': [{ run: 'cargo test --locked -q' }],
-  'worker-tests': [INSTALL, WORKER_BUILD, { run: 'npm run test:worker' }],
+  'worker-tests': [
+    INSTALL,
+    WORKER_BUILD,
+    { run: 'npm run setup:amazon' },
+    { run: 'npm run test:worker' },
+  ],
   'hook-tests': [INSTALL, { run: 'npm run test:hooks' }],
   'worker-bundle': [
     INSTALL,

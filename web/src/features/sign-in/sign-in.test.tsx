@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { manager } from '../../testing/harbour-week.ts';
 import {
   alertText,
   ana,
@@ -54,6 +55,20 @@ it('signs in with a code by email', async () => {
   expect(sent[1]?.input).toEqual({ challenge_id: 'cha_1', code: '1234 5678', client: 'web' });
   // Another press is another request.
   expect(sent[1]?.key).not.toBe(sent[2]?.key);
+});
+
+it('leads the staff to their day, unless they came for something else', async () => {
+  const answers = {
+    '/api/v1/me': manager,
+    '/api/v1/auth/password/sign-in': signedIn,
+  };
+  open('/sign-in', answers);
+  await withPassword();
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeTruthy();
+  cleanup();
+  open('/sign-in?to=%2Faccount', answers);
+  await withPassword();
+  expect(await screen.findByRole('heading', { name: 'Your account' })).toBeTruthy();
 });
 
 it('asks someone new for their name', async () => {

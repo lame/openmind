@@ -9,7 +9,8 @@ use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::marketing::Kept;
 use openmind_ports::repos::media::{
-    ClipFacts, FileRow, MediaRepo, MediaRow, PartRow, PartState, UploadRepo, UploadRow, UploadState,
+    ClipFacts, FileRow, MediaRepo, MediaRow, PartRow, PartState, Stored, UploadRepo, UploadRow,
+    UploadState,
 };
 
 use super::SqlRepos;
@@ -29,6 +30,37 @@ macro_rules! every_medium {
             $then
         )
     };
+}
+
+/// Each uploaded file that has to be in the bucket, with how many parts it has there.
+macro_rules! every_stored {
+    ($of_files:literal, $of_imports:literal) => {
+        concat!(
+            "SELECT files.file_id AS file_id,
+                 CASE WHEN clips.part_bytes IS NULL THEN 1
+                   ELSE (files.bytes + clips.part_bytes - 1) / clips.part_bytes END AS parts,
+                 0 AS was_read
+             FROM files LEFT JOIN clips ON clips.file_id = files.file_id
+             WHERE NOT EXISTS (SELECT 1 FROM media_items AS item
+                 WHERE item.file_id = files.file_id AND item.archived_at IS NOT NULL)
+               AND NOT EXISTS (SELECT 1 FROM small_pictures AS small
+                 JOIN media_items AS item ON item.media_item_id = small.media_item_id
+                 WHERE small.small_file_id = files.file_id AND item.archived_at IS NOT NULL) ",
+            $of_files,
+            " UNION ALL SELECT file_id, parts_here AS parts,
+                 CASE WHEN read_in IS NULL THEN 0 ELSE 1 END AS was_read
+             FROM import_files ",
+            $of_imports
+        )
+    };
+}
+
+fn stored(row: &dyn Row) -> Result<Stored, DbFault> {
+    Ok(Stored {
+        file: parsed(row, "file_id")?,
+        parts: number(row, "parts")?,
+        was_read: row.int("was_read")? == 1,
+    })
 }
 
 fn media(row: &dyn Row) -> Result<MediaRow, DbFault> {
@@ -256,6 +288,16 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
             &[at(now), media.as_str().into()],
         )?;
         Ok(())
+    }
+
+    fn stored(&self) -> Result<Vec<Stored>, DbFault> {
+        self.0
+            .rows(every_stored!("", "ORDER BY file_id"), &[], stored)
+    }
+
+    fn stored_one(&self, file: &Id<StoredFile>) -> Result<Option<Stored>, DbFault> {
+        let sql = every_stored!("AND files.file_id = ?1", "WHERE file_id = ?1");
+        Ok(first(self.0.rows(sql, &[file.as_str().into()], stored)?))
     }
 }
 

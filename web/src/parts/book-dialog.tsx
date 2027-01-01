@@ -16,6 +16,7 @@ import { usePlatform } from '../platform/platform.ts';
 import { Choices } from '../ui/field.tsx';
 import { Button, Dialog, Note, Onward, Row, Stack } from '../ui/page.tsx';
 import { ForWhom } from './for-whom.tsx';
+import { useMe } from './me.ts';
 import { PayForPlace } from './offers.tsx';
 import { usePassText } from './passes.ts';
 
@@ -262,18 +263,30 @@ function Booked({ options, ...about }: About & { options: Options }) {
   );
 }
 
-function NotPossible({ timeZone, options }: About & { options: Options }) {
+function NotPossible({ studioId, person, timeZone, options }: About & { options: Options }) {
   const texts = useMessages().bookingPage;
+  const me = useMe();
   const language = useLanguage();
   const { opens_at, problem } = options;
   if (opens_at != null) {
     return <p>{texts.opensAt(clockText(timeZone, opens_at, language))}</p>;
   }
   const code = problem ?? 'not_open';
+  // There, people buy only for themselves.
+  const canBuy = options.offers.length > 0 && me?.person_id === person;
   return (
-    <p>
-      {explain({ type: 'problem', problem: { code, status: 409, reference: '' } }, language)}{' '}
-      {code === 'no_usable_pass' && texts.askForPass}
-    </p>
+    <>
+      <p>
+        {explain({ type: 'problem', problem: { code, status: 409, reference: '' } }, language)}{' '}
+        {code === 'no_usable_pass' && (canBuy ? texts.buyPass : texts.askForPass)}
+      </p>
+      {canBuy && (
+        <Onward>
+          <Link to="/prices" search={{ studio: studioId }}>
+            {texts.toPrices}
+          </Link>
+        </Onward>
+      )}
+    </>
   );
 }

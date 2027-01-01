@@ -935,7 +935,7 @@ impl CompanyStore {
     /// Puts a backup in the place of what is here, also of a database that was refused.
     pub(crate) async fn restore(
         &self,
-        (root, id): (&RootKey, &Id<Backup>),
+        (root, id, origin): (&RootKey, &Id<Backup>, String),
         needs_fresh: bool,
         other_side_is_gone: bool,
     ) -> std::result::Result<RestoreAnswer, RestoreFault> {
@@ -983,6 +983,7 @@ impl CompanyStore {
             Restoring {
                 needs_fresh,
                 after_move,
+                origin,
             },
         )
         .await?;

@@ -7,7 +7,7 @@ use openmind_contract::bookings::{
     ListMyBookings, Outlook,
 };
 use openmind_contract::checkout::{Checkout, LeaveCheckout, StartCheckout};
-use openmind_contract::products::{CoverageLine, CreateProduct};
+use openmind_contract::products::{CoverageLine, CreateProduct, ForSale};
 use openmind_core::booking::BookingState;
 use openmind_core::booking::policy::{BookingPolicy, WithoutPass};
 use openmind_core::id::{Booking, Order, Product, Session};
@@ -25,6 +25,7 @@ use super::super::products::on_sale;
 use super::boxed::{Frame, at_box, in_box, on_site};
 use super::buying::{PAID, Shop, minutes, stands};
 use super::*;
+use crate::products::ListForSale;
 use openmind_contract::payment_box::StartSavedCard;
 
 /// Bo at a studio where a pack for $100 pays for any class, and whoever has no pass pays at once.
@@ -66,10 +67,14 @@ fn open(classes: usize) -> Studio {
 
 impl Studio {
     fn pays_online(&self) {
+        self.without_a_pass(WithoutPass::PayOnline);
+    }
+
+    fn without_a_pass(&self, without_pass: WithoutPass) {
         let office = &self.shop.till.office;
         let version = "SELECT version AS n FROM studios WHERE slug = 'x'";
         let policy = BookingPolicy {
-            without_pass: WithoutPass::PayOnline,
+            without_pass,
             ..BookingPolicy::default()
         };
         let rules = openmind_contract::bookings::SetBookingRules {
@@ -480,6 +485,25 @@ fn a_place_given_up_after_its_time_does_not_come_back_either() {
     studio.pays(&order);
     assert_eq!(studio.state(BO), None);
     assert_eq!(studio.visits_left(), Some(10));
+}
+
+#[test]
+fn whoever_needs_a_pass_first_hears_which_ones_they_can_buy() {
+    let studio = open(1);
+    studio.without_a_pass(WithoutPass::Refuse);
+    let options = studio.options(0);
+    assert_eq!(options.problem, Some(ProblemCode::NoUsablePass));
+    let pack = std::slice::from_ref(&studio.shop.pack);
+    assert_eq!(options.offers, pack);
+    let office = &studio.shop.till.office;
+    let all: ForSale = read(office.look::<ListForSale>(BO));
+    assert!(all.takes_cards);
+    office
+        .studio
+        .script("UPDATE connections SET state = 'needs_sign_in'");
+    assert_eq!(studio.options(0).offers, []);
+    let all: ForSale = read(office.look::<ListForSale>(BO));
+    assert!(!all.takes_cards);
 }
 
 #[test]

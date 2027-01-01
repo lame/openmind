@@ -86,6 +86,18 @@ fn is_without_limit(pass: Option<&Id<Pass>>, facts: &BookingFacts) -> bool {
     passes.any(|one| Some(&one.id) == pass && one.left == UsesLeft::Unlimited)
 }
 
+/// Whether it helps to see what they can buy: to pay for the place, or to get a pass first.
+fn needs_to_pay(
+    (outlook, state, problem): (Outlook, Option<BookingState>, Option<ProblemCode>),
+    place: &Place,
+    repos: &dyn Repos,
+) -> Result<bool, Stop> {
+    if outlook == Outlook::PayNow || state == Some(BookingState::Held) {
+        return Ok(true);
+    }
+    Ok(problem == Some(ProblemCode::NoUsablePass) && place.takes_cards(repos)?)
+}
+
 impl Query for GetBookingOptions {
     type Answer = BookingOptions;
     const FACTS: Facts = Facts {
@@ -146,6 +158,8 @@ impl Query for GetBookingOptions {
             (found.outlook, found.pass) = (Outlook::NotPossible, None);
             problem = Some(why.code);
         }
+        let now = (found.outlook, state, problem);
+        let pays = needs_to_pay(now, &place, repos)?;
         let policy = &place.rules.booking;
         let has_no_limit = is_without_limit(found.pass.as_ref(), &facts);
         Ok(BookingOptions {
@@ -162,7 +176,7 @@ impl Query for GetBookingOptions {
             cancel_until: policy.cancel_until(place.session.slot.starts_at),
             late_cancel_costs_visit: policy.late_cancel_costs_visit(has_no_limit),
             waitlist_books: policy.waitlist == WaitlistRule::BookThem,
-            offers: if found.outlook == Outlook::PayNow || state == Some(BookingState::Held) {
+            offers: if pays {
                 offers(&place, &person, repos, ask)?
             } else {
                 Vec::new()

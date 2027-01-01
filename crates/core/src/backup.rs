@@ -223,6 +223,9 @@ pub struct Manifest {
     /// Made from the ledger, to show an earlier moment. So it says nothing about what is there now.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_rebuilt: bool,
+    /// Whose data it is. A new installation with the same root key has another one.
+    #[serde(default)]
+    pub company: Option<String>,
 }
 
 #[derive(Debug, Default)]

@@ -74,6 +74,16 @@ pub enum WithoutPass {
     PayOnline,
 }
 
+/// What becomes of a class that someone came to and did not pay for. There is a bill either way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum UnpaidClass {
+    /// They get the bill by email, and are reminded of it, as for a private session.
+    EmailBill,
+    /// Only the desk sees it among its open bills, and they in their account.
+    ListBill,
+}
+
 /// Read from what is stored, so a field that is missing there has its usual value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -100,6 +110,7 @@ pub struct BookingPolicy {
     /// Days added to a pass that ends within a week, when the studio cancels a session.
     pub extra_days: u16,
     pub without_pass: WithoutPass,
+    pub unpaid_class: UnpaidClass,
     /// How many hours before the start clients are reminded, unless they chose for themselves. 0 is
     /// never.
     pub remind_hours: u16,
@@ -122,6 +133,7 @@ impl Default for BookingPolicy {
             quiet_minutes: 2 * 60,
             extra_days: 7,
             without_pass: WithoutPass::Refuse,
+            unpaid_class: UnpaidClass::EmailBill,
             remind_hours: 24,
         }
     }
