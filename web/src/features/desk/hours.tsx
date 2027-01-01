@@ -50,6 +50,11 @@ export function Hours({ studio }: { studio: Studio }) {
           onPick={setPicked}
         />
       )}
+      {own.length === 1 && one.person_id !== me?.person_id && (
+        <p>
+          {texts.hoursOf} {fullName(one)}
+        </p>
+      )}
       <HoursOf key={one.person_id} studio={studio} person={one.person_id} />
     </Section>
   );

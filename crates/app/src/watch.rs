@@ -4,13 +4,13 @@ use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::health::{Health, WorkHealth};
-use openmind_contract::upkeep::BackupState;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::ledger::{COPY_EVERY, SIGN_OF_LIFE};
 use openmind_core::sign_in::after;
 use openmind_core::telemetry::{Gauge, Plain};
 use openmind_core::watch::{
-    FAILED_TRIES, LATE_WORK, LedgerSeen, MANY_TRIES, Seen, Trouble, percent_full, troubles,
+    FAILED_TRIES, LATE_CARE, LATE_WORK, LedgerSeen, MANY_TRIES, Seen, Trouble, percent_full,
+    troubles,
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::jobs::JobName;
@@ -54,6 +54,8 @@ fn ledger_seen(look: &LedgerLook, now: Timestamp) -> LedgerSeen {
             late: SignedDuration::ZERO,
             copy_late: SignedDuration::ZERO,
             has_copy: look.copied_at.is_some(),
+            proof_age: SignedDuration::ZERO,
+            is_unfit: false,
             is_off: look.is_wrong || is_lately_off(look, now),
         };
     }
@@ -64,6 +66,13 @@ fn ledger_seen(look: &LedgerLook, now: Timestamp) -> LedgerSeen {
         late: late_by(sign_due.min(change_due), now),
         copy_late: late_by(copy_due.unwrap_or(look.begun_at), now),
         has_copy: look.copied_at.is_some(),
+        proof_age: look
+            .proven_at
+            .map_or(SignedDuration::ZERO, |at| late_by(at, now)),
+        is_unfit: look.is_unfit
+            || look
+                .stuck_since
+                .is_some_and(|since| late_by(since, now) > LATE_CARE),
         is_off: look.is_wrong,
     }
 }
@@ -77,7 +86,7 @@ pub fn look(repos: &dyn Repos, now: Timestamp) -> Result<Option<Looked>, DbFault
     let jobs = watch.jobs_now()?;
     let sending = watch.sending_now(now, MANY_TRIES, after(now, A_DAY_AGO))?;
     let backups = repos.backups().backups()?;
-    let good = backups.iter().find(|row| row.state == BackupState::Checked);
+    let good = backups.iter().find(|row| row.is_of_its_day());
     let backup_at = good.map(|row| row.started_at);
     let latest = |all: &mut dyn Iterator<Item = Timestamp>| {
         all.map(|due| late_by(due, now))
@@ -161,6 +170,7 @@ pub fn gauges(looked: &Looked, now: Timestamp) -> Vec<Gauge> {
             Gauge::new("openmind.ledger.waits", "", look.waits),
             Gauge::new("openmind.ledger.late", "s", seconds(&seen.late)),
             Gauge::new("openmind.ledger.copy_late", "s", seconds(&seen.copy_late)),
+            Gauge::new("openmind.ledger.proof_age", "s", seconds(&seen.proof_age)),
         ]);
     }
     for job in jobs {

@@ -25,9 +25,14 @@ const share = (times: readonly number[], part: number): number => {
 const times = (waited: readonly Waited[], kind: string): readonly number[] =>
   waited.filter((one) => one.kind === kind).map(({ ms }) => ms);
 
-/** The only two times that no is right: the class is full, and the card was typed in already. */
+/**
+ * When no is right: the class is full, they have another class then from their made-up past, and the
+ * card was typed in already.
+ */
 const isRightNo = ({ kind, code }: Waited): boolean =>
-  code === 'session_full' || (kind === 'online: card' && code === 'wrong_moment');
+  code === 'session_full' ||
+  code === 'booked_elsewhere' ||
+  (kind === 'online: card' && code === 'wrong_moment');
 const isBroken = (one: Waited): boolean => one.status !== 200 && !isRightNo(one);
 
 /** The longest time in which nobody got an answer. */

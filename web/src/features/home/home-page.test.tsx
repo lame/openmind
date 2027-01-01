@@ -32,6 +32,21 @@ it('leads a new instance to its set-up', async () => {
   expect(await screen.findByRole('link', { name: 'Set it up now' })).toBeTruthy();
 });
 
+it('says that there is nothing to book, and to the owner where to change that', async () => {
+  const option = { appointment_option_id: 'apo_1' };
+  open('/', {
+    '/api/v1/studios': { items: [] },
+    '/api/v1/appointments/options': { items: [option] },
+  });
+  expect(await screen.findByText(/There is nothing to book here right now/)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Show a studio to everyone' })).toBeNull();
+  // No studio is open, so nobody could take one of its times.
+  expect(screen.queryByRole('link', { name: 'Book a private session' })).toBeNull();
+  cleanup();
+  open('/', { ...office, '/api/v1/studios': { items: [] } });
+  expect(await screen.findByRole('link', { name: 'Show a studio to everyone' })).toBeTruthy();
+});
+
 it('gives the reference of a problem it does not know', async () => {
   open('/', { '/api/instance': refused('unavailable') });
   expect(await alertText()).toContain('ref_1');

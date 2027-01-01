@@ -189,6 +189,16 @@ it('finds someone and gives them a role in one studio', async () => {
   });
 });
 
+it('says how to go on with someone who is new', async () => {
+  open('/settings/team', { ...forTeam, '/api/v1/people': { items: [] } });
+  await press('Give someone a role');
+  await type('Name or email', 'dee@example.com');
+  await press('Search');
+  expect(await screen.findByText(/added as a client first/)).toBeTruthy();
+  const link = screen.getByRole('link', { name: 'Go to the clients' });
+  expect(link.getAttribute('href')).toBe('/clients');
+});
+
 it('asks nobody who works here already for their email', async () => {
   const bo = { person_id: 'per_2', given_name: 'Bo', family_name: 'Lee', email: 'bo@example.com' };
   open('/settings/team', { ...forTeam, '/api/v1/people': { items: [bo] } });

@@ -145,7 +145,7 @@ pub struct CompanyStore {
     /// is there when it wakes was told before it slept.
     told: Cell<i64>,
     telemetry: Option<Telemetry>,
-    ledger: LedgerDesk,
+    pub(crate) ledger: LedgerDesk,
     /// The last look that was sent.
     beat: Cell<i64>,
 }
@@ -542,7 +542,7 @@ impl CompanyStore {
             let went = join3(
                 backups::run_due(tools, &ask),
                 import(kept, &self.old_systems, &with),
-                self.ledger.copies(&self.archive),
+                self.ledger.looks_after(&self.archive, &self.trial),
             )
             .await;
             ends();
@@ -560,7 +560,7 @@ impl CompanyStore {
         // With nothing to do, the first three are over before the work looks whether they are.
         let work = self.work(store, &with, &still);
         let all = join4(longer, apps, self.tend_reports(store, &with, &still), work).await;
-        let ((backups, imports, copies), apps, reports, (jobs, effects)) = all;
+        let ((backups, imports, ledger), apps, reports, (jobs, effects)) = all;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
@@ -569,7 +569,7 @@ impl CompanyStore {
             ("effects", effects),
             ("backups", backups),
             ("imports", imports),
-            ("full copy for the ledger", copies),
+            ("ledger", ledger),
             ("the copy for reports", reports),
             ("connected apps", apps),
         ];

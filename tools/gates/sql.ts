@@ -26,6 +26,10 @@ export interface Refusal {
   readonly text: string;
 }
 
+/** Beside the steps lies `released.txt`, which is not SQL. */
+export const stepFiles = (files: readonly string[]): readonly string[] =>
+  files.filter((name) => name.endsWith('.sql')).sort();
+
 const QUOTED = /(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*')|([^'/-]+|[/-])/g;
 const SECOND = '.postgres.sql';
 

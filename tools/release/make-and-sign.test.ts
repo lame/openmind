@@ -16,7 +16,7 @@ import { writeManifest, type Manifest } from '../../deploy/src/manifest.ts';
 import { openRelease } from '../../deploy/src/release.ts';
 import { publicKeyOf } from '../../deploy/src/signature.ts';
 import type { Said } from './onepassword.ts';
-import { sha256Hex } from './parts.ts';
+import { checkSigningKey, sha256Hex } from './parts.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const TARGET = 'op://made-up vault $(x) */made-up-title';
@@ -322,5 +322,49 @@ describe('release tools with 1Password', () => {
     const archive = readFileSync(join(dir, 'openmind-1.2.3.tar.gz'));
     const release = openRelease(archive, [{ name: 'made-up key', public_key: publicKey }]);
     expect(release.manifest.version).toBe('1.2.3');
+  });
+
+  it('signs a trial with a seed file and writes it under target/trial', () => {
+    const dir = tempDir();
+    const seedFile = join(dir, 'made-up-seed');
+    const made = run('make-key.ts', [seedFile], withoutDebug(process.env));
+    expect(made.status).toBe(0);
+    const folder = releaseFolder(dir);
+    const trial = join(ROOT, 'target/trial/openmind-1.2.3.tar.gz');
+    try {
+      const signed = run('sign.ts', [folder, seedFile, '--trial'], withoutDebug(process.env));
+      expect(signed.status, signed.stderr).toBe(0);
+      expect(signed.stdout).toContain('target/trial/openmind-1.2.3.tar.gz');
+      expect(signed.stdout.trim().split('\n').at(-1)).toBe('A trial. Do not publish it.');
+      expect(existsSync(trial)).toBe(true);
+      expect(existsSync(join(dir, 'openmind-1.2.3.tar.gz'))).toBe(false);
+      const publicKey = publicKeyOf(Buffer.from(readFileSync(seedFile, 'utf8'), 'base64url'));
+      const release = openRelease(readFileSync(trial), [
+        { name: 'made-up key', public_key: publicKey },
+      ]);
+      expect(release.manifest.version).toBe('1.2.3');
+    } finally {
+      rmSync(trial, { force: true });
+    }
+  });
+
+  it('refuses a trial signed from 1Password', () => {
+    const dir = tempDir();
+    const env = fakeOp(dir);
+    const folder = releaseFolder(dir);
+    const signed = run('sign.ts', [folder, REFERENCE, '--trial'], env);
+    expect(signed.status).toBe(1);
+    expect(signed.stdout).toBe('');
+    expect(signed.stderr).toContain('A trial is signed with a throwaway key from a file.');
+  });
+
+  it('takes a throwaway key for a trial, and only a trusted key otherwise', () => {
+    const trusted = [{ name: 'made-up key', public_key: 'made-up-public-key' }];
+    expect(() => {
+      checkSigningKey(trusted, 'another-key', true);
+    }).not.toThrow();
+    expect(() => {
+      checkSigningKey(trusted, 'another-key', false);
+    }).toThrow('No installer trusts this key');
   });
 });

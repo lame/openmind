@@ -3,10 +3,13 @@
 
 use async_trait::async_trait;
 use jiff::Timestamp;
-use openmind_core::id::{Generation, Id};
+use openmind_core::id::{Backup, Generation, Id, Person};
 use openmind_core::ledger::Said;
 
+use serde::{Deserialize, Serialize};
+
 use crate::database::DbFault;
+use crate::repos::erasing::KeptNote;
 use crate::service::ServiceFault;
 
 /// What became of a file that was added.
@@ -17,6 +20,17 @@ pub enum Added {
     Before,
     /// Another one has its name. It stays as it is.
     Taken,
+}
+
+/// One file as it was once written. Nothing goes at once there, so what was marked as replaced, or
+/// written over by someone else, can still be read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Writing {
+    pub name: String,
+    /// Tells it from others with the same name.
+    pub version: String,
+    /// By the clock over there.
+    pub at: Timestamp,
 }
 
 /// Storage at another company, where we can add files and never change or remove one.
@@ -36,6 +50,19 @@ pub trait Ledger {
         start: &str,
         after: Option<&str>,
     ) -> Result<Vec<String>, ServiceFault>;
+    /// The same, with every writing of each name, also of those that were marked. The oldest of a
+    /// name comes first.
+    async fn writings_after(
+        &self,
+        start: &str,
+        after: Option<&str>,
+    ) -> Result<Vec<Writing>, ServiceFault>;
+    async fn read_writing(&self, writing: &Writing) -> Result<Option<Vec<u8>>, ServiceFault>;
+    /// Marks these as replaced, a thousand at most. They can still be read, until the other
+    /// company's own rule removes them.
+    async fn replaced(&self, names: &[String]) -> Result<(), ServiceFault>;
+    /// Nobody can remove the file until that time. It never makes the time shorter.
+    async fn lock(&self, name: &str, until: Timestamp) -> Result<(), ServiceFault>;
 }
 
 /// Where the sender is in its generation.
@@ -60,6 +87,55 @@ pub struct Sending {
     pub copy_asked_at: Option<Timestamp>,
     /// When the tables and triggers were last compared. `None` if not in this generation.
     pub looked_over_at: Option<Timestamp>,
+}
+
+/// What is known of the files that are there. It is remembered, and could be found out again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Care {
+    pub generation: Id<Generation>,
+    /// The last full copy that was proven, or else the first one.
+    pub base: Option<Id<Backup>>,
+    /// The files with changes before this place are not needed after that copy.
+    pub needed_from: u64,
+    pub prove_next_at: Option<Timestamp>,
+    /// Until it is settled nothing is marked.
+    pub failed: Option<FailedProof>,
+    /// Since when something is to be marked as replaced. Nothing is, if it is not there.
+    pub marks_since: Option<Timestamp>,
+    /// Since when a note of a deleted client can't be sent.
+    pub notes_since: Option<Timestamp>,
+    /// When all that is needed last got a longer lock.
+    pub locked_at: Option<Timestamp>,
+    /// The last name that did, if there is more to do.
+    pub locked_after: Option<String>,
+    pub next_at: Timestamp,
+}
+
+/// A full copy was not what the one before and the changes since make.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FailedProof {
+    pub generation: Id<Generation>,
+    pub at: Timestamp,
+    /// The tables that differ, or the file that is missing.
+    pub what: String,
+}
+
+impl Care {
+    pub fn new(generation: Id<Generation>, failed: Option<FailedProof>) -> Self {
+        Self {
+            generation,
+            base: None,
+            needed_from: 0,
+            prove_next_at: None,
+            failed,
+            // The first copy is not proven, so it replaces nothing.
+            marks_since: None,
+            notes_since: None,
+            locked_at: None,
+            locked_after: None,
+            next_at: Timestamp::MIN,
+        }
+    }
 }
 
 /// Makes the next file of some lines.
@@ -88,4 +164,15 @@ pub trait LedgerBook {
     /// A full copy that shows this moment is there.
     fn copied(&self, shows: Timestamp, next_at: Timestamp) -> Result<(), DbFault>;
     fn copy_later(&self, next_at: Timestamp, asked_at: Option<Timestamp>) -> Result<(), DbFault>;
+    /// Also of an earlier generation.
+    fn care(&self) -> Result<Option<Care>, DbFault>;
+    /// `false` if another generation has begun meanwhile. Then it is of no use any more.
+    fn keep_care(&self, care: &Care) -> Result<bool, DbFault>;
+    /// Notes of deleted people that the ledger does not have yet.
+    ///
+    /// They come in the order of the people, after this one.
+    fn unsent_notes(&self, after: Option<&Id<Person>>, most: u32)
+    -> Result<Vec<KeptNote>, DbFault>;
+    fn note_sent(&self, note: &KeptNote) -> Result<(), DbFault>;
+    fn forget_care(&self) -> Result<(), DbFault>;
 }

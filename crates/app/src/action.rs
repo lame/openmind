@@ -361,6 +361,10 @@ pub trait Command: Serialize + DeserializeOwned {
     const IS_REMEMBERED: bool = true;
     const RULED_BY: RuledBy = RuledBy::Needs;
 
+    /// Whether `run` reads in pieces before it changes anything. Then it is asked again until it has
+    /// read everything, and what it does before that is undone.
+    const SEARCHES_FIRST: bool = false;
+
     /// Shown in the API description, and run by a test.
     fn example() -> Self;
     /// Asked before `run`. There is no default, so a command that forgets it does not compile.

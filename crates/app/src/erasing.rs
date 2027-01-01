@@ -33,9 +33,12 @@ use crate::effects::Outside;
 use crate::linked::catch_up::Trouble;
 use crate::linked::keys::{self, Key};
 use crate::people::known;
+use crate::pieces::piece;
+use crate::sign_in::Standing;
 use crate::words;
 
 pub(crate) mod notes;
+mod search;
 
 const MOST: u32 = 100;
 const ERRANDS_AT_ONCE: u32 = 10;
@@ -480,15 +483,22 @@ fn erase(
     let called = words::erased_client(&company.default_locale).to_owned();
     let imported = repos.erasing().imported(&row.id)?;
     let marks = marks_for(&row, &imported, repos, &ask.secrets.root)?;
+    let people = repos.joining().all_of(&row.id)?;
+    let before = piece(ask.pieces, "who asks".to_owned(), 0, || {
+        Standing::now(repos, ask)
+    })?;
+    let found = search::search(&people, &marks, repos, ask)?;
+    // It may have taken a while, and what follows cannot be undone.
+    before.check_same(&Standing::now(repos, ask)?)?;
     let erasure = Erasure {
         called,
         now: ask.now,
         marks,
     };
-    for id in repos.joining().all_of(&row.id)? {
-        repos.erasing().erase(&id, &erasure)?;
+    for id in &people {
+        repos.erasing().erase(id, &erasure)?;
     }
-    crate::imports::erased::forget_staged(repos, &ask.secrets.root)?;
+    found.forget(repos, ask)?;
     plan_errands(repos, ask)?;
     repos.jobs().hurry(JobName::ForgetArrivals, ask.now)?;
     repos.jobs().hurry(JobName::NoteErased, ask.now)?;
@@ -549,6 +559,7 @@ impl Command for ErasePerson {
         scope: None,
     };
     const RISK: Risk = Risk::Access;
+    const SEARCHES_FIRST: bool = true;
 
     fn example() -> Self {
         Self {
@@ -603,6 +614,7 @@ impl Command for EraseMe {
         scope: None,
     };
     const RISK: Risk = Risk::Access;
+    const SEARCHES_FIRST: bool = true;
 
     fn example() -> Self {
         Self {

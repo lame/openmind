@@ -21,6 +21,7 @@
     "release:steps": "node tools/gates/check-steps.ts --released",
     "release:pack": "node tools/release/pack.ts",
     "release:sign": "node tools/release/sign.ts",
+    "release:installer": "node tools/release/installer.ts",
     "release:button": "node tools/release/button.ts",
     "test": "vitest run --project unit --project web",
     "test:worker": "vitest run --project worker",

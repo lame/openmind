@@ -98,6 +98,7 @@ fn checked_backup(office: &Office, number: u8, at: Timestamp) -> Id<Backup> {
         parts: 0,
         tables: Vec::new(),
         until: None,
+        is_rebuilt: false,
     };
     let store = &office.studio.store;
     store
@@ -829,6 +830,8 @@ fn bucket_of(backup: &Id<Backup>) -> FakeBucket {
         ("media/a.jpg".to_owned(), b"picture".to_vec()),
         ("upkeep/door/x".to_owned(), b"door".to_vec()),
         ("upgrades/00001-00002.json".to_owned(), b"way".to_vec()),
+        ("rebuilt/between".to_owned(), b"1".to_vec()),
+        ("rebuilding/0000".to_owned(), b"copy".to_vec()),
         (format!("backups/{backup}/0000"), b"part".to_vec()),
         ("backups/bak_other/0000".to_owned(), b"old".to_vec()),
     ])

@@ -142,6 +142,7 @@ export const erasing = both<ErasingTexts>(
       knows: [
         'Signed waivers are deleted too. Print them first if you must keep them.',
         'Older backups still have the data until they expire: 30 days, and the first backup of each month for a year. After a restore, this client is deleted again.',
+        'If each change is also copied to another company, the sealed files there have the data for about 15 more weeks, and after a restore for up to 20. Then they are deleted there by themselves.',
         'What an old booking system, an email program or a phone keeps must be deleted there.',
         'If they come back, add them as someone new.',
       ],
@@ -162,6 +163,7 @@ export const erasing = both<ErasingTexts>(
       knows: [
         'Signed waivers are deleted too. Download the ones you need first.',
         'Older backups still have your data until they expire: 30 days, and the first backup of each month for a year. After a restore, you are deleted again.',
+        'If the studio also copies each change to another company, the sealed files there have your data for about 15 more weeks, and after a restore for up to 20. Then they are deleted there by themselves.',
         'What an old booking system, an email program or a phone keeps must be deleted there.',
         'If you come back, you will be added as a new client.',
       ],
@@ -179,6 +181,7 @@ export const erasing = both<ErasingTexts>(
       mailchimp: 'Mailchimp',
       twilio: 'Twilio',
       reports: 'the copy for reports',
+      ledger: 'the changes that wait for the copy with another company',
     },
     triesAgain: 'It is tried again each day. Check that the service is connected.',
     notKept: 'Not yet noted beside the backups.',
@@ -207,6 +210,7 @@ export const erasing = both<ErasingTexts>(
       knows: [
         'También se borran los descargos firmados. Imprímelos antes si tienes que conservarlos.',
         'Las copias de seguridad antiguas todavía tienen los datos hasta que caduquen: 30 días, y la primera copia de cada mes durante un año. Después de una restauración, el cliente se borra otra vez.',
+        'Si cada cambio también se copia a otra empresa, los archivos sellados de allí tienen los datos unas 15 semanas más, y después de una restauración hasta 20. Luego se borran allí solos.',
         'Lo que guarda un sistema de reservas antiguo, un programa de correo o un teléfono se debe borrar allí.',
         'Si vuelve, agrégalo como una persona nueva.',
       ],
@@ -227,6 +231,7 @@ export const erasing = both<ErasingTexts>(
       knows: [
         'También se borran los descargos firmados. Descarga antes los que necesites.',
         'Las copias de seguridad antiguas todavía tienen tus datos hasta que caduquen: 30 días, y la primera copia de cada mes durante un año. Después de una restauración, se te borra otra vez.',
+        'Si el estudio también copia cada cambio a otra empresa, los archivos sellados de allí tienen tus datos unas 15 semanas más, y después de una restauración hasta 20. Luego se borran allí solos.',
         'Lo que guarda un sistema de reservas antiguo, un programa de correo o un teléfono se debe borrar allí.',
         'Si vuelves, te agregarán como cliente nuevo.',
       ],
@@ -244,6 +249,7 @@ export const erasing = both<ErasingTexts>(
       mailchimp: 'Mailchimp',
       twilio: 'Twilio',
       reports: 'la copia para los informes',
+      ledger: 'los cambios que esperan a la copia en otra empresa',
     },
     triesAgain: 'Se intenta cada día. Revisa que el servicio esté conectado.',
     notKept: 'Todavía no se anotó junto a las copias de seguridad.',

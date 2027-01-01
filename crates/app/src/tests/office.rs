@@ -68,6 +68,16 @@ impl Office {
     }
 
     pub fn act<C: Command>(&self, person: u8, command: &C) -> Outcome {
+        self.act_between(person, command, |_| {})
+    }
+
+    /// The same, and what others do after each of its rounds. They are as small as they can be.
+    pub fn act_between<C: Command>(
+        &self,
+        person: u8,
+        command: &C,
+        mut others: impl FnMut(usize),
+    ) -> Outcome {
         self.presses.set(self.presses.get().saturating_add(1));
         let key = format!("press-number-{:05}", self.presses.get());
         let sent = Sent {
@@ -75,11 +85,21 @@ impl Office {
             idempotency_key: Some(&key),
         };
         let actor = self.person(person);
+        let pieces = Pieces::of(1);
         let ask = Ask {
             now: self.now,
+            pieces: Some(&pieces),
             ..self.studio.ask(&actor)
         };
-        execute::<C>(&self.studio.store, &ask, sent)
+        for round in 1_usize.. {
+            let outcome = execute::<C>(&self.studio.store, &ask, sent);
+            if !pieces.go_on() {
+                return outcome;
+            }
+            assert!(C::SEARCHES_FIRST, "{} is in pieces", C::FACTS.name);
+            others(round);
+        }
+        unreachable!("it comes to an end")
     }
 
     /// Puts the website of `on_website` in the studio's list, which an order from there needs.

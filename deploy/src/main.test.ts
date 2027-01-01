@@ -1,3 +1,7 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from './main.ts';
 import { createFakeWorld } from './testing.ts';
@@ -51,5 +55,18 @@ describe('main', () => {
     const fake = createFakeWorld();
     expect(await run(['--name', 'other', 'backup'], fake)).toBe(1);
     expect(fake.lines.join('\n')).toContain('no Worker named other');
+  });
+
+  it('prints its usage when started through a link, as npm starts it', () => {
+    const folder = mkdtempSync(join(tmpdir(), 'openmind-main-test-'));
+    try {
+      const link = join(folder, 'openmind-host');
+      symlinkSync(resolve(import.meta.dirname, 'main.ts'), link);
+      const result = spawnSync(process.execPath, [link, '--help'], { encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('Usage:');
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });

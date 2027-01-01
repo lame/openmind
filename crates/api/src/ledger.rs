@@ -6,10 +6,11 @@ use std::fmt;
 use std::rc::Rc;
 use std::time::Duration;
 
+use futures_util::future::join;
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::amazon::storage::AmazonS3;
 use openmind_app::backups::Stuck;
-use openmind_app::ledger::{CopyTools, Tools, copy, send};
+use openmind_app::ledger::{CareTools, CopyTools, Tools, begin_anew, copy, send, tend};
 use openmind_app::watch;
 use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
@@ -25,6 +26,7 @@ use crate::one_at_a_time::OneAtATime;
 use crate::pause::Pause;
 use crate::records::{Db, Records};
 use crate::settings::{self, LedgerSetting};
+use crate::trial_restore::TrialRoom;
 
 /// While something is on its way, and after a fault of our own.
 const LATER: SignedDuration = SignedDuration::from_secs(60);
@@ -87,8 +89,17 @@ impl LedgerDesk {
         Some(next.unwrap_or_else(|| after(now, LATER)))
     }
 
-    /// A full copy, if it is time for one.
-    pub(crate) async fn copies(&self, archive: &BucketArchive) -> Result<Timestamp, DbFault> {
+    /// A full copy, and what is done for the files that are there, each if it is time for it.
+    pub(crate) async fn looks_after(
+        &self,
+        archive: &BucketArchive,
+        trial: &TrialRoom,
+    ) -> Result<Timestamp, DbFault> {
+        let (copied, tended) = join(self.copies(archive), self.tends(archive, trial)).await;
+        Ok(copied?.min(tended?))
+    }
+
+    async fn copies(&self, archive: &BucketArchive) -> Result<Timestamp, DbFault> {
         let Some((ledger, root)) = self.0.line() else {
             return Ok(Timestamp::MAX);
         };
@@ -110,6 +121,49 @@ impl LedgerDesk {
                 Ok(after(WorkerClock.now(), LATER))
             }
         }
+    }
+
+    /// The weekly proof and what follows from it.
+    async fn tends(
+        &self,
+        archive: &BucketArchive,
+        trial: &TrialRoom,
+    ) -> Result<Timestamp, DbFault> {
+        let Some((ledger, root)) = self.0.line() else {
+            return Ok(Timestamp::MAX);
+        };
+        let with = CareTools {
+            store: &self.0.store,
+            archive,
+            room: trial,
+        };
+        match tend(self.0.tools(ledger, root), with).await {
+            Ok(tended) => {
+                for fault in &tended.faults {
+                    crate::trouble::log_platform("care for the ledger", fault);
+                }
+                Ok(tended.next_at)
+            }
+            Err(Stuck::Db(fault)) => Err(fault),
+            // It is written down when to try again. If nothing is proven for long, the health page
+            // tells.
+            Err(stuck) => {
+                crate::trouble::log_platform("care for the ledger", &stuck);
+                Ok(after(WorkerClock.now(), LATER))
+            }
+        }
+    }
+
+    /// A person wants a new generation. `false` if there is no ledger.
+    pub(crate) fn begin_anew(&self) -> Result<bool, DbFault> {
+        let Some((ledger, root)) = self.0.line() else {
+            return Ok(false);
+        };
+        begin_anew(self.0.tools(ledger, root), &self.0.store).map(|()| true)
+    }
+
+    pub(crate) fn is_on(&self) -> bool {
+        self.0.line().is_some()
     }
 }
 

@@ -83,7 +83,7 @@ fn swap(live: &SqlStore<Sqlite>, shape: &Shape, steps: usize) -> Result<(), Migr
         ledger::begin_anew(tx)?;
         check_later(tx)?;
         let version = u32::try_from(steps).unwrap();
-        exchange(&live.0, tx, (version, shape), NOW)
+        exchange(&live.0, tx, (version, shape), (ALL, NOW))
     })
 }
 

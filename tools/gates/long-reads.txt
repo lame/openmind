@@ -23,12 +23,6 @@ repos::directory::list | people | scan of people_name
 repos::effects::claim_due | effects | state=?
 repos::effects::how_many_run | effects | state=?
 repos::effects::next_due | effects | state=?
-repos::erasing::ERASES | command_receipts | scan
-repos::erasing::ERASES | effects | scan
-repos::erasing::ERASES | effects | state=?
-repos::erasing::ERASES | import_rows | import_id=?
-repos::erasing::ERASES | import_rows | import_id=? AND part=?
-repos::erasing::ERASES | import_rows | scan
 repos::erasing::ERASES | memberships | scan
 repos::erasing::ERASES | sessions | scan
 repos::erasing::SETTLES | order_lines | scan

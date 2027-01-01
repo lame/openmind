@@ -22,25 +22,30 @@ use super::*;
 use crate::backups;
 use crate::ledger::{CopyTools, Tools, copy, send};
 
-type Kept = SqlStore<Sqlite>;
+pub(super) type Kept = SqlStore<Sqlite>;
 
 /// A studio whose changes go to a vault.
-struct Line {
-    studio: Studio,
-    vault: Vault,
-    shelf: Shelf,
-    clock: SetClock,
-    ids: CountedIds,
-    entropy: CountedBytes,
+pub(super) struct Line {
+    pub(super) studio: Studio,
+    pub(super) vault: Vault,
+    pub(super) shelf: Shelf,
+    pub(super) clock: SetClock,
+    pub(super) ids: CountedIds,
+    pub(super) entropy: CountedBytes,
     is_compared: Cell<bool>,
+    /// Nothing can be proven.
+    pub(super) room_is_shut: Cell<bool>,
+    /// A person begins anew while the next proof runs.
+    pub(super) begins_meanwhile: Cell<bool>,
     names: Cell<u32>,
 }
 
-const MINUTE: SignedDuration = SignedDuration::from_mins(1);
-const HOUR: SignedDuration = SignedDuration::from_hours(1);
+pub(super) const MINUTE: SignedDuration = SignedDuration::from_mins(1);
+pub(super) const HOUR: SignedDuration = SignedDuration::from_hours(1);
+pub(super) const WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
 
 impl Line {
-    fn begins() -> Self {
+    pub(super) fn begins() -> Self {
         let line = Self {
             studio: Studio::set_up(),
             vault: Vault::default(),
@@ -49,13 +54,15 @@ impl Line {
             ids: CountedIds::default(),
             entropy: CountedBytes::default(),
             is_compared: Cell::new(false),
+            room_is_shut: Cell::new(false),
+            begins_meanwhile: Cell::new(false),
             names: Cell::new(0),
         };
         line.sends();
         line
     }
 
-    fn tools<'a>(&'a self, store: &'a Kept, root: &'a RootKey) -> Tools<'a> {
+    pub(super) fn tools<'a>(&'a self, store: &'a Kept, root: &'a RootKey) -> Tools<'a> {
         Tools {
             book: store,
             ledger: &self.vault,
@@ -67,21 +74,21 @@ impl Line {
         }
     }
 
-    fn sends(&self) -> Timestamp {
+    pub(super) fn sends(&self) -> Timestamp {
         self.sends_from(&self.studio.store)
     }
 
-    fn sends_from(&self, store: &Kept) -> Timestamp {
+    pub(super) fn sends_from(&self, store: &Kept) -> Timestamp {
         let root = secrets().root;
         let sent = send(self.tools(store, &root)).now_or_never();
         sent.unwrap().unwrap()
     }
 
-    fn changes(&self) {
+    pub(super) fn changes(&self) {
         self.changes_in(&self.studio.store);
     }
 
-    fn changes_in(&self, store: &Kept) {
+    pub(super) fn changes_in(&self, store: &Kept) {
         self.names.set(self.names.get().saturating_add(1));
         let values = [i64::from(self.names.get()).into()];
         let sql = "UPDATE people SET updated_at = ?";
@@ -90,11 +97,11 @@ impl Line {
         assert!(changed.unwrap() > 0);
     }
 
-    fn sending(&self) -> Sending {
+    pub(super) fn sending(&self) -> Sending {
         self.studio.store.sending().unwrap().unwrap()
     }
 
-    fn look(&self) -> LedgerLook {
+    pub(super) fn look(&self) -> LedgerLook {
         let mut found = None;
         let store = &self.studio.store;
         let look = store.look(&mut |repos| {
@@ -106,7 +113,7 @@ impl Line {
     }
 
     /// All files of a generation, each of which holds the hash of the one before.
-    fn files(&self, generation: &Id<Generation>) -> Vec<Opened> {
+    pub(super) fn files(&self, generation: &Id<Generation>) -> Vec<Opened> {
         let root = secrets().root;
         let mut before = None;
         let mut all = Vec::new();
@@ -125,7 +132,7 @@ impl Line {
     }
 
     /// The files of this generation hold exactly what the database wrote down.
-    fn all_arrived(&self) {
+    pub(super) fn all_arrived(&self) {
         let sending = self.sending();
         let files = self.files(&sending.generation).into_iter();
         let sent: Vec<_> = files.flat_map(|file| file.lines).collect();
@@ -140,12 +147,20 @@ impl Line {
         assert_eq!(self.look().waits, 0);
     }
 
-    fn run(&self, sql: &'static str) {
+    pub(super) fn run(&self, sql: &'static str) {
         let run = self.studio.store.0.transact(|tx| tx.run(sql, &[]));
         run.unwrap();
     }
 
-    fn night(&self) {
+    /// From now on ids say the time, as real ones do.
+    pub(super) fn tells_time(&self, later: SignedDuration) {
+        let now = after(self.clock.now(), later);
+        let now = u64::try_from(now.as_millisecond()).unwrap();
+        self.ids.from.set(now);
+        self.studio.ids.from.set(now);
+    }
+
+    pub(super) fn night(&self) {
         let studio = &self.studio;
         let ask = Ask {
             now: self.clock.now(),
@@ -166,7 +181,7 @@ impl Line {
         run.unwrap().unwrap();
     }
 
-    fn copies(&self) -> Result<Timestamp, backups::Stuck> {
+    pub(super) fn copies(&self) -> Result<Timestamp, backups::Stuck> {
         let root = secrets().root;
         let store = &self.studio.store;
         let with = CopyTools {
@@ -177,7 +192,7 @@ impl Line {
         copy(self.tools(store, &root), with).now_or_never().unwrap()
     }
 
-    fn full(&self) -> Vec<String> {
+    pub(super) fn full(&self) -> Vec<String> {
         let names = self.vault.names().into_iter();
         names.filter(|name| name.contains("/full/")).collect()
     }

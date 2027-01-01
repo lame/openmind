@@ -427,6 +427,21 @@ impl<S: Sql> ImportRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn people_after(
+        &self,
+        id: &Id<Import>,
+        after: &str,
+        most: u32,
+    ) -> Result<Vec<StagedRow>, DbFault> {
+        self.0.rows(
+            "SELECT * FROM import_rows
+             WHERE import_id = ? AND part = 'people' AND outside_id > ?
+             ORDER BY outside_id LIMIT ?",
+            &[id.as_str().into(), after.into(), i64::from(most).into()],
+            staged,
+        )
+    }
+
     fn has_of(&self, id: &Id<Import>, part: ImportPart, who: &str) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT 1 AS n FROM import_rows INDEXED BY import_rows_who
