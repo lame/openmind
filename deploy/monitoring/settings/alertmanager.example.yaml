@@ -37,6 +37,8 @@ receivers:
             Subject: '{{ if eq .Status "firing" }}Openmind: {{ else }}Openmind, over: {{ end }}{{ .CommonAnnotations.summary }}',
           }
     # A phone, by any service that takes a webhook. The address is a secret, so it is in a file.
-    # webhook_configs: [{ url_file: /etc/alertmanager/phone-address, send_resolved: true }]
+    # To use it, take the # away, and nothing else.
+    #webhook_configs: [{ url_file: /etc/alertmanager/phone-address, send_resolved: true }]
   - name: heartbeat
-    # webhook_configs: [{ url_file: /etc/alertmanager/heartbeat-address }]
+    # To use it, take the # away, and nothing else.
+    #webhook_configs: [{ url_file: /etc/alertmanager/heartbeat-address }]

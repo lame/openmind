@@ -35,15 +35,15 @@ A studio can't work while Openmind is down, and the first to notice should not b
 
 **How that is kept:**
 
-- A fault can carry words only if its type is `Plain`. Each such type is listed in the code, with a reason. Everything else compiles only without its words.
-- `tests/worker/logs.test.ts` sends marked values through nearly every action and an import, and looks for them in everything that a receiver got.
+- A fault can carry words only if its type is `Plain`. Everything else compiles only without them. The short code that another service gave is left out too.
+- `tests/worker/logs.test.ts` sends marked values through nearly every action and an import, and looks for them in everything that a receiver got, with a call that fails and a fault among it.
 
 ## How it goes out
 
 - `crates/platform/src/recording.rs` notes in memory what a request does, for that request alone. The company's object hands its notes to the Worker with its answer, in a header that the Worker takes off again. So one request is one trace, and only the Worker sends.
 - The Worker gathers for a second and sends after the answer has left. It waits 5 seconds at most, and does not try again. What does not arrive is lost: a trace is worth less than the memory it would wait in.
 - Nothing is measured inside a transaction but two counters in memory.
-- The object wakes itself every 5 minutes for the numbers, also when nothing is due.
+- The object wakes itself every 5 minutes for the numbers, also when nothing is due. While a studio moves, and after it has moved, it says only that it is there.
 - A try-out studio sends nothing. A test deployment says that it is a test, and no alert listens to those.
 
 ## The settings
@@ -65,9 +65,9 @@ They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, 
 | Alert | When | How soon |
 |---|---|---|
 | The site does not answer | Three looks in a row, or it can't start after an update | 3 minutes |
-| Requests fail | 5 or more in ten minutes, and more than 1 in 100 | 1 minute |
-| Bookings are slow | One in twenty takes over 2 seconds, for half an hour's bookings | 5 minutes |
-| No numbers came | For 16 minutes: timed work stands still, or the receiver can't be reached | 16 minutes |
+| Requests fail | 5 or more in ten minutes, and more than 1 in 100. Not those that are as they should be: before the set-up, while it moves, and while the host has shut it | 1 minute |
+| Bookings are slow | One in twenty takes over 2 seconds, and at least two of half an hour's bookings | 5 minutes |
+| No numbers came | Timed work stands still, or the receiver can't be reached | 22 minutes |
 | No backup from last night | The newest good one is older than 36 hours | 30 minutes |
 | Timed work does not run, or keeps failing | Over 15 minutes late, or 3 faults in a row | 10 minutes |
 | Messages or payments are stuck, or were given up | Over 15 minutes late or 7 tries; 5 given up in a day, or one that needs a person | 15 minutes |
@@ -87,6 +87,8 @@ The first four are told at once and again every two hours, the others twice a da
 
 - Receivers that take only protobuf or gRPC need a collector in between.
 - A request that Cloudflare itself cuts off, for its time or its memory, sends nothing. The look from outside sees it, if it happens often.
+- One trace lists 16 calls and 8 faults, those that failed first. `openmind.left_out` says how many more there were.
+- What was given up, or needs a person, counts for a day. After that the alert ends, also if nobody did anything.
 - Within one alarm the jobs are not told apart in the counts of rows. A job that fails is named.
 - What is sent in the last second before the Worker is taken down is lost.
 - A self-hosted installation does not email its owner by itself yet when something is wrong. The health page shows it.

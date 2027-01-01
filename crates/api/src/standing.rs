@@ -55,6 +55,7 @@ pub fn guard(company: &CompanyStore) -> Running<'_> {
 }
 
 fn problem(code: ProblemCode, params: BTreeMap<String, Param>) -> Result<Response> {
+    crate::trouble::answers(code);
     let status = code.status();
     let problem = Problem {
         code,
@@ -355,7 +356,7 @@ pub async fn alarm_moved(
 ) -> Result<Response> {
     let (Some(root), Some(address)) = (settings::root(&company.env), old.taken_by.as_deref())
     else {
-        return Response::empty();
+        return company.rest().await;
     };
     let mut kept = Vec::new();
     store
@@ -402,7 +403,7 @@ pub async fn alarm_moved(
         .map_err(|fault| db_error(&fault))?;
     match next {
         Some(at) => company.wake_at(Ok(at.max(now))).await,
-        None => Response::empty(),
+        None => company.rest().await,
     }
 }
 

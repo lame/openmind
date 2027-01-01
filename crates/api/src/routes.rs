@@ -599,6 +599,7 @@ pub fn respond(outcome: Outcome) -> Result<Response> {
             if let Some(cause) = cause {
                 crate::trouble::log_known(&problem.reference, &cause);
             }
+            crate::trouble::answers(problem.code);
             (problem.status, serde_json::to_string(&problem)?)
         }
     };

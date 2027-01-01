@@ -26,20 +26,22 @@ Use another computer and another network than the one you open Openmind with. So
    ```
 
    Several sites go between the brackets, with a comma and a space between. Each ends with `/api/health`.
-3. Copy `settings/alertmanager.example.yaml` to `settings/alertmanager.yaml`, and write in it who is told and through which mail server. The password of the mail server goes alone into `settings/mail-password`. For a phone, use any service that takes a webhook, and put its address into `settings/phone-address`.
+3. Copy `settings/alertmanager.example.yaml` to `settings/alertmanager.yaml`, and write in it who is told and through which mail server. The password of the mail server goes alone into `settings/mail-password`. For a phone, use any service that takes a webhook: put its address into `settings/phone-address`, and take the `#` away before the line with that name. Take away only the `#`, because the spaces count.
 4. Give it an address. Either way, only HTTPS may reach it.
    - **With Cloudflare Tunnel,** no port has to be open. At Cloudflare, under **Zero Trust**, **Networks**, **Tunnels**, make a tunnel, and lead an address such as `otel.example.com` to `http://collector:4318`. Put its token as `TUNNEL_TOKEN` into `.env`. This tunnel refuses a connection that a quantum computer could open later.
    - **With a web server of your own** that has a certificate, lead the address to `http://127.0.0.1:4318`. It should offer `X25519MLKEM768`, as current versions of Caddy and nginx can.
 5. Start it: `docker compose --profile tunnel up -d`, or without `--profile tunnel` if you have your own web server.
 6. Open `http://localhost:3000` on that computer. The name is `admin`, the password is the one from `.env`. Don't lead a public address to this page. From elsewhere, use a VPN or `ssh -L 3000:localhost:3000`. Then set `DASHBOARD_URL` to the address that you open, because the alerts link to it.
 
-**Try it once.** Add an address that does not exist to `SITES`, such as `https://nobody.example.com/api/health`, and start it again with the same command. Within five minutes you should be told. Then take it out.
+**After each change** to one of these files, run the command of step 5 with `--force-recreate` at its end. Without that, the old one stays in use. Then look at `docker compose ps -a`: all lines have to say `Up`. If `alertmanager` keeps restarting, nobody is told anything, and `docker compose logs alertmanager` names the line that is wrong.
+
+**Try it once,** and again when you changed who is told. Add an address that does not exist to `SITES`, such as `https://nobody.example.com/api/health`, and start it again as above. Within five minutes you should be told. Then take it out.
 
 **How long it is kept:** numbers 180 days, traces 14 days, faults 30 days. `KEEP_NUMBERS`, `KEEP_TRACES` and `KEEP_FAULTS` in `.env` change that, as `180d`, `336h` and `720h`.
 
-**If that computer breaks,** nobody tells you about your site either. A service that expects a sign of life can: put the address it gives you into `settings/heartbeat-address`, and take the `#` away before the line in `alertmanager.yaml`. It gets a call every five minutes.
+**If that computer breaks,** nobody tells you about your site either. A service that expects a sign of life can: put the address it gives you into `settings/heartbeat-address`, and take the `#` away before the line with that name in `alertmanager.yaml`. It gets a call every five minutes.
 
-**To update it,** take the folder of a newer release, and run the command of step 5 again. Your `.env` and the other files in `settings` stay.
+**To update it,** take the folder of a newer release, and run the command of step 5 with `--force-recreate`. Your `.env` and the other files in `settings` stay.
 
 ## With a service
 

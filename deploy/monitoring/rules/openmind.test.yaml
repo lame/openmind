@@ -93,6 +93,64 @@ tests:
           - { labels: '{alertname="RequestsFail", service_name="a"}', value: 1 }
       - { eval_time: 25m, expr: *open }
 
+  - name: refusals that are as they should be, before the set-up for example
+    interval: 1m
+    input_series:
+      - {
+          series: 'openmind_span_calls_total{service_name="a", span_kind="SPAN_KIND_SERVER", http_response_status_code="503", openmind_expected="yes"}',
+          values: 0+3x30,
+        }
+    promql_expr_test: [{ eval_time: 15m, expr: *open }, { eval_time: 25m, expr: *open }]
+
+  - name: the computer with the monitoring was away, and nothing happened meanwhile
+    interval: 1m
+    input_series:
+      - {
+          series: 'openmind_span_calls_total{service_name="a", span_kind="SPAN_KIND_SERVER", http_response_status_code="503"}',
+          values: 50+0x10 _x30 50+0x30,
+        }
+    promql_expr_test:
+      - { eval_time: 42m, expr: *open }
+      - { eval_time: 46m, expr: *open }
+      - { eval_time: 55m, expr: *open }
+
+  - name: the collector stopped, which says nothing about a site
+    interval: 1m
+    input_series:
+      - {
+          series: 'httpcheck_duration_milliseconds{http_url="https://a.example/api/health"}',
+          values: 90+0x10,
+        }
+      - {
+          series: 'httpcheck_status{http_url="https://a.example/api/health", http_status_class="2xx", http_status_code="200"}',
+          values: 1+0x10,
+        }
+    promql_expr_test:
+      - { eval_time: 13m, expr: *open }
+      - { eval_time: 15m, expr: *open }
+      - { eval_time: 18m, expr: *open }
+
+  - name: one slow booking in a quiet night
+    interval: 1m
+    input_series:
+      - {
+          series: 'openmind_span_duration_seconds_bucket{service_name="a", span_name="POST /api/v1/bookings/create", le="2"}',
+          values: 0 1 2 3 4 5+0x30,
+        }
+      - {
+          series: 'openmind_span_duration_seconds_bucket{service_name="a", span_name="POST /api/v1/bookings/create", le="4"}',
+          values: 0 1 2 3 4 6+0x30,
+        }
+      - {
+          series: 'openmind_span_duration_seconds_bucket{service_name="a", span_name="POST /api/v1/bookings/create", le="+Inf"}',
+          values: 0 1 2 3 4 6+0x30,
+        }
+      - {
+          series: 'openmind_span_duration_seconds_count{service_name="a", span_name="POST /api/v1/bookings/create"}',
+          values: 0 1 2 3 4 6+0x30,
+        }
+    promql_expr_test: [{ eval_time: 15m, expr: *open }, { eval_time: 25m, expr: *open }]
+
   - name: slow bookings
     interval: 1m
     input_series:
@@ -128,8 +186,8 @@ tests:
         },
       ]
     promql_expr_test:
-      - { eval_time: 20m, expr: *open }
-      - eval_time: 22m
+      - { eval_time: 26m, expr: *open }
+      - eval_time: 29m
         expr: *open
         exp_samples:
           - { labels: '{alertname="NumbersMissing", service_name="a"}', value: 1 }
@@ -161,7 +219,7 @@ tests:
           values: 90000+0x10,
         }
       - {
-          series: 'httpcheck_validation_failed{http_url="https://api.example/packages.yml/runs"}',
+          series: 'httpcheck_validation_passed{http_url="https://api.example/packages.yml/runs"}',
           values: 1+0x10,
         }
     promql_expr_test:

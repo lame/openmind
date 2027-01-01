@@ -304,7 +304,8 @@ impl CompanyStore {
                 found = watch::look(repos, now)?;
                 Ok(())
             });
-            read.map(|()| found)
+            // While it stands still or has moved, nothing is late that should have been done here.
+            read.map(|()| found.filter(|_| !stopped(store)))
         });
         let (is_read, looked) = match looked {
             None => (false, None),
@@ -360,7 +361,7 @@ impl CompanyStore {
             Ok(Some(next)) => self.wake_at(Ok(next)).await,
             Ok(None) => {
                 if crate::move_door::has_move(store).unwrap_or(true) {
-                    return Response::empty();
+                    return self.rest().await;
                 }
                 self.in_use.changed();
                 self.alarm_running(store, WorkerClock.now()).await
@@ -831,6 +832,14 @@ impl CompanyStore {
         // A time that is already here makes a negative wait, so it is now.
         let wait = wait.map(|wait| Duration::try_from(wait).unwrap_or_default());
         self.wake_in(wait.unwrap_or(TRY_AGAIN)).await
+    }
+
+    /// Nothing is to be done until someone asks. Whoever watches still hears that it is there.
+    pub(crate) async fn rest(&self) -> Result<Response> {
+        if self.telemetry.is_none() {
+            return Response::empty();
+        }
+        self.wake_at(Ok(next_beat(WorkerClock.now()))).await
     }
 
     pub(crate) async fn wake_in(&self, wait: Duration) -> Result<Response> {

@@ -5,9 +5,11 @@ receivers:
     targets:
       - endpoint: ${env:RUNS}
         timeout: 20s
-        validations: [{ regex: '"conclusion":\s*"success"|"workflow_runs":\s*\[\s*\]' }]
+        # An answer that says nothing of a run, such as "ask less often", is no red check.
+        validations:
+          - regex: '"conclusion":\s*"(failure|timed_out|cancelled|startup_failure|action_required|stale)"'
     metrics:
-      httpcheck.validation.failed: { enabled: true }
+      httpcheck.validation.passed: { enabled: true }
 service:
   pipelines:
     metrics/repository:

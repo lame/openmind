@@ -124,7 +124,16 @@ impl fmt::Display for ServiceFault {
 }
 
 impl std::error::Error for ServiceFault {}
-impl openmind_core::telemetry::Plain for ServiceFault {}
+impl openmind_core::telemetry::Plain for ServiceFault {
+    /// Without the code: it is short, but the other service chose it.
+    fn words(&self) -> String {
+        let without = Self {
+            code: None,
+            ..self.clone()
+        };
+        without.to_string()
+    }
+}
 
 /// What we know after a write. "Maybe" must be settled by reading back.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -177,6 +186,21 @@ mod tests {
         for text in ["", "ana@example.com", "No such customer", &"x".repeat(65)] {
             assert_eq!(SafeCode::read(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn what_another_service_chose_stays_here() {
+        let fault = ServiceFault {
+            service: Service::Webhook,
+            step: Step("websites.tell"),
+            kind: FaultKind::Refused,
+            status: Some(402),
+            code: SafeCode::read("13055550147"),
+            retry_after: None,
+        };
+        assert!(fault.to_string().ends_with("402 13055550147"));
+        let words = openmind_core::telemetry::Plain::words(&fault);
+        assert_eq!(words, "Webhook websites.tell: Refused 402");
     }
 }
 

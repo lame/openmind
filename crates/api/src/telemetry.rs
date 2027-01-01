@@ -228,9 +228,6 @@ pub(crate) async fn handing_over(
 
 /// Takes what the company's object handed over out of its answer.
 pub(crate) fn taken_over(answered: Result<Response>) -> Result<Response> {
-    if !recording::is_on() {
-        return answered;
-    }
     let response = match answered {
         Ok(response) => response,
         Err(error) => {
@@ -241,6 +238,7 @@ pub(crate) fn taken_over(answered: Result<Response>) -> Result<Response> {
     let Some(work) = response.headers().get(WORK)? else {
         return Ok(response);
     };
+    // Also if this Worker does not listen: an older one may still hand something over.
     if let Ok(work) = serde_json::from_str(&work) {
         recording::note(|own| own.add(work));
     }
@@ -277,7 +275,7 @@ pub(crate) fn slot(now: Timestamp) -> i64 {
     now.as_second().div_euclid(BEAT.as_secs())
 }
 
-/// What a look found, in numbers. Before the set-up there is only the first.
+/// What a look found, in numbers. Before the set-up, and while it moves, there is only the first.
 pub(crate) fn numbers(is_read: bool, looked: Option<&Looked>, now: Timestamp) -> Vec<Gauge> {
     let ready = Gauge::new("openmind.database.ready", "", u8::from(is_read));
     let rest = looked.map(|looked| gauges(looked, now));

@@ -203,7 +203,7 @@
             "type": "prometheus",
             "uid": "numbers"
           },
-          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[1h])) or vector(0)",
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", openmind_expected=\"\", http_response_status_code=~\"5..\"}[1h])) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false,
@@ -546,7 +546,7 @@
             "type": "prometheus",
             "uid": "numbers"
           },
-          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"4..\"}[$__interval]))",
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"4..\"}[$__interval])) + (sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", openmind_expected=\"yes\"}[$__interval])) or vector(0))",
           "legendFormat": "refused"
         },
         {
@@ -556,7 +556,7 @@
             "type": "prometheus",
             "uid": "numbers"
           },
-          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[$__interval]))",
+          "expr": "sum(increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", openmind_expected=\"\", http_response_status_code=~\"5..\"}[$__interval]))",
           "legendFormat": "failed"
         }
       ],
@@ -764,7 +764,7 @@
             "type": "prometheus",
             "uid": "numbers"
           },
-          "expr": "round(topk(20, sum by (span_name, http_response_status_code) (increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", http_response_status_code=~\"5..\"}[$__range])))) > 0",
+          "expr": "round(topk(20, sum by (span_name, http_response_status_code) (increase(openmind_span_calls_total{service_name=\"$installation\", span_kind=\"SPAN_KIND_SERVER\", openmind_expected=\"\", http_response_status_code=~\"5..\"}[$__range])))) > 0",
           "legendFormat": "",
           "instant": true,
           "range": false,

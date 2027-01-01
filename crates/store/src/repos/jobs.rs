@@ -106,7 +106,7 @@ impl<S: Sql> JobRepo for SqlRepos<'_, S> {
             &[
                 word(&job)?,
                 at(next),
-                fault.to_string().as_str().into(),
+                fault.words().as_str().into(),
                 STANDS_STILL.into(),
             ],
         )?;

@@ -49,6 +49,9 @@ pub struct Work {
     pub faults: Vec<Fault>,
     /// What is not listed above.
     pub left_out: u32,
+    /// It answered that it can't do this now, and that is as it should be: before the set-up, for
+    /// example. So nobody is called for it.
+    pub is_expected: bool,
 }
 
 impl Work {
@@ -97,8 +100,13 @@ impl Work {
     fn add_call(&mut self, call: Called) {
         if self.calls.len() < MOST_CALLS {
             self.calls.push(call);
-        } else {
-            self.left_out = self.left_out.saturating_add(1);
+            return;
+        }
+        self.left_out = self.left_out.saturating_add(1);
+        // One that failed is worth more than one that went well.
+        let went_well = self.calls.iter_mut().find(|call| call.fault.is_none());
+        if let Some(place) = went_well.filter(|_| call.fault.is_some()) {
+            *place = call;
         }
     }
 
@@ -117,6 +125,7 @@ impl Work {
         self.rows_written = self.rows_written.saturating_add(other.rows_written);
         self.most_rows = self.most_rows.max(other.most_rows);
         self.left_out = self.left_out.saturating_add(other.left_out);
+        self.is_expected |= other.is_expected;
         other.calls.into_iter().for_each(|call| self.add_call(call));
         let faults = other.faults.into_iter();
         faults.for_each(|fault| self.add_fault(fault));
@@ -124,7 +133,12 @@ impl Work {
 }
 
 /// A fault whose text holds nothing that someone typed: its type has no room for it.
-pub trait Plain: std::fmt::Display {}
+pub trait Plain: std::fmt::Display {
+    /// What may leave the installation, if that is less than what its own logs say.
+    fn words(&self) -> String {
+        self.to_string()
+    }
+}
 
 impl Plain for &'static str {}
 
@@ -138,7 +152,7 @@ pub struct About {
 impl About {
     pub fn plain(what: &dyn Plain) -> Self {
         Self {
-            what: Some(what.to_string()),
+            what: Some(what.words()),
             reference: None,
         }
     }
@@ -287,6 +301,12 @@ impl Seen {
             whole("openmind.db.rows_written", self.work.rows_written),
             whole("openmind.db.most_rows", self.work.most_rows),
         ]);
+        if self.work.left_out > 0 {
+            attributes.push(whole("openmind.left_out", self.work.left_out));
+        }
+        if self.work.is_expected {
+            attributes.push(text("openmind.expected", "yes"));
+        }
         let kind = match self.kind {
             Kind::Request { .. } => SERVER,
             Kind::Alarm { .. } => INTERNAL,
@@ -299,7 +319,7 @@ impl Seen {
             "startTimeUnixNano": nanoseconds(self.began_at.as_millisecond()),
             "endTimeUnixNano": nanoseconds(self.ended_at.as_millisecond()),
             "attributes": attributes,
-            "status": status(self.kind.is_fault()),
+            "status": status(self.kind.is_fault() && !self.work.is_expected),
         })
     }
 
@@ -553,5 +573,18 @@ mod tests {
         let mut whole = Work::default();
         whole.add(work);
         assert_eq!((whole.calls.len(), whole.left_out), (16, 4));
+    }
+
+    #[test]
+    fn of_many_calls_it_keeps_those_that_failed() {
+        let mut work = Work::default();
+        let times = (at(5), SignedDuration::from_millis(1), 1);
+        for _ in 0..20 {
+            work.called("mail.send", None, times);
+        }
+        work.called("mail.send", Some("down"), times);
+        assert_eq!((work.calls.len(), work.left_out), (MOST_CALLS, 5));
+        let failed = work.calls.iter().filter(|call| call.fault.is_some());
+        assert_eq!(failed.count(), 1);
     }
 }

@@ -18,6 +18,9 @@ describe('with a receiver', () => {
   beforeAll(async () => {
     receiver = await openReceiver();
     server = serve(CONFIG, receiver.vars);
+    await server.listen();
+    // Nothing is set up yet.
+    expect((await server.fetch('/api/instance')).status).toBe(503);
     owner = await openStudio(server);
   });
   afterAll(async () => {
@@ -52,6 +55,14 @@ describe('with a receiver', () => {
     expect(JSON.stringify(receiver.heard())).not.toContain('hidden');
   });
 
+  it('calls nobody for a refusal that is as it should be', async () => {
+    const isRefused = (span: unknown) => said(span, 'http.response.status_code') === '503';
+    const refused = () => receiver.spans().filter(isRefused);
+    await expect.poll(refused, SOON).toHaveLength(1);
+    expect(said(refused()[0], 'openmind.expected')).toBe('yes');
+    expect(at(refused()[0], ['status', 'code'])).toBe(0);
+  });
+
   it('tells the browser nothing of it, and keeps its cookies', async () => {
     const headers = {
       cookie: owner.cookie(),
@@ -81,27 +92,32 @@ describe('with a receiver', () => {
 });
 
 describe('without a working receiver', () => {
-  it.each(['one that refuses', 'one that is gone', 'one that is written wrong'])(
-    'does everything as before with %s',
-    async (kind) => {
-      const receiver = await openReceiver(500);
-      if (kind === 'one that is gone') {
-        receiver.close();
-      }
-      const wrong = { ...receiver.vars, OTEL_EXPORTER_OTLP_HEADERS: 'nonsense' };
-      const isWrong = kind === 'one that is written wrong';
-      const server = serve(CONFIG, isWrong ? wrong : receiver.vars);
-      try {
-        const owner = await openStudio(server);
-        const began = performance.now();
-        expect(at(await owner.get('/api/v1/places'), ['items'])).toHaveLength(1);
-        // Far less than the second in which it gathers what it sends.
-        expect(performance.now() - began).toBeLessThan(900);
-        expect(receiver.heard().length > 0).toBe(kind === 'one that refuses');
-      } finally {
-        await server.close();
-        receiver.close();
-      }
-    },
-  );
+  const kinds = {
+    'one that refuses': { status: 500, text: '' },
+    'one that answers nonsense': { status: 302, text: '<p>not here' },
+    'one that never answers': null,
+    'one that is gone': null,
+    'one that is written wrong': null,
+  };
+  it.each(Object.entries(kinds))('does everything as before with %s', async (kind, answer) => {
+    const receiver = await openReceiver(answer);
+    if (kind === 'one that is gone') {
+      receiver.close();
+    }
+    const wrong = { ...receiver.vars, OTEL_EXPORTER_OTLP_HEADERS: 'nonsense' };
+    const isWrong = kind === 'one that is written wrong';
+    const server = serve(CONFIG, isWrong ? wrong : receiver.vars);
+    try {
+      const owner = await openStudio(server);
+      const began = performance.now();
+      expect(at(await owner.get('/api/v1/places'), ['items'])).toHaveLength(1);
+      // Far less than the second in which it gathers what it sends.
+      expect(performance.now() - began).toBeLessThan(900);
+      const isReached = !(isWrong || kind === 'one that is gone');
+      expect(receiver.heard().length > 0).toBe(isReached);
+    } finally {
+      await server.close();
+      receiver.close();
+    }
+  });
 });

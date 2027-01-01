@@ -3,10 +3,16 @@
 
 use std::fmt::Display;
 
+use openmind_contract::problem::ProblemCode;
 use openmind_core::telemetry::{About, Plain};
 use openmind_platform::ambient::WorkerClock;
 use openmind_platform::recording::note;
 use openmind_ports::ambient::Clock as _;
+
+/// An answer that refuses something, before it goes out.
+pub(crate) fn answers(code: ProblemCode) {
+    note(|work| work.is_expected = code.is_expected());
+}
 
 pub(crate) fn log(part: &'static str, fault: &dyn Plain) {
     worker::console_error!("{part}: {fault}");

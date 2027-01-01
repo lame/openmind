@@ -12,14 +12,16 @@ const listAt = (value: unknown, ...path: readonly (string | number)[]): readonly
   return Array.isArray(list) ? list : [];
 };
 
+const WELL = { status: 200, text: '{}' };
+
 /** What an OpenTelemetry attribute says: `service.name` of a resource, for example. */
 export const said = (part: unknown, name: string): unknown => {
   const found = listAt(part, 'attributes').find((each) => at(each, ['key']) === name);
   return at(found, ['value', 'stringValue']) ?? at(found, ['value', 'intValue']);
 };
 
-/** Stands in for any receiver of OpenTelemetry over HTTP. `status`: how it answers. */
-export async function openReceiver(status = 200) {
+/** Stands in for any receiver of OpenTelemetry over HTTP. `answer`: `null` if it never does. */
+export async function openReceiver(answer: { status: number; text: string } | null = WELL) {
   const heard: Heard[] = [];
   const server = createServer((request, response) => {
     const parts: Buffer[] = [];
@@ -27,7 +29,9 @@ export async function openReceiver(status = 200) {
     request.on('end', () => {
       const body = Buffer.concat(parts).toString('utf8');
       heard.push({ path: request.url ?? '', headers: request.headers, body });
-      response.writeHead(status, { 'Content-Type': 'application/json' }).end('{}');
+      if (answer !== null) {
+        response.writeHead(answer.status, { 'Content-Type': 'application/json' }).end(answer.text);
+      }
     });
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));

@@ -31,6 +31,7 @@ connectors:
     calls_dimensions:
       - { name: http.response.status_code }
       - { name: error.type }
+      - { name: openmind.expected }
     histogram:
       unit: s
       explicit:

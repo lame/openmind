@@ -88,7 +88,14 @@ impl From<Stopped<DbFault>> for Stuck {
     }
 }
 
-impl openmind_core::telemetry::Plain for Stuck {}
+impl openmind_core::telemetry::Plain for Stuck {
+    fn words(&self) -> String {
+        match self {
+            Self::Service(fault) => fault.words(),
+            Self::Db(_) | Self::Broken => self.to_string(),
+        }
+    }
+}
 
 impl fmt::Display for Stuck {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
