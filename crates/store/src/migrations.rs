@@ -404,6 +404,10 @@ pub const ALL: &[Migration] = &[
         sql: include_str!("../migrations/0205_who_opens.sql"),
     },
     Migration {
+        name: "next_authenticator",
+        sql: include_str!("../migrations/0195_next_authenticator.sql"),
+    },
+    Migration {
         name: "tries_by_network",
         sql: include_str!("../migrations/0215_tries_by_network.sql"),
     },
@@ -416,7 +420,7 @@ pub const ALL: &[Migration] = &[
 ///
 /// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
 /// must not open this database, or it would wake it.
-pub const READABLE_FROM: i64 = 98;
+pub const READABLE_FROM: i64 = 99;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (

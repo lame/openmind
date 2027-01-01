@@ -199,7 +199,8 @@ Who may do what is a pure rule in `core::access`. Rules in `crates/policy` will 
 ```rust
 pub enum Actor {
     Visitor,
-    Person { id: Id<Person>, roles: Vec<RoleAt>, strength: Strength },
+    /// `held_back`: roles that wait for a second factor. Only `roles` count.
+    Person { id: Id<Person>, roles: Vec<RoleAt>, held_back: Vec<RoleAt>, strength: Strength },
     /// Acts for a person, with less power than the person (section 15).
     Agent { person: Id<Person>, roles: Vec<RoleAt>, grant: Id<ApiGrant>, scopes: Vec<ApiScope> },
     // each with the first code that acts as one:

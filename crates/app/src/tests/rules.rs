@@ -94,13 +94,30 @@ fn every_action() -> Vec<Known> {
 
 fn todays(known: &Known, ask: &Ask<'_>) -> Verdict {
     let open = verdict(allow(ask, &known.facts, &known.need));
-    let Some(risk) = known.risk else {
-        return open;
+    let answer = if let Some(risk) = known.risk {
+        let answer = verdict(admit(ask, &known.facts, risk, &known.need));
+        // Today both an agent that may never, and one that may propose, hear that it needs a person.
+        if open == Verdict::Yes && answer == Verdict::PersonOnly {
+            Verdict::PersonAgrees
+        } else {
+            answer
+        }
+    } else {
+        open
     };
-    let answer = verdict(admit(ask, &known.facts, risk, &known.need));
-    // Today both an agent that may never, and one that may propose, hear that it needs a person.
-    if open == Verdict::Yes && answer == Verdict::PersonOnly {
-        Verdict::PersonAgrees
+    let checks_held_back = matches!(
+        known.facts.name,
+        "get_access_asked"
+            | "allow_agent"
+            | "create_api_key"
+            | "start_my_email"
+            | "finish_my_email"
+            | "make_my_main_email"
+            | "remove_my_email"
+    );
+    let asks_more = matches!(answer, Verdict::Yes | Verdict::StrongSignIn);
+    if checks_held_back && ask.actor.is_held_back() && asks_more {
+        Verdict::SecondFactor
     } else {
         answer
     }
@@ -119,6 +136,7 @@ fn verdict(answer: Result<(), Stop>) -> Verdict {
         (ProblemCode::NeedsPerson, Verdict::PersonOnly),
         (ProblemCode::NeedsFreshSignIn, Verdict::FreshSignIn),
         (ProblemCode::NeedsStrongSignIn, Verdict::StrongSignIn),
+        (ProblemCode::NeedsSecondFactor, Verdict::SecondFactor),
     ];
     let found = known.iter().find(|(one, _)| *one == code);
     found.unwrap_or_else(|| panic!("{code:?}")).1
@@ -217,6 +235,16 @@ fn person(number: u8, roles: Vec<RoleAt>, strength: Strength) -> Actor {
     Actor::Person {
         id: id(number),
         roles,
+        held_back: Vec::new(),
+        strength,
+    }
+}
+
+fn held_back_person(number: u8, held_back: Vec<RoleAt>, strength: Strength) -> Actor {
+    Actor::Person {
+        id: id(number),
+        roles: Vec::new(),
+        held_back,
         strength,
     }
 }
@@ -225,6 +253,17 @@ fn agent(number: u8, roles: Vec<RoleAt>, scopes: Vec<ApiScope>) -> Actor {
     Actor::Agent {
         person: id(number),
         roles,
+        held_back: Vec::new(),
+        grant: id(1),
+        scopes,
+    }
+}
+
+fn held_back_agent(number: u8, held_back: Vec<RoleAt>, scopes: Vec<ApiScope>) -> Actor {
+    Actor::Agent {
+        person: id(number),
+        roles: Vec::new(),
+        held_back,
         grant: id(1),
         scopes,
     }
@@ -243,6 +282,22 @@ fn people_with_one_role() -> Vec<Asking> {
             for at in &places() {
                 callers.push((person(CALLER, vec![named(role, at)], strength), false));
             }
+        }
+    }
+    for number in [OWNER, CALLER] {
+        for strength in [Strength::Usual, Strength::Fresh] {
+            callers.extend(held_back_callers(number, strength));
+        }
+    }
+    callers
+}
+
+fn held_back_callers(number: u8, strength: Strength) -> Vec<Asking> {
+    let mut callers = Vec::new();
+    for role in Role::ALL {
+        for at in &places() {
+            let held_back = vec![named(role, at)];
+            callers.push((held_back_person(number, held_back, strength), false));
         }
     }
     callers
@@ -307,6 +362,16 @@ fn agents() -> Vec<Asking> {
         let alone = ApiScope::ALL.map(|scope| vec![scope]);
         for scopes in alone.into_iter().chain([vec![], ApiScope::ALL.to_vec()]) {
             callers.push((agent(number, roles.clone(), scopes), false));
+        }
+    }
+    for role in Role::ALL {
+        for at in &places() {
+            let held_back = vec![named(role, at)];
+            callers.push((held_back_agent(CALLER, held_back.clone(), vec![]), false));
+            callers.push((
+                held_back_agent(CALLER, held_back, ApiScope::ALL.to_vec()),
+                false,
+            ));
         }
     }
     callers

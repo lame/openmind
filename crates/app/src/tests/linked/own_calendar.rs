@@ -364,6 +364,7 @@ fn to_disconnect_an_app_of_the_company_still_needs_a_second_factor() {
     let weak = Actor::Person {
         id,
         roles,
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let ends = DisconnectApp {

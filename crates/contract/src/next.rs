@@ -77,6 +77,7 @@ impl ProblemCode {
             | Self::UnreadableRequest => Next::TellBuilder,
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
+            | Self::NeedsSecondFactor
             | Self::NotAllowed
             | Self::SignInBlocked
             | Self::NeedsPerson
@@ -85,6 +86,7 @@ impl ProblemCode {
             | Self::UseEmailCode
             | Self::UnknownProgram
             | Self::LastOwner
+            | Self::LastSecondFactor
             | Self::PostNotReady
             | Self::DailyLimit
             | Self::InUse

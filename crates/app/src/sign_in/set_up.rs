@@ -6,7 +6,7 @@ use openmind_contract::sign_in::{Owner, SetUp, SignedIn};
 use openmind_core::access::{HeldRole, Need, Role, RoleAt, Scope};
 use openmind_core::contact::Email;
 use openmind_core::keys::{Purpose, same};
-use openmind_core::sign_in::{Client, Proof, TRIES};
+use openmind_core::sign_in::{Client, Proof, SET_UP_LASTS, TRIES};
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
 use openmind_ports::repos::people::PersonName;
@@ -87,7 +87,13 @@ impl Command for SetUp {
             by: None,
         };
         repos.team().give(&first, ask.now)?;
-        start_session(repos, ask, person, (Client::Web, Proof::EmailCode))
+        start_session(
+            repos,
+            ask,
+            person,
+            (Client::Web, Proof::EmailCode),
+            SET_UP_LASTS,
+        )
     }
 
     fn session(done: &SignedIn) -> SessionChange {

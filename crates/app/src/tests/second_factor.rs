@@ -1,11 +1,14 @@
 //! Passwords, the authenticator app, and what a sign-in is worth.
 
+use openmind_contract::accounts::{ListAccounts, ResetSecondFactor};
+use openmind_contract::change_sets::ListChangeSets;
 use openmind_contract::joining::JoinRecords;
 use openmind_contract::sign_in::{
     AuthenticatorStarted, ConfirmAuthenticator, FinishSecondStep, PasswordSignIn, RecoveryCodes,
-    RemoveAuthenticator, RenewRecoveryCodes, SecondProof, SecondStep, SecondWay, SetPassword,
-    SetUp, SignInAnswer, StartAuthenticator, StartConfirm, Token,
+    RemoveAuthenticator, RemovePasskey, RenewRecoveryCodes, SecondProof, SecondStep, SecondWay,
+    SetPassword, SetUp, SignInAnswer, StartAuthenticator, StartConfirm, Token,
 };
+use openmind_contract::team::{GiveRole, RoleChoice};
 use openmind_core::id::{Id, Person};
 use openmind_core::sign_in::Client;
 use openmind_core::totp;
@@ -13,6 +16,7 @@ use openmind_ports::ambient::Clock;
 use serde::de::DeserializeOwned;
 
 use super::office::{ANA, Office};
+use super::passkeys::Device;
 use super::sign_in::{Desk, cookie};
 use super::*;
 use crate::action::SessionChange;
@@ -334,7 +338,7 @@ fn a_sign_in_is_made_strong_again_only_for_itself() {
 }
 
 #[test]
-fn a_second_app_waits_until_the_first_is_removed() {
+fn a_second_app_counts_only_once_its_first_code_is_shown() {
     let desk = Desk::open();
     let session = desk.sign_in("bea@example.com");
     let old: AuthenticatorStarted = read(desk.act(Some(&session), &StartAuthenticator {}));
@@ -351,8 +355,19 @@ fn a_second_app_waits_until_the_first_is_removed() {
     assert_eq!(code(confirm(old)), Some(ProblemCode::WrongCode));
     assert_eq!(desk.me(&session).unwrap().second_ways, []);
     assert!(confirm(shown(&desk, &app.secret)).is_ok());
-    let second = desk.act(Some(&session), &StartAuthenticator {});
-    assert_eq!(code(second), Some(ProblemCode::AlreadyThere));
+    let second: AuthenticatorStarted = read(desk.act(Some(&session), &StartAuthenticator {}));
+    // The old app keeps counting until the new one is confirmed.
+    desk.pass(1);
+    let step: SecondStep = read(desk.act(Some(&session), &StartConfirm {}));
+    let old_code = shown(&desk, &app.secret);
+    assert!(
+        desk.show(Some(&session), &step, app_code(&old_code))
+            .is_ok()
+    );
+    // A code of the old app does not confirm the new one.
+    assert_eq!(code(confirm(old_code)), Some(ProblemCode::WrongCode));
+    desk.pass(1);
+    assert!(confirm(shown(&desk, &second.secret)).is_ok());
 }
 
 #[test]
@@ -449,4 +464,217 @@ fn whoever_was_joined_with_another_record_still_signs_in() {
     let step = desk.half_way("bea@example.com");
     let twice = desk.show(None, &step, on_paper);
     assert_eq!(code(twice), Some(ProblemCode::WrongCode));
+}
+
+/// The first role of someone, who comes in with this email from then on.
+fn hire(desk: &Desk, by: &str, to: Id<Person>, email: &str) -> Outcome {
+    let command = GiveRole {
+        person_id: to,
+        role: RoleChoice::Named {
+            role: Role::FrontDesk,
+        },
+        studio_id: None,
+        email: Some(email.to_owned()),
+    };
+    desk.act(Some(by), &command)
+}
+
+#[test]
+fn the_owner_after_set_up_is_a_client_until_a_second_factor_is_shown() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    let me = desk.me(&owner).unwrap();
+    assert!(me.needs_second_factor);
+    assert!(me.roles.is_empty() && me.permissions.is_empty());
+    let accounts = desk.read::<ListAccounts>(Some(&owner));
+    assert_eq!(code(accounts), Some(ProblemCode::NeedsSecondFactor));
+    desk.add_app(&owner);
+    let me = desk.me(&owner).unwrap();
+    assert!(!me.needs_second_factor && !me.roles.is_empty());
+    assert!(desk.read::<ListAccounts>(Some(&owner)).is_ok());
+}
+
+#[test]
+fn the_owner_may_add_the_first_factor_for_a_day_after_set_up() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.pass(23 * 60);
+    desk.add_app(&owner);
+    assert!(!desk.me(&owner).unwrap().needs_second_factor);
+
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.pass(25 * 60);
+    let late = desk.act(Some(&owner), &StartAuthenticator {});
+    assert_eq!(code(late), Some(ProblemCode::NeedsFreshSignIn));
+}
+
+#[test]
+fn someone_new_to_a_role_is_a_client_until_a_second_factor_is_shown() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.add_app(&owner);
+    let bea = desk.sign_in("bea@example.com");
+    let bea_id = desk.me(&bea).unwrap().person_id;
+    assert!(hire(&desk, &owner, bea_id, "bea@example.com").is_ok());
+    let bea = desk.sign_in("bea@example.com");
+    let me = desk.me(&bea).unwrap();
+    assert!(me.needs_second_factor && me.roles.is_empty());
+    let listed = desk.read::<ListChangeSets>(Some(&bea));
+    assert_eq!(code(listed), Some(ProblemCode::NeedsSecondFactor));
+    desk.add_app(&bea);
+    let me = desk.me(&bea).unwrap();
+    assert!(!me.needs_second_factor && !me.roles.is_empty());
+    assert!(desk.read::<ListChangeSets>(Some(&bea)).is_ok());
+}
+
+#[test]
+fn whoever_works_here_keeps_at_least_one_second_factor() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    let (_, codes) = desk.add_app(&owner);
+    let refused = desk.act(Some(&owner), &RemoveAuthenticator {});
+    assert_eq!(code(refused), Some(ProblemCode::LastSecondFactor));
+    assert_eq!(desk.me(&owner).unwrap().second_ways.len(), 2);
+    let step: SecondStep = read(desk.act(Some(&owner), &StartConfirm {}));
+    let typed = SecondProof::RecoveryCode {
+        code: codes[0].0.reveal().to_owned(),
+    };
+    assert!(desk.show(Some(&owner), &step, typed).is_ok());
+
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.add_passkey(&owner, &Device::number(1)).unwrap();
+    let credential_id = desk.passkeys(&owner).items[0].credential_id.clone();
+    let refused = desk.act(Some(&owner), &RemovePasskey { credential_id });
+    assert_eq!(code(refused), Some(ProblemCode::LastSecondFactor));
+    assert_eq!(desk.passkeys(&owner).items.len(), 1);
+
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.add_app(&session);
+    assert!(desk.act(Some(&session), &RemoveAuthenticator {}).is_ok());
+    assert_eq!(desk.me(&session).unwrap().second_ways, []);
+}
+
+#[test]
+fn a_second_factor_from_before_the_first_role_does_not_count() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.add_app(&owner);
+    let before = desk.sign_in("bea@example.com");
+    desk.add_app(&before);
+    let bea = desk.me(&before).unwrap().person_id;
+    assert!(hire(&desk, &owner, bea, "bea@example.com").is_ok());
+    assert_eq!(code(desk.me(&before)), Some(ProblemCode::NeedsSignIn));
+
+    desk.deliver();
+    let session = desk.sign_in("bea@example.com");
+    let me = desk.me(&session).unwrap();
+    assert!(me.needs_second_factor && me.roles.is_empty());
+    assert_eq!(me.second_ways, []);
+    desk.add_app(&session);
+    let me = desk.me(&session).unwrap();
+    assert!(!me.needs_second_factor && !me.roles.is_empty());
+}
+
+#[test]
+fn someone_who_lost_their_phone_can_change_to_a_new_app_with_a_recovery_code() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.set_password(&owner, GOOD).unwrap();
+    let (old_secret, codes) = desk.add_app(&owner);
+    desk.pass(1);
+    let step = desk.half_way("ana@example.com");
+    let typed = SecondProof::RecoveryCode {
+        code: codes[0].0.reveal().to_owned(),
+    };
+    let session = cookie(desk.show(None, &step, typed));
+    let new_app: AuthenticatorStarted = read(desk.act(Some(&session), &StartAuthenticator {}));
+    let step: SecondStep = read(desk.act(Some(&session), &StartConfirm {}));
+    let old_code = shown(&desk, &old_secret);
+    assert!(
+        desk.show(Some(&session), &step, app_code(&old_code))
+            .is_ok()
+    );
+    desk.pass(1);
+    let confirm = |code: String| desk.act(Some(&session), &ConfirmAuthenticator { code });
+    assert!(confirm(shown(&desk, &new_app.secret)).is_ok());
+    desk.pass(1);
+    let step: SecondStep = read(desk.act(Some(&session), &StartConfirm {}));
+    let old_late = shown(&desk, &old_secret);
+    assert_eq!(
+        code(desk.show(Some(&session), &step, app_code(&old_late))),
+        Some(ProblemCode::WrongCode)
+    );
+    let new_late = shown(&desk, &new_app.secret);
+    assert!(
+        desk.show(Some(&session), &step, app_code(&new_late))
+            .is_ok()
+    );
+    let step = desk.half_way("ana@example.com");
+    let typed = SecondProof::RecoveryCode {
+        code: codes[1].0.reveal().to_owned(),
+    };
+    assert!(desk.show(None, &step, typed).is_ok());
+}
+
+#[test]
+fn a_changed_app_signs_the_old_phone_out_and_not_the_one_that_asks() {
+    let desk = Desk::open();
+    let phone = desk.sign_in("bea@example.com");
+    desk.set_password(&phone, GOOD).unwrap();
+    let (_, codes) = desk.add_app(&phone);
+    let step = desk.half_way("bea@example.com");
+    let typed = SecondProof::RecoveryCode {
+        code: codes[0].0.reveal().to_owned(),
+    };
+    let here = cookie(desk.show(None, &step, typed));
+    assert!(desk.me(&phone).is_ok());
+    let next: AuthenticatorStarted = read(desk.act(Some(&here), &StartAuthenticator {}));
+    assert!(desk.me(&phone).is_ok());
+    let code_shown = shown(&desk, &next.secret);
+    let changed = desk.act(Some(&here), &ConfirmAuthenticator { code: code_shown });
+    let more: RecoveryCodes = read(changed);
+    assert_eq!(more.codes.len(), 0);
+    assert_eq!(code(desk.me(&phone)), Some(ProblemCode::NeedsSignIn));
+    assert!(desk.me(&here).is_ok());
+}
+
+#[test]
+fn someone_who_has_a_factor_and_showed_one_cannot_add_another() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    let person = desk.me(&owner).unwrap().person_id;
+    let added = desk.studio.store.0.transact(|tx| {
+        tx.run(
+            "INSERT INTO authenticators (person_id, secret_sealed, last_step, confirmed_at)
+             VALUES (?, 'sealed', 0, 0)",
+            &[person.as_str().into()],
+        )
+    });
+    assert_eq!(added, Ok(1));
+    let refused = desk.act(Some(&owner), &StartAuthenticator {});
+    assert_eq!(code(refused), Some(ProblemCode::NeedsStrongSignIn));
+}
+
+#[test]
+fn a_colleague_who_resets_the_factors_leaves_the_person_a_client() {
+    let desk = Desk::of(Studio::empty());
+    let owner = cookie(desk.act(None, &SetUp::example()));
+    desk.add_app(&owner);
+    let bea = desk.sign_in("bea@example.com");
+    let bea_id = desk.me(&bea).unwrap().person_id;
+    assert!(hire(&desk, &owner, bea_id.clone(), "bea@example.com").is_ok());
+    let bea = desk.sign_in("bea@example.com");
+    desk.add_app(&bea);
+    let reset = ResetSecondFactor { person_id: bea_id };
+    assert!(desk.act(Some(&owner), &reset).is_ok());
+    desk.deliver();
+    let again = desk.sign_in("bea@example.com");
+    let me = desk.me(&again).unwrap();
+    assert!(me.needs_second_factor && me.roles.is_empty());
+    desk.add_app(&again);
+    let me = desk.me(&again).unwrap();
+    assert!(!me.needs_second_factor && !me.roles.is_empty());
 }

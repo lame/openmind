@@ -219,6 +219,7 @@ fn a_program_never_reads_about_health() {
     };
     let agent = Actor::Agent {
         person: id(ANA),
+        held_back: Vec::new(),
         grant: id(1),
         roles,
         scopes: vec![ApiScope::ReadPeople],

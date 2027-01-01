@@ -123,6 +123,9 @@ fn is_as_good(asked: &Asked, new: Verdict) -> bool {
     if new == asked.today || asked.today == Verdict::Yes {
         return new == asked.today;
     }
+    if new == Verdict::SecondFactor {
+        return true;
+    }
     if asked.case.is_missing {
         return new != Verdict::Yes || asked.today == Verdict::NotFound;
     }
@@ -148,6 +151,8 @@ fn comes_later(asked: &Asked, new: Verdict) -> bool {
             let is_told = matches!(new, Verdict::FreshSignIn | Verdict::StrongSignIn);
             is_told || is_no && asked.is_refused_anyway
         }
+        // Today stops at the door before reading what the action is about.
+        Verdict::SecondFactor => is_no,
         Verdict::Yes | Verdict::NotFound | Verdict::PersonAgrees => false,
     }
 }
@@ -260,6 +265,7 @@ fn callers(roles: &[Vec<RoleAt>], who: &[u8]) -> Vec<Actor> {
                 callers.push(Actor::Person {
                     id: id(number),
                     roles: roles.clone(),
+                    held_back: Vec::new(),
                     strength,
                 });
             }
@@ -267,13 +273,36 @@ fn callers(roles: &[Vec<RoleAt>], who: &[u8]) -> Vec<Actor> {
                 callers.push(Actor::Agent {
                     person: id(number),
                     roles: roles.clone(),
+                    held_back: Vec::new(),
                     grant: id(number),
                     scopes,
                 });
             }
         }
+        callers.extend(held_back_callers(number));
     }
     callers
+}
+
+fn held_back_callers(number: u8) -> Vec<Actor> {
+    let mut callers = Vec::new();
+    for role in Role::ALL {
+        for at in &places() {
+            for strength in [Strength::Usual, Strength::Fresh] {
+                callers.push(held_back_person(number, role, at, strength));
+            }
+        }
+    }
+    callers
+}
+
+fn held_back_person(number: u8, role: Role, at: &Scope, strength: Strength) -> Actor {
+    Actor::Person {
+        id: id(number),
+        roles: Vec::new(),
+        held_back: vec![named(role, at)],
+        strength,
+    }
 }
 
 /// How the whole action answers. Whatever comes from behind the door is a yes.
@@ -292,6 +321,7 @@ fn of_whole(case: &Case, outcome: Outcome) -> Verdict {
         (ProblemCode::NeedsPerson, Verdict::PersonOnly),
         (ProblemCode::NeedsFreshSignIn, Verdict::FreshSignIn),
         (ProblemCode::NeedsStrongSignIn, Verdict::StrongSignIn),
+        (ProblemCode::NeedsSecondFactor, Verdict::SecondFactor),
         (ProblemCode::OnOurPagesOnly, Verdict::OnOurPages),
     ];
     let code = failed.problem.code;
@@ -330,8 +360,14 @@ static ASKED: LazyLock<Vec<Asked>> = LazyLock::new(|| {
 /// The same one with the same roles, however they signed in.
 fn is_same_person(one: &Actor, other: &Actor) -> bool {
     let who = |actor: &Actor| {
-        if let Actor::Person { id, roles, .. } = actor {
-            return Some((id.clone(), roles.clone()));
+        if let Actor::Person {
+            id,
+            roles,
+            held_back,
+            ..
+        } = actor
+        {
+            return Some((id.clone(), roles.clone(), held_back.clone()));
         }
         None
     };
@@ -475,5 +511,5 @@ fn each_rule_about_a_thing_is_missed_when_it_is_taken_away() {
             scope.spawn(move || some.iter().for_each(missed));
         }
     });
-    assert_eq!(about.len(), 38);
+    assert_eq!(about.len(), 39);
 }

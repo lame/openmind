@@ -293,7 +293,8 @@ CREATE TABLE authenticators (              -- six digits from an app
   person_id TEXT PRIMARY KEY REFERENCES people,
   secret_sealed TEXT NOT NULL,
   last_step INTEGER NOT NULL,               -- a code works once
-  confirmed_at INTEGER
+  confirmed_at INTEGER,
+  next_sealed TEXT   -- a new app that waits for its first code; the old one counts until then
 ) STRICT;
 
 -- For someone whose phone is lost. Each works once.

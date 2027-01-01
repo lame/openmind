@@ -51,6 +51,8 @@ export interface Cast {
     forbidden(): Promise<string[]>;
   };
   hires(given_name: string, role: Role, studio_id?: string): Promise<Person>;
+  /** The same, before they add a second factor. */
+  joins(given_name: string, role: Role): Promise<Person>;
   client(email: string): Promise<Person>;
   siteSignIn(email: string, ip: string): Promise<string>;
   site(token: string, ip: string): Caller;
@@ -356,7 +358,13 @@ export async function makeCast(server: Reachable): Promise<Cast> {
       missing: () => mailGaps(state, state.wanted, true),
       forbidden: () => mailGaps(state, state.unwanted, false),
     },
-    hires: (given_name, role, studio_id) => hire(state, owner, { given_name, role, studio_id }),
+    hires: async (given_name, role, studio_id) => {
+      const person = await hire(state, owner, { given_name, role, studio_id });
+      // Until then they are only a client.
+      await person.strong();
+      return person;
+    },
+    joins: (given_name, role) => hire(state, owner, { given_name, role }),
     client: (email) => clientOf(state, email),
     siteSignIn: (email, ip) => siteSignIn(state, email, ip),
     site: (token, ip) => bearer(state, token, ip, SITE_ORIGIN),

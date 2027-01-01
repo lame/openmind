@@ -18,6 +18,9 @@ export const problems = both<Texts>(
     needs_sign_in: 'Please sign in first.',
     needs_fresh_sign_in: 'Please sign in again first.',
     needs_strong_sign_in: 'This needs a second step at sign-in. You can add one in your account.',
+    needs_second_factor: 'Please show a second factor first. Then this opens.',
+    last_second_factor:
+      'Whoever works here keeps at least one second factor. Add another one first, then remove this one.',
     not_allowed: 'This is not open to you.',
     sign_in_blocked: 'You cannot sign in here with this. Please talk to the studio.',
     needs_person: 'Only a person can do this.',
@@ -115,6 +118,9 @@ export const problems = both<Texts>(
     needs_fresh_sign_in: 'Primero tienes que entrar de nuevo.',
     needs_strong_sign_in:
       'Para esto hace falta un segundo paso al entrar. Puedes agregarlo en tu cuenta.',
+    needs_second_factor: 'Primero muestra un segundo factor. Luego se abre esto.',
+    last_second_factor:
+      'Quien trabaja aquí conserva al menos un segundo factor. Agrega otro primero y luego quita este.',
     not_allowed: 'No tienes acceso a esto.',
     sign_in_blocked: 'No puedes entrar aquí con estos datos. Habla con el estudio.',
     needs_person: 'Solo una persona puede hacer esto.',

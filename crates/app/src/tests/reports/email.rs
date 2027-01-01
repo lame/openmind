@@ -13,7 +13,9 @@ impl Desk {
         super::super::telling::give_addresses(desk.office());
         desk.office().studio.script(
             "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
-             VALUES ('cnt_00000000010000000000000000', 'per_00000000010000000000000000', 'email', 'ana@example.com', 1);",
+             VALUES ('cnt_00000000010000000000000000', 'per_00000000010000000000000000', 'email', 'ana@example.com', 1);
+             INSERT INTO authenticators (person_id, secret_sealed, last_step, confirmed_at)
+             VALUES ('per_00000000010000000000000000', 'sealed', 0, 0);",
         );
         desk
     }
@@ -31,6 +33,18 @@ impl Desk {
             |one: &OutgoingMessage| ["numbers", "números"].map(|word| one.subject.contains(word));
         mail.filter(|one| is_about(one).contains(&true)).collect()
     }
+}
+
+#[test]
+fn the_numbers_go_only_to_someone_who_has_a_second_factor() {
+    let desk = Desk::with_an_address();
+    desk.office().studio.script("DELETE FROM authenticators");
+    assert_eq!(desk.wants(ANA, Some(Every::Week)), None);
+    assert_eq!(desk.numbers_by("2027-01-12T12:05:00Z").len(), 0);
+
+    let desk = Desk::with_an_address();
+    assert_eq!(desk.wants(ANA, Some(Every::Week)), None);
+    assert_eq!(desk.numbers_by("2027-01-12T12:05:00Z").len(), 1);
 }
 
 #[test]

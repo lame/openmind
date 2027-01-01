@@ -1,4 +1,4 @@
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useState } from 'react';
 import type {
   ActAnswer,
@@ -159,6 +159,9 @@ export type Confirm = (needs: Confirming) => Promise<boolean>;
 export const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
 export const ConfirmProvider = Confirmation.Provider;
 
+/** Whether anything on the screen is being read. An action ends only after that. */
+export const useIsReading = (): boolean => useIsFetching() > 0;
+
 export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (outcome.type !== 'problem') {
     return null;
@@ -167,7 +170,7 @@ export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (code === 'needs_fresh_sign_in') {
     return 'fresh';
   }
-  return code === 'needs_strong_sign_in' ? 'strong' : null;
+  return code === 'needs_strong_sign_in' || code === 'needs_second_factor' ? 'strong' : null;
 }
 
 type Progress = (sent: number) => void;

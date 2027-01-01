@@ -20,6 +20,9 @@ it('sends what a new studio needs, with the time zone of this device', async () 
   await fill();
   fireEvent.click(screen.getByLabelText('Private sessions only'));
   await press('Start');
+  expect(await screen.findByRole('heading', { name: 'Staff side' })).toBeTruthy();
+  expect(await screen.findByText('Your second factor is on.')).toBeTruthy();
+  await press('Go on');
   expect(await screen.findByRole('heading', { name: 'Your account' })).toBeTruthy();
   expect(sent[0]?.input).toEqual({
     code: 'ABCD-EFGH',

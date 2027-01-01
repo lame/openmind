@@ -5,8 +5,11 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use openmind_core::access::Need;
+
 use super::office::Office;
 use super::*;
+use crate::actions::Visit;
 
 /// Not the person in any example.
 const CALLER: u8 = 7;
@@ -23,6 +26,7 @@ fn person(roles: Vec<RoleAt>, strength: Strength) -> Actor {
     Actor::Person {
         id: id(CALLER),
         roles,
+        held_back: Vec::new(),
         strength,
     }
 }
@@ -31,6 +35,7 @@ fn agent(roles: Vec<RoleAt>, scopes: Vec<ApiScope>) -> Actor {
     Actor::Agent {
         person: id(CALLER),
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes,
     }
@@ -46,7 +51,7 @@ struct Door {
 }
 
 impl Door {
-    fn refusal(&mut self, actor: &Actor) -> Option<ProblemCode> {
+    fn answer(&mut self, actor: &Actor) -> Outcome {
         self.tries = self.tries.saturating_add(1);
         let key = format!("press-number-{:05}", self.tries);
         let input = (self.action.example)();
@@ -55,7 +60,11 @@ impl Door {
             idempotency_key: Some(&key),
         };
         let studio = &self.office.studio;
-        let refusal = code((self.action.run)(&studio.store, &studio.ask(actor), sent))?;
+        (self.action.run)(&studio.store, &studio.ask(actor), sent)
+    }
+
+    fn refusal(&mut self, actor: &Actor) -> Option<ProblemCode> {
+        let refusal = code(self.answer(actor))?;
         self.looks_first |= refusal == ProblemCode::NotFound;
         // Any other answer comes from behind the door.
         let at_the_door = matches!(
@@ -65,6 +74,7 @@ impl Door {
                 | ProblemCode::NeedsPerson
                 | ProblemCode::NeedsFreshSignIn
                 | ProblemCode::NeedsStrongSignIn
+                | ProblemCode::NeedsSecondFactor
         );
         at_the_door.then_some(refusal)
     }
@@ -144,6 +154,143 @@ fn words(roles: impl Iterator<Item = Role>) -> String {
     } else {
         words.join(" ")
     }
+}
+
+struct Needs(BTreeMap<&'static str, Need>);
+
+impl Visit for Needs {
+    fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
+        self.0.insert(Q::FACTS.name, Q::example().needs());
+    }
+
+    fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self) {
+        self.0.insert(C::FACTS.name, C::example().needs());
+    }
+}
+
+fn needs_of_each() -> BTreeMap<&'static str, Need> {
+    let mut needs = Needs(BTreeMap::new());
+    actions::visit(&mut needs);
+    needs.0
+}
+
+/// What is open to every client says nothing more to someone whose role is held back.
+fn check_reads_as_a_client(door: &mut Door, context: &str, (client, held): (&Actor, &Actor)) {
+    // A command changes what the next one finds, `get_me` says that the role is held back, and
+    // `list_grants` names the scopes a program may ask for, which follow who works here.
+    if door.action.step.is_some() || matches!(door.action.facts.name, "get_me" | "list_grants") {
+        return;
+    }
+    let told = |outcome: Outcome| match outcome {
+        Ok(answer) => Ok(answer.body),
+        Err(failed) => Err(failed.problem.code),
+    };
+    let as_client = told(door.answer(client));
+    let as_held = told(door.answer(held));
+    assert!(
+        as_held == as_client || as_held == Err(ProblemCode::NeedsSecondFactor),
+        "{context}: {as_held:?}, client {as_client:?}"
+    );
+}
+
+fn check_held_back(
+    door: &mut Door,
+    context: &str,
+    need: &Need,
+    (role, at): (Role, &Scope),
+    strength: Strength,
+) -> bool {
+    let client = person(vec![], strength);
+    let held = Actor::Person {
+        id: id(CALLER),
+        roles: vec![],
+        held_back: one(role, at.clone()),
+        strength,
+    };
+    let counting = person(one(role, at.clone()), Strength::Strong);
+    let gets_past = counting.meets(need).is_ok();
+    let Some(client_refusal) = door.refusal(&client) else {
+        check_reads_as_a_client(door, context, (&client, &held));
+        return false;
+    };
+    let Some(held_refusal) = door.refusal(&held) else {
+        panic!("{context}: the held-back caller got past the door");
+    };
+    if gets_past {
+        assert!(
+            held_refusal == ProblemCode::NeedsSecondFactor || held_refusal == client_refusal,
+            "{context}: {held_refusal:?}, client {client_refusal:?}"
+        );
+    } else {
+        assert_eq!(
+            held_refusal, client_refusal,
+            "{context}: the role would not get past the door"
+        );
+    }
+    held_refusal == ProblemCode::NeedsSecondFactor
+}
+
+fn check_held_back_agent(door: &mut Door, context: &str, (role, at): (Role, &Scope)) -> bool {
+    let client = agent(vec![], ApiScope::ALL.to_vec());
+    let held = Actor::Agent {
+        person: id(CALLER),
+        roles: vec![],
+        held_back: one(role, at.clone()),
+        grant: id(1),
+        scopes: ApiScope::ALL.to_vec(),
+    };
+    let Some(client_refusal) = door.refusal(&client) else {
+        check_reads_as_a_client(door, context, (&client, &held));
+        return false;
+    };
+    let Some(held_refusal) = door.refusal(&held) else {
+        panic!("{context}: the held-back agent got past the door");
+    };
+    assert!(
+        held_refusal == client_refusal || held_refusal == ProblemCode::NeedsSecondFactor,
+        "{context}: {held_refusal:?}, client {client_refusal:?}"
+    );
+    held_refusal == ProblemCode::NeedsSecondFactor
+}
+
+#[test]
+fn with_one_factor_every_role_is_only_a_client() {
+    let places = [
+        Scope::Company,
+        Scope::Studio(id(HERE)),
+        Scope::Studio(id(ELSEWHERE)),
+    ];
+    let needs = needs_of_each();
+    let mut second_factors = 0usize;
+    for action in actions::all() {
+        let name = action.facts.name;
+        let Some(need) = needs.get(name) else {
+            panic!("no need for {name}");
+        };
+        let mut door = Door {
+            office: Office::open(),
+            action,
+            tries: 0,
+            looks_first: false,
+        };
+        let roles = Role::ALL.into_iter();
+        let cases = roles.flat_map(|role| places.iter().map(move |at| (role, at)));
+        for (role, at) in cases {
+            for strength in [Strength::Usual, Strength::Fresh] {
+                let context = format!("{name} for {role:?} at {at:?} ({strength:?})");
+                let needed = check_held_back(&mut door, &context, need, (role, at), strength);
+                second_factors = second_factors.saturating_add(usize::from(needed));
+            }
+        }
+        let roles = Role::ALL.into_iter();
+        let cases = roles.flat_map(|role| places.iter().map(move |at| (role, at)));
+        for (role, at) in cases {
+            let context = format!("{name} for an agent with {role:?} at {at:?}");
+            let needed = check_held_back_agent(&mut door, &context, (role, at));
+            second_factors = second_factors.saturating_add(usize::from(needed));
+        }
+    }
+    assert!(second_factors > 0, "no answer ever needed a second factor");
 }
 
 #[test]

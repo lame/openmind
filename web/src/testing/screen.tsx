@@ -49,6 +49,7 @@ export const ana: Schemas['Me'] = {
   roles: [],
   permissions: [],
   has_password: false,
+  needs_second_factor: false,
   second_ways: [],
   strong: false,
 };

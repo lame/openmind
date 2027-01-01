@@ -89,3 +89,26 @@ it('does not listen for a visitor', async () => {
   open('/sign-in', {}, { listen });
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
 });
+
+it('opens the listener anew when the second factor changes', async () => {
+  const told: (() => void)[] = [];
+  let stops = 0;
+  const listen = (onChange: () => void) => {
+    told.push(onChange);
+    return () => {
+      stops += 1;
+    };
+  };
+  const held = { ...ana, needs_second_factor: true };
+  const done = { ...ana, needs_second_factor: false };
+  open('/account', { '/api/v1/me': [held, done] }, { listen });
+  expect(await screen.findByRole('heading', { name: 'Your account' })).toBeTruthy();
+  await waitFor(() => {
+    expect(told).toHaveLength(1);
+  });
+  told.at(-1)?.();
+  await waitFor(() => {
+    expect(told).toHaveLength(2);
+  });
+  expect(stops).toBe(1);
+});

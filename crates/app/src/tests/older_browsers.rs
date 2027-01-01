@@ -21,6 +21,18 @@ fn comes_in(office: &Office, actor: &Actor, connection: Connection) -> Option<Pr
     check(&office.studio.store, &ask).err()
 }
 
+fn with_one_factor(actor: &Actor) -> Actor {
+    let Actor::Person { id, roles, .. } = actor else {
+        panic!("not a person");
+    };
+    Actor::Person {
+        id: id.clone(),
+        roles: Vec::new(),
+        held_back: roles.clone(),
+        strength: Strength::Fresh,
+    }
+}
+
 fn use_of(office: &Office, days: u16) -> BrowserUse {
     let days = format!("days={days}");
     let sent = Sent {
@@ -65,6 +77,14 @@ fn staff_are_refused_and_clients_are_not_until_the_studio_says_so() {
     office.act(ANA, &warn).unwrap();
     assert_eq!(comes_in(&office, &Actor::Visitor, Connection::Older), None);
     assert_eq!(code(office.act(BO, &refuse)), Some(ProblemCode::NotAllowed));
+}
+
+#[test]
+fn staff_are_refused_before_they_show_their_second_factor_too() {
+    let office = Office::open();
+    let held = with_one_factor(&office.person(ANA));
+    assert_eq!(comes_in(&office, &held, Connection::Older), OLD);
+    assert_eq!(comes_in(&office, &held, Connection::PostQuantum), None);
 }
 
 #[test]

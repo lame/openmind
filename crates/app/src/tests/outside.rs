@@ -350,7 +350,37 @@ fn nobody_without_the_role_and_a_second_factor_turns_a_service_on() {
     let tried = desk.act(Some(&client), &set);
     assert_eq!(code(tried), Some(ProblemCode::NotAllowed));
     let tried = desk.act(Some(&boss), &set);
-    assert_eq!(code(tried), Some(ProblemCode::NeedsStrongSignIn));
+    assert_eq!(code(tried), Some(ProblemCode::NeedsSecondFactor));
     desk.add_app(&boss);
     assert!(desk.act(Some(&boss), &set).is_ok());
+}
+
+/// It would still open the account after a colleague has to begin anew.
+#[test]
+fn a_service_is_linked_to_staff_only_once_they_have_a_second_factor() {
+    let desk = Desk::with_google();
+    let bea = desk.sign_in("bea@example.com");
+    let person = desk.me(&bea).unwrap().person_id;
+    desk.studio
+        .store
+        .0
+        .transact(|tx| {
+            tx.run(
+                "INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
+                 VALUES ('rol_00000000090000000000000000', ?, 'front_desk', 0)",
+                &[person.as_str().into()],
+            )
+        })
+        .unwrap();
+    let back = || {
+        let started = desk.go();
+        let said = desk.says(&started, "g-9", "bea@example.com");
+        desk.come_back(&answers(said), &finish(&started))
+    };
+    assert_eq!(code(back()), Some(ProblemCode::UseEmailCode));
+    let linked = "SELECT count(*) AS n FROM outside_identities";
+    assert_eq!(desk.studio.count(linked), 0);
+    desk.add_app(&bea);
+    assert!(matches!(read(back()), SignInAnswer::SecondStep(_)));
+    assert_eq!(desk.studio.count(linked), 1);
 }

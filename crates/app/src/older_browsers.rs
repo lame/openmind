@@ -26,9 +26,8 @@ fn days_ago(days: u16, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Date, DbFault
 fn whose(actor: &Actor) -> BrowserOf {
     match actor {
         Actor::Visitor | Actor::Job(_) => BrowserOf::Visitor,
-        Actor::Person { roles, .. } | Actor::Agent { roles, .. } if !roles.is_empty() => {
-            BrowserOf::Staff
-        }
+        // Also while their role waits for a second factor: they are about to use it.
+        actor if actor.works_here() => BrowserOf::Staff,
         Actor::Person { .. } | Actor::Agent { .. } | Actor::OnSite { .. } => BrowserOf::Client,
     }
 }

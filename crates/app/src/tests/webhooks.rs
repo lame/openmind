@@ -234,6 +234,7 @@ fn an_agent_sees_only_the_host_of_an_address() {
     let agent = Actor::Agent {
         person: id(ANA),
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::ReadStudio],
     };

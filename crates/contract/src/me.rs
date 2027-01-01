@@ -27,6 +27,9 @@ pub struct Me {
     pub second_ways: Vec<SecondWay>,
     /// Whether they may take serious steps now, such as a refund, without signing in again.
     pub strong: bool,
+    /// They work here, but this sign-in showed only one factor. Until it shows a second one, they are
+    /// only a client, and `roles` and `permissions` are empty.
+    pub needs_second_factor: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

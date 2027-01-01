@@ -460,6 +460,7 @@ fn an_assistant_hears_the_fees_and_nothing_of_the_card() {
     let actor = Actor::Agent {
         person: id(BO),
         roles: Vec::new(),
+        held_back: Vec::new(),
         grant: id::<ApiGrant>(1),
         scopes: vec![ApiScope::MySchedule],
     };

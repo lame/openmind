@@ -309,6 +309,7 @@ impl Query for ListChangeSets {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangeSets, Stop> {
+        ask.check_not_held_back()?;
         let of = match ask.actor {
             Actor::Agent { grant, .. } => Whose::Grant(grant),
             _ if sees_all(ask) => Whose::Everyone,
@@ -359,6 +360,7 @@ impl Query for GetChangeSet {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
+        ask.check_not_held_back()?;
         let row = visible(&self.change_set_id, repos, ask)?;
         let is_open = state(&row, ask) == ChangeSetState::Open;
         let tried = if is_open {
@@ -413,6 +415,7 @@ impl Command for ApplyChanges {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangesApplied, Stop> {
+        ask.check_not_held_back()?;
         let row = undecided(&self.change_set_id, repos, ask)?;
         if row.set.needs_person && matches!(ask.actor, Actor::Agent { .. }) {
             return Err(ProblemCode::NeedsPerson.into());
@@ -483,6 +486,7 @@ impl Command for RefuseChanges {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        ask.check_not_held_back()?;
         let row = undecided(&self.change_set_id, repos, ask)?;
         let tried = proposal::kept(&row.set.previews, repos)?;
         let set = row.set.id;

@@ -135,7 +135,7 @@ impl Command for FinishSecondStep {
             ways_changed(repos, ask, &person, Notice::RecoveryCodeUsed)?;
         }
         match challenge.data.session {
-            None => start_session(repos, ask, person, (self.client, proof)),
+            None => start_session(repos, ask, person, (self.client, proof), STRONG_LASTS),
             Some(session) => {
                 let until = after(ask.now, STRONG_LASTS);
                 repos.sign_in().strengthen(&session, proof, until)?;

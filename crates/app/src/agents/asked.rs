@@ -116,10 +116,7 @@ pub fn in_use() -> Vec<ApiScope> {
 
 /// Those in use that can be of use to a program of this person.
 pub fn of_use(actor: &Actor) -> Vec<ApiScope> {
-    let works_here = match actor {
-        Actor::Person { roles, .. } | Actor::Agent { roles, .. } => !roles.is_empty(),
-        Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => false,
-    };
+    let works_here = actor.works_here();
     let mut scopes = in_use();
     scopes.retain(|scope| works_here || !scope.is_for_staff());
     scopes

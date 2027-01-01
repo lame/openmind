@@ -79,6 +79,12 @@
       "status": 403
     },
     {
+      "code": "needs_second_factor",
+      "means": "They work here, and this sign-in showed only one factor. With a second one it goes on.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
       "code": "sign_in_blocked",
       "means": "The studio keeps this person out. Only the studio can let them in again.",
       "next": "give_up",
@@ -177,6 +183,12 @@
     {
       "code": "last_owner",
       "means": "The company would have no owner left.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "last_second_factor",
+      "means": "Whoever works here keeps at least one second factor. Another one can be added first.",
       "next": "give_up",
       "status": 409
     },

@@ -101,6 +101,22 @@ to change **before** the first studio.
 - A Google address that Google does not run itself begins no account and opens none. The person takes the emailed code.
 - Programs that act for a person stop with the first second factor, when staff sign the person out, and when staff take the second factor away.
   Signing out the other devices oneself leaves them running.
+- Changing to another authenticator app signs out everything else. Programs go on.
+- When a colleague's second factor is taken away, only a code to their main email is left to sign in with. A client keeps the other ways.
+- Whoever works here adds or removes no address, and links no other service, before they have a second factor.
+
+### Signing in
+
+- Whoever holds a role is only a client until the sign-in has shown two factors. It holds for everyone who works here, not only
+  for those who handle money.
+- Programs count a person's roles only while that person has a second factor, and the first one ends every program let in before.
+  Only a sign-in with both factors lets a program in for someone who works here.
+- The email with the studio's numbers goes only to someone who has a second factor. Reminders and news of a flag go to all
+  staff, because they open nothing.
+- The last second factor of someone who works here can't be removed, only replaced.
+- After the set-up, the owner has a day to add the first second factor. Without email there is no other way back in.
+- Until there are joining numbers ([#121](https://github.com/lame/openmind/issues/121)), whoever reads the mailbox of a new member
+  of staff can be the first to add a factor. The person is told by email.
 
 ### Team
 
