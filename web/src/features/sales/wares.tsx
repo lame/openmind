@@ -1,17 +1,16 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { type Cents, cents, ZERO } from '../../domain/cents.ts';
-import { inLanguage } from '../../domain/copy.ts';
 import { isCode, offOf } from '../../domain/discount.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import { fullName } from '../../domain/names.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
-import { useOwnLanguage } from '../../parts/company.ts';
 import { can, useMe } from '../../parts/me.ts';
 import { SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { ChooseAmount } from '../../parts/gift-cards.tsx';
+import { useOfferName } from '../../parts/offers.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Button, Item, List, Note, Section } from '../../ui/page.tsx';
 
@@ -59,14 +58,15 @@ function changed(basket: Basket, { product, amount }: Thing, by: 1 | -1): Basket
 function useOfferText(): (offer: Offer) => { name: string; price: string } {
   const texts = useMessages().salesPage;
   const language = useLanguage();
-  const own = useOwnLanguage();
-  return ({ copy, price, new_client_price, currency, terms }) => {
+  const nameOf = useOfferName();
+  return (offer) => {
+    const { price, new_client_price, currency, terms } = offer;
     const money = (amount: Cents) => moneyText(amount, currency, language);
     const forNew = new_client_price == null ? [] : [texts.forNew(money(new_client_price))];
     const isGift = terms.type === 'gift_card';
     const prices = [...(price == null ? [] : [money(price)]), ...forNew];
     return {
-      name: inLanguage(copy, language, own)?.name ?? '',
+      name: nameOf(offer),
       price: prices.length === 0 && !isGift ? texts.onlyTagged : prices.join(' · '),
     };
   };

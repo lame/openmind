@@ -123,7 +123,8 @@ fn whoever_has_not_paid_a_day_later_gets_a_bill() {
     let lines = [
         "Hi Flo,\n\nYour bill\n",
         "Number 1, Friday, January 8, 2027\n\nOne hour: $90.00\n\nTotal: $90.00\n\n",
-        "Please pay by Saturday, January 9, 2027. You can pay at the studio.\n",
+        "Please pay by Saturday, January 9, 2027. You can pay at the studio.\n\n\
+         Your account: https://studio.example/account\n",
     ];
     for line in lines {
         assert!(mail[0].text.contains(line), "{}", mail[0].text);
@@ -298,6 +299,30 @@ fn a_bill_can_be_paid_by_card() {
     assert_eq!((owed, paid.order.total), ([0, -9_000], cents(9_000)));
     let passes = "SELECT count(*) AS n FROM entitlements";
     assert_eq!(studio.count(passes), 1);
+}
+
+/// Whoever paid on our pages can see it there.
+#[test]
+fn the_receipt_of_what_was_paid_by_card_leads_to_it() {
+    let room = Room::booked(FLO, after());
+    room.comes_to(NEXT_DAY);
+    let order_id = room.bills(FLO).remove(0).order_id;
+    let mut office = room.private.desk.classes.office;
+    office.now = LATER.parse().unwrap();
+    let shop = Shop::of(office, id(2));
+    let page = format!("\nThis purchase: https://studio.example/pay/{order_id}\n");
+    let pay = PayMyBill {
+        order_id: order_id.clone(),
+    };
+    assert!(shop.till.act(FLO, &pay).is_ok());
+    shop.till.works();
+    assert!(shop.till.stripe.fills_in("pi_000", GOOD_CARD));
+    assert!(shop.till.act(FLO, &CheckCheckout { order_id }).is_ok());
+    shop.till.works();
+    let mail = shop.till.mail.sent.borrow();
+    let receipt = mail.iter().find(|one| one.text.contains("Your receipt"));
+    let text = &receipt.unwrap().text;
+    assert!(text.contains(&page), "{text}");
 }
 
 #[test]

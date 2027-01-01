@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::books::merchant;
+use crate::card_accounts::takes_cards;
 use crate::form::Form;
 use crate::prices::{sets_tax, versions};
 use crate::sales::sells_at;
@@ -259,7 +260,14 @@ fn all_offers(
             items.extend(offer.filter(|one| whom == ForWhom::AlsoTagged || is_for_anyone(one)));
         }
     }
-    Ok(ForSale { items })
+    let mut takes = false;
+    for seller in sellers {
+        takes = takes || takes_cards(&seller.id, repos)?;
+    }
+    Ok(ForSale {
+        items,
+        takes_cards: takes,
+    })
 }
 
 /// Without the lines whose service is gone. `None`: it would let the buyer into nothing.

@@ -160,6 +160,22 @@ fn a_form_is_asked_once_there_is_a_booking_until_it_is_signed() {
 }
 
 #[test]
+fn the_email_about_a_booking_says_that_a_form_is_still_to_be_filled_in() {
+    const SAID: &str = "There is still a form to fill in before you come.";
+    let mut asking = Asking::open();
+    super::telling::give_addresses(&asking.desk.classes.office);
+    super::telling::mail(&mut asking.desk.classes.office);
+    assert!(asking.desk.book(EVE, &asking.class).is_ok());
+    let mail = super::telling::mail(&mut asking.desk.classes.office);
+    assert!(mail[0].text.contains(SAID), "{}", mail[0].text);
+    asking.sign(EVE, 1);
+    let other = asking.desk.class("2027-01-09", 3);
+    assert!(asking.desk.book(EVE, &other).is_ok());
+    let mail = super::telling::mail(&mut asking.desk.classes.office);
+    assert!(!mail[0].text.contains(SAID), "{}", mail[0].text);
+}
+
+#[test]
 fn a_draft_changes_nothing_until_it_is_published() {
     let asking = Asking::open();
     assert!(asking.desk.book(EVE, &asking.class).is_ok());

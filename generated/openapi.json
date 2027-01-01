@@ -3415,7 +3415,7 @@
             "type": "boolean"
           },
           "offers": {
-            "description": "Whoever has to pay now, or has a place kept until they do: what is for sale that gives a\npass for it. Their prices are in the list of products.",
+            "description": "Whoever has to pay now, has a place kept until they do, or needs a pass first: what they can\nbuy by card that gives a pass for it. Their prices are in the list of products.",
             "items": {
               "pattern": "^prd_[0-9a-z]{26}$",
               "type": "string"
@@ -3537,7 +3537,7 @@
       "Bookings": {
         "properties": {
           "coming": {
-            "description": "The soonest first.",
+            "description": "The soonest first. What was cancelled late stays here until it is over.",
             "items": {
               "$ref": "#/components/schemas/Visit"
             },
@@ -4910,6 +4910,91 @@
           "channel_id",
           "name",
           "version"
+        ],
+        "type": "object"
+      },
+      "ChangeClass": {
+        "additionalProperties": false,
+        "description": "Takes a booked class to another one of the same studio. Either both happen or neither. Until the\nlast moment to cancel for free it costs nothing. After that it costs what a late cancel costs.",
+        "properties": {
+          "agrees_to_fees": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreedFees"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What they agreed to have charged to their card. Counts only on our own pages."
+          },
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attendance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Without it, as in the class they had."
+          },
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "description": "The class they want instead.",
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "ChangeClassForClient": {
+        "additionalProperties": false,
+        "description": "The same for a client, by staff.",
+        "properties": {
+          "attendance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Attendance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Without it, as in the class they had, or as the new one is held."
+          },
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "forgive": {
+            "default": false,
+            "description": "It costs nothing, however late it is.",
+            "type": "boolean"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "booking_id",
+          "session_id"
         ],
         "type": "object"
       },
@@ -6730,6 +6815,24 @@
           }
         ]
       },
+      "ClassChanged": {
+        "properties": {
+          "before": {
+            "$ref": "#/components/schemas/BookingCancelled",
+            "description": "What became of the one before."
+          },
+          "booking_id": {
+            "description": "The booking of the new class.",
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "before"
+        ],
+        "type": "object"
+      },
       "ClassGiven": {
         "properties": {
           "day": {
@@ -6775,6 +6878,89 @@
         "required": [
           "brought_in",
           "member_visits"
+        ],
+        "type": "object"
+      },
+      "ClassToChangeTo": {
+        "properties": {
+          "attendance": {
+            "$ref": "#/components/schemas/Attendance",
+            "description": "As in the class before, if there is a place. To send with the change."
+          },
+          "cancel_until": {
+            "description": "The last moment to cancel it for free.",
+            "type": "string"
+          },
+          "instructor_id": {
+            "description": "Who it is with, if the company shows them.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pass_id": {
+            "description": "The pass that pays for it. Nothing if they pay at the desk.",
+            "pattern": "^pas_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^ses_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "session_id",
+          "service_id",
+          "when",
+          "attendance",
+          "cancel_until"
+        ],
+        "type": "object"
+      },
+      "ClassesToChangeTo": {
+        "properties": {
+          "free_until": {
+            "description": "Until then the change costs nothing.",
+            "type": "string"
+          },
+          "items": {
+            "description": "By time. Each has a place, and is paid as the class before.",
+            "items": {
+              "$ref": "#/components/schemas/ClassToChangeTo"
+            },
+            "type": "array"
+          },
+          "late": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it costs now. Nothing while it is free."
+          },
+          "time_zone": {
+            "description": "The studio's clock, which every `when` is of.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time_zone",
+          "free_until",
+          "items"
         ],
         "type": "object"
       },
@@ -11224,6 +11410,17 @@
             "description": "The caller pays, and not someone else who looks after this person.",
             "type": "boolean"
           },
+          "late": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With `booking_id`: what it costs in all to cancel that now. Nothing while it is free."
+          },
           "late_cancel": {
             "description": "With its tax. Nothing if there is no such fee.",
             "format": "cents",
@@ -13279,10 +13476,15 @@
               "$ref": "#/components/schemas/Offer"
             },
             "type": "array"
+          },
+          "takes_cards": {
+            "description": "Whether clients can pay by card online. If not, they can only buy what a code or their credit\npays in full.",
+            "type": "boolean"
           }
         },
         "required": [
-          "items"
+          "items",
+          "takes_cards"
         ],
         "type": "object"
       },
@@ -16179,6 +16381,101 @@
           }
         ]
       },
+      "LateCost": {
+        "properties": {
+          "fee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateFee"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set where the loss is a fee."
+          },
+          "loss": {
+            "$ref": "#/components/schemas/LateLoss"
+          }
+        },
+        "required": [
+          "loss"
+        ],
+        "type": "object"
+      },
+      "LateCostNow": {
+        "properties": {
+          "late": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing while it is free."
+          }
+        },
+        "type": "object"
+      },
+      "LateFee": {
+        "properties": {
+          "amount": {
+            "description": "With its tax.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "due_at": {
+            "description": "When it is asked for. The studio can let it pass until then. Nothing once it is on a bill.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "LateLoss": {
+        "description": "What a late cancel takes.",
+        "oneOf": [
+          {
+            "enum": [
+              "nothing"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "visit",
+            "description": "The visit of the pass is used up.",
+            "type": "string"
+          },
+          {
+            "const": "fee",
+            "description": "They pay a fee, and keep the visit.",
+            "type": "string"
+          },
+          {
+            "const": "deposit",
+            "description": "The deposit is not paid back, or is still owed.",
+            "type": "string"
+          },
+          {
+            "const": "price",
+            "description": "The whole price, on a bill.",
+            "type": "string"
+          }
+        ]
+      },
       "LateRule": {
         "description": "After a late cancel.",
         "oneOf": [
@@ -16306,7 +16603,7 @@
       },
       "LetBillGo": {
         "additionalProperties": false,
-        "description": "Lets go of the bill of a private session that nobody paid.",
+        "description": "Lets go of the bill of a private session, a class or a fee that nobody paid.",
         "properties": {
           "order_id": {
             "pattern": "^ord_[0-9a-z]{26}$",
@@ -20419,12 +20716,22 @@
               "null"
             ]
           },
+          "clients_are_told": {
+            "description": "Whether clients get an email if it is changed or cancelled now: the business is live, and it is\nnot over.",
+            "type": "boolean"
+          },
           "course_run_id": {
             "pattern": "^crn_[0-9a-z]{26}$",
             "type": [
               "string",
               "null"
             ]
+          },
+          "kept": {
+            "description": "Of these, how many places are only kept for a while: until they are paid, or until whoever\nwaited takes one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -20469,7 +20776,9 @@
           "plan",
           "state",
           "booked",
+          "kept",
           "waiting",
+          "clients_are_told",
           "changed",
           "version"
         ],
@@ -21209,7 +21518,7 @@
             "type": "array"
           },
           "session_at": {
-            "description": "When the private session begins that it is the bill of.",
+            "description": "When the private session or class begins that it is the bill of.",
             "type": [
               "string",
               "null"
@@ -28872,6 +29181,11 @@
             "type": "integer",
             "x-typed": "whole"
           },
+          "unpaid_class": {
+            "$ref": "#/components/schemas/UnpaidClass",
+            "default": "email_bill",
+            "description": "Whether someone who came to a class and did not pay gets the bill by email. It is made a day\nafter the class, for what one visit to it costs."
+          },
           "waitlist": {
             "$ref": "#/components/schemas/WaitlistRule"
           },
@@ -35387,6 +35701,21 @@
         ],
         "type": "object"
       },
+      "UnpaidClass": {
+        "description": "What becomes of a class that someone came to and did not pay for. There is a bill either way.",
+        "oneOf": [
+          {
+            "const": "email_bill",
+            "description": "They get the bill by email, and are reminded of it, as for a private session.",
+            "type": "string"
+          },
+          {
+            "const": "list_bill",
+            "description": "Only the desk sees it among its open bills, and they in their account.",
+            "type": "string"
+          }
+        ]
+      },
       "Unsettled": {
         "description": "What has to be settled first, before a record can be erased.",
         "oneOf": [
@@ -36489,6 +36818,10 @@
             "pattern": "^bkg_[0-9a-z]{26}$",
             "type": "string"
           },
+          "can_change": {
+            "description": "It is a class that the client can still change to another one.",
+            "type": "boolean"
+          },
           "can_move": {
             "description": "It is a private session that the client can still take to another free time.",
             "type": "boolean"
@@ -36517,6 +36850,17 @@
               "string",
               "null"
             ]
+          },
+          "late": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LateCost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a late cancel cost. Only for what was cancelled late."
           },
           "paid_from": {
             "description": "Set while a visit of a standing time is not due yet: from then on it is taken from a pass.",
@@ -36575,7 +36919,8 @@
           "payment",
           "session_cancelled",
           "cancel_until",
-          "can_move"
+          "can_move",
+          "can_change"
         ],
         "type": "object"
       },
@@ -41265,6 +41610,130 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/bookings/change": {
+      "post": {
+        "description": "Changes a booked class of the person who asks, or of someone they look after, to another class of the same studio. Either both happen or neither. It costs nothing until the last moment to cancel for free, and then what a late cancel costs. `list_classes_to_change_to` says which classes fit, and what it costs.",
+        "operationId": "change_class",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "agrees_to_fees": null,
+                "attendance": null,
+                "booking_id": "bkg_00000000010000000000000000",
+                "session_id": "ses_00000000020000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeClass"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassChanged"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change to another class",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/bookings/change-to": {
+      "get": {
+        "description": "The classes between two days to which a booked class can be changed now, and what the change costs. Each has a place, and is paid as the one before. At most 14 days at once.",
+        "operationId": "list_classes_to_change_to",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "pattern": "^bkg_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "Such as `2027-01-04`.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "Included. At most 14 days in all.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassesToChangeTo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Classes to change to",
+        "x-studio-sites": true
+      }
+    },
     "/api/v1/bookings/create": {
       "post": {
         "description": "Books a place for the person who asks, or for someone they look after, and takes the visit from a pass. Also takes a place that was offered from the waitlist. When it is full it is refused, unless `wait` asks for a place in line.",
@@ -43990,7 +44459,7 @@
     },
     "/api/v1/desk/bill/let-go": {
       "post": {
-        "description": "Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.",
+        "description": "Nobody has to pay for this private session, this class or this fee any more. It is no income. A bill of a membership is let go with `waive_period`.",
         "operationId": "let_bill_go",
         "parameters": [
           {
@@ -44161,6 +44630,66 @@
           }
         },
         "summary": "Cancel for a client",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/desk/change": {
+      "post": {
+        "description": "Changes a booked class of a client to another class of this studio, by the studio's rules or without any cost to them. Either both happen or neither.",
+        "operationId": "change_class_for_client",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "attendance": null,
+                "booking_id": "bkg_00000000010000000000000000",
+                "forgive": false,
+                "session_id": "ses_00000000020000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeClassForClient"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassChanged"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the class of a client",
         "x-studio-sites": false
       }
     },
@@ -44336,6 +44865,56 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/desk/late-cost": {
+      "get": {
+        "description": "What a client loses or pays if this booking is cancelled, or changed to another class, now and by the studio's rules.",
+        "operationId": "get_late_cost",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "pattern": "^bkg_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LateCostNow"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What it costs a client to cancel now",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/desk/no-show": {
       "post": {
         "description": "Notes that someone did not come. The studio's rules say whether the visit is used up. A day after the end it happens by itself to whoever was not checked in.",
@@ -44395,9 +44974,23 @@
     },
     "/api/v1/desk/owed": {
       "get": {
-        "description": "The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
+        "description": "The bills of a studio for memberships, private sessions, classes and fees that nobody has paid yet, the oldest first, 100 at a time. Give the highest number of a page as `above` to see the next one. Each can be paid at the desk.",
         "operationId": "list_owed",
         "parameters": [
+          {
+            "in": "query",
+            "name": "above",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only those with a higher number, for the next page.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
           {
             "in": "query",
             "name": "studio_id",
@@ -53749,7 +54342,7 @@
     },
     "/api/v1/me/bills": {
       "get": {
-        "description": "What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
+        "description": "What the caller still has to pay for private sessions, classes and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.",
         "operationId": "list_my_bills",
         "responses": {
           "200": {
@@ -54535,7 +55128,7 @@
     },
     "/api/v1/me/memberships/pay": {
       "post": {
-        "description": "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
+        "description": "Begins to pay a bill of the caller by card, for a private session, a class or a fee, or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
         "operationId": "pay_my_bill",
         "parameters": [
           {
@@ -64396,6 +64989,7 @@
                   "opens_days": 60,
                   "quiet_minutes": 120,
                   "remind_hours": 24,
+                  "unpaid_class": "email_bill",
                   "waitlist": "book_them",
                   "waitlist_most": 20,
                   "without_pass": "refuse"

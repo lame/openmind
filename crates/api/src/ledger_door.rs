@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use openmind_app::rebuild::{RebuildRoom as _, Rebuilt, adopt};
 use openmind_app::upkeep;
 use openmind_contract::problem::ProblemCode;
-use openmind_contract::upkeep::{BegunAnew, RebuildRefusal};
+use openmind_contract::upkeep::{BegunAnew, LedgerTried, RebuildRefusal};
 use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
 use openmind_ports::service::FaultKind;
@@ -23,6 +23,10 @@ pub(crate) async fn answer(
     match (request.method(), what) {
         (Method::Post, "rebuild") => rebuild_at(company, request).await,
         (Method::Post, "anew") => begin_anew(company).await,
+        (Method::Post, "try") => {
+            let rules = company.ledger.tries().await;
+            routes::json(200, serde_json::to_string(&LedgerTried { rules })?)
+        }
         _ => routes::problem(ProblemCode::NotFound),
     }
 }

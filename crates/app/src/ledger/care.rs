@@ -1,6 +1,6 @@
 //! What is done for the files that are there already (`docs/design/31-ledger.md`): each week the
 //! full copies are compared, what a proven one replaced is marked, and what is still needed stays
-//! locked. Nothing is marked before something newer was proven.
+//! locked. Nothing is marked before something newer was proven. Uploaded files are in `files`.
 
 use std::fmt;
 
@@ -19,10 +19,12 @@ use openmind_ports::repos::erasing::KeptNote;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 
-use super::{Tools, all_names};
-use crate::backups::Stuck;
+use super::{Tools, all_names, files};
+use crate::backups::{Stuck, company_of};
 use crate::moving::old::is_shut_store;
-use crate::rebuild::{Pair, Proof, RebuildRoom, has_later_file, is_ours, when};
+use crate::rebuild::{
+    FullCopy, Pair, Proof, RebuildRoom, copies_by, has_later_file, is_ours, when,
+};
 use crate::upkeep::ask_for_backup;
 
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -30,16 +32,18 @@ const HOUR: SignedDuration = SignedDuration::from_hours(1);
 const SOON: SignedDuration = SignedDuration::from_mins(1);
 /// How long one run marks or locks. A timed task has 15 minutes for everything.
 const RUNS_FOR: SignedDuration = SignedDuration::from_mins(2);
+/// How long all of it may take. The proof can need 8 minutes.
+const ALL_OF_IT: SignedDuration = SignedDuration::from_mins(13);
 /// A proof that did not fit is tried again, because a new copy may be there.
 const PROVE_AGAIN: SignedDuration = SignedDuration::from_hours(24);
 /// What is needed longer than half of its lock gets a new one.
-const LOCK_AGAIN: SignedDuration = SignedDuration::from_hours(45 * 24);
+pub(super) const LOCK_AGAIN: SignedDuration = SignedDuration::from_hours(45 * 24);
 /// The other company takes no more in one request.
-const MARKED_AT_ONCE: usize = 1_000;
+pub(super) const MARKED_AT_ONCE: usize = 1_000;
 /// Requests that are on their way at once.
-const AT_ONCE: usize = 6;
+pub(super) const AT_ONCE: usize = 6;
 /// Each living generation has a file at least each hour.
-const SILENT_FOR: SignedDuration = SignedDuration::from_hours(-30 * 24);
+pub(super) const SILENT_FOR: SignedDuration = SignedDuration::from_hours(-30 * 24);
 const NOTES_AT_ONCE: u32 = 100;
 
 #[derive(Clone, Copy)]
@@ -81,8 +85,7 @@ pub async fn tend(tools: Tools<'_>, with: CareTools<'_>) -> Result<Tended, Stuck
     let before = tools.book.care()?;
     let mut care = match before {
         Some(care) if care.generation == sending.generation => care,
-        // A fault that no person has seen yet stays, and with it all that is older.
-        before => Care::new(sending.generation.clone(), before.and_then(|it| it.failed)),
+        before => Care::new(sending.generation.clone(), before),
     };
     if now < care.next_at {
         return Ok(Tended::at(care.next_at));
@@ -104,21 +107,25 @@ pub async fn tend(tools: Tools<'_>, with: CareTools<'_>) -> Result<Tended, Stuck
     };
     let locked = lock(tools, &mut care, until).await;
     tools.book.keep_care(&care)?;
+    let (brought, troubles) = files::tend(tools, with, &mut care).await;
+    tools.book.keep_care(&care)?;
     let proved = prove(tools, with, &mut care).await;
     // A restore or a person may have begun anew meanwhile. Then this is about what is over.
     if !tools.book.keep_care(&care)? {
         return Ok(Tended::at(after(tools.clock.now(), SOON)));
     }
-    let until = after(tools.clock.now(), RUNS_FOR);
-    let marked = mark(tools, &mut care, until).await;
+    let until = after(tools.clock.now(), RUNS_FOR).min(after(now, ALL_OF_IT));
+    let marked = mark((tools, with.store), &mut care, until).await;
     tools.book.keep_care(&care)?;
-    let went = [sent, locked, proved.map(|()| true), marked];
+    let went = [sent, locked, Ok(brought), proved.map(|()| true), marked];
     let is_cut_short = went.iter().any(|one| matches!(one, Ok(false)));
-    let faults: Vec<_> = went.into_iter().filter_map(Result::err).collect();
+    let mut faults: Vec<_> = went.into_iter().filter_map(Result::err).collect();
     if is_cut_short && faults.is_empty() {
         care.next_at = after(tools.clock.now(), SOON);
         tools.book.keep_care(&care)?;
     }
+    // They hold up nothing, but somebody has to know.
+    faults.extend(troubles);
     Ok(Tended {
         next_at: care.next_at,
         faults,
@@ -206,7 +213,10 @@ async fn prove(tools: Tools<'_>, with: CareTools<'_>, care: &mut Care) -> Result
         older: base,
         newer: newer.clone(),
     };
-    care.prove_next_at = Some(after(now, HOUR));
+    // One that takes too long keeps an emergency rebuild waiting, so it comes back less and less often.
+    let wait = 1_i64.checked_shl(care.proof_tries.min(5)).unwrap_or(24);
+    care.prove_next_at = Some(after(now, SignedDuration::from_hours(wait.min(24))));
+    care.proof_tries = care.proof_tries.saturating_add(1);
     tools.book.keep_care(care)?;
     let failed = |what: &str| {
         Some(FailedProof {
@@ -215,7 +225,9 @@ async fn prove(tools: Tools<'_>, with: CareTools<'_>, care: &mut Care) -> Result
             what: what.to_owned(),
         })
     };
-    match with.room.prove(&pair).await? {
+    let proof = with.room.prove(&pair).await?;
+    care.proof_tries = 0;
+    match proof {
         Proof::Same { place } => {
             care.base = Some(pair.newer);
             care.needed_from = place;
@@ -244,7 +256,11 @@ async fn prove(tools: Tools<'_>, with: CareTools<'_>, care: &mut Care) -> Result
 
 /// Marks what the proven copy replaced: older copies, the changes before it, and older generations.
 /// `false` if there is more to mark.
-async fn mark(tools: Tools<'_>, care: &mut Care, until: Timestamp) -> Result<bool, Stuck> {
+async fn mark(
+    (tools, store): (Tools<'_>, &dyn Store),
+    care: &mut Care,
+    until: Timestamp,
+) -> Result<bool, Stuck> {
     let Some(base) = care.base.clone() else {
         return Ok(true);
     };
@@ -262,9 +278,11 @@ async fn mark(tools: Tools<'_>, care: &mut Care, until: Timestamp) -> Result<boo
             return Ok(false);
         }
     }
+    let company = company_of(store)?;
     let mut next: Option<String> = None;
     while let Some(older) = older_generation(tools.ledger, own, next.as_deref()).await? {
-        if is_over(tools, &older).await?
+        let is_known = care.before.contains(&older);
+        if is_over(tools, &older, (is_known, company.as_deref())).await?
             && !mark_in(tools, &format!("{older}/"), &|_| true, until).await?
         {
             return Ok(false);
@@ -275,12 +293,30 @@ async fn mark(tools: Tools<'_>, care: &mut Care, until: Timestamp) -> Result<boo
     Ok(true)
 }
 
-/// Another installation may write there, and its database may be lost. So only what opens with our
-/// root key and was silent for a month is over.
-async fn is_over(tools: Tools<'_>, older: &Id<Generation>) -> Result<bool, ServiceFault> {
-    let since = after(tools.clock.now(), SILENT_FOR);
-    Ok(is_ours((tools.ledger, tools.root), older).await?
-        && !has_later_file(tools.ledger, older, since).await?)
+/// Another installation may write there, and its database may be lost, also one with our root key:
+/// someone can set up a new one after a loss, and leave getting the old data back for later. So only
+/// what this database wrote, or what has our own company in it, is over after a month of silence.
+async fn is_over(
+    tools: Tools<'_>,
+    older: &Id<Generation>,
+    (is_known, company): (bool, Option<&str>),
+) -> Result<bool, ServiceFault> {
+    let now = tools.clock.now();
+    if has_later_file(tools.ledger, older, after(now, SILENT_FOR)).await?
+        || !is_ours((tools.ledger, tools.root), older).await?
+    {
+        return Ok(false);
+    }
+    if is_known {
+        return Ok(true);
+    }
+    for id in copies_by(tools.ledger, older, now).await? {
+        let copy = FullCopy::find(tools.ledger, older, &id).await?;
+        if let Some(manifest) = copy.manifest(tools.root).await? {
+            return Ok(company.is_some() && manifest.company.as_deref() == company);
+        }
+    }
+    Ok(false)
 }
 
 /// The next generation after this name that is older than ours.
@@ -348,18 +384,23 @@ async fn lock(tools: Tools<'_>, care: &mut Care, until: Timestamp) -> Result<boo
             Some(place) => place >= care.needed_from,
             None => *name >= base,
         });
-        // Later than that of any file in the list, because nobody can make a lock shorter.
-        let locked_until = after(tools.clock.now(), LOCKED_FOR);
-        for some in names.chunks(AT_ONCE) {
-            let all = some
-                .iter()
-                .map(|name| tools.ledger.lock(name, locked_until));
-            try_join_all(all).await?;
-        }
+        lock_all(tools, &names).await?;
         care.locked_after = Some(last);
         tools.book.keep_care(care)?;
         if tools.clock.now() >= until {
             return Ok(false);
         }
     }
+}
+
+/// Later than that of any file in the list, because nobody can make a lock shorter.
+pub(super) async fn lock_all(tools: Tools<'_>, names: &[String]) -> Result<(), ServiceFault> {
+    let locked_until = after(tools.clock.now(), LOCKED_FOR);
+    for some in names.chunks(AT_ONCE) {
+        let all = some
+            .iter()
+            .map(|name| tools.ledger.lock(name, locked_until));
+        try_join_all(all).await?;
+    }
+    Ok(())
 }

@@ -3192,6 +3192,14 @@ CREATE TABLE service_troubles (
   rests_until INTEGER NOT NULL              -- before that, nothing else is sent there
 ) STRICT;
 
+-- Where this instance was last worked at, such as https://studio.example. What is sent when nobody asks
+-- for anything, such as a reminder, needs it for its links. One line, or none until an owner does
+-- something there.
+CREATE TABLE own_address (
+  one INTEGER PRIMARY KEY CHECK (one = 1),
+  origin TEXT NOT NULL
+) STRICT;
+
 -- Timed work inside the instance. The object's one alarm is set to the earliest due time.
 CREATE TABLE jobs (
   job TEXT PRIMARY KEY,                     -- JobName, closed set in code

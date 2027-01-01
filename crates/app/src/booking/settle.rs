@@ -11,7 +11,7 @@ use openmind_ports::repos::jobs::JobName;
 
 use super::{Place, later};
 use crate::action::{Ask, Stop};
-use crate::bills::bill;
+use crate::bills::{bill, bill_class};
 use crate::deposits::{ask_for_the_rest, or_kept, was_asked};
 use crate::fees::{end_with_fee, has_fee};
 use crate::passes;
@@ -95,6 +95,7 @@ fn visit(row: BookingRow, place: &Place, repos: &dyn Repos, ask: &Ask<'_>) -> Re
         if !(is_free || was_free(&row, place, repos)?) {
             bill(&row, place, ask.now, repos, ask)?;
         }
+        bill_class(&row, place, repos, ask)?;
         passes::earned(&row.id, place, repos, ask)?;
     }
     Ok(())

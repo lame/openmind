@@ -99,6 +99,7 @@ fn checked_backup(office: &Office, number: u8, at: Timestamp) -> Id<Backup> {
         tables: Vec::new(),
         until: None,
         is_rebuilt: false,
+        company: None,
     };
     let store = &office.studio.store;
     store

@@ -182,6 +182,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/bookings/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change to another class
+         * @description Changes a booked class of the person who asks, or of someone they look after, to another class of the same studio. Either both happen or neither. It costs nothing until the last moment to cancel for free, and then what a late cancel costs. `list_classes_to_change_to` says which classes fit, and what it costs.
+         */
+        readonly post: operations["change_class"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/bookings/change-to": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Classes to change to
+         * @description The classes between two days to which a booked class can be changed now, and what the change costs. Each has a place, and is paid as the one before. At most 14 days at once.
+         */
+        readonly get: operations["list_classes_to_change_to"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/bookings/create": {
         readonly parameters: {
             readonly query?: never;
@@ -491,7 +531,7 @@ export interface paths {
         };
         /**
          * My open bills
-         * @description What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         * @description What the caller still has to pay for private sessions, classes and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
          */
         readonly get: operations["list_my_bills"];
         readonly put?: never;
@@ -593,7 +633,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay a bill
-         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
+         * @description Begins to pay a bill of the caller by card, for a private session, a class or a fee, or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -1417,8 +1457,8 @@ export interface components {
             /** @description Whether a later cancel still uses up the visit. */
             readonly late_cancel_costs_visit: boolean;
             /**
-             * @description Whoever has to pay now, or has a place kept until they do: what is for sale that gives a
-             *     pass for it. Their prices are in the list of products.
+             * @description Whoever has to pay now, has a place kept until they do, or needs a pass first: what they can
+             *     buy by card that gives a pass for it. Their prices are in the list of products.
              */
             readonly offers: readonly string[];
             /** @description The first moment to book, when it is too early now. */
@@ -1447,7 +1487,7 @@ export interface components {
             readonly version: number;
         };
         readonly Bookings: {
-            /** @description The soonest first. */
+            /** @description The soonest first. What was cancelled late stays here until it is over. */
             readonly coming: readonly components["schemas"]["Visit"][];
             /** @description The latest first, at most 50. */
             readonly past: readonly components["schemas"]["Visit"][];
@@ -1531,6 +1571,25 @@ export interface components {
             readonly payment_id: string;
             readonly state: components["schemas"]["PaymentState"];
         };
+        /**
+         * @description Takes a booked class to another one of the same studio. Either both happen or neither. Until the
+         *     last moment to cancel for free it costs nothing. After that it costs what a late cancel costs.
+         */
+        readonly ChangeClass: {
+            /**
+             * @description What they agreed to have charged to their card. Counts only on our own pages.
+             * @default null
+             */
+            readonly agrees_to_fees?: components["schemas"]["AgreedFees"] | null;
+            /**
+             * @description Without it, as in the class they had.
+             * @default null
+             */
+            readonly attendance?: components["schemas"]["Attendance"] | null;
+            readonly booking_id: string;
+            /** @description The class they want instead. */
+            readonly session_id: string;
+        };
         /** @description Asks what became of the payment. A page sends it when the card form says that it is done. */
         readonly CheckCheckout: {
             readonly order_id: string;
@@ -1562,6 +1621,35 @@ export interface components {
             readonly is_counted: boolean;
             readonly name: string;
             readonly version_id: string;
+        };
+        readonly ClassChanged: {
+            /** @description What became of the one before. */
+            readonly before: components["schemas"]["BookingCancelled"];
+            /** @description The booking of the new class. */
+            readonly booking_id: string;
+        };
+        readonly ClassesToChangeTo: {
+            /** @description Until then the change costs nothing. */
+            readonly free_until: string;
+            /** @description By time. Each has a place, and is paid as the class before. */
+            readonly items: readonly components["schemas"]["ClassToChangeTo"][];
+            /** @description What it costs now. Nothing while it is free. */
+            readonly late?: components["schemas"]["LateCost"] | null;
+            /** @description The studio's clock, which every `when` is of. */
+            readonly time_zone: string;
+        };
+        readonly ClassToChangeTo: {
+            /** @description As in the class before, if there is a place. To send with the change. */
+            readonly attendance: components["schemas"]["Attendance"];
+            /** @description The last moment to cancel it for free. */
+            readonly cancel_until: string;
+            /** @description Who it is with, if the company shows them. */
+            readonly instructor_id?: string | null;
+            /** @description The pass that pays for it. Nothing if they pay at the desk. */
+            readonly pass_id?: string | null;
+            readonly service_id: string;
+            readonly session_id: string;
+            readonly when: components["schemas"]["When"];
         };
         /** @description One question about the visitor. */
         readonly Clause: {
@@ -1763,6 +1851,8 @@ export interface components {
             readonly fee_for: components["schemas"]["FeeFor"];
             /** @description The caller pays, and not someone else who looks after this person. */
             readonly is_yours: boolean;
+            /** @description With `booking_id`: what it costs in all to cancel that now. Nothing while it is free. */
+            readonly late?: components["schemas"]["LateCost"] | null;
             /**
              * Format: cents
              * @description With its tax. Nothing if there is no such fee.
@@ -1826,6 +1916,11 @@ export interface components {
         /** @description What can be bought today, as a website shows it. */
         readonly ForSale: {
             readonly items: readonly components["schemas"]["Offer"][];
+            /**
+             * @description Whether clients can pay by card online. If not, they can only buy what a code or their credit
+             *     pays in full.
+             */
+            readonly takes_cards: boolean;
         };
         readonly FreeTimeInfo: {
             /** @description Who it would be with, if the company shows them. */
@@ -1945,6 +2040,23 @@ export interface components {
             /** @constant */
             readonly type: "forever";
         };
+        readonly LateCost: {
+            /** @description Set where the loss is a fee. */
+            readonly fee?: components["schemas"]["LateFee"] | null;
+            readonly loss: components["schemas"]["LateLoss"];
+        };
+        readonly LateFee: {
+            /**
+             * Format: cents
+             * @description With its tax.
+             */
+            readonly amount: Cents;
+            readonly currency: string;
+            /** @description When it is asked for. The studio can let it pass until then. Nothing once it is on a bill. */
+            readonly due_at?: string | null;
+        };
+        /** @description What a late cancel takes. */
+        readonly LateLoss: "nothing" | "visit" | "fee" | "deposit" | "price";
         /** @description After a late cancel. */
         readonly LateRule: "give_back" | "keep_use" | "fee";
         /** @description Gives up the order, so that its form takes no money any more. */
@@ -2220,7 +2332,7 @@ export interface components {
             readonly pay_by?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
             readonly refunds: readonly components["schemas"]["RefundInfo"][];
-            /** @description When the private session begins that it is the bill of. */
+            /** @description When the private session or class begins that it is the bill of. */
             readonly session_at?: string | null;
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
@@ -2764,6 +2876,12 @@ export interface components {
              * @default 24
              */
             readonly remind_hours?: number;
+            /**
+             * @description Whether someone who came to a class and did not pay gets the bill by email. It is made a day
+             *     after the class, for what one visit to it costs.
+             * @default email_bill
+             */
+            readonly unpaid_class?: components["schemas"]["UnpaidClass"];
             readonly waitlist: components["schemas"]["WaitlistRule"];
             /** @description How many can wait for one session. */
             readonly waitlist_most: number;
@@ -3204,6 +3322,8 @@ export interface components {
         } & {
             readonly [key: string]: unknown;
         };
+        /** @description What becomes of a class that someone came to and did not pay for. There is a bill either way. */
+        readonly UnpaidClass: "email_bill" | "list_bill";
         readonly UpdateMe: {
             /** @description May be empty. */
             readonly family_name: string;
@@ -3285,6 +3405,8 @@ export interface components {
             readonly appointment_option_id?: string | null;
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
+            /** @description It is a class that the client can still change to another one. */
+            readonly can_change: boolean;
             /** @description It is a private session that the client can still take to another free time. */
             readonly can_move: boolean;
             readonly cancel_until: string;
@@ -3293,6 +3415,8 @@ export interface components {
             /** @description Who it is with, if the company shows them. */
             readonly instructor_id?: string | null;
             readonly kept_until?: string | null;
+            /** @description What a late cancel cost. Only for what was cancelled late. */
+            readonly late?: components["schemas"]["LateCost"] | null;
             /** @description Set while a visit of a standing time is not due yet: from then on it is taken from a pass. */
             readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
@@ -3711,6 +3835,83 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingCancelled"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_class: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "agrees_to_fees": null,
+                 *       "attendance": null,
+                 *       "booking_id": "bkg_00000000010000000000000000",
+                 *       "session_id": "ses_00000000020000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeClass"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClassChanged"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_classes_to_change_to: {
+        readonly parameters: {
+            readonly query: {
+                readonly booking_id: string;
+                readonly from: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ClassesToChangeTo"];
                 };
             };
             /** @description A problem */

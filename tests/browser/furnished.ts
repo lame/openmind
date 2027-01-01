@@ -90,7 +90,8 @@ async function ofTheDay(cast: Cast, person_id: string, day: string): Promise<str
   return tess.person_id;
 }
 
-async function privately({ owner, studio_id }: Cast, teacher: string, day: string) {
+/** A private session of an hour with this teacher, who has time all of that day. */
+export async function privately({ owner, studio_id }: Cast, teacher: string, day: string) {
   const service_id = await makeService(owner, { name: 'Alone', kind: 'appointment', capacity: 1 });
   const product = await owner.post('/api/v1/products/create', {
     terms: { type: 'drop_in', valid: { starts: 'purchase', lasts: { type: 'forever' } } },

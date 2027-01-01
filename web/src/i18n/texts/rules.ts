@@ -46,6 +46,13 @@ export const rules = both(
       pay_online: 'They pay online while the place is kept',
     },
     withoutPassHint: 'Paying online needs an account that takes cards.',
+    unpaidClass: 'When someone came to a class and did not pay',
+    unpaidClasses: {
+      email_bill: 'They get a bill by email a day later',
+      list_bill: 'The bill is only in your sales and in their account',
+    },
+    unpaidClassHint:
+      'The bill is for the cheapest single visit you sell for that class. If you sell none, there is no bill. For a free class, sell a single visit for 0 that is only for that class.',
     remind: 'Hours before the start to remind by email',
     remindHint: '0 is never. Each client can choose for themselves.',
     hours: 'Bookable hours',
@@ -124,6 +131,13 @@ export const rules = both(
       pay_online: 'Paga en línea mientras se guarda el lugar',
     },
     withoutPassHint: 'Para pagar en línea hace falta una cuenta que acepte tarjetas.',
+    unpaidClass: 'Si alguien vino a una clase y no pagó',
+    unpaidClasses: {
+      email_bill: 'Recibe una factura por correo un día después',
+      list_bill: 'La factura solo está en tus ventas y en su cuenta',
+    },
+    unpaidClassHint:
+      'La factura es por la visita suelta más barata que vendes para esa clase. Si no vendes ninguna, no hay factura. Para una clase gratis, vende una visita suelta por 0 que sea solo para esa clase.',
     remind: 'Horas antes de empezar para recordar por correo',
     remindHint: '0 es nunca. Cada cliente puede elegir lo suyo.',
     hours: 'Horas para reservar',

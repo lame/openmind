@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -59,6 +60,7 @@ function ServiceFields({
       />
       <TextField name="minutes" type="number" label={texts.minutes} value={now.minutes} />
       <TextField
+        key={now.default_capacity}
         name="default_capacity"
         type="number"
         label={texts.places}
@@ -171,8 +173,12 @@ const NEW = {
   delivery: 'in_person',
 } as const;
 
+/** A private session is for one person, as a rule. */
+const usualPlaces = (kind: string): number => (kind === 'appointment' ? 1 : NEW.default_capacity);
+
 function NewService() {
   const texts = useMessages().settingsPage;
+  const [kind, setKind] = useState('class');
   const languages = useCopyLanguages(NEW.copy);
   return (
     <OpenForm label={texts.addService}>
@@ -191,10 +197,14 @@ function NewService() {
           <SelectField
             name="kind"
             label={texts.kind}
-            value="class"
-            choices={KINDS.map((kind) => [kind, texts.kinds[kind]])}
+            value={kind}
+            choices={KINDS.map((one) => [one, texts.kinds[one]])}
+            onPick={setKind}
           />
-          <ServiceFields languages={languages} now={NEW} />
+          <ServiceFields
+            languages={languages}
+            now={{ ...NEW, default_capacity: usualPlaces(kind) }}
+          />
         </ActForm>
       )}
     </OpenForm>

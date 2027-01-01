@@ -181,6 +181,7 @@ fn without_a_pass_a_client_is_refused_unless_the_studio_lets_them_pay_there() {
     let options = desk.options(EVE, &class);
     assert_eq!(options.outlook, Outlook::NotPossible);
     assert_eq!(options.problem, Some(ProblemCode::NoUsablePass));
+    assert_eq!(options.offers, [], "no cards are taken");
     let at_desk = BookingPolicy {
         without_pass: WithoutPass::AtDesk,
         ..BookingPolicy::default()

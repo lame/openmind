@@ -51,9 +51,9 @@ The [progress board](../tools/board) counts the first words of "Today", so keep 
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
 So nothing of these lines is still to build, and one thing is to make (a signed release). The rest is to try for real and to mend what that
-shows. Beside the lines, this is still to build before v0.1: the rest of the copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), a bill for
-whoever came and did not pay at the desk ([#269](https://github.com/lame/openmind/issues/269)), changing a booked class in one step ([#270](https://github.com/lame/openmind/issues/270)), and late cancels that stay in sight
-([#271](https://github.com/lame/openmind/issues/271)). The last work that holds the database for long ([#229](https://github.com/lame/openmind/issues/229)) is built. The percentage does not count them. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
+shows. Beside the lines, this is still to build before v0.1: the rest of the copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)).
+A bill for whoever came and did not pay at the desk ([#269](https://github.com/lame/openmind/issues/269)), changing a booked class in one step ([#270](https://github.com/lame/openmind/issues/270)), and late cancels that stay in sight
+([#271](https://github.com/lame/openmind/issues/271)) are built, and so is the last work that held the database for long ([#229](https://github.com/lame/openmind/issues/229)). The percentage does not count them. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
 
@@ -117,7 +117,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
    Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108), **built**), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
-   Still to build: the rest of the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), then [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270) and [#271](https://github.com/lame/openmind/issues/271). The last work that held the database for long ([#229](https://github.com/lame/openmind/issues/229)) is **built**.
+   Still to build: the rest of the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)). [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) and the last work that held the database for long ([#229](https://github.com/lame/openmind/issues/229)) are **built**.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real, in [this order](trial-at-cloudflare.md): install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -173,20 +173,14 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 
 **Done:** People, families, tags, places and services ([#11](https://github.com/lame/openmind/pull/11), [#14](https://github.com/lame/openmind/pull/14)), the schedule ([#17](https://github.com/lame/openmind/pull/17)), booking, waitlist and check-in
 ([#23](https://github.com/lame/openmind/pull/23)), private sessions, requests, standing times and home visits ([#26](https://github.com/lame/openmind/pull/26), [#29](https://github.com/lame/openmind/pull/29), [#31](https://github.com/lame/openmind/pull/31), [#33](https://github.com/lame/openmind/pull/33)), forms and waivers ([#34](https://github.com/lame/openmind/pull/34)),
-courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)).
+courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)),
+changing a booked class to another one ([#270](https://github.com/lame/openmind/issues/270)), and late cancels that stay in sight with what they cost ([#271](https://github.com/lame/openmind/issues/271)).
+What came up when a day was played at phone size: links in emails ([#260](https://github.com/lame/openmind/issues/260)), prices where no cards are taken ([#261](https://github.com/lame/openmind/issues/261)), who hears of a class that is called off
+([#262](https://github.com/lame/openmind/issues/262)), and five small things ([#263](https://github.com/lame/openmind/issues/263)).
 
 **For v0.1:**
 
-- [#270](https://github.com/lame/openmind/issues/270) Change a booked class to another one in one step
-- [#271](https://github.com/lame/openmind/issues/271) A late cancel, and its fee, can be seen before the class is over
 - [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
-
-**Open:**
-
-- [#260](https://github.com/lame/openmind/issues/260) Emails about bookings and roles get a link
-- [#261](https://github.com/lame/openmind/issues/261) No "Buy" where the studio takes no cards
-- [#262](https://github.com/lame/openmind/issues/262) Calling a class off says who is told
-- [#263](https://github.com/lame/openmind/issues/263) Small things at the desk and in the settings, found at phone size
 
 **Design:** [2](design/02-domain.md), [18](design/18-private-sessions.md)
 
@@ -196,11 +190,12 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
 booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)),
-what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)).
+what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)),
+a bill for who came to a class and never paid ([#269](https://github.com/lame/openmind/issues/269)),
+a visit that went back is to be paid again, also when it was bought on the web ([#274](https://github.com/lame/openmind/issues/274)).
 
 **For v0.1:**
 
-- [#269](https://github.com/lame/openmind/issues/269) A class to be paid at the desk, and never paid, becomes an open bill
 - [#110](https://github.com/lame/openmind/issues/110) v0.1: prove cards and the books with a real Stripe account
 
 **Later:**
@@ -272,7 +267,7 @@ of two years of a large studio, 1.5 GB, in which only the names of the large tab
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
 - [#219](https://github.com/lame/openmind/issues/219) v0.1: keep a copy of every change outside Cloudflare, to rebuild the database at any moment. Its first piece is
-  built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. Left are the set-up at the storage company, going back inside Cloudflare, and uploaded files. To prove it takes an account at Cloudflare and one at the storage company
+  built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. The set-up at the storage company is built too, with a [guide](guide/second-copy.md), and not yet tried there. Uploaded files go there as well, and come back by themselves. Left are a look from outside each month with the recovery sheet alone, and going back inside Cloudflare. To prove it takes an account at Cloudflare and one at the storage company
 
 **Later:**
 
@@ -452,6 +447,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
 | 0250 to 0254 | Unpaid classes become bills ([#269](https://github.com/lame/openmind/issues/269)) | |
 | 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | |
-| **From 0260** | **The next work. Write your range here** | |
+| 0260 to 0264 | Where the pages are, for links in emails | 0260 |
+| **From 0265** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file stays as it is: [when it is raised](ci-and-releases.md#the-signed-package).

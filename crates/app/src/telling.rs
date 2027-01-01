@@ -5,12 +5,15 @@ use jiff::Timestamp;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::Actor;
 use openmind_core::booking::BookingState;
-use openmind_core::id::{Id, Merchant, Person};
+use openmind_core::id::{Id, Merchant, Person, Service, Studio};
+use openmind_core::service::ServiceKind;
 use openmind_core::sign_in::after;
 use openmind_core::telling::{Audience, BookingNews, HELPS_FOR, tell_at};
+use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::news::{Before, NewsRow};
 use openmind_ports::repos::schedule::SessionRow;
 
@@ -41,6 +44,30 @@ fn live_merchant(session: &SessionRow, repos: &dyn Repos) -> Result<Option<Id<Me
     let line = lines::of_session(session, repos)?;
     let is_live = merchant.is_some_and(|merchant| merchant.live(Some(line)).is_some());
     Ok(is_live.then_some(rules.merchant))
+}
+
+/// Whether clients get emails about the sessions of a studio, for many at once.
+pub(crate) struct Tells {
+    merchant: Option<MerchantRow>,
+    kinds: Vec<(Id<Service>, ServiceKind)>,
+}
+
+impl Tells {
+    pub(crate) fn of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Self, DbFault> {
+        let seller = repos.places().rules(studio)?.map(|rules| rules.merchant);
+        let mut merchants = repos.books().merchants()?.into_iter();
+        Ok(Self {
+            merchant: merchants.find(|merchant| seller.as_ref() == Some(&merchant.id)),
+            kinds: repos.services().kinds()?,
+        })
+    }
+
+    /// Nobody hears of one that is over, and of any before the business is live.
+    pub(crate) fn clients_of(&self, session: &SessionRow, now: Timestamp) -> bool {
+        let line = lines::of_session_among(session, &self.kinds);
+        let merchant = self.merchant.as_ref();
+        merchant.is_some_and(|one| one.live(Some(line)).is_some()) && now < session.slot.ends_at
+    }
 }
 
 fn note(

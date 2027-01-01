@@ -125,6 +125,20 @@ pub fn cancel(session: Id<Session>) -> CancelSession {
     }
 }
 
+/// So that whoever cancels one knows whether they have to tell people themselves.
+#[test]
+fn staff_see_whether_clients_get_an_email_about_it() {
+    let mut classes = Classes::open();
+    classes.planned("2027-01-06", "09:30");
+    let told = |classes: &Classes| classes.all("2027-01-06", "2027-01-06")[0].clients_are_told;
+    assert!(!told(&classes), "nobody hears anything before it is live");
+    let studio = &classes.office.studio;
+    studio.script("UPDATE merchants SET state = 'live', live_from_at = 0");
+    assert!(told(&classes));
+    classes.office.now = "2027-01-06T20:00:00Z".parse().unwrap();
+    assert!(!told(&classes), "it is over");
+}
+
 #[test]
 fn a_time_is_on_the_studios_clock_and_everyone_sees_it() {
     let classes = Classes::open();

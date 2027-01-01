@@ -4,6 +4,7 @@ import { inLanguage } from '../../domain/copy.ts';
 import { clockText, dateText, momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
+import { useLateTexts } from '../../parts/late.ts';
 import { useOffer, useOwnLanguage } from '../../parts/company.ts';
 import { OwnStudio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -38,7 +39,9 @@ export function BookingsOf({ person }: { person: string }) {
 export function PastVisitsOf({ person }: { person: string }) {
   const texts = useMessages().importPage;
   const language = useLanguage();
-  const { outcome } = useRead('/api/v1/people/past-visits', { person_id: person });
+  const { outcome } = useRead('/api/v1/people/past-visits', {
+    person_id: person,
+  });
   const items = outcome?.type === 'ok' ? outcome.value.items : [];
   return (
     items.length > 0 && (
@@ -66,6 +69,7 @@ function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
   const language = useLanguage();
   const { nameOf } = useOffer();
   const { nameOf: nameOfOption } = useOfficeOptions();
+  const { cost } = useLateTexts();
   const facts = [
     visit.session_cancelled ? messages.bookingPage.offByStudio : texts.states[visit.state],
     visit.payment === 'open' &&
@@ -74,6 +78,7 @@ function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
         : texts.paidFrom(clockText(visit.time_zone, visit.paid_from, language))),
     visit.payment === 'bill' && texts.billed,
     visit.payment === 'deposit' && texts.hasDeposit,
+    visit.late != null && cost(visit.late, visit.time_zone),
   ];
   return (
     <Item>
