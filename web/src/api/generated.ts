@@ -6871,9 +6871,29 @@ export interface paths {
         readonly put?: never;
         /**
          * Give a client credit
-         * @description Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.
+         * @description Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. It never becomes money again. Only an owner or an admin gives some to themselves. To pay back something that was bought, use a refund.
          */
         readonly post: operations["change_credit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/dispute/settle": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let a disputed sale count again
+         * @description For a payment that the bank of a client took back, when the client settled it with the studio in another way. The pass, gift card or credit that it paid for is good again. It moves no money, and stops again if the bank takes back more. If the bank gives the money back, that happens by itself.
+         */
+        readonly post: operations["settle_dispute"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7011,7 +7031,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay money back
-         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.
+         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.
          */
         readonly post: operations["refund_order"];
         readonly delete?: never;
@@ -7740,6 +7760,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/contacts/let-in": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let a client sign in with a new email
+         * @description For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, or that of someone who works here, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.
+         */
+        readonly post: operations["let_client_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/contacts/make-main": {
         readonly parameters: {
             readonly query?: never;
@@ -7771,7 +7811,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove an email or a phone number
-         * @description Removes a way to reach someone. If it was the main one, another takes its place.
+         * @description Removes a way to reach someone. If it was the main one, another takes its place. For an email that someone signs in with, it takes passes.adjust too.
          */
         readonly post: operations["remove_contact"];
         readonly delete?: never;
@@ -7951,7 +7991,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let someone look after another
-         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
+         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone, and all of them are told. Only owners and admins can name themselves. For someone who works here, it ends with their last role.
          */
         readonly post: operations["set_guardian"];
         readonly delete?: never;
@@ -7991,7 +8031,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Join two records of one person
-         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.
+         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first. A saved card does not go along, and every address of both is told. If one has a card, credit, a pass, a membership, answers to forms or someone to look after, it takes passes.adjust too.
          */
         readonly post: operations["join_records"];
         readonly delete?: never;
@@ -9760,6 +9800,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/studios/desk-rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The rules for the desk
+         * @description The most that the desk takes off a sale by hand. More takes someone who may give passes away. A discount code has its own rules.
+         */
+        readonly get: operations["get_desk_rules"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/desk-rules/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change the rules for the desk
+         * @description Sets the most that the desk takes off a sale by hand, in hundredths of a percent. Whoever may give passes away can still take off more.
+         */
+        readonly post: operations["set_desk_rules"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/studios/open": {
         readonly parameters: {
             readonly query?: never;
@@ -10231,7 +10311,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Give someone a role
-         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.
+         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner. With their first role, and with that of an owner, goes the one email with which they sign in. Every other way into their account ends, and all of their emails are told.
          */
         readonly post: operations["give_role"];
         readonly delete?: never;
@@ -10969,7 +11049,7 @@ export interface paths {
         };
         /**
          * Servers that are told
-         * @description The servers of the studio's own that are told when something happens, and whether they answer.
+         * @description The servers of the studio's own that are told when something happens, and whether they answer. An agent sees only the host of each address, because the rest can be a secret.
          */
         readonly get: operations["list_webhooks"];
         readonly put?: never;
@@ -13518,6 +13598,11 @@ export interface components {
         readonly Contact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly contact_point_id: string;
+            /**
+             * @description It was written down later, and does not open an account that keeps a card or answers to forms.
+             *     They sign in as before and prove it, or a manager lets them in with it.
+             */
+            readonly kept_closed: boolean;
             /** @description The one that messages go to. */
             readonly main: boolean;
             /** @description They sign in with it. */
@@ -14052,12 +14137,14 @@ export interface components {
             readonly currency: string;
             /** @description The old system still keeps it, so it cannot be spent here yet. */
             readonly followed: boolean;
-            /** @description Whole cents: 1999 is 19.99 */
+            /** @description What they can spend. */
             readonly left: number;
             readonly merchant_id: string;
             readonly merchant_name: string;
             /** @description The last 50, the newest first. */
             readonly moves: readonly components["schemas"]["CreditMoveInfo"][];
+            /** @description What stands still besides, because a bank took back the money that it came from. */
+            readonly stopped: number;
             /** @description The studios where it can be spent. */
             readonly studio_ids: readonly string[];
             /** @description The clock of the merchant, such as `America/New_York`. */
@@ -14186,6 +14273,19 @@ export interface components {
             readonly amount: number;
             readonly with: components["schemas"]["DeskTender"];
         };
+        /**
+         * @description What a studio decides about it. Read from what is stored, so a field that is missing there has
+         *     its usual value.
+         */
+        readonly DeskPolicy: {
+            /**
+             * Format: uint16
+             * @description The most that the desk takes off a sale by hand, in hundredths of a percent: 2000 is 20%.
+             *     More takes someone who may give passes away.
+             * @default 2000
+             */
+            readonly discount_most: number;
+        };
         readonly DeskReader: {
             readonly name: string;
             readonly reader_id: string;
@@ -14193,6 +14293,14 @@ export interface components {
         readonly DeskReaders: {
             /** @description Empty where no cards are taken. */
             readonly items: readonly components["schemas"]["DeskReader"][];
+        };
+        readonly DeskRules: {
+            readonly rules: components["schemas"]["DeskPolicy"];
+            /**
+             * Format: uint32
+             * @description To send with the next change. That of the studio.
+             */
+            readonly version: number;
         };
         /** @description Money that is there at once, and that no provider brings. */
         readonly DeskTender: ("cash" | "check") | "external" | "credit";
@@ -15313,6 +15421,8 @@ export interface components {
             readonly gift_card_id: string;
             readonly last_day?: string | null;
             readonly state: components["schemas"]["GiftCardState"];
+            /** @description The bank of the buyer took the money back. It is `void` until that is settled. */
+            readonly stopped: boolean;
         };
         readonly GiftCardState: "active" | "used" | "void" | "expired";
         readonly GiftCardUsed: {
@@ -15358,6 +15468,13 @@ export interface components {
             readonly product_id: string;
         };
         readonly GiveRole: {
+            /**
+             * @description Needed with the first role and with that of an owner, and only then: the email with which they
+             *     sign in, as they told it. It is added if they do not have it yet, and every other way into
+             *     their account ends.
+             * @default null
+             */
+            readonly email: string | null;
             readonly person_id: string;
             readonly role: components["schemas"]["RoleChoice"];
             /**
@@ -15449,7 +15566,7 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
-        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "sent_campaign";
+        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "dispute_settled" | "sent_campaign";
         readonly HistoryLine: {
             readonly at: string;
             /** @description Who did it. Missing when Openmind did it by itself. */
@@ -15868,6 +15985,11 @@ export interface components {
         /** @description Lets go of the bill of a private session that nobody paid. */
         readonly LetBillGo: {
             readonly order_id: string;
+        };
+        /** @description Lets someone sign in with an email that was written down later. It forgets their saved cards. */
+        readonly LetClientIn: {
+            readonly contact_point_id: string;
+            readonly person_id: string;
         };
         readonly LetterGives: {
             /** @description What it is called, by language. */
@@ -16833,7 +16955,7 @@ export interface components {
             readonly note_id: string;
         };
         /** @description Why two records cannot be joined, or not yet. */
-        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "both_have_cards" | "same_session" | "same_request" | "kept_out";
+        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "same_session" | "same_request" | "kept_out";
         readonly Occasion: "first_visit" | "stayed_away" | "free_class" | "pass_ends_soon" | "pass_ends_last" | "bring_friend" | "review";
         /** @description Something in the account that the books cannot tell the whole of. */
         readonly OddMove: {
@@ -17213,6 +17335,12 @@ export interface components {
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
+            /**
+             * Format: uint32
+             * @description How many visits to come use what a payment paid for that a bank took back. They stay until
+             *     someone cancels them.
+             */
+            readonly still_booked: number;
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
             readonly subtotal: number;
@@ -17394,6 +17522,8 @@ export interface components {
             readonly of_membership: boolean;
             readonly pass_id: string;
             readonly state: components["schemas"]["PassState"];
+            /** @description The bank of whoever bought it took the money back. It pays for nothing until that is settled. */
+            readonly stopped: boolean;
             /** @description The last good day, once it is known. */
             readonly until?: string | null;
         };
@@ -17619,6 +17749,13 @@ export interface components {
             readonly payment_id: string;
             /** @description Also what is still on its way back. */
             readonly refunded: number;
+            /**
+             * @description What it paid for and is not used stands still, until the bank gives the money back or staff
+             *     settle it.
+             */
+            readonly stopped: boolean;
+            /** @description What the bank of the client took back. It cannot be paid back once more. */
+            readonly taken_back: number;
             readonly with: components["schemas"]["Tender"];
         };
         readonly PaymentState: ("starting" | "processing" | "cancelling" | "succeeded" | "failed" | "cancelled") | "needs_client" | "uncertain";
@@ -18612,6 +18749,11 @@ export interface components {
             /** @description With none, they can be joined. */
             readonly obstacles: readonly components["schemas"]["Obstacle"][];
             readonly other: components["schemas"]["RecordSide"];
+            /**
+             * @description One of them has a card, credit, a pass, a membership, answers to forms or someone to look
+             *     after. Then it takes `passes.adjust` too.
+             */
+            readonly takes_manager: boolean;
         };
         readonly RecordSide: {
             readonly archived: boolean;
@@ -18625,6 +18767,9 @@ export interface components {
             readonly contacts: readonly components["schemas"]["ContactAddress"][];
             readonly family_name: string;
             readonly given_name: string;
+            /** @description It does not go along. The one that stays keeps its own only if the other does not sign in. */
+            readonly has_card: boolean;
+            readonly has_credit: boolean;
             /**
              * Format: uint32
              * @description Memberships that have not ended.
@@ -19785,6 +19930,12 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly SetDeskRules: {
+            readonly rules: components["schemas"]["DeskPolicy"];
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly SetFlag: {
             readonly environment: components["schemas"]["Environment"];
             /**
@@ -20068,6 +20219,13 @@ export interface components {
              * @description To send with the next change of this setting.
              */
             readonly version: number;
+        };
+        /** @description Lets what a payment paid for count again, although the bank of the client took it back. */
+        readonly SettleDispute: {
+            readonly order_id: string;
+            readonly payment_id: string;
+            /** @description How it was settled, for staff. */
+            readonly reason: string;
         };
         /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
         readonly SetTravelTime: {
@@ -20388,7 +20546,7 @@ export interface components {
             readonly sold: number;
         };
         /** @description What an entry is about. Each thing has one entry of a kind, so writing it twice is refused. */
-        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "journal_entry";
+        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "restore" | "journal_entry";
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
             /** @description One for each currency. */
@@ -21577,6 +21735,7 @@ export interface components {
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
         readonly WebhookInfo: {
+            /** @description For an agent only its host. */
             readonly address: string;
             /** @description Until then the secret before the last one signs too, and no new one can be made. */
             readonly both_sign_until?: string | null;
@@ -35570,6 +35729,49 @@ export interface operations {
             };
         };
     };
+    readonly settle_dispute: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000",
+                 *       "payment_id": "pay_00000000010000000000000000",
+                 *       "reason": "Paid in cash"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SettleDispute"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OrderInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_expenses: {
         readonly parameters: {
             readonly query: {
@@ -37216,6 +37418,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ContactAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly let_client_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "contact_point_id": "cnt_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LetClientIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -41322,6 +41566,82 @@ export interface operations {
             };
         };
     };
+    readonly get_desk_rules: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DeskRules"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_desk_rules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "rules": {
+                 *         "discount_most": 2000
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetDeskRules"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly open_studio: {
         readonly parameters: {
             readonly query?: never;
@@ -42264,6 +42584,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "email": "ana@example.com",
                  *       "person_id": "per_00000000010000000000000000",
                  *       "role": {
                  *         "role": "front_desk",

@@ -624,7 +624,9 @@ fn a_bad_script_gets_what_a_website_may_have_and_nothing_else() {
     desk.studio.script(
         "INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
          VALUES ('rol_00000000010000000000000000', 'per_00000000010000000000000000', 'owner', 0);
-         INSERT INTO contact_points VALUES
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         VALUES
            ('con_00000000010000000000000000', 'per_00000000010000000000000000', 'email',
             'ana@example.com', 1, 1, 0);",
     );

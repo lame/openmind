@@ -444,6 +444,8 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
+    // The example has no address yet.
+    ("let_client_in", ProblemCode::NotFound),
     // Only an email has a link that opens something.
     ("sign_up_for_webinar", ProblemCode::NotFound),
     ("say_host_is_here", ProblemCode::NotFound),
@@ -689,6 +691,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("stop_substitute", ProblemCode::NotFound),
     ("get_substitute_rules", ProblemCode::NotFound),
     ("set_substitute_rules", ProblemCode::NotFound),
+    ("get_desk_rules", ProblemCode::NotFound),
+    ("set_desk_rules", ProblemCode::NotFound),
     ("set_service_teachers", ProblemCode::NotFound),
     ("list_courses", ProblemCode::NotFound),
     ("list_course_runs", ProblemCode::NotFound),
@@ -730,6 +734,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_order", ProblemCode::NotFound),
     ("plan_result", ProblemCode::NotFound),
     ("refund_order", ProblemCode::NotFound),
+    ("settle_dispute", ProblemCode::NotFound),
     ("change_credit", ProblemCode::NotFound),
     ("get_gift_card_code", ProblemCode::NotFound),
     ("use_gift_card", ProblemCode::UnknownGiftCard),

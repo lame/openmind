@@ -741,7 +741,9 @@ fn a_row_that_cannot_be_read_is_named_and_the_others_come() {
 fn a_client_we_know_is_linked_and_stays_after_an_undo() {
     let moving = Moving::begin();
     moving.office.studio.script(
-        "INSERT INTO contact_points VALUES ('cnt_00000000090000000000000000',
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         VALUES ('cnt_00000000090000000000000000',
            'per_00000000020000000000000000', 'email', 'bo@example.com', 1, 1, 0);",
     );
     let text = "Client ID,First Name,Last Name,Email,Birth Date\n\
@@ -772,6 +774,24 @@ fn what_staff_changed_here_is_not_overwritten() {
     let people = moving.words("people");
     assert!(people.contains("Evelyn") && people.contains("Flora") && !people.contains("Eva"));
     let changed_here = (TroubleKind::ChangedHere, Field::GivenName);
+    assert_eq!(found(&moving.rows(ImportPart::People)), [changed_here]);
+}
+
+/// An import does not say how someone who works here is reached, and so who signs in as them.
+#[test]
+fn an_import_leaves_the_addresses_of_the_team_alone() {
+    let moving = Moving::applied();
+    let addresses = "SELECT count(*) AS n FROM contact_points WHERE value = 'eva@new.example'";
+    moving.office.studio.script(
+        "INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
+         SELECT 'rol_00000000090000000000000000', person_id, 'manager', 0 FROM people
+         WHERE given_name = 'Eve'",
+    );
+    let text = PEOPLE.replace("eve@example.com", "eva@new.example");
+    assert_ne!(text, PEOPLE);
+    moving.catches_up(ImportPart::People, &text);
+    assert_eq!(moving.counts(addresses), 0);
+    let changed_here = (TroubleKind::ChangedHere, Field::Email);
     assert_eq!(found(&moving.rows(ImportPart::People)), [changed_here]);
 }
 

@@ -5,6 +5,7 @@ pub mod counted;
 mod members;
 mod receipts;
 mod referrals;
+mod restored;
 mod rules;
 
 use std::collections::BTreeSet;
@@ -13,10 +14,12 @@ use std::num::NonZeroU16;
 use openmind_contract::bookings::{ListClientPasses, PassInfo, Passes};
 use openmind_contract::products::CreateProduct;
 use openmind_contract::sales::{
-    DeskPayment, DeskTender, DropSale, GetOrder, ListClientOrders, ListMyOrders, ListSales,
-    OrderInfo, Orders, PaySale, RefundOrder, Refunded, SaleDiscount, SaleLine, StartSale,
+    DeskPayment, DeskRules, DeskTender, DropSale, GetDeskRules, GetOrder, ListClientOrders,
+    ListMyOrders, ListSales, OrderInfo, Orders, PaySale, RefundOrder, Refunded, SaleDiscount,
+    SaleLine, SetDeskRules, StartSale,
 };
 use openmind_core::access::OwnWork;
+use openmind_core::desk::DeskPolicy;
 use openmind_core::id::{Order, Pass, Product};
 use openmind_core::money::Cents;
 use openmind_core::order::{AfterRefund, BackTo, OrderState};
@@ -456,6 +459,29 @@ fn things_and_tips_are_paid_back_too() {
 }
 
 #[test]
+fn what_was_only_noted_becomes_cash_by_an_owner_alone() {
+    let till = Till::open();
+    assert!(till.office.give(ANA, CY, Role::Manager, Some(1)).is_ok());
+    for with in [DeskTender::External, DeskTender::Check] {
+        let order = till.starts(&cart(vec![line(&till.mat, 1)]));
+        let noted = DeskPayment {
+            with,
+            amount: order.total,
+        };
+        let order: OrderInfo = read(till.pays(&order.order_id, vec![noted]));
+        let goes = |back_to| RefundOrder {
+            after: AfterRefund::Ends,
+            back_to,
+            ..back(&order, 0, 1_000)
+        };
+        let refused = till.office.act(CY, &goes(BackTo::Cash));
+        assert_eq!(wrong(refused)[0].0, "back_to");
+        assert!(till.office.act(CY, &goes(BackTo::Original)).is_ok());
+        assert!(till.office.act(ANA, &goes(BackTo::Cash)).is_ok());
+    }
+}
+
+#[test]
 fn a_refund_is_never_more_than_came_with_that_payment() {
     let till = Till::open();
     let order = till.starts(&cart(vec![line(&till.pack, 1)]));
@@ -473,6 +499,70 @@ fn a_refund_is_never_more_than_came_with_that_payment() {
     let order = till.refunds(&back(&order, 0, 1_000));
     assert_eq!(order.state, OrderState::Refunded);
     assert_eq!(till.owed(), (0, 0));
+}
+
+/// A pack for so many cents less.
+fn less(till: &Till, amount: i64) -> StartSale {
+    StartSale {
+        discount: Some(SaleDiscount::Amount {
+            amount: cents(amount),
+        }),
+        ..cart(vec![line(&till.pack, 1)])
+    }
+}
+
+#[test]
+fn the_desk_takes_off_only_what_the_studio_lets_it() {
+    let till = Till::open();
+    let office = &till.office;
+    assert!(office.give(ANA, CY, Role::FrontDesk, Some(1)).is_ok());
+    let less = |amount| less(&till, amount);
+    assert!(office.act(CY, &less(2_000)).is_ok());
+    for amount in [2_001, 9_999] {
+        assert_eq!(wrong(office.act(CY, &less(amount)))[0].0, "discount");
+    }
+    let percent = StartSale {
+        discount: Some(SaleDiscount::Percent { bps: 9_999 }),
+        ..less(0)
+    };
+    assert_eq!(wrong(office.act(CY, &percent))[0].0, "discount");
+    // Whoever may give passes away has no such limit.
+    assert!(office.act(ANA, &less(9_999)).is_ok());
+}
+
+#[test]
+fn a_manager_sets_how_much_the_desk_takes_off() {
+    let till = Till::open();
+    let office = &till.office;
+    assert!(office.give(ANA, CY, Role::FrontDesk, Some(1)).is_ok());
+    let studio: Id<openmind_core::id::Studio> = id(1);
+    let rules = |who| office.ask::<GetDeskRules>(who, pairs(&format!("studio_id={studio}")));
+    let seen: DeskRules = read(rules(CY));
+    assert_eq!(seen.rules.discount_most, 2_000);
+    let set = SetDeskRules {
+        studio_id: studio.clone(),
+        rules: DeskPolicy {
+            discount_most: 5_000,
+        },
+        version: seen.version,
+    };
+    let refused = office.act(CY, &set);
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    let wild = SetDeskRules {
+        rules: DeskPolicy {
+            discount_most: 10_001,
+        },
+        ..set.clone()
+    };
+    let refused = office.act(ANA, &wild);
+    assert_eq!(wrong(refused)[0].0, "rules.discount_most");
+    assert!(office.act(ANA, &set).is_ok());
+    assert_eq!(
+        code(office.act(ANA, &set)),
+        Some(ProblemCode::ChangedMeanwhile)
+    );
+    assert!(office.act(CY, &less(&till, 5_000)).is_ok());
+    assert_eq!(wrong(office.act(CY, &less(&till, 5_001)))[0].0, "discount");
 }
 
 #[test]

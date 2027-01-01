@@ -459,7 +459,9 @@ fn a_class_that_was_moved_is_not_cancelled_with_the_old_yes() {
 fn whoever_decides_sees_where_messages_would_go() {
     let classes = Classes::open();
     classes.office.studio.script(
-        "INSERT INTO contact_points VALUES ('cnt_00000000010000000000000000',
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         VALUES ('cnt_00000000010000000000000000',
            'per_00000000020000000000000000', 'email', 'bo@example.com', 0, 0, NULL);",
     );
     let mut assistant = classes.assistant();

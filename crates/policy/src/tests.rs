@@ -51,6 +51,7 @@ fn about() -> About {
             is_sensitive: true,
         }),
         payers: vec![Id::example(4)],
+        gains: vec![Id::example(8)],
         leads: vec![Id::example(3)],
         takes: Some(vec![Permission::PeopleEdit]),
         takes_company: vec![Permission::RolesEdit],

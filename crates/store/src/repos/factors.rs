@@ -49,6 +49,13 @@ impl<S: Sql> FactorRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn remove_password(&self, person: &Id<Person>) -> Result<(), DbFault> {
+        let who = [person.as_str().into()];
+        self.0
+            .run("DELETE FROM passwords WHERE person_id = ?", &who)?;
+        Ok(())
+    }
+
     fn authenticator(&self, person: &Id<Person>) -> Result<Option<Authenticator>, DbFault> {
         let found = self.0.rows(
             "SELECT secret_sealed, last_step, confirmed_at, next_sealed

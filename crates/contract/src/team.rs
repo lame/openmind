@@ -110,6 +110,11 @@ pub struct GiveRole {
     /// Without one, the role is for the whole company. That of an owner or an admin always is.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
+    /// Needed with the first role and with that of an owner, and only then: the email with which they
+    /// sign in, as they told it. It is added if they do not have it yet, and every other way into
+    /// their account ends.
+    #[serde(default)]
+    pub email: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -170,6 +170,7 @@ pub fn thing(about: &About, names: &Names) -> Result<Entity, Broken> {
     };
     let guardians = ("guardians".to_owned(), people(&about.guardians));
     let payers = ("payers".to_owned(), people(&about.payers));
+    let gains = ("gains".to_owned(), people(&about.gains));
     let leads = ("leads".to_owned(), people(&about.leads));
     let one = |name: &str, person: Option<&Id<Person>>| {
         let person = person.map(|person| names.person(person.as_str()));
@@ -194,7 +195,7 @@ pub fn thing(about: &About, names: &Names) -> Result<Entity, Broken> {
         ("serious", about.is_serious),
     ];
     let signs = signs.map(|(name, is_so)| (name.to_owned(), Value::new_bool(is_so)));
-    let facts = [places, guardians, payers, leads]
+    let facts = [places, guardians, payers, gains, leads]
         .into_iter()
         .chain(owner)
         .chain(calendar)

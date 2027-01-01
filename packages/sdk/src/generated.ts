@@ -1612,12 +1612,14 @@ export interface components {
             readonly currency: string;
             /** @description The old system still keeps it, so it cannot be spent here yet. */
             readonly followed: boolean;
-            /** @description Whole cents: 1999 is 19.99 */
+            /** @description What they can spend. */
             readonly left: number;
             readonly merchant_id: string;
             readonly merchant_name: string;
             /** @description The last 50, the newest first. */
             readonly moves: readonly components["schemas"]["CreditMoveInfo"][];
+            /** @description What stands still besides, because a bank took back the money that it came from. */
+            readonly stopped: number;
             /** @description The studios where it can be spent. */
             readonly studio_ids: readonly string[];
             /** @description The clock of the merchant, such as `America/New_York`. */
@@ -1815,6 +1817,8 @@ export interface components {
             readonly gift_card_id: string;
             readonly last_day?: string | null;
             readonly state: components["schemas"]["GiftCardState"];
+            /** @description The bank of the buyer took the money back. It is `void` until that is settled. */
+            readonly stopped: boolean;
         };
         readonly GiftCardState: "active" | "used" | "void" | "expired";
         readonly Guardianship: {
@@ -2148,6 +2152,12 @@ export interface components {
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
+            /**
+             * Format: uint32
+             * @description How many visits to come use what a payment paid for that a bank took back. They stay until
+             *     someone cancels them.
+             */
+            readonly still_booked: number;
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
             readonly subtotal: number;
@@ -2273,6 +2283,8 @@ export interface components {
             readonly of_membership: boolean;
             readonly pass_id: string;
             readonly state: components["schemas"]["PassState"];
+            /** @description The bank of whoever bought it took the money back. It pays for nothing until that is settled. */
+            readonly stopped: boolean;
             /** @description The last good day, once it is known. */
             readonly until?: string | null;
         };
@@ -2299,6 +2311,13 @@ export interface components {
             readonly payment_id: string;
             /** @description Also what is still on its way back. */
             readonly refunded: number;
+            /**
+             * @description What it paid for and is not used stands still, until the bank gives the money back or staff
+             *     settle it.
+             */
+            readonly stopped: boolean;
+            /** @description What the bank of the client took back. It cannot be paid back once more. */
+            readonly taken_back: number;
             readonly with: components["schemas"]["Tender"];
         };
         readonly PaymentState: ("starting" | "processing" | "cancelling" | "succeeded" | "failed" | "cancelled") | "needs_client" | "uncertain";

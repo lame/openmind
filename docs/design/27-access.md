@@ -34,6 +34,7 @@ A rule asks whether a permission is held at one of the places of an action. So a
 - Lists, reports and accounts of colleagues leave out what the caller may not see. Step 3 gives them the caller's reach.
 - `propose_changes` and `preview_changes` look at each change on its own. Each change is an action, and is asked as that action.
 - A sale that gives something away for nothing takes `passes.adjust`. Whether it does is only known once the prices are worked out. That is what step 6 does for all amounts.
+- A discount by hand above what the studio lets the desk take off takes `passes.adjust` too, for the same reason (`DeskPolicy`).
 - A short link can bring a discount code with it. A code of another seller is wrong input, as if it did not exist.
 - Who may watch a video, or enter a meeting by a link. That follows from what someone bought or was sent, not from a role.
 - `finish_connection` looks up what the visit to the provider was begun for. The rules decided about that when it began, and only the same sign-in can end it.
@@ -63,7 +64,7 @@ A rule asks whether a permission is held at one of the places of an action. So a
 
 **Joining two records.** As today, a record with a role, or one that has taught, never goes. It can only be the one that stays. Passes move over. New: each website keeps the identifier it knows. A table `openid_subjects` (website, identifier, person) holds the old identifiers. If a website knew both, it receives the one of the record that remains and a list of the former ones, once per sign-in.
 
-**Children.** New: a guardian adds a child themself. Today only the desk can. Linking an existing child to another guardian is done by the desk, and every guardian is told. The desk cannot link itself. A record that can sign in, has a role, or belongs to an adult cannot become a child.
+**Children.** New: a guardian adds a child themself. Today only the desk can. Linking an existing child to another guardian is done by the desk, and every guardian is told. The desk cannot link itself (built, and all of them are told; only an owner or administrator can). A link that was made while the guardian worked here ends with their last role (built). A record that can sign in, has a role, or belongs to an adult cannot become a child.
 
 - *May book* means: book and cancel for the child, also with the child's own passes, and see the child's schedule and forms.
 - *May pay* means: buy for the child with one's own card. A saved card is only ever used by the person it belongs to.
@@ -78,7 +79,7 @@ The ways to sign in stay as they are. Three things change.
 
 **1. Staff powers need two factors.** Staff means: anyone who holds a role. A session knows how many factors were used. With one factor, a staff member has only their powers as a client, and the app asks for the second factor before it opens the staff side. A passkey counts as two. A PIN on a registered desk device does too, for desk work only. Google or Apple count as one, because they do not tell us how the person signed in there.
 
-**2. Staff are invited.** Who may give a role enters an email address and the role. The invitation lasts 7 days and works once. The person proves the address, types a **joining number**, adds a second factor, and only then holds the role. The joining number has 8 digits, is shown once to the inviter, and is passed on in person or by phone, never by email. Five wrong tries end the invitation. If the person already has ways to sign in, they see all of them and keep only those they know, and all their open sign-ins end. The page shows the name on the record first, because a family can share one address. So someone who has read or taken over the mailbox can neither use the invitation nor have a passkey waiting there. At that moment the server checks again that the inviter may give it.
+**2. Staff are invited.** (Built so far: whoever gives a first role, or makes an owner, names the email, and every other way into the account ends then. The invitation takes its place.) Who may give a role enters an email address and the role. The invitation lasts 7 days and works once. The person proves the address, types a **joining number**, adds a second factor, and only then holds the role. The joining number has 8 digits, is shown once to the inviter, and is passed on in person or by phone, never by email. Five wrong tries end the invitation. If the person already has ways to sign in, they see all of them and keep only those they know, and all their open sign-ins end. The page shows the name on the record first, because a family can share one address. So someone who has read or taken over the mailbox can neither use the invitation nor have a passkey waiting there. At that moment the server checks again that the inviter may give it.
 
 **3. The desk tablet.** See below.
 
@@ -219,7 +220,7 @@ Everything else behind the same permissions stays as the role says. For someone 
 The rules for allowances:
 
 - **Giving.** Nobody gives a higher allowance than their own. Someone with a cap cannot give a role that has the same permission without one. "No cap" counts as the highest.
-- **For oneself.** Money, credit, passes and forgiven fees for one's own record, or for one's own child or guardian, always need another person to agree. Only an owner is free of this, and it is marked in the record.
+- **For oneself.** Money, credit, passes and forgiven fees for one's own record, or for one's own child or guardian, always need another person to agree. Only an owner is free of this, and it is marked in the record. Until allowances are built, refunds, credit and settled disputes are refused for oneself to everyone but an owner or an admin (`money.others`).
 - **Several roles.** At one studio the highest allowance counts among the roles that allow the act there. A role without a cap means no cap there.
 - **Counting.** Use is counted for each person and kind (refund, credit, pass) over the whole company, and compared with the allowance at the studio of the act. So $200 at two studios is not $400.
 

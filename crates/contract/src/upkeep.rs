@@ -225,6 +225,8 @@ pub enum RestoreRefusal {
     Different,
     /// Today's data has no backup from just before.
     NoFreshBackup,
+    /// Another backup came back since, and the newest one from before that has to come first.
+    NewestFirst,
     /// The instance is an old side that stopped, or moved, for a move.
     Moving,
     /// The other side of a move answered and proved that it is there, whatever its state.

@@ -7,7 +7,7 @@ use openmind_contract::bookings::{
     Bookings, GetRoster, ListClientBookings, ListMyBookings, Payment, Roster, RosterLine, Visit,
 };
 use openmind_contract::problem::ProblemCode;
-use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::Way;
 use openmind_core::booking::{BookingState, can_check_in};
 use openmind_core::id::{Id, Person, Studio};
@@ -83,7 +83,7 @@ fn pinned(
     let ended = place.session.slot.ends_at;
     let leads = place.session.staging.instructor.as_ref() == Some(ask.person()?);
     let teaches_them = leads && ask.now.duration_since(ended) < DAY;
-    let reader = standing(teaches_them, &place.studio.id, ask);
+    let reader = standing(teaches_them, &Scope::Studio(place.studio.id.clone()), ask);
     let mut notes: BTreeMap<_, Vec<_>> = BTreeMap::new();
     for row in repos.notes().pinned(&place.session.id)? {
         if reader.may_read(row.audience, row.sensitive) {

@@ -159,7 +159,32 @@ impl Office {
     }
 
     pub fn give(&self, by: u8, to: u8, role: Role, studio: Option<u8>) -> Outcome {
-        self.act(by, &give(to, RoleChoice::Named { role }, studio))
+        self.gives(by, give(to, RoleChoice::Named { role }, studio))
+    }
+
+    /// The same, with the email they have already, or with one of our own making. It is left out for
+    /// who works here. Few tests are about that email, so ours is gone afterwards, and so is the
+    /// letter about the role.
+    pub fn gives(&self, by: u8, role: GiveRole) -> Outcome {
+        let mut email = None;
+        let found = self.studio.store.look(&mut |repos| {
+            let is_owners = role.role == RoleChoice::Named { role: Role::Owner };
+            if is_owners || repos.people().roles(&role.person_id)?.is_empty() {
+                let known = repos.people().mailbox(&role.person_id)?;
+                email = Some(known.map_or_else(
+                    || format!("{}@example.com", role.person_id),
+                    |known| known.email.as_str().to_owned(),
+                ));
+            }
+            Ok(())
+        });
+        found.unwrap();
+        let given = self.act(by, &GiveRole { email, ..role });
+        self.studio.script(
+            "DELETE FROM contact_points WHERE value = person_id || '@example.com';
+             DELETE FROM effects WHERE effect_json LIKE '%works_here%';",
+        );
+        given
     }
 }
 
@@ -197,6 +222,7 @@ pub fn give(to: u8, role: RoleChoice, studio: Option<u8>) -> GiveRole {
         person_id: id(to),
         role,
         studio_id: studio.map(id),
+        email: None,
     }
 }
 

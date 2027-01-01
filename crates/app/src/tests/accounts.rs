@@ -1,5 +1,7 @@
 //! What staff can do about how someone signs in, and what people do about it themselves.
 
+mod first_role;
+
 use openmind_contract::accounts::{
     Account, Accounts, AllowSignIn, BlockSignIn, FinishMyEmail, GetAccount, ListAccounts,
     MakeMyMainEmail, MyEmails, RemoveMyEmail, RemoveMyService, ResetSecondFactor, SignOutElsewhere,

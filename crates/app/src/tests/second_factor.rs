@@ -408,11 +408,15 @@ fn whoever_was_joined_with_another_record_still_signs_in() {
     assert_eq!(code(twice), Some(ProblemCode::WrongCode));
 }
 
-fn give(desk: &Desk, by: &str, to: Id<Person>, role: Role) -> Outcome {
+/// The first role of someone, who comes in with this email from then on.
+fn hire(desk: &Desk, by: &str, to: Id<Person>, email: &str) -> Outcome {
     let command = GiveRole {
         person_id: to,
-        role: RoleChoice::Named { role },
+        role: RoleChoice::Named {
+            role: Role::FrontDesk,
+        },
         studio_id: None,
+        email: Some(email.to_owned()),
     };
     desk.act(Some(by), &command)
 }
@@ -454,7 +458,8 @@ fn someone_new_to_a_role_is_a_client_until_a_second_factor_is_shown() {
     desk.add_app(&owner);
     let bea = desk.sign_in("bea@example.com");
     let bea_id = desk.me(&bea).unwrap().person_id;
-    assert!(give(&desk, &owner, bea_id, Role::FrontDesk).is_ok());
+    assert!(hire(&desk, &owner, bea_id, "bea@example.com").is_ok());
+    let bea = desk.sign_in("bea@example.com");
     let me = desk.me(&bea).unwrap();
     assert!(me.needs_second_factor && me.roles.is_empty());
     let listed = desk.read::<ListChangeSets>(Some(&bea));
@@ -495,22 +500,24 @@ fn whoever_works_here_keeps_at_least_one_second_factor() {
 }
 
 #[test]
-fn a_client_who_removes_their_app_and_then_gets_a_role_is_held_back() {
+fn a_second_factor_from_before_the_first_role_does_not_count() {
     let desk = Desk::of(Studio::empty());
     let owner = cookie(desk.act(None, &SetUp::example()));
     desk.add_app(&owner);
-    let first = desk.sign_in("bea@example.com");
-    desk.set_password(&first, GOOD).unwrap();
-    let (secret, _) = desk.add_app(&first);
-    desk.pass(1);
-    let step = desk.half_way("bea@example.com");
-    let code = shown(&desk, &secret);
-    let session = cookie(desk.show(None, &step, app_code(&code)));
-    assert!(desk.act(Some(&session), &RemoveAuthenticator {}).is_ok());
-    let bea = desk.me(&session).unwrap().person_id;
-    assert!(give(&desk, &owner, bea, Role::FrontDesk).is_ok());
+    let before = desk.sign_in("bea@example.com");
+    desk.add_app(&before);
+    let bea = desk.me(&before).unwrap().person_id;
+    assert!(hire(&desk, &owner, bea, "bea@example.com").is_ok());
+    assert_eq!(code(desk.me(&before)), Some(ProblemCode::NeedsSignIn));
+
+    desk.deliver();
+    let session = desk.sign_in("bea@example.com");
     let me = desk.me(&session).unwrap();
     assert!(me.needs_second_factor && me.roles.is_empty());
+    assert_eq!(me.second_ways, []);
+    desk.add_app(&session);
+    let me = desk.me(&session).unwrap();
+    assert!(!me.needs_second_factor && !me.roles.is_empty());
 }
 
 #[test]
@@ -578,7 +585,8 @@ fn a_colleague_who_resets_the_factors_leaves_the_person_a_client() {
     desk.add_app(&owner);
     let bea = desk.sign_in("bea@example.com");
     let bea_id = desk.me(&bea).unwrap().person_id;
-    assert!(give(&desk, &owner, bea_id.clone(), Role::FrontDesk).is_ok());
+    assert!(hire(&desk, &owner, bea_id.clone(), "bea@example.com").is_ok());
+    let bea = desk.sign_in("bea@example.com");
     desk.add_app(&bea);
     let reset = ResetSecondFactor { person_id: bea_id };
     assert!(desk.act(Some(&owner), &reset).is_ok());

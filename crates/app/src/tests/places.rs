@@ -118,8 +118,9 @@ fn a_manager_runs_the_rooms_of_the_own_studio_only() {
             role: Role::Manager,
         },
         studio_id: Some(other.studio_id.clone()),
+        email: None,
     };
-    assert!(office.act(ANA, &manages).is_ok());
+    assert!(office.gives(ANA, manages).is_ok());
     assert_eq!(code(office.location(BO, 1)), Some(ProblemCode::NotAllowed));
     // Naming the own studio with a room of another does not open that room.
     let room = ArchiveRoom {

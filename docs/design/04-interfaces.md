@@ -144,7 +144,7 @@ pub trait Database {
 }
 ```
 
-The synchronous closure is the point: the compiler makes "no network call inside a transaction" true.
+The synchronous closure is the point: the compiler makes "no network call inside a transaction" true. A third version, for PostgreSQL elsewhere, is designed in [section 29](29-data-store.md). It keeps the closure, and may run it more than once.
 
 Repositories are traits in `ports`, so `app` never sees SQL. One shows the pattern:
 

@@ -25,6 +25,7 @@ pub mod course;
 pub mod credit;
 pub mod csv;
 pub mod day_blocks;
+pub mod desk;
 pub mod discount;
 pub mod expense;
 pub mod experiment;

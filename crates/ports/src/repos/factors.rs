@@ -36,6 +36,7 @@ pub trait FactorRepo {
         hash: &PasswordHash,
         at: Timestamp,
     ) -> Result<(), DbFault>;
+    fn remove_password(&self, person: &Id<Person>) -> Result<(), DbFault>;
 
     fn authenticator(&self, person: &Id<Person>) -> Result<Option<Authenticator>, DbFault>;
     /// Takes the place of one that was not confirmed.

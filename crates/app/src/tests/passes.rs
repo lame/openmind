@@ -1,5 +1,7 @@
 //! Staff look after the passes of clients, and the books follow what the visits are worth.
 
+mod restored;
+
 use std::num::NonZeroI16;
 
 use openmind_contract::bookings::{

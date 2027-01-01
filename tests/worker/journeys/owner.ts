@@ -140,6 +140,7 @@ async function adminGives(cast: Cast, admin: Person, ownerGrant: string): Promis
     person_id,
     role: { type: 'named', role: 'front_desk' },
     studio_id: cast.studio_id,
+    email: 'desk.helper@example.com',
   });
   expect(textAt(given, 'role_grant_id')).toMatch(/^rol_/);
   const team = await admin.get('/api/v1/team');
