@@ -1,0 +1,8 @@
+/* The colours of the page, because only those are known to be readable together. */
+.line {
+  margin: 0.5rem 0;
+  padding: 0.5rem var(--gap);
+  border-inline-start: 0.25rem solid var(--warn);
+  background: var(--paper);
+  color: var(--ink);
+}

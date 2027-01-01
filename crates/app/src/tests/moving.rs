@@ -91,6 +91,7 @@ fn taken(office: &Office) -> (MoveTicket, String) {
 fn checked_backup(office: &Office, number: u8, at: Timestamp) -> Id<Backup> {
     let backup = id::<Backup>(number);
     let manifest = Manifest {
+        form: openmind_core::backup::FORM,
         backup_id: backup.clone(),
         schema_version: 1,
         parts: 0,

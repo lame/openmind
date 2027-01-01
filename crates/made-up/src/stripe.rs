@@ -1479,7 +1479,9 @@ impl FakeStripe {
             let mut same = answers.iter().filter(|(one, _)| one == key);
             same.next().map(|(_, answer)| answer.clone())
         });
-        if let Some(kept) = kept {
+        if let Some(mut kept) = kept {
+            let repeated = ("idempotent-replayed".to_owned(), "true".to_owned());
+            kept.headers.push(repeated);
             return kept;
         }
         let answered = if mishap == Mishap::Fail {

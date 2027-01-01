@@ -11,7 +11,7 @@ use crate::book::ReleaseInfo;
 pub use manifest::{
     Assets, DurableObjectBinding, DurableObjects, Manifest, Migration, Observability,
     ObservabilityLogs, R2Bucket, RateLimit, ReleaseFile, RunWorkerFirst, SendEmail, Setting,
-    SimpleLimit, WorkerSettings,
+    SimpleLimit, WorkerLimits, WorkerSettings,
 };
 
 mod manifest;

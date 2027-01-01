@@ -4,16 +4,47 @@ use jiff::Timestamp;
 use openmind_core::id::{EffectRow, Id};
 use openmind_ports::database::{DbFault, Sql, SqlValue};
 use openmind_ports::effects::{
-    APP_LANE, ClaimedEffect, EffectRepo, EffectResult, Lanes, NewEffect,
+    ClaimedEffect, EffectRepo, EffectResult, Lanes, NewEffect, TroubleRow,
 };
 use openmind_ports::service::ServiceFault;
 
 use super::SqlRepos;
 use crate::columns::{at, first, json, maybe_time, number, parsed, time};
 
+/// The [`Lanes`] of an effect, from what stands in its row. `APP_LANE` is the "connection:" in it.
+macro_rules! lanes_of {
+    () => {
+        "CASE
+           WHEN substr(lane, 1, 11) = 'connection:' THEN 'apps'
+           WHEN kind IN ('SetUpCardAccount', 'FollowPayment', 'FollowRefund', 'ReadBalance',
+             'ReadCards', 'RemoveCard') THEN 'cards'
+           WHEN kind = 'SendText' THEN 'texts'
+           WHEN kind IN ('SendCampaign', 'SendAutoEmail', 'SendTestEmail') THEN 'marketing'
+           WHEN substr(kind, 1, 4) = 'Send' OR substr(kind, 1, 6) = 'TellOf'
+             OR substr(kind, 1, 6) = 'Remind' THEN 'mail'
+           ELSE 'others'
+         END"
+    };
+}
+
+/// For how far ahead the next question about a payment can be planned.
+const HOUR_MS: i64 = 3_600_000;
+
 fn fault_json(fault: &ServiceFault) -> SqlValue {
     let text = serde_json::json!({ "v": 1, "fault": fault.to_string() }).to_string();
     SqlValue::Text(text)
+}
+
+/// Then the other side does it, or nobody until it is settled.
+fn is_moving(sql: &impl Sql) -> Result<bool, DbFault> {
+    let found = sql.rows(
+        "SELECT EXISTS (SELECT 1 FROM moves
+           WHERE (side = 'old' AND state IN ('stopping','stopped','moved')) OR side = 'new')
+         AS shut",
+        &[],
+        |row| Ok(row.int("shut")? == 1),
+    )?;
+    Ok(first(found).unwrap_or_default())
 }
 
 impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
@@ -47,24 +78,22 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         at_most: u8,
         lanes: Lanes,
     ) -> Result<Vec<ClaimedEffect>, DbFault> {
-        let shut = self.0.rows(
-            "SELECT EXISTS (SELECT 1 FROM moves
-               WHERE (side = 'old' AND state IN ('stopping','stopped','moved')) OR side = 'new')
-             AS shut",
-            &[],
-            |row| Ok(row.int("shut")? == 1),
-        )?;
-        if first(shut).unwrap_or_default() {
+        if is_moving(self.0)? {
             return Ok(Vec::new());
         }
         // Ids sort by time, so the smallest id of a lane is its oldest effect. In a lane one goes
         // before the other and never both: what runs, then what was tried, then what is due, and the
         // oldest first.
         let due = self.0.rows(
-            "SELECT effect_id, effect_json, attempt + 1 AS attempt, give_up_at FROM effects AS mine
+            concat!(
+                "SELECT effect_id, effect_json, attempt + 1 AS attempt, give_up_at FROM effects AS mine
              WHERE ((state = 'waiting' AND run_after <= ?1)
                  OR (state = 'running' AND lease_until <= ?1))
-               AND (substr(lane, 1, length(?3)) = ?3) = ?4
+               AND ",
+                lanes_of!(),
+                " = ?3
+               AND NOT EXISTS (
+                 SELECT 1 FROM service_troubles WHERE lanes = ?3 AND rests_until > ?1)
                AND (merchant_id IS NULL OR EXISTS (
                  SELECT 1 FROM merchants AS m WHERE m.merchant_id = mine.merchant_id AND m.state = 'live'))
                AND NOT EXISTS (
@@ -80,13 +109,15 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
                          AND (mine.attempt = 0 OR other.effect_id < mine.effect_id))
                        OR (mine.attempt = 0 AND other.run_after <= ?1
                          AND other.effect_id < mine.effect_id)))))
-             -- A text goes beside an email, so it lets everything else go first.
-             ORDER BY kind = 'SendText', run_after, effect_id LIMIT ?2",
+             -- Someone sits there and waits for a code, or for the first questions about their payment. What failed before lets the others go first, or
+             -- one that can never go out would hold up all while its service rests.
+             ORDER BY CASE WHEN kind IN ('SendSignInCode', 'SendSiteCode', 'SendAddressCode',
+               'SendCardCode') OR once_key LIKE 'follow:%:_' THEN 0 ELSE 1 END, attempt > 0, run_after, effect_id LIMIT ?2"
+            ),
             &[
                 at(now),
                 i64::from(at_most).into(),
-                APP_LANE.into(),
-                i64::from(lanes == Lanes::Apps).into(),
+                lanes.as_str().into(),
             ],
             |row| {
                 Ok(ClaimedEffect {
@@ -111,6 +142,7 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         let (state, run_after, fault) = match result {
             EffectResult::Done => ("done", None, SqlValue::Null),
             EffectResult::Dropped => ("dropped", None, SqlValue::Null),
+            EffectResult::Replaced(fault) => ("done", None, fault_json(fault)),
             EffectResult::TryAgain { at, fault } => ("waiting", Some(*at), fault_json(fault)),
             EffectResult::NeedsPerson(fault) => ("needs_person", None, fault_json(fault)),
             EffectResult::Failed(fault) => ("failed", None, fault_json(fault)),
@@ -158,12 +190,77 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn hurry_lanes(&self, lanes: Lanes, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            concat!(
+                "UPDATE effects SET run_after = ?2
+             WHERE state = 'waiting' AND run_after > ?2 AND run_after <= ?3
+               AND (attempt > 0 OR kind IN ('FollowPayment', 'FollowRefund')) AND ",
+                lanes_of!(),
+                " = ?1"
+            ),
+            &[
+                lanes.as_str().into(),
+                at(now),
+                now.as_millisecond().saturating_add(HOUR_MS).into(),
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn trouble(&self, lanes: Lanes) -> Result<Option<TroubleRow>, DbFault> {
+        let found = self.0.rows(
+            "SELECT since, last_at, faults_in_a_row, rests_until FROM service_troubles
+             WHERE lanes = ?",
+            &[lanes.as_str().into()],
+            |row| {
+                Ok(TroubleRow {
+                    since: time(row, "since")?,
+                    last_at: time(row, "last_at")?,
+                    faults_in_a_row: number(row, "faults_in_a_row")?,
+                    rests_until: time(row, "rests_until")?,
+                })
+            },
+        )?;
+        Ok(first(found))
+    }
+
+    fn set_trouble(&self, lanes: Lanes, trouble: Option<&TroubleRow>) -> Result<(), DbFault> {
+        let Some(row) = trouble else {
+            self.0.run(
+                "DELETE FROM service_troubles WHERE lanes = ?",
+                &[lanes.as_str().into()],
+            )?;
+            return Ok(());
+        };
+        self.0.run(
+            "INSERT INTO service_troubles (lanes, since, last_at, faults_in_a_row, rests_until)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (lanes) DO UPDATE SET since = ?2, last_at = ?3, faults_in_a_row = ?4,
+               rests_until = ?5",
+            &[
+                lanes.as_str().into(),
+                at(row.since),
+                at(row.last_at),
+                i64::from(row.faults_in_a_row).into(),
+                at(row.rests_until),
+            ],
+        )?;
+        Ok(())
+    }
+
     fn next_due(&self) -> Result<Option<Timestamp>, DbFault> {
         let found = self.0.rows(
-            "SELECT min(CASE effects.state WHEN 'waiting' THEN run_after ELSE lease_until END) AS due
-             FROM effects LEFT JOIN merchants USING (merchant_id)
-             WHERE effects.state IN ('waiting', 'running')
-               AND (merchant_id IS NULL OR merchants.state = 'live')",
+            concat!(
+                "SELECT min(CASE WHEN rests_until > due THEN rests_until ELSE due END) AS due FROM (
+               SELECT CASE effects.state WHEN 'waiting' THEN run_after ELSE lease_until END AS due, ",
+                lanes_of!(),
+                " AS lanes
+               FROM effects LEFT JOIN merchants USING (merchant_id)
+               WHERE effects.state IN ('waiting', 'running')
+                 AND (merchant_id IS NULL OR merchants.state = 'live')) AS mine
+             LEFT JOIN service_troubles USING (lanes)"
+            ),
             &[],
             |row| maybe_time(row, "due"),
         )?;
@@ -177,5 +274,113 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
             |row| number(row, "n"),
         )?;
         Ok(first(found).unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openmind_ports::database::Database;
+    use openmind_testkit::sqlite::Sqlite;
+
+    use super::*;
+
+    const KINDS: [(Lanes, &[&str]); 5] = [
+        (
+            Lanes::Mail,
+            &[
+                "RemindOfCard",
+                "RemindOfVisit",
+                "RemindToPost",
+                "SendAddressCode",
+                "SendCardCode",
+                "SendLastNotice",
+                "SendLive",
+                "SendNotice",
+                "SendNumbers",
+                "SendReceipt",
+                "SendSignInCode",
+                "SendSiteCode",
+                "SendTaskDay",
+                "SendTeamWeek",
+                "TellOfBill",
+                "TellOfBookings",
+                "TellOfFlag",
+                "TellOfLongWeek",
+                "TellOfPutOff",
+                "TellOfRequest",
+                "TellOfSubstitute",
+            ],
+        ),
+        (
+            Lanes::Marketing,
+            &["SendAutoEmail", "SendCampaign", "SendTestEmail"],
+        ),
+        (Lanes::Texts, &["SendText"]),
+        (
+            Lanes::Cards,
+            &[
+                "FollowPayment",
+                "FollowRefund",
+                "ReadBalance",
+                "ReadCards",
+                "RemoveCard",
+                "SetUpCardAccount",
+            ],
+        ),
+        (
+            Lanes::Others,
+            &[
+                "CatchUpApp",
+                "DeleteFile",
+                "EraseOutside",
+                "FollowVideo",
+                "ForgetVisitors",
+                "GiveBackAccess",
+                "GiveUpClip",
+                "RebuildSite",
+                "RemoveVideo",
+                "TellOldSide",
+                "TellServer",
+                "TendLiveRoom",
+            ],
+        ),
+    ];
+
+    /// The names in `Effect::kind`, from its source, so that a new one cannot be left out here.
+    fn names() -> Vec<&'static str> {
+        let source = include_str!("../../../ports/src/effects.rs");
+        let (_, kinds) = source.split_once("fn kind(&self)").unwrap();
+        let (kinds, _) = kinds.split_once("\n    }\n").unwrap();
+        let mut names: Vec<_> = kinds.split('"').skip(1).step_by(2).collect();
+        names.sort_unstable();
+        names
+    }
+
+    #[test]
+    fn each_kind_goes_beside_those_of_its_own_service() {
+        let mut listed: Vec<_> = KINDS
+            .iter()
+            .flat_map(|(_, kinds)| *kinds)
+            .copied()
+            .collect();
+        listed.sort_unstable();
+        assert_eq!(listed, names());
+        let database = Sqlite::new().unwrap();
+        let lanes = |kind: &str, lane: &str| {
+            let ask = concat!(
+                "SELECT ",
+                lanes_of!(),
+                " AS lanes FROM (SELECT ? AS kind, ? AS lane)"
+            );
+            let values = [kind.into(), lane.into()];
+            let read = database.transact(|tx| tx.rows(ask, &values, |row| row.text("lanes")));
+            read.unwrap().pop().unwrap()
+        };
+        for (wanted, kinds) in KINDS {
+            for kind in kinds {
+                assert_eq!(lanes(kind, "person:1"), wanted.as_str(), "{kind}");
+                assert_eq!(lanes(kind, "connection:1"), "apps", "{kind}");
+            }
+        }
     }
 }

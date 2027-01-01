@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
+import { NotNow } from '../../parts/outages.tsx';
 import { Failed } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Button, Page } from '../../ui/page.tsx';
@@ -37,7 +38,7 @@ export function SaveCardPage({ studioId, search }: { studioId: string; search: s
 }
 
 function FillIn({ studioId, onSent }: { studioId: string; onSent: (isTaken: boolean) => void }) {
-  const texts = useMessages().payPage;
+  const { payPage: texts, outages } = useMessages();
   const reading = useRead('/api/v1/payment-methods/form', { studio_id: studioId });
   // Each answer is a new form. The one that is being filled in has to stay.
   const [first, setFirst] = useState<Schemas['SaveCardForm'] | null>(null);
@@ -49,7 +50,10 @@ function FillIn({ studioId, onSent }: { studioId: string; onSent: (isTaken: bool
     <>
       <p>{texts.keepsCard}</p>
       {first === null ? (
-        <Shown reading={reading}>{() => null}</Shown>
+        <>
+          <NotNow what="cards">{outages.save}</NotNow>
+          <Shown reading={reading}>{() => null}</Shown>
+        </>
       ) : (
         <StripeForm
           publicKey={first.public_key}

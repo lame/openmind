@@ -782,6 +782,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/outages": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What does not work now
+         * @description Which of cards, emails and texts do not work at the moment, because the service behind them gives no good answer, and since when. Empty when all is well. Booking, and paying with a pass or credit, go on. What was to be sent goes out by itself once the service is back.
+         */
+        readonly get: operations["get_outages"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/products": {
         readonly parameters: {
             readonly query?: never;
@@ -2294,6 +2314,14 @@ export interface components {
         };
         /** @enum {string} */
         readonly OrderState: "open" | "awaiting_payment" | "paid" | "part_refunded" | "refunded" | "void";
+        readonly Outage: {
+            readonly since: string;
+            readonly what: components["schemas"]["Stopped"];
+        };
+        readonly Outages: {
+            /** @description Empty when all is well. */
+            readonly items: readonly components["schemas"]["Outage"][];
+        };
         /** @description What booking would do now. */
         readonly Outlook: ("uses_pass" | "pay_at_desk" | "pay_now") | "can_wait" | "booked" | "not_possible";
         readonly OutsideService: {
@@ -2397,6 +2425,12 @@ export interface components {
              * @description Whole cents: 1999 is 19.99
              */
             readonly amount: Cents;
+            /**
+             * Format: cents
+             * @description What was paid back in Stripe's own pages, and not here. It is not in `refunded`, and cannot
+             *     be paid back once more.
+             */
+            readonly paid_back_there: Cents;
             readonly payment_id: string;
             /**
              * Format: cents
@@ -2437,7 +2471,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "not_settled" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "not_settled" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "pass_stopped" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -3105,6 +3139,7 @@ export interface components {
              */
             readonly share_bps: number;
         };
+        readonly Stopped: "texts" | "cards" | "emails";
         readonly StudioInfo: {
             readonly language: string;
             readonly locations: readonly components["schemas"]["LocationInfo"][];
@@ -4757,6 +4792,35 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_outages: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Outages"];
                 };
             };
             /** @description A problem */

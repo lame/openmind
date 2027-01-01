@@ -6,7 +6,7 @@ import { useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { OwnStudio, type Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { List, Note, Page, Row, Section } from '../../ui/page.tsx';
+import { List, Note, Onward, Page, Row, Section } from '../../ui/page.tsx';
 import { OneEvent } from './one-event.tsx';
 import { type Kind, needsOfPlan, PlanFields, readPlan, wholesOf } from './plan-form.tsx';
 
@@ -30,9 +30,9 @@ export function OnlinePage({
           )
         }
       </OwnStudio>
-      <p>
+      <Onward>
         <Link to="/webinars">{texts.toWebinars}</Link>
-      </p>
+      </Onward>
     </Page>
   );
 }

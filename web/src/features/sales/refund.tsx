@@ -30,8 +30,8 @@ interface Part {
 
 const CAN_END: readonly Gives[] = ['pass', 'membership', 'course'];
 
-const leftOf = ({ amount, refunded, taken_back }: Payment): Cents =>
-  minus(minus(amount, refunded), taken_back);
+const leftOf = ({ amount, refunded, taken_back, paid_back_there }: Payment): Cents =>
+  minus(minus(minus(amount, refunded), taken_back), paid_back_there);
 
 const isPayable = ({ gift_card }: Order['lines'][number]): boolean =>
   gift_card == null || gift_card.state === 'active' || gift_card.state === 'void';

@@ -110,6 +110,10 @@ impl ServiceClient {
         Self { outside, profile }
     }
 
+    pub fn now(&self) -> Timestamp {
+        self.outside.clock.now()
+    }
+
     /// Asks. It may ask again when the provider is down or busy.
     pub async fn read<T: DeserializeOwned>(
         &self,
@@ -232,7 +236,14 @@ impl ServiceClient {
         let mut tries = 0_u8;
         loop {
             tries = tries.saturating_add(1);
-            let last = self.try_once(step, request, end).await;
+            let mut last = self.try_once(step, request, end).await;
+            if let Err(fault) = &mut last
+                && tries > 1
+                && fault.is_old()
+            {
+                // It is the fault of a moment ago, so it does tell how the provider is now.
+                fault.code = None;
+            }
             unsure |= matches!(&last, Err(fault) if fault.kind == FaultKind::Down);
             let wait = match &last {
                 Err(fault) if again.may(tries, fault) => self.wait_before_next(fault, tries, end),
@@ -317,7 +328,7 @@ impl ServiceClient {
         tries: u8,
         end: Timestamp,
     ) -> Option<SignedDuration> {
-        if !matches!(fault.kind, FaultKind::Down | FaultKind::RateLimited) {
+        if fault.is_old() || !matches!(fault.kind, FaultKind::Down | FaultKind::RateLimited) {
             return None;
         }
         let wait = self

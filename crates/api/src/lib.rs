@@ -9,6 +9,8 @@ mod forward;
 mod made_up_cards;
 mod move_door;
 mod moving;
+mod one_at_a_time;
+mod pause;
 mod public;
 mod records;
 mod routes;

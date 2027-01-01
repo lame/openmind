@@ -9,14 +9,15 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::export::{Column, SENSITIVE_MARK, column, has_table, is_open, is_sensitive};
 use openmind_core::gift_card::on_the_card;
-use openmind_core::id::{Export, Id};
+use openmind_core::id::{Export, Id, Kind, Merchant};
 use openmind_core::import::ImportPart;
 use openmind_core::import::columns::Field;
 use openmind_core::import::write::{cells, fields};
 use openmind_core::keys::{Purpose, RootKey};
+use openmind_core::money::Cents;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::exports::{Era, ExportNote, ExportedRow, RowsWanted, Shape};
+use openmind_ports::repos::exports::{Era, ExportNote, ExportedRow, RowsWanted, Shape, WholeRows};
 use openmind_ports::repos::{DomainEvent, Repos};
 use serde_json::{Map, Value};
 
@@ -129,6 +130,31 @@ fn day_field(part: ImportPart) -> Field {
     }
 }
 
+/// What nobody can use, because the money for it went back. A list says what is good, so it stays out,
+/// and the tables have it. Of credit, the rest goes along. Passes are left out where they are read.
+fn stands_still(
+    part: ImportPart,
+    row: &mut ExportedRow,
+    seller: &Id<Merchant>,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    if part == ImportPart::GiftCards {
+        return repos.gift_cards().is_stopped(&key_of(row)?);
+    }
+    if part != ImportPart::Credit {
+        return Ok(false);
+    }
+    let left = repos.credit().left(&key_of(row)?, seller)?;
+    row.record.set(Field::Amount, left.get().to_string());
+    Ok(left <= Cents::ZERO)
+}
+
+fn key_of<K: Kind>(row: &ExportedRow) -> Result<Id<K>, DbFault> {
+    row.key
+        .parse()
+        .map_err(|_| DbFault::Corrupt { column: "key" })
+}
+
 /// As a file says it: the day where it was bought, and the code that opens a gift card.
 fn written(
     part: ImportPart,
@@ -210,11 +236,16 @@ impl Query for ReadExport {
             Some(_) | None => None,
         };
         let root = &ask.secrets.root;
-        let rows = found.into_iter();
-        let rows = rows.map(|row| written(self.part, row, &seller.zone, root));
+        let mut rows = Vec::new();
+        for mut row in found {
+            let is_here = era == Era::Here;
+            if !is_here || !stands_still(self.part, &mut row, &seller.id, repos)? {
+                rows.push(written(self.part, row, &seller.zone, root)?);
+            }
+        }
         Ok(ExportRows {
             headers: fields(self.part).collect(),
-            rows: rows.collect::<Result<_, _>>()?,
+            rows,
             next,
         })
     }
@@ -223,15 +254,10 @@ impl Query for ReadExport {
 /// One row by the names of its columns, without what stays here. `None` if all of it does.
 fn line(
     shape: &Shape,
-    row: &str,
+    values: Vec<Value>,
     root: &RootKey,
     with_sensitive: bool,
 ) -> Result<Option<String>, DbFault> {
-    let column_name = "rows";
-    let corrupt = |_| DbFault::Corrupt {
-        column: column_name,
-    };
-    let values: Vec<Value> = serde_json::from_str(row).map_err(corrupt)?;
     let all: Map<String, Value> = shape.columns.iter().cloned().zip(values).collect();
     let is_marked = all.get(SENSITIVE_MARK).and_then(Value::as_i64) == Some(1);
     if is_marked && !with_sensitive {
@@ -292,12 +318,12 @@ impl Query for ReadAllTables {
         for shape in shapes {
             let after = Some(after).filter(|after| !after.is_empty() && shape.name == from);
             let page = repos.exports().page(&shape.name, after, LINES_AT_ONCE)?;
-            let Some((rows, last)) = page else {
+            let Some(WholeRows { rows, last }) = page else {
                 continue;
             };
             let root = &ask.secrets.root;
             let lines = rows
-                .lines()
+                .into_iter()
                 .filter_map(|row| line(&shape, row, root, self.with_sensitive).transpose());
             return Ok(ExportLines {
                 lines: lines.collect::<Result<_, _>>()?,

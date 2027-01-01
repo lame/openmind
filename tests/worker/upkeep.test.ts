@@ -95,7 +95,8 @@ async function backUp(of: TestHarness): Promise<string> {
     const made = at(await ask(of, 'GET', 'state'), ['backup', 'newest_good_at']);
     return typeof made === 'string' ? Date.parse(made) : 0;
   };
-  await expect.poll(newest, { timeout: 20_000 }).toBeGreaterThanOrEqual(asked);
+  // Not too often, or the door refuses for a minute.
+  await expect.poll(newest, { interval: 500, timeout: 20_000 }).toBeGreaterThanOrEqual(asked);
   return textAt(await ask(of, 'GET', 'state'), 'backup', 'newest_good_id');
 }
 

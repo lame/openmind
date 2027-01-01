@@ -18,7 +18,8 @@ use super::multipart::{self, Part};
 use super::{Cloudflare, Monitoring, Reply};
 use crate::operation::Release;
 use crate::package::{
-    Migration, Observability, Package, RateLimit, RunWorkerFirst, SimpleLimit, WorkerSettings,
+    Migration, Observability, Package, RateLimit, RunWorkerFirst, SimpleLimit, WorkerLimits,
+    WorkerSettings,
 };
 use crate::run::{HostFault, Hosted, Instance};
 
@@ -102,6 +103,8 @@ struct Metadata<'a> {
     keep_bindings: [&'static str; 2],
     #[serde(skip_serializing_if = "Option::is_none")]
     observability: Option<&'a Observability>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    limits: Option<WorkerLimits>,
     assets: AssetsMetadata<'a>,
     tags: Vec<&'a str>,
 }
@@ -428,6 +431,7 @@ fn metadata<'a>(
         migrations,
         keep_bindings: ["secret_text", "secret_key"],
         observability: worker.observability.as_ref(),
+        limits: worker.limits,
         assets: AssetsMetadata { jwt, config },
         tags: vec![instance.script.as_str()],
     })

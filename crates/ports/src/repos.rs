@@ -740,6 +740,11 @@ pub enum DomainEvent {
     },
     /// Which servers are told what happens.
     WebhooksChanged,
+    /// Cards, emails or texts do not work, or work again, because of the service behind them.
+    OutageChanged {
+        lanes: &'static str,
+        is_over: bool,
+    },
     /// Which addresses it has, or what is allowed there. Also when it is new.
     SiteChanged {
         site: Id<Site>,
@@ -980,7 +985,7 @@ impl DomainEvent {
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
             | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged | MoveChanged
-            | OlderClientsSet)
+            | OlderClientsSet | OutageChanged)
     }
 }
 
@@ -1022,6 +1027,6 @@ pub struct ReceiptKey {
 pub trait ReceiptRepo {
     fn find(&self, key: &ReceiptKey) -> Result<Option<Receipt>, DbFault>;
     fn keep(&self, key: &ReceiptKey, receipt: &Receipt, at: Timestamp) -> Result<(), DbFault>;
-    /// Deletes the answers older than this, because they may name people.
-    fn forget(&self, before: Timestamp) -> Result<(), DbFault>;
+    /// Deletes some of the answers older than this, because they may name people. How many there were.
+    fn forget(&self, before: Timestamp, most: u32) -> Result<u64, DbFault>;
 }

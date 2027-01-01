@@ -54,6 +54,9 @@ fn off(repos: &dyn Repos) -> Result<Vec<Mismatch>, DbFault> {
 /// Whatever a test does with money, the books must agree with the rest in the end.
 impl Drop for Studio {
     fn drop(&mut self) {
+        if !std::thread::panicking() {
+            super::recorded::check(&self.store.0);
+        }
         if std::thread::panicking() || self.is_spoiled.get() {
             return;
         }

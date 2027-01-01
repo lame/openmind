@@ -1,7 +1,13 @@
 //! The form of a backup, and how long one is kept. A backup is every table as lines of JSON,
 //! packed with gzip, cut into parts and sealed. So it opens with the root key and common tools,
 //! without the platform it was made on.
+//!
+//! The tables are read a little at a time while the studio goes on working. So between the rows
+//! stand the changes that happened meanwhile, in their order. Whoever does them again in that order
+//! has every table as it was at the end.
 
+use std::borrow::Cow;
+use std::collections::BTreeMap;
 use std::io::{self, Write};
 
 use flate2::Compression;
@@ -9,6 +15,7 @@ use flate2::write::{GzDecoder, GzEncoder};
 use jiff::civil::Date;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 
 use crate::id::{Backup, Id};
@@ -17,29 +24,193 @@ use crate::keys::{NONCE_BYTES, Purpose, RootKey, hex};
 /// Of one part, before it is sealed. Small, because others wait while one is opened.
 const PART: usize = 1 << 20;
 /// Unpacked at once, so a part never stands in memory as a whole.
-pub const BITE: usize = 16 << 10;
+pub const BITE: usize = 64 << 10;
+
+/// The form that [`Line`] describes. Another one needs another number.
+pub const FORM: u8 = 2;
+
+/// What happened to one row. A key is a JSON array. A row is one too, of arrays of its columns in
+/// groups of thirty, and where a text was long it has only the beginning.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// The row as it is now. `was` is its key from before, if that changed.
+    Put {
+        was: Option<String>,
+        row: String,
+    },
+    /// More of a long text, which goes on from what is there. `part` is the place of its column.
+    Rest {
+        key: String,
+        part: usize,
+        text: String,
+    },
+    Gone {
+        key: String,
+    },
+}
 
 /// One line of a backup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line<'a> {
-    /// The rows after it are of this table.
-    Table(&'a str),
-    /// The columns of a row, as a JSON array.
+    /// The rows after it are of this table. `form` is a JSON object with its name and columns.
+    Table { name: &'a str, form: &'a str },
+    /// A row of the table before it, in the form of [`Change::Put`].
     Row(&'a str),
+    /// A row of any table changed meanwhile, or more is said of the one before.
+    Change { table: &'a str, change: &'a Change },
+    /// After all lines before this one, the next rows of the table sum up to this. They go on where
+    /// the line before about this table ended.
+    Stock { table: &'a str, stock: &'a Stock },
+}
+
+/// What some rows of a table hold at one moment.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Stock {
+    pub rows: u32,
+    /// From the length and the beginning of every text, and from every number.
+    pub sum: i64,
+    /// The key of the last of these rows. `None` if no row comes after them.
+    pub until: Option<String>,
+}
+
+/// A change or the head of a table, as it is written.
+#[derive(Default, Serialize, Deserialize)]
+struct Written<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    table: Option<String>,
+    #[serde(rename = "in", skip_serializing_if = "Option::is_none")]
+    of: Option<String>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    was: Option<&'a RawValue>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    put: Option<&'a RawValue>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    gone: Option<&'a RawValue>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    at: Option<&'a RawValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    part: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rest: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rows: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sum: Option<i64>,
+    #[serde(borrow, skip_serializing_if = "Option::is_none")]
+    until: Option<&'a RawValue>,
+}
+
+fn raw(json: &str) -> Result<Option<&RawValue>, BrokenBackup> {
+    serde_json::from_str(json)
+        .map(Some)
+        .map_err(|_| BrokenBackup)
+}
+
+impl<'a> Written<'a> {
+    fn of(table: &str, change: &'a Change) -> Result<Self, BrokenBackup> {
+        let mut written = Self {
+            of: Some(table.to_owned()),
+            ..Self::default()
+        };
+        match change {
+            Change::Put { was, row } => {
+                written.was = was.as_deref().map_or(Ok(None), raw)?;
+                written.put = raw(row)?;
+            }
+            Change::Rest { key, part, text } => {
+                written.at = raw(key)?;
+                written.part = Some(*part);
+                written.rest = Some(text.clone());
+            }
+            Change::Gone { key } => written.gone = raw(key)?,
+        }
+        Ok(written)
+    }
+
+    fn change(self) -> Option<(String, Change)> {
+        let text = |json: &RawValue| json.get().to_owned();
+        let change = match (self.put, self.gone, self.at) {
+            (Some(row), None, None) => Change::Put {
+                was: self.was.map(text),
+                row: text(row),
+            },
+            (None, Some(key), None) => Change::Gone { key: text(key) },
+            (None, None, Some(key)) => Change::Rest {
+                key: text(key),
+                part: self.part?,
+                text: self.rest?,
+            },
+            _ => return None,
+        };
+        Some((self.of?, change))
+    }
+}
+
+impl Line<'_> {
+    /// As it stands in a backup, without the end of the line.
+    pub fn text(&self) -> Result<Cow<'_, str>, BrokenBackup> {
+        Ok(match self {
+            Self::Table { form, .. } => Cow::Borrowed(form),
+            Self::Row(row) => Cow::Borrowed(row),
+            Self::Change { table, change } => {
+                let written = Written::of(table, change)?;
+                let text = serde_json::to_string(&written);
+                text.map_err(|_| BrokenBackup)?.into()
+            }
+            Self::Stock { table, stock } => {
+                let text = serde_json::to_string(&Written {
+                    of: Some((*table).to_owned()),
+                    rows: Some(stock.rows),
+                    sum: Some(stock.sum),
+                    until: stock.until.as_deref().map_or(Ok(None), raw)?,
+                    ..Written::default()
+                });
+                text.map_err(|_| BrokenBackup)?.into()
+            }
+        })
+    }
+
+    /// Reads such a text and hands it on.
+    pub fn read<T>(text: &str, each: impl FnOnce(Line<'_>) -> T) -> Result<T, BrokenBackup> {
+        if text.starts_with('[') {
+            return Ok(each(Line::Row(text)));
+        }
+        let mut written: Written<'_> = serde_json::from_str(text).map_err(|_| BrokenBackup)?;
+        if let Some(name) = written.table.take() {
+            return Ok(each(Line::Table {
+                name: &name,
+                form: text,
+            }));
+        }
+        if let (Some(table), Some(rows), Some(sum)) = (&written.of, written.rows, written.sum) {
+            let until = written.until.map(|key| key.get().to_owned());
+            let stock = &Stock { rows, sum, until };
+            return Ok(each(Line::Stock { table, stock }));
+        }
+        let (table, change) = written.change().ok_or(BrokenBackup)?;
+        Ok(each(Line::Change {
+            table: &table,
+            change: &change,
+        }))
+    }
 }
 
 /// What a table held.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TableSum {
     pub table: String,
+    /// How many it held shortly before the last line.
     pub rows: u64,
-    /// Of all its rows, in their order.
+    /// Of every line about it, in their order.
     pub sha256: String,
 }
 
 /// What a backup holds. It is written last, so a backup without one was never finished.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
+    /// Nought is the one from before the first release, which nobody reads any more.
+    #[serde(default)]
+    pub form: u8,
     pub backup_id: Id<Backup>,
     /// The number of migrations that the tables had seen.
     pub schema_version: u32,
@@ -47,43 +218,57 @@ pub struct Manifest {
     pub tables: Vec<TableSum>,
 }
 
-/// Counts and sums the rows of each table as they go by.
+#[derive(Debug, Default)]
+struct Summed {
+    sha256: Sha256,
+    rows: u64,
+    is_whole: bool,
+}
+
+/// Sums what is said about each table as it goes by.
 #[derive(Debug, Default)]
 pub struct Tally {
-    done: Vec<TableSum>,
-    open: Option<(String, u64, Sha256)>,
+    sums: BTreeMap<String, Summed>,
+    open: String,
 }
 
 impl Tally {
-    pub fn add(&mut self, line: Line<'_>) {
-        match (line, &mut self.open) {
-            (Line::Table(name), _) => {
-                self.close();
-                self.open = Some((name.to_owned(), 0, Sha256::new()));
+    pub fn add(&mut self, line: Line<'_>) -> Result<(), BrokenBackup> {
+        let text = line.text()?;
+        let table = match line {
+            Line::Table { name, .. } => {
+                name.clone_into(&mut self.open);
+                name
             }
-            (Line::Row(row), Some((_, rows, sum))) => {
-                *rows = rows.saturating_add(1);
-                sum.update(row.as_bytes());
-                sum.update(b"\n");
-            }
-            (Line::Row(_), None) => {}
+            Line::Row(_) => &self.open,
+            Line::Change { table, .. } | Line::Stock { table, .. } => table,
+        };
+        if !self.sums.contains_key(table) {
+            self.sums.insert(table.to_owned(), Summed::default());
         }
+        if let Some(sum) = self.sums.get_mut(table) {
+            if let Line::Stock { stock, .. } = line {
+                sum.rows = sum.rows.saturating_add(stock.rows.into());
+                sum.is_whole = stock.until.is_none();
+            }
+            sum.sha256.update(text.as_bytes());
+            sum.sha256.update(b"\n");
+        }
+        Ok(())
     }
 
-    fn close(&mut self) {
-        if let Some((table, rows, sum)) = self.open.take() {
-            let sha256 = hex(&sum.finalize());
-            self.done.push(TableSum {
+    /// Broken if the rows of some table were never counted, because then it has no end.
+    pub fn finish(self) -> Result<Vec<TableSum>, BrokenBackup> {
+        let sums = self.sums.into_iter();
+        let sums = sums.map(|(table, sum)| {
+            sum.is_whole.then_some(()).ok_or(BrokenBackup)?;
+            Ok(TableSum {
                 table,
-                rows,
-                sha256,
-            });
-        }
-    }
-
-    pub fn finish(mut self) -> Vec<TableSum> {
-        self.close();
-        self.done
+                rows: sum.rows,
+                sha256: hex(&sum.sha256.finalize()),
+            })
+        });
+        sums.collect()
     }
 }
 
@@ -133,15 +318,15 @@ struct Parts<'a> {
     seal: Seal<'a>,
     nonce: &'a dyn Fn() -> [u8; NONCE_BYTES],
     filling: Vec<u8>,
+    number: u32,
     sealed: Vec<Vec<u8>>,
 }
 
 impl Parts<'_> {
     fn close(&mut self) -> Result<(), BrokenBackup> {
-        let number = u32::try_from(self.sealed.len()).map_err(|_| BrokenBackup)?;
-        let part = self
-            .seal
-            .close(&part_name(number), &self.filling, (self.nonce)())?;
+        let name = part_name(self.number);
+        let part = self.seal.close(&name, &self.filling, (self.nonce)())?;
+        self.number = self.number.checked_add(1).ok_or(BrokenBackup)?;
         self.sealed.push(part);
         self.filling.clear();
         Ok(())
@@ -179,25 +364,23 @@ impl<'a> Packer<'a> {
             seal,
             nonce,
             filling: Vec::with_capacity(PART),
+            number: 0,
             sealed: Vec::new(),
         };
         Self(GzEncoder::new(parts, Compression::fast()))
     }
 
     pub fn add(&mut self, line: Line<'_>) -> Result<(), BrokenBackup> {
-        match line {
-            Line::Table(name) => serde_json::to_writer(&mut self.0, name).map_err(io::Error::from),
-            Line::Row(row) => self.0.write_all(row.as_bytes()),
-        }?;
+        self.0.write_all(line.text()?.as_bytes())?;
         Ok(self.0.write_all(b"\n")?)
     }
 
-    /// How much stands in memory by now.
-    pub fn sealed_bytes(&self) -> usize {
-        self.0.get_ref().sealed.iter().map(Vec::len).sum()
+    /// Hands over the parts that are sealed by now, so that they need not stand in memory.
+    pub fn sealed(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.0.get_mut().sealed)
     }
 
-    /// The sealed parts, in order.
+    /// The sealed parts that were not handed over yet, in order.
     pub fn finish(self) -> Result<Vec<Vec<u8>>, BrokenBackup> {
         let mut parts = self.0.finish()?;
         parts.close()?;
@@ -268,12 +451,8 @@ impl Unpacker {
         let lines = std::mem::replace(ready, rest);
         let lines = std::str::from_utf8(&lines).map_err(|_| Stopped::Broken)?;
         for line in lines.lines() {
-            if line.starts_with('"') {
-                let name: String = serde_json::from_str(line).map_err(|_| Stopped::Broken)?;
-                each(Line::Table(&name)).map_err(Stopped::By)?;
-            } else {
-                each(Line::Row(line)).map_err(Stopped::By)?;
-            }
+            let went = Line::read(line, &mut *each).map_err(|_| Stopped::Broken)?;
+            went.map_err(Stopped::By)?;
         }
         Ok(())
     }
@@ -315,6 +494,16 @@ mod tests {
         RootKey::read(&URL_SAFE_NO_PAD.encode([1; 32])).unwrap()
     }
 
+    fn head(name: &'static str) -> Line<'static> {
+        let form = match name {
+            "people" => r#"{"table":"people","columns":["id"]}"#,
+            "a" => r#"{"table":"a"}"#,
+            "b" => r#"{"table":"b"}"#,
+            _ => r#"{"table":"empty"}"#,
+        };
+        Line::Table { name, form }
+    }
+
     fn packed(seal: Seal<'_>, lines: &[Line<'_>]) -> Vec<Vec<u8>> {
         let mut packer = Packer::new(seal, &|| [7; NONCE_BYTES]);
         for line in lines {
@@ -348,9 +537,19 @@ mod tests {
         let rows: Vec<_> = (0..45_000_u32)
             .map(|n| format!("[\"{}\"]", hex(&Sha256::digest(n.to_be_bytes()))))
             .collect();
-        let mut lines = vec![Line::Table("people")];
+        let (people, empty) = (head("people"), head("empty"));
+        let change = Change::Rest {
+            key: "[3]".to_owned(),
+            part: 31,
+            text: "\u{1}\"\n".to_owned(),
+        };
+        let mut lines = vec![people];
         lines.extend(rows.iter().map(|row| Line::Row(row)));
-        lines.push(Line::Table("empty"));
+        lines.push(Line::Change {
+            table: "people",
+            change: &change,
+        });
+        lines.push(empty);
         let sealed = packed(seal, &lines);
         assert_eq!(sealed.len(), 2);
 
@@ -373,21 +572,102 @@ mod tests {
     }
 
     #[test]
+    fn every_line_is_read_as_it_was_written() {
+        let text = |text: &str| text.to_owned();
+        for change in [
+            Change::Put {
+                was: None,
+                row: text(r#"[["a\n",1],[null]]"#),
+            },
+            Change::Put {
+                was: Some(text("[1]")),
+                row: text("[[2]]"),
+            },
+            Change::Gone {
+                key: text(r#"["x",1]"#),
+            },
+        ] {
+            let line = Line::Change {
+                table: "people",
+                change: &change,
+            };
+            let written = line.text().unwrap();
+            assert!(!written.contains('\n'));
+            assert_eq!(Line::read(&written, |read| read == line), Ok(true));
+        }
+        for until in [None, Some(text(r#"["x",1]"#))] {
+            let stock = &Stock {
+                rows: 3,
+                sum: -5,
+                until,
+            };
+            let count = Line::Stock { table: "a", stock };
+            let written = count.text().unwrap();
+            assert_eq!(Line::read(&written, |read| read == count), Ok(true));
+        }
+        for broken in [
+            r#"{"in":"a","rows":1}"#,
+            r#"{"in":"a"}"#,
+            r#"{"put":[1]}"#,
+            "people",
+            r#""people""#,
+            "{",
+        ] {
+            assert_eq!(Line::read(broken, |_| ()), Err(BrokenBackup), "{broken}");
+        }
+    }
+
+    #[test]
     fn a_tally_sums_each_table_by_itself() {
+        let gone = Change::Gone {
+            key: "[1]".to_owned(),
+        };
+        let later = Line::Change {
+            table: "a",
+            change: &gone,
+        };
+        let (two, none) = (
+            Stock {
+                rows: 2,
+                ..Stock::default()
+            },
+            Stock::default(),
+        );
+        let count = |table| Line::Stock {
+            table,
+            stock: if table == "a" { &two } else { &none },
+        };
         let tally = |lines: &[Line<'_>]| {
             let mut tally = Tally::default();
-            for line in lines {
-                tally.add(*line);
+            for line in lines.iter().chain(&[count("a"), count("b")]) {
+                tally.add(*line).unwrap();
             }
-            tally.finish()
+            tally.finish().unwrap()
         };
-        let (a, b) = (Line::Table("a"), Line::Table("b"));
-        let sums = tally(&[a, Line::Row("[1]"), Line::Row("[2]"), b]);
+        let (a, b) = (head("a"), head("b"));
+        let sums = tally(&[a, Line::Row("[1]"), Line::Row("[2]"), b, later]);
         let rows: Vec<_> = sums.iter().map(|sum| (&*sum.table, sum.rows)).collect();
         assert_eq!(rows, [("a", 2), ("b", 0)]);
-        let turned = tally(&[a, Line::Row("[2]"), Line::Row("[1]"), b]);
-        assert_ne!(sums[0].sha256, turned[0].sha256);
-        assert_eq!(sums[1], turned[1]);
+        for other in [
+            tally(&[a, Line::Row("[2]"), Line::Row("[1]"), b, later]),
+            tally(&[a, Line::Row("[1]"), Line::Row("[2]"), b]),
+        ] {
+            assert_ne!(sums[0].sha256, other[0].sha256);
+            assert_eq!(sums[1], other[1]);
+        }
+        let more = &Stock {
+            until: Some("[1]".to_owned()),
+            ..two.clone()
+        };
+        let mut open = Tally::default();
+        let begun = Line::Stock {
+            table: "a",
+            stock: more,
+        };
+        open.add(begun).unwrap();
+        open.add(count("a")).unwrap();
+        open.add(begun).unwrap();
+        assert_eq!(open.finish(), Err(BrokenBackup), "more rows were to come");
     }
 
     #[test]

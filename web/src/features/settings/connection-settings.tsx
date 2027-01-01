@@ -7,7 +7,7 @@ import { ConnectApp, ConnectionTrouble, DisconnectApp } from '../../parts/connec
 import { TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Onward, Section } from '../../ui/page.tsx';
 
 type AppInfo = Schemas['AppInfo'];
 
@@ -106,7 +106,7 @@ function State({ info }: { info: AppInfo }) {
 function WithKey({ info }: { info: AppInfo }) {
   const texts = useMessages().connectionsPage;
   return (
-    <OpenForm label={texts.key} said={texts.keyFor(info.name)} title={texts.keyFor(info.name)}>
+    <OpenForm label={texts.key} said={`${texts.key}: ${info.name}`} title={texts.keyFor(info.name)}>
       {(close, cancel) => (
         <ActForm
           path="/api/v1/connections/key"
@@ -143,11 +143,11 @@ function HowTo({ info, returnAddress }: { info: AppInfo; returnAddress: string }
           <p>
             {texts.returnAddress}: <code>{returnAddress}</code>
           </p>
-          <p>
+          <Onward>
             <Link to="/settings/variables" hash={`${info.provider.toUpperCase()}_APP_ID`}>
               {texts.enterIt}
             </Link>
-          </p>
+          </Onward>
           {close}
         </>
       )}

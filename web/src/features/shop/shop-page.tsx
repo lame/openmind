@@ -5,6 +5,7 @@ import { useAct, useRead, useReadIf } from '../../api/hooks.ts';
 import type { Cents } from '../../domain/cents.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { NotNow } from '../../parts/outages.tsx';
 import type { Messages } from '../../i18n/messages.ts';
 import { broughtCode, keepCode } from '../../parts/brought-code.ts';
 import { creditAt } from '../../parts/credit.tsx';
@@ -38,10 +39,11 @@ export function ShopPage({
   studio: string | undefined;
   onStudio: (studio: string) => void;
 }) {
-  const texts = useMessages().shopPage;
+  const { shopPage: texts, outages } = useMessages();
   const studios = useRead('/api/v1/studios');
   return (
     <Page title={texts.title}>
+      <NotNow what="cards">{outages.buy}</NotNow>
       <Shown reading={studios}>
         {({ items }) => {
           const here = items.find((one) => one.studio_id === studio) ?? items[0];

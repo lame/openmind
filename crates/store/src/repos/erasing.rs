@@ -961,6 +961,8 @@ mod tests {
                     "SELECT t.name AS tab, c.name AS col
                      FROM sqlite_master AS t, pragma_table_info(t.name) AS c
                      WHERE t.type = 'table' AND upper(c.type) = 'TEXT'
+                       -- A line of the ledger stands only until every reader has it.
+                       AND t.name NOT GLOB '_*'
                        AND (c.name IN ('who', 'email', 'to_email', 'address', 'key',
                            'subject_id', 'actor_id', 'actor_key', 'signed_name', 'note',
                            'message', 'reason', 'answer', 'person_hash')

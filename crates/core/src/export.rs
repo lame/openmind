@@ -39,6 +39,7 @@ const LEFT_OUT: &[&str] = &[
     "passwords",
     "recovery_codes",
     "schema_steps",
+    "service_troubles",
     "site_challenges",
     "site_sessions",
     "webhook_receipts",

@@ -56,6 +56,7 @@ impl Told {
         let outside = Outside {
             store: &studio.store,
             clock: &SetClock::at(now.parse().unwrap()),
+            pause: &SetClock::at(now.parse().unwrap()),
             secrets: &studio.secrets,
             ids: &studio.ids,
             messages: &Mailbox::default(),

@@ -41,7 +41,7 @@ export const readers = both(
     where: 'Where it stands',
     place: 'Use it there',
     remove: 'No longer use it',
-    removeThis: (name: string) => `No longer use ${name}`,
+    removeThis: (name: string) => `No longer use it: ${name}`,
   },
   {
     title: 'Lector de tarjetas',
@@ -83,6 +83,6 @@ export const readers = both(
     where: 'Dónde está',
     place: 'Usarlo ahí',
     remove: 'Dejar de usarlo',
-    removeThis: (name) => `Dejar de usar ${name}`,
+    removeThis: (name) => `Dejar de usarlo: ${name}`,
   },
 );

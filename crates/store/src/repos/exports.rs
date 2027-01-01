@@ -6,8 +6,11 @@ use openmind_core::import::ImportPart;
 use openmind_core::import::columns::Field;
 use openmind_core::import::record::Record;
 use openmind_core::product::ProductTerms;
-use openmind_ports::database::{DbFault, Row, Sql, Table};
-use openmind_ports::repos::exports::{Era, ExportNote, ExportRepo, ExportedRow, RowsWanted, Shape};
+use openmind_ports::database::{Change, DbFault, Row, Sql, Table};
+use openmind_ports::repos::exports::{
+    Era, ExportNote, ExportRepo, ExportedRow, RowsWanted, Shape, WholeRows,
+};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 use super::SqlRepos;
@@ -34,6 +37,14 @@ macro_rules! pass_of_booking {
         "(SELECT u.entitlement_id FROM entitlement_uses AS u JOIN entitlements USING (entitlement_id)
           WHERE u.booking_id = b.booking_id AND source <> 'membership'
           GROUP BY u.entitlement_id HAVING sum(u.uses) > 0 LIMIT 1)"
+    };
+}
+
+/// Whether the pass stands still, because a bank took the money for it back.
+macro_rules! is_stopped {
+    () => {
+        "EXISTS (SELECT 1 FROM stopped_payments JOIN order_lines USING (order_id)
+          WHERE e.source = 'order' AND order_line_id = e.source_id)"
     };
 }
 
@@ -82,7 +93,8 @@ FROM gift_cards WHERE gift_card_id > ?3 AND +merchant_id = ?1 AND state = 'activ
 ORDER BY gift_card_id LIMIT ?4";
 
 /// One that began with its first use gets its days from [`say_first_use`].
-/// One that is used up comes along while a booking to come still holds a visit of it.
+/// One that is used up comes along while a booking to come still holds a visit of it. One that
+/// stands still because a bank took the money for it back is like one that is used up.
 const PASSES: &str = concat!(
     "SELECT entitlement_id AS key, e.created_at AS at, json_object(
   'person_id', person_id,
@@ -90,14 +102,21 @@ const PASSES: &str = concat!(
   'product', ",
     name_of!("p.copy_json"),
     ",
-  'visits_left', CASE WHEN uses_granted IS NULL THEN 'unlimited' ELSE CAST(uses_granted
+  'visits_left', CASE WHEN ",
+    is_stopped!(),
+    " THEN '0' WHEN uses_granted IS NULL THEN 'unlimited' ELSE CAST(uses_granted
     - (SELECT coalesce(sum(uses), 0) FROM entitlement_uses WHERE entitlement_id = e.entitlement_id)
     AS TEXT) END,
-  'visits_total', CASE WHEN uses_granted IS NULL THEN 'unlimited' ELSE CAST(uses_granted AS TEXT) END,
+  'visits_total', CASE WHEN uses_granted IS NOT NULL THEN CAST(uses_granted AS TEXT)
+    WHEN NOT ",
+    is_stopped!(),
+    " THEN 'unlimited' END,
   'starts_on', starts_on,
   'expires_on', expires_on,
-  'value_left', CAST(value_cents - (SELECT coalesce(sum(value_cents), 0) FROM entitlement_uses
-    WHERE entitlement_id = e.entitlement_id) AS TEXT)
+  'value_left', CAST(iif(",
+    is_stopped!(),
+    ", 0, value_cents - (SELECT coalesce(sum(value_cents), 0) FROM entitlement_uses
+    WHERE entitlement_id = e.entitlement_id)) AS TEXT)
 ) AS record,
   iif(starts_on IS NULL, p.terms_json, NULL) AS terms_json,
   (SELECT min(local_on) FROM bookings JOIN sessions USING (session_id)
@@ -106,9 +125,12 @@ const PASSES: &str = concat!(
 FROM entitlements AS e CROSS JOIN products AS p USING (product_id)
 WHERE entitlement_id > ?3 AND +e.merchant_id = ?1 AND source <> 'membership'
   AND state IN ('active', 'paused') AND (expires_on IS NULL OR expires_on >= ?2)
-  AND (uses_granted IS NULL
-    OR uses_granted > (SELECT coalesce(sum(uses), 0) FROM entitlement_uses
-      WHERE entitlement_id = e.entitlement_id)
+  AND (((uses_granted IS NULL
+      OR uses_granted > (SELECT coalesce(sum(uses), 0) FROM entitlement_uses
+        WHERE entitlement_id = e.entitlement_id))
+      AND NOT ",
+    is_stopped!(),
+    ")
     OR EXISTS (SELECT 1 FROM entitlement_uses AS u JOIN bookings AS b USING (booking_id)
       JOIN sessions USING (session_id)
       WHERE u.entitlement_id = e.entitlement_id AND b.state = 'booked' AND local_on >= ?2))
@@ -399,14 +421,38 @@ impl<S: Sql> ExportRepo for SqlRepos<'_, S> {
         table: &str,
         after: Option<&str>,
         most: u16,
-    ) -> Result<Option<(String, String)>, DbFault> {
+    ) -> Result<Option<WholeRows>, DbFault> {
         let Some(table) = self.table(table)? else {
             return Ok(None);
         };
         // Long rows do not fit together, so they come one by one.
-        let page = self.0.page(&table, after, most);
-        let page = page.or_else(|_| self.0.page(&table, after, 1))?;
-        Ok(page.map(|page| (page.rows, page.last)))
+        let Some(page) = self.0.page_that_fits(&table, after, most)?.0 else {
+            return Ok(None);
+        };
+        let broken = |_| DbFault::Corrupt { column: "rows" };
+        let rows = page.rows.lines().map(|row| {
+            let groups: Vec<Vec<Value>> = serde_json::from_str(row).map_err(broken)?;
+            Ok(groups.into_iter().flatten().collect())
+        });
+        let mut rows = rows.collect::<Result<Vec<Vec<Value>>, _>>()?;
+        if let (true, Some(row)) = (page.is_cut, rows.last_mut()) {
+            put_together(row, self.0.rests(&table, &page.last)?);
+        }
+        Ok(Some(WholeRows {
+            rows,
+            last: page.last,
+        }))
+    }
+}
+
+/// Each text goes on with what was cut off it.
+fn put_together(row: &mut [Value], rests: Vec<Change>) {
+    for rest in rests {
+        if let Change::Rest { part, text, .. } = rest
+            && let Some(Value::String(begun)) = row.get_mut(part)
+        {
+            begun.push_str(&text);
+        }
     }
 }
 
@@ -415,6 +461,33 @@ mod tests {
     use super::*;
     use openmind_ports::database::Database as _;
     use openmind_testkit::sqlite::Sqlite;
+
+    #[test]
+    fn a_long_text_comes_along_whole() {
+        let database = Sqlite::new().unwrap();
+        let (steps, now) = (crate::migrations::ALL, jiff::Timestamp::UNIX_EPOCH);
+        crate::migrations::migrate(&database, steps, now).unwrap();
+        let long = "\u{1}é".repeat(400_000);
+        let pages = database.transact(|tx| {
+            for name in ["a", &long, "b"] {
+                tx.run(
+                    "INSERT INTO tags SELECT 'tag_' || count(*), ?, '#336699', 'person', NULL, NULL
+                     FROM tags",
+                    &[name.into()],
+                )?;
+            }
+            let repos = SqlRepos(tx);
+            let mut names = Vec::new();
+            let mut after = None;
+            while let Some(WholeRows { rows, last }) = repos.page("tags", after.as_deref(), 100)? {
+                names.extend(rows.into_iter().map(|row| row[1].clone()));
+                after = Some(last);
+            }
+            Ok::<_, DbFault>(names)
+        });
+        let long = Value::from(long);
+        assert_eq!(pages.unwrap(), [Value::from("a"), long, Value::from("b")]);
+    }
 
     /// Otherwise the last page of a large studio takes as long as the first, and each reads it all.
     #[test]

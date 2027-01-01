@@ -34,12 +34,11 @@ const SMALLER: u32 = 20;
 const MOST: u64 = 1_000_000;
 /// What takes longer today, and how long it may. The work for it is in issue #229. This list only gets
 /// shorter: what has become quick is taken out.
-const LONGER: [(&str, u64); 5] = [
+const LONGER: [(&str, u64); 4] = [
     ("CheckBooks", 32_000_000),
     ("count_auto_email", 10_000_000),
     ("report_people, Visits", 3_100_000),
     ("list_expenses", 3_000_000),
-    ("ForgetArrivals", 2_100_000),
 ];
 /// How many actions find something to do here. The others end early, and nothing is known of them. This
 /// only goes up.

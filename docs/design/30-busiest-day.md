@@ -11,15 +11,15 @@ Booking for the next week opens at noon, and hundreds of people want the same fe
 3. **Up to 1,000 people who come within a minute are served quickly:** 95 of 100 bookings take less than a fifth of a second. At 1,200 it is at the edge, and from 1,500 on people wait seconds. Nothing is lost then.
 4. **How much is stored makes hardly any difference to a booking.** With 4.5 times the bookings it was as fast.
 5. **Long reports and backups are what hurts.** Nobody got an answer meanwhile: for 4 to 11 seconds in a large studio, and up to 13 in a company of 20 studios. Since then reports are read in short parts, and nobody waits for them any more ([section 32](32-slow-work.md#what-it-is-now)).
-6. **Backups end far too early.** A large studio cannot be backed up any more after about 110,000 bookings, which is nine months ([#108](https://github.com/lame/openmind/issues/108)).
+6. **Backups ended far too early,** after about 110,000 bookings, which is nine months for a large studio. That is mended ([#108](https://github.com/lame/openmind/issues/108)): see [below](#backups-since-they-are-made-in-steps).
 
-**So is SQLite fast enough in the long run?** For booking, yes, and a PostgreSQL elsewhere would be slower ([section 29](29-data-store.md)). Long reports and backups are not good enough for a large studio. Both can be mended without another database. What cannot be mended that way is the room: a company of 20 studios fills its 10 GB in less than three years.
+**So is SQLite fast enough in the long run?** For booking, yes, and a PostgreSQL elsewhere would be slower ([section 29](29-data-store.md)). Long reports and backups were not good enough for a large studio. Both were mended without another database. What cannot be mended that way is the room: a company of 20 studios fills its 10 GB in less than three years.
 
 ## The limit that we accept
 
 **1,000 people within a minute, half of them in the first 12 seconds, for one company.** In the test, that is about four people for each of 240 places. A company that expects more needs something in front, such as a waiting room, or classes that open at different hours.
 
-Backups do not keep to that limit today and are mended next ([#108](https://github.com/lame/openmind/issues/108)). Long reports were mended after this measurement ([#214](https://github.com/lame/openmind/issues/214)): [section 32](32-slow-work.md#what-it-is-now) has their new times.
+Long reports and backups did not keep to that limit, and were mended after this measurement: [section 32](32-slow-work.md#what-it-is-now) has the new times of reports, and [below](#backups-since-they-are-made-in-steps) are those of backups.
 
 ## Who is made up
 
@@ -93,7 +93,7 @@ Each line is one run, unless it says otherwise. Near the edge, the same rush tak
 
 The report about clients who stay looks at every pass ever sold, also for a short time. In an earlier run it took 22 seconds.
 
-**A backup** is refused above 64 MiB packed, which is 67.1 MB. Everyone waits until that much is packed, and then there is no backup:
+**A backup** was refused above 64 MiB packed, which is 67.1 MB. Everyone waits until that much is packed, and then there is no backup:
 
 | A large studio, open for | Bookings | The database | Packed | Standstill |
 |---|---|---|---|---|
@@ -107,6 +107,18 @@ The report about clients who stay looks at every pass ever sold, also for a shor
 These are rushes of 100 people, and the last line also has the one of 600. How long everyone waits differs from run to run by more than the size explains.
 
 One that fails is tried again after 1, 2, 4, 8 and 16 minutes, then once a day, and everyone waits each time. The settings page says that it failed. Cloudflare's own recovery of 30 days still works then.
+
+### Backups, since they are made in steps
+
+Measured on 2027-01-01 with the same test, on the same kind of machine. A large studio with two years and 295,000 bookings, 1.5 GB, while 600 people book within a minute:
+
+| | Before | Now |
+|---|---|---|
+| The backup | none was made | made and read back after 95 seconds, 179 MB packed |
+| A booking, half and 95 of 100 | 14 and 1,165 ms | 14 and 55 ms |
+| Nobody gets an answer for | 9.6 s | 0.2 s |
+
+How it is made is in [section 31](31-ledger.md#how-it-is-sent). How large a database can be restored is in [section 9](09-hosting.md#restore).
 
 ## What these numbers do not show
 
@@ -134,7 +146,7 @@ npm run load:rush -- --only backup --days 365        # one rush, and a studio th
 SETUP_CODE=… npm run load:rush -- --at https://…     # an empty try-out studio that runs elsewhere
 ```
 
-It ends with a fault when a class is oversold, when someone is told something that is not so, pays twice or loses a visit, or when a request breaks. That a backup was not made is said, and is no fault until #108 is done. It says which rushes were slow, and does not fail for it, because that depends on the machine.
+It ends with a fault when a class is oversold, when someone is told something that is not so, pays twice or loses a visit, or when a request breaks. That a backup was not made is said, and is no fault of the rush. It says which rushes were slow, and does not fail for it, because that depends on the machine.
 
 **When:** by hand, before a release that changes booking, the database, reports or backups, and once at Cloudflare as soon as there is an account. **Not in CI:** it would hold a machine for 12 minutes, and its times there would say little. That nothing is oversold is also tested in small on every commit, in `tests/worker/booking.test.ts`.
 

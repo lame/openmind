@@ -8,6 +8,7 @@ import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
 import { can, canFor, useMe } from '../parts/me.ts';
+import { OutagesAtWork } from '../parts/outages.tsx';
 import { TryOut } from '../parts/try-out.tsx';
 import { Links } from '../ui/links.tsx';
 import { Guard } from '../ui/not-loaded.tsx';
@@ -217,6 +218,20 @@ function Bar({ instance }: { instance: Instance }) {
   );
 }
 
+/** Only for the staff. Without their texts the page goes on as it is. */
+function AtWork() {
+  const me = useMe();
+  return (
+    (me?.permissions.length ?? 0) > 0 && (
+      <Guard instead={() => null}>
+        <Suspense fallback={null}>
+          <OutagesAtWork />
+        </Suspense>
+      </Guard>
+    )
+  );
+}
+
 function OldLine({ isMoving }: { isMoving: boolean }) {
   const messages = useMessages();
   return <p role="status">{isMoving ? messages.problems.moving : messages.outOfDate}</p>;
@@ -252,6 +267,7 @@ function Frame({
             {instance !== undefined && <Bar instance={instance} />}
             {instance?.connection === 'older' && <OlderBrowserLine />}
             <NeedsSecond />
+            <AtWork />
             {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
             <Suspense fallback={<p role="status">{messages.loading}</p>}>
               <Outlet />

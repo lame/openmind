@@ -63,6 +63,7 @@ const paid = {
       amount: 5_000,
       refunded: 0,
       taken_back: 0,
+      paid_back_there: 0,
       stopped: false,
     },
   ],
@@ -168,6 +169,7 @@ it('says that what was paid with credit is credit again, and what is still to pa
       amount: 2_000,
       refunded: 0,
       taken_back: 0,
+      paid_back_there: 0,
       stopped: false,
     },
     {
@@ -176,6 +178,7 @@ it('says that what was paid with credit is credit again, and what is still to pa
       amount: 3_000,
       refunded: 0,
       taken_back: 0,
+      paid_back_there: 0,
       stopped: false,
     },
   ];
@@ -212,6 +215,14 @@ it('shows what a bank took back, and lets it count again once that is settled', 
   open('/sales/ord_1', { ...sale, '/api/v1/me': viewer });
   expect(await screen.findByText(/stands still until this is settled/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Settle it' })).toBeNull();
+});
+
+it('shows what was paid back at Stripe itself, and does not offer it again', async () => {
+  const [cash] = paid.payments;
+  const payments = [{ ...cash, with: 'card', paid_back_there: 5_000 }];
+  open('/sales/ord_1', { ...desk, '/api/v1/desk/sale': { ...paid, payments } });
+  expect(await screen.findByText('$50.00 was paid back in Stripe’s own pages')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Pay back/ })).toBeNull();
 });
 
 it('keeps the code of what was bought on the web for its buyer', async () => {

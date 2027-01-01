@@ -106,6 +106,8 @@ pub struct PaymentRow {
     pub refunded: Cents,
     /// What the bank of the client took back, and did not give back since.
     pub taken_back: Cents,
+    /// What staff paid back in the pages of the provider, and not here.
+    pub paid_back_there: Cents,
     /// What it paid for stands still, because nobody settled that yet.
     pub stopped: bool,
 }

@@ -4,7 +4,7 @@ use openmind_core::id::{Id, Person};
 use openmind_core::secret::Secret;
 use openmind_ports::http::Method;
 use openmind_ports::payments::{MethodKind, MethodSeen, ProviderCustomer, ProviderMethod};
-use openmind_ports::service::{FaultKind, IdempotencyKey, Resend, ServiceFault, Step, Written};
+use openmind_ports::service::{FaultKind, Resend, ServiceFault, Step, Written};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -103,11 +103,8 @@ impl Stripe {
         let url = self.address.clone().step("customers");
         let form = [(OUR_PERSON, person.as_str())];
         let request = self.request(Method::Post, url).form(&form);
-        let key = IdempotencyKey(format!("{once}-customer"));
-        let made = self
-            .client
-            .write(CUSTOMER, request, Resend::WithKey(key))
-            .await;
+        let key = format!("{once}-customer");
+        let made = self.make_harmless(CUSTOMER, request, &key).await;
         take(CUSTOMER, made, |made: Customer| made.id.parse().ok())
     }
 

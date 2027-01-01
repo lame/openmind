@@ -150,6 +150,8 @@ pub enum ProblemCode {
     NoUsablePass,
     /// The pass must be unfrozen first.
     PassFrozen,
+    /// The pass is on hold until its payment is settled.
+    PassStopped,
     /// People join this course as a whole, and not one session of it.
     CourseOnly,
     /// They are in this course.
@@ -271,6 +273,7 @@ impl ProblemCode {
             | Self::SessionFull
             | Self::NoUsablePass
             | Self::PassFrozen
+            | Self::PassStopped
             | Self::BookedElsewhere
             | Self::CourseOnly
             | Self::AlreadyJoined

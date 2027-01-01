@@ -4,6 +4,7 @@ import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { NotNow } from '../../parts/outages.tsx';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import { useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
@@ -192,7 +193,7 @@ function CodeStep({
   onAnswer: (answer: Answer) => void;
   onStartOver: () => void;
 }) {
-  const texts = useMessages().signInPage;
+  const { signInPage: texts, outages } = useMessages();
   const finishing = useAct('/api/v1/auth/email/finish');
   const finish = async (code: string) => {
     const { challenge_id } = sent;
@@ -204,6 +205,9 @@ function CodeStep({
   return (
     <>
       <p role="status">{texts.codeSent(email, sent.minutes)}</p>
+      <NotNow what="emails" minutes={sent.minutes}>
+        {outages.code(sent.minutes)}
+      </NotNow>
       <Form
         acting={finishing}
         submit={texts.goOn}

@@ -24,12 +24,12 @@ use super::*;
 
 impl Shop {
     /// The bank takes this much of the payment, or gives it back above zero.
-    fn bank_moves(&self, amount: i64) {
+    pub(super) fn bank_moves(&self, amount: i64) {
         self.till.stripe.disputes("pi_000", amount);
         let _ = self.reads();
     }
 
-    fn payment(&self, order: &OrderInfo) -> PaymentInfo {
+    pub(super) fn payment(&self, order: &OrderInfo) -> PaymentInfo {
         let asked = format!("order_id={}", order.order_id);
         let now: OrderInfo = read(self.till.asks::<GetOrder>(ANA, &asked));
         now.payments[0].clone()
@@ -40,7 +40,7 @@ impl Shop {
         read::<Passes>(mine).items.remove(0)
     }
 
-    fn pays_back(&self, order: &OrderInfo, amount: i64, back_to: BackTo) -> Outcome {
+    pub(super) fn pays_back(&self, order: &OrderInfo, amount: i64, back_to: BackTo) -> Outcome {
         let wanted = RefundOrder {
             back_to,
             ..back(order, 0, amount)
@@ -48,7 +48,7 @@ impl Shop {
         self.till.act(ANA, &wanted)
     }
 
-    fn buys_gift_card(&self) -> OrderInfo {
+    pub(super) fn buys_gift_card(&self) -> OrderInfo {
         let wants = StartCheckout {
             lines: vec![SaleLine {
                 product_id: self.till.office.sells(&gift_card(Lasts::Forever)),
@@ -67,7 +67,7 @@ impl Shop {
     }
 
     /// What Bo can spend, and what stands still.
-    fn credit_of(&self, person: u8) -> (i64, i64) {
+    pub(super) fn credit_of(&self, person: u8) -> (i64, i64) {
         let all = self.till.office.credit(person);
         let sum = |of: fn(&openmind_contract::credit::CreditInfo) -> Cents| {
             all.iter().map(|one| of(one).get()).sum()

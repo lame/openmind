@@ -81,9 +81,9 @@ export const products = both(
     taxName: 'Name',
     taxNameHint: 'Such as "City sales tax". The same name again changes it from that day on.',
     percent: 'Percent',
-    endTax: (name: string) => `End ${name}`,
+    endTax: (name: string) => `End it: ${name}`,
     takeBack: 'Take it back',
-    takeBackTax: (name: string) => `Take back ${name}`,
+    takeBackTax: (name: string) => `Take it back: ${name}`,
     endTaxWhy: 'After its last day, what has this tax is sold without it.',
   },
   {
@@ -170,9 +170,9 @@ export const products = both(
     taxNameHint:
       'Por ejemplo, "Impuesto de la ciudad". El mismo nombre otra vez lo cambia desde ese día.',
     percent: 'Por ciento',
-    endTax: (name) => `Terminar ${name}`,
+    endTax: (name) => `Terminarlo: ${name}`,
     takeBack: 'Retirarlo',
-    takeBackTax: (name) => `Retirar ${name}`,
+    takeBackTax: (name) => `Retirarlo: ${name}`,
     endTaxWhy: 'Después de su último día, lo que tiene este impuesto se vende sin él.',
   },
 );

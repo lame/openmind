@@ -21,6 +21,7 @@ use openmind_ports::service::Written;
 use worker::{Method, Request, Response, Result};
 
 use crate::company_store::CompanyStore;
+use crate::pause::Pause;
 use crate::records::Records;
 use crate::routes;
 use crate::settings;
@@ -510,6 +511,7 @@ pub(crate) fn world<'a>(
         archive: company.archive(),
         ours: company.archive(),
         trial: &company.trial,
+        breath: &Pause,
         replacer: store,
         old_sides: &company.old_sides,
         root: &with.secrets.root,

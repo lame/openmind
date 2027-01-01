@@ -108,7 +108,7 @@ export function judge(
   say(
     `Bookings took too long in: ${slow.map(({ name, people }) => `${name} (${String(people)})`).join(', ') || 'none'}.`,
   );
-  // Not a failure of the rush: above 64 MB packed none can be made yet (#108).
+  // Said, and not a failure of the rush.
   const without = outcomes.filter(({ notes }) => notes.some((text) => !text.includes('checked')));
   say(`Backups that were not made: ${String(without.length)}.`);
   process.exitCode = isRight ? 0 : 1;

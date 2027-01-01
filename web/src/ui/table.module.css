@@ -8,6 +8,11 @@
     linear-gradient(to left, var(--line), transparent) 100% 0 / 0.75rem 100% no-repeat scroll;
 }
 
+.around:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .table {
   border-collapse: collapse;
 }
@@ -26,4 +31,18 @@
 
 .table th:first-child {
   text-align: start;
+}
+
+@media (pointer: coarse) {
+  .table a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: end;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .table th:first-child a {
+    justify-content: start;
+  }
 }

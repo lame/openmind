@@ -99,7 +99,7 @@ impl<S: Sql> BackupRepo for SqlRepos<'_, S> {
         let tables = self.0.tables()?;
         let tables = tables.iter();
         tables
-            .map(|table| Ok((table.name().to_owned(), self.0.count(table)?)))
+            .map(|table| Ok((table.name().to_owned(), self.0.size(table)?)))
             .collect()
     }
 }

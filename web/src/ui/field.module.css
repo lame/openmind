@@ -1,3 +1,10 @@
+/* Else a long choice or a date makes the whole form wider than a phone in Safari. */
+.form,
+.inside,
+.field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .form {
   display: grid;
   gap: var(--gap);
@@ -124,6 +131,14 @@
   outline-offset: 2px;
 }
 
+/* In Safari a choice longer than the list makes what is around it wider. The sides leave room for the
+   line around it that shows where the keyboard is. */
+.field:has(> select) {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  overflow-x: clip;
+}
+
 .input:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 1px;
@@ -135,12 +150,15 @@
 
 .choice {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.6rem;
   min-height: 2.75rem;
 }
 
 .choice input {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
   accent-color: var(--accent);

@@ -34,6 +34,7 @@ import { practice } from './texts/practice.ts';
 import { readers } from './texts/readers.ts';
 import { reports } from './texts/reports.ts';
 import { staffPay } from './texts/staff-pay.ts';
+import { outagesAtWork } from './texts/outages.ts';
 import { online } from './texts/online.ts';
 import { videosOffice } from './texts/videos-office.ts';
 import type { AppLanguage } from './language.ts';
@@ -78,4 +79,5 @@ export const staff = (language: AppLanguage) => ({
   staffPayPage: staffPay[language],
   videosOfficePage: videosOffice[language],
   onlinePage: online[language],
+  outagesAtWork: outagesAtWork[language],
 });

@@ -286,7 +286,7 @@ it('adds and ends a tax', async () => {
   await type('Percent', '6.25');
   await press('Save');
   await isClosed();
-  await press('End City sales tax');
+  await press('End it: City sales tax');
   await type('Last day', '2027-03-31');
   await press('End it');
   await isClosed();
@@ -365,7 +365,7 @@ it('takes back a tax that has not begun', async () => {
     '/api/v1/tax-rates': { items: [planned] },
     '/api/v1/tax-rates/end': {},
   });
-  await press('Take back City sales tax');
+  await press('Take it back: City sales tax');
   await waitFor(() => {
     expect(sent[0]?.input).toEqual({ tax_rate_id: 'tax_2', until: '2027-02-28' });
   });

@@ -6,11 +6,10 @@ use futures_util::FutureExt;
 use jiff::Timestamp;
 use openmind_contract::upkeep::{KeptBackup, MakeBackup, RestoreAnswer};
 use openmind_core::access::{Actor, OwnWork};
-use openmind_core::backup::{Line, Manifest, Seal, Stopped, Unpacker};
+use openmind_core::backup::Manifest;
 use openmind_core::id::{Backup, Id};
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Copier as _, HeldGoes, How, Replacement, Replacer};
-use openmind_ports::database::DbFault;
+use openmind_ports::backups::{Copier as _, HeldGoes, How, Replacer as _};
 use openmind_ports::moving::NoOldInstances;
 use openmind_ports::repos::moves::MoveStood;
 use openmind_ports::repos::{Ending, Store};
@@ -20,7 +19,7 @@ use openmind_testkit::rooms::LiveHouse;
 use openmind_testkit::videos::VideoShelf;
 use openmind_testkit::websites::SomeWebsites;
 
-use super::super::backups::Room;
+use super::super::backups::{NoBreath, Room};
 use super::*;
 use crate::action::Ask;
 use crate::backups::{Tools, run_due};
@@ -39,13 +38,6 @@ pub(super) struct Back {
     pub scene: Scene,
     pub shelf: Shelf,
     pub forgets: bool,
-}
-
-fn plain(stopped: Stopped<DbFault>) -> DbFault {
-    match stopped {
-        Stopped::Broken => DbFault::Corrupt { column: "backup" },
-        Stopped::By(fault) => fault,
-    }
 }
 
 impl Back {
@@ -85,6 +77,7 @@ impl Back {
             copier: &studio.store,
             archive: &self.shelf,
             trial: &room,
+            breath: &NoBreath,
         };
         work(tools, &ask)
     }
@@ -166,6 +159,7 @@ impl Back {
         let outside = Outside {
             store: &studio.store,
             clock,
+            pause: &SetClock::at(clock.now()),
             secrets: &studio.secrets,
             ids: &studio.ids,
             messages: &messages,
@@ -215,34 +209,15 @@ impl Back {
     pub fn restore_direct(&self, source: &Studio, target: &Studio, id: &Id<Backup>) {
         let manifest = Self::manifest_in(source, id);
         let root = source.secrets.root.clone();
-        let seal = Seal {
-            root: &root,
-            backup: id,
-        };
-        let parts = crate::backups::fetch(&self.shelf, seal, manifest.parts)
-            .now_or_never()
-            .unwrap()
-            .unwrap();
-        let size = u64::try_from(parts.iter().map(Vec::len).sum::<usize>()).unwrap();
-        let mut feed = |each: &mut dyn FnMut(Line<'_>) -> Result<(), DbFault>| {
-            let mut unpacker = Unpacker::default();
-            for part in &parts {
-                unpacker.add(part, each).map_err(plain)?;
-            }
-            unpacker.finish(each).map_err(plain)
-        };
-        let now = self.office().now;
-        let done = target.store.replace(
-            &manifest,
-            size,
-            now,
-            Replacement {
-                how: How::AfterAccident(MoveStood::Works),
-                erased: &[],
-                feed: &mut feed,
-            },
+        let now = || self.office().now;
+        let how = How::AfterAccident(MoveStood::Works);
+        let done = crate::backups::replace(
+            (&self.shelf, &NoBreath),
+            &target.store,
+            (&root, &manifest),
+            (&now, how, &[]),
         );
-        done.unwrap();
+        assert!(matches!(done.now_or_never(), Some(Ok(Ok(_)))));
     }
 
     pub fn backup_ids(&self) -> BTreeSet<String> {

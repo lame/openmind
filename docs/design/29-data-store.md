@@ -47,14 +47,14 @@ SQLite also takes them one after the other, but at a few milliseconds each. So a
 
 The report is even slower in PostgreSQL, as it is written today. The difference is who waits. In the object, every booking waits until the report is done. In PostgreSQL, nobody does. (Only the tables that the report reads were filled, so a real database of that many bookings is larger: 7.3 GB with everything that Openmind keeps of 1.3 million, by [section 30](30-busiest-day.md).)
 
-**How far SQLite goes.** 1.3 million bookings are about 20 studios over two years ([section 3](03-data-model.md#reports)). Our load test ran 200 requests a second with 100,000 people. In a [rush](30-busiest-day.md), up to 1,000 people who come within a minute are served quickly, and only 40% of the time goes to SQLite. Most companies never come near a limit. The first one that a large company meets is the backup, which is refused above 64 MB packed ([#108](https://github.com/lame/openmind/issues/108)), then the wait behind reports, then the 10 GB.
+**How far SQLite goes.** 1.3 million bookings are about 20 studios over two years ([section 3](03-data-model.md#reports)). Our load test ran 200 requests a second with 100,000 people. In a [rush](30-busiest-day.md), up to 1,000 people who come within a minute are served quickly, and only 40% of the time goes to SQLite. Most companies never come near a limit. The first one that a large company meets is the restore, which is too long for one transaction at about 1.5 GB ([#238](https://github.com/lame/openmind/issues/238)), then the 10 GB.
 
 ## When a company should choose PostgreSQL
 
 | Reason | Better answer |
 |---|---|
 | "It will be faster" | It will not, for a booking. Stay |
-| Reports or backups make bookings wait | First the backup in pages (#108) and sums by day (section 3). They help everyone, and cost far less than a second database. PostgreSQL if that is not enough |
+| Reports or backups make bookings wait | First sums by day (section 3). They help everyone, and cost far less than a second database. PostgreSQL if that is not enough |
 | The database passes 60% of 10 GB, where `doctor` warns | PostgreSQL |
 | More than 200 requests a second for longer than a moment | Measure first. PostgreSQL helps only if they are reads, or changes that do not touch the same rows |
 | The data must lie in a certain country, or with a certain provider | PostgreSQL. But the program still runs at Cloudflare, and the bucket is there too |
@@ -188,7 +188,7 @@ The table in [section 10](10-security-privacy.md#where-client-data-lies) gets on
 
 | | SQLite today | PostgreSQL |
 |---|---|---|
-| Making it | Reads everything in one go. All wait | Reads one moment in pages (`REPEATABLE READ`). Nobody waits, and it goes to the bucket as it is read, so the limit of 64 MB falls away. This is the one place where a transaction stays open over an outside call. It only reads, and has a way of its own beside `Database`, so the rule stays true for changes |
+| Making it | Reads pages, and the changes between them from the [ledger](31-ledger.md). Nobody waits | Reads one moment in pages (`REPEATABLE READ`). Nobody waits, and it goes to the bucket as it is read. This is the one place where a transaction stays open over an outside call. It only reads, and has a way of its own beside `Database`, so the rule stays true for changes |
 | Weekly trial | In an empty Durable Object | In an empty second set of tables (a "schema") in the same database, without rights for anyone else, deleted afterwards |
 | Restore | In one transaction in the object | Into a new schema first, compared by number of rows and hash. Then, behind the fence, the two schemas change names in one short transaction. The old one is kept until a person lets it go |
 | Back to any minute of the last days | Cloudflare, 30 days | Only if the provider of the database offers it. Set-up asks, and the doctor page says when it is not so |
@@ -272,7 +272,7 @@ Piece 1 comes before v0.1, and pieces 2 to 7 after it. Piece 8 comes with the [m
 | 7 | Changing from one to the other | 5 | Medium | [#205](https://github.com/lame/openmind/issues/205) |
 | 8 | Companies that we host | 6, and more Hyperdrive settings | Small | |
 
-For everyone, whichever kind they use: the backup in pages (#108), and sums by day once a company needs them.
+For everyone, whichever kind they use: the backup in pages, which is built (#108), and sums by day once a company needs them.
 
 ## Not proven yet
 

@@ -259,6 +259,7 @@ Not in the lists, and so not taken in again: roles of staff, prices, rules and f
 - Who pays, when someone pays the membership of another client. The other becomes the payer, and has to save a card.
 - What was paid back. A sale is there with what was paid at first.
 - A client who was put away is an ordinary client again. The same is so when an import finds someone here who was put away, because what they have there would be hidden with them.
+- What stands still because its money went back: a pass, a gift card, or that part of someone's credit ([section 2](02-domain.md#when-a-bank-takes-a-payment-back)). It is in the tables. Such a pass comes along without visits while a booking to come holds one of them.
 - A pass that begins with its first use has its days once it was used. One that nobody used yet comes without an end, and the report names it so that a person can set one.
 - The day on which a pass was sold, when it came to us with an import itself.
 

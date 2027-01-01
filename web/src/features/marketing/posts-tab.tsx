@@ -8,7 +8,7 @@ import { OpenForm } from '../../parts/act.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { WeekSteps } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Note } from '../../ui/page.tsx';
+import { Note, Onward } from '../../ui/page.tsx';
 import { type Card, Week } from '../../ui/week.tsx';
 import { known, type Post, useCalendar, useThisWeek } from './facts.ts';
 import { OpenedPost, PostList, useNames, useWords } from './post-list.tsx';
@@ -91,11 +91,11 @@ function Posts({
         }
       />
       {calendar.plans.map(({ plan_id, name }) => (
-        <Note key={plan_id}>
+        <Onward key={plan_id}>
           <Link to="/marketing/plans/$plan" params={{ plan: plan_id }}>
             {texts.plan(name)}
           </Link>
-        </Note>
+        </Onward>
       ))}
       {zone !== undefined &&
         waiting.map(({ state, reading }) => (

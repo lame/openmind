@@ -1,13 +1,20 @@
 //! [`MessageSender`] over Cloudflare's own email service.
 
+use std::time::Duration;
+
 use async_trait::async_trait;
+use futures_util::future::{Either, select};
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
-use openmind_ports::service::{FaultKind, SafeCode, Service, ServiceFault, Step, Written};
+use openmind_ports::service::{
+    FaultKind, NOT_DELIVERED, SafeCode, Service, ServiceFault, Step, Written,
+};
 use worker::js_sys::{Reflect, Uint8Array};
 use worker::wasm_bindgen::JsValue;
-use worker::{EmailAttachment, SendEmail, SendEmailBuilder};
+use worker::{Delay, EmailAttachment, SendEmail, SendEmailBuilder};
 
 const SEND: Step = Step("cloudflare_email.send");
+/// Then it counts as down, so that it does not hold up what is behind it.
+const LONGEST: Duration = Duration::from_secs(15);
 
 /// The company's sender. Without a service or an address of its own, nothing can be sent.
 pub struct CloudflareEmail {
@@ -42,7 +49,7 @@ fn failed(error: &JsValue) -> Written<()> {
     let kind = match code.as_str() {
         "E_RATE_LIMIT_EXCEEDED" | "E_DAILY_LIMIT_EXCEEDED" => FaultKind::RateLimited,
         "E_SENDER_NOT_VERIFIED" | "E_SENDER_DOMAIN_NOT_AVAILABLE" => FaultKind::SignIn,
-        "E_DELIVERY_FAILED" | "E_INTERNAL_SERVER_ERROR" => FaultKind::Down,
+        NOT_DELIVERED | "E_INTERNAL_SERVER_ERROR" => FaultKind::Down,
         _ => FaultKind::Refused,
     };
     Written::Not(fault(kind, Some(code)))
@@ -64,9 +71,11 @@ impl MessageSender for CloudflareEmail {
                 EmailAttachment::new_attachment_with_typed_array("booking.ics", kind, &bytes);
             email.set_attachments(&[file]);
         }
-        match service.send_with_builder(&email).await {
-            Ok(_) => Written::Done(()),
-            Err(error) => failed(&error),
+        let sending = Box::pin(service.send_with_builder(&email));
+        match select(sending, Delay::from(LONGEST)).await {
+            Either::Left((Ok(_), _)) => Written::Done(()),
+            Either::Left((Err(error), _)) => failed(&error),
+            Either::Right(_) => Written::Maybe(fault(FaultKind::Down, None)),
         }
     }
 

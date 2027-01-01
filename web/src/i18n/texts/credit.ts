@@ -41,7 +41,7 @@ export const credit = both(
     showCodeWhy:
       'Give this code to someone. Whoever has it can use the card once, so keep it to yourself until then.',
     until: (day: string) => `can be used until ${day}`,
-    cardStopped: 'on hold, because a bank took the money for it back',
+    cardStopped: 'on hold, because the money for it went back',
     states: { active: '', used: 'used', void: 'paid back', expired: 'ran out' },
     worth: (currency: string) => `What it is worth, in ${currency}`,
     choices: (prices: string) => `You can choose ${prices}.`,
@@ -95,7 +95,7 @@ export const credit = both(
     showCodeWhy:
       'Dale este código a alguien. Quien lo tenga puede usar la tarjeta una vez, así que no lo muestres antes.',
     until: (day) => `se puede usar hasta el ${day}`,
-    cardStopped: 'en pausa, porque un banco recuperó el dinero con que se pagó',
+    cardStopped: 'en pausa, porque se devolvió el dinero con que se pagó',
     states: { active: '', used: 'usada', void: 'devuelta', expired: 'vencida' },
     worth: (currency) => `Cuánto vale, en ${currency}`,
     choices: (prices) => `Puedes elegir ${prices}.`,

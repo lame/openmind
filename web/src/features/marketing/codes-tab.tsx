@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { useMessages } from '../../i18n/context.ts';
 import { canFor, useMe } from '../../parts/me.ts';
-import { Note, Section } from '../../ui/page.tsx';
+import { Note, Onward, Section } from '../../ui/page.tsx';
 import { CodeRows } from './codes.tsx';
 
 /** What the discount codes brought in. */
@@ -13,9 +13,9 @@ export function CodesTab() {
       <Note>{texts.mean}</Note>
       <CodeRows empty={texts.none} withPlan />
       {makes ? (
-        <p>
+        <Onward>
           <Link to="/settings/products">{texts.make}</Link>
-        </p>
+        </Onward>
       ) : (
         <Note>{texts.whoMakes}</Note>
       )}

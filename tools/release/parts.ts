@@ -16,6 +16,7 @@ const REMOVED = new Set([
 ]);
 const KEPT = [
   'compatibility_date',
+  'limits',
   'observability',
   'assets',
   'durable_objects',

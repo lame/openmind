@@ -12,14 +12,17 @@ use openmind_contract::upkeep::{
 };
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::backup::{
-    BrokenBackup, Line, MANIFEST, Manifest, Packer, Seal, Stopped, TableSum, Tally, Unpacker,
+    BITE, BrokenBackup, FORM, Line, MANIFEST, Manifest, Packer, Seal, Stopped, Tally, Unpacker,
     part_name, too_old,
 };
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
-use openmind_ports::backups::{Archive, Copier, TrialRestore};
+use openmind_ports::backups::{
+    Archive, Breath, Copier, Each, Erased, Feed, How, ReplaceFault, Replaced, Replacer,
+    TrialRestore,
+};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::backups::BackupRow;
 use openmind_ports::repos::jobs::JobName;
@@ -32,9 +35,6 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::jobs::wait;
 
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
-/// The parts stand in memory, of which the platform gives 128 MB. More than this fails where a
-/// person can see it.
-pub(crate) const MOST_SEALED: usize = 64 << 20;
 const WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
 
 /// What the job works with.
@@ -44,6 +44,7 @@ pub struct Tools<'a> {
     pub copier: &'a dyn Copier,
     pub archive: &'a dyn Archive,
     pub trial: &'a dyn TrialRestore,
+    pub breath: &'a dyn Breath,
 }
 
 impl fmt::Debug for Tools<'_> {
@@ -54,7 +55,7 @@ impl fmt::Debug for Tools<'_> {
 
 /// Why no backup was made or tried.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Stuck {
+pub enum Stuck {
     Db(DbFault),
     Service(ServiceFault),
     /// What came back is not what was sent.
@@ -255,22 +256,17 @@ async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(
         root: &ask.secrets.root,
         backup: id,
     };
-    let (parts, counts) = pack(tools, ask, seal)?;
-    let sizes = parts.iter().map(Vec::len).sum::<usize>();
-    let mut number = 0;
-    for part in parts {
-        let name = place(id) + &part_name(number);
-        tools.archive.put(&name, part).await?;
-        number = number.saturating_add(1);
-    }
+    let schema_version = tools.copier.schema_version()?;
+    let sent = send_copy(tools, ask, seal).await?;
     let manifest = Manifest {
+        form: FORM,
         backup_id: id.clone(),
-        schema_version: tools.copier.schema_version()?,
-        parts: number,
-        tables: read_back(tools.archive, seal, number).await?,
+        schema_version,
+        parts: sent.parts,
+        tables: sent.tally.finish()?,
     };
-    let arrived = manifest.tables.iter().map(|sum| (&*sum.table, sum.rows));
-    if !arrived.eq(counts.iter().map(|(table, rows)| (table.as_str(), *rows))) {
+    let arrived = read_back(tools, seal, sent.parts).await?;
+    if arrived.tally.finish()? != manifest.tables {
         return Err(Stuck::Broken);
     }
     let text = serde_json::to_vec(&manifest).map_err(|_| Stuck::Broken)?;
@@ -279,40 +275,65 @@ async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(
     if !has_manifest(tools.archive, seal, &manifest).await? {
         return Err(Stuck::Broken);
     }
-    let size = u64::try_from(sizes).map_err(|_| Stuck::Broken)?;
     tools.store.change(&mut |repos| {
-        repos.backups().checked(&manifest, size)?;
+        repos.backups().checked(&manifest, sent.bytes)?;
         Ok(Ending::Keep)
     })?;
     Ok(())
 }
 
-/// The sealed parts, and how many rows each table had.
-type Packed = (Vec<Vec<u8>>, Vec<(String, u64)>);
+/// What went to the archive.
+struct SentCopy {
+    parts: u32,
+    bytes: u64,
+    tally: Tally,
+}
 
-/// The studio waits while this runs. So nothing in it waits for anyone else.
-fn pack(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<Packed, Stuck> {
-    let nonce = || ask.random();
-    let mut packer = Packer::new(seal, &nonce);
-    let mut counts: Vec<(String, u64)> = Vec::new();
-    tools.copier.copy_out(&mut |line| {
-        match (line, counts.last_mut()) {
-            (Line::Table(name), _) => counts.push((name.to_owned(), 0)),
-            (Line::Row(_), Some((_, rows))) => *rows = rows.saturating_add(1),
-            (Line::Row(_), None) => {}
-        }
-        packer.add(line).map_err(|_| DbFault::TooLarge)?;
-        if packer.sealed_bytes() > MOST_SEALED {
-            return Err(DbFault::TooLarge);
+impl SentCopy {
+    async fn send(
+        &mut self,
+        archive: &dyn Archive,
+        seal: Seal<'_>,
+        parts: Vec<Vec<u8>>,
+    ) -> Result<(), Stuck> {
+        for part in parts {
+            let bytes = u64::try_from(part.len()).map_err(|_| Stuck::Broken)?;
+            let name = place(seal.backup) + &part_name(self.parts);
+            archive.put(&name, part).await?;
+            self.bytes = self.bytes.saturating_add(bytes);
+            self.parts = self.parts.checked_add(1).ok_or(Stuck::Broken)?;
         }
         Ok(())
-    })?;
-    // Counted in another way, so a row that the copy left out is noticed.
-    let there = look(tools.store, |repos| repos.backups().rows_now())?;
-    if !counts.iter().all(|table| there.contains(table)) {
-        return Err(Stuck::Broken);
     }
-    Ok((packer.finish()?, counts))
+}
+
+/// Reads a little, sends it, and lets the studio go on in between. So no more than a part or two
+/// stand in memory, however large the database is.
+async fn send_copy(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<SentCopy, Stuck> {
+    let nonce = || ask.random();
+    let mut packer = Packer::new(seal, &nonce);
+    let mut sent = SentCopy {
+        parts: 0,
+        bytes: 0,
+        tally: Tally::default(),
+    };
+    let mut copying = tools.copier.begin_copy()?;
+    loop {
+        let is_more = copying.go_on(&mut |line| add(&mut packer, &mut sent.tally, line))?;
+        sent.send(tools.archive, seal, packer.sealed()).await?;
+        if !is_more {
+            break;
+        }
+        tools.breath.take().await;
+    }
+    copying.finish(&mut |line| add(&mut packer, &mut sent.tally, line))?;
+    sent.send(tools.archive, seal, packer.finish()?).await?;
+    Ok(sent)
+}
+
+fn add(packer: &mut Packer<'_>, tally: &mut Tally, line: Line<'_>) -> Result<(), DbFault> {
+    let added = tally.add(line).and_then(|()| packer.add(line));
+    added.map_err(|_| DbFault::TooLarge)
 }
 
 /// Whether the archive has it too. Without it, nobody could open the backup elsewhere.
@@ -328,41 +349,110 @@ async fn has_manifest(
 }
 
 /// Opens part after part as they are in the archive, and sums what is in them.
-async fn read_back(
-    archive: &dyn Archive,
-    seal: Seal<'_>,
-    parts: u32,
-) -> Result<Vec<TableSum>, Stuck> {
-    let mut tally = Tally::default();
-    let mut unpacker = Unpacker::default();
-    let mut each = |line: Line<'_>| {
-        tally.add(line);
-        Ok::<_, DbFault>(())
-    };
-    for number in 0..parts {
-        let name = part_name(number);
-        let part = archive.get(&(place(seal.backup) + &name)).await?;
-        let part = seal.open(&name, &part.ok_or(Stuck::Broken)?)?;
-        unpacker.add(&part, &mut each)?;
-    }
-    unpacker.finish(&mut each)?;
-    Ok(tally.finish())
+async fn read_back(tools: Tools<'_>, seal: Seal<'_>, parts: u32) -> Result<Brought, Stuck> {
+    bring((tools.archive, tools.breath), seal, parts, &mut |feed| {
+        feed(&mut |_| Ok(()))
+    })
+    .await
 }
 
-/// Every part of a backup, opened. For a restore, which waits for nothing once it began.
-pub async fn fetch(
-    archive: &dyn Archive,
+/// Takes some lines of a backup. They come from what it is given.
+pub type Take<'a> = &'a mut dyn FnMut(Feed<'_>) -> Result<(), DbFault>;
+
+/// What came of a backup.
+#[derive(Debug, Default)]
+pub struct Brought {
+    pub tally: Tally,
+    /// Of its sealed parts.
+    pub bytes: u64,
+}
+
+/// Opens a backup part after part and hands its lines on, a few at a time.
+pub async fn bring(
+    (archive, breath): (&dyn Archive, &dyn Breath),
     seal: Seal<'_>,
     parts: u32,
-) -> Result<Vec<Vec<u8>>, ServiceFault> {
-    let mut opened = Vec::new();
+    take: Take<'_>,
+) -> Result<Brought, Stuck> {
+    let Brought {
+        mut tally,
+        mut bytes,
+    } = Brought::default();
+    let mut unpacker = Unpacker::default();
     for number in 0..parts {
         let name = part_name(number);
         let part = archive.get(&(place(seal.backup) + &name)).await?;
-        // A part that is missing or broken is left out, and then the whole does not unpack.
-        opened.extend(part.and_then(|part| seal.open(&name, &part).ok()));
+        let part = part.ok_or(Stuck::Broken)?;
+        bytes = bytes.saturating_add(u64::try_from(part.len()).unwrap_or(u64::MAX));
+        let part = seal.open(&name, &part)?;
+        for bite in part.chunks(BITE) {
+            take(&mut |each| {
+                let added = unpacker.add(bite, &mut |line| summed(&mut tally, line, each));
+                added.map_err(plain)
+            })?;
+            breath.take().await;
+        }
     }
-    Ok(opened)
+    let mut unpacker = Some(unpacker);
+    take(&mut |each| {
+        let Some(unpacker) = unpacker.take() else {
+            return Ok(());
+        };
+        let ended = unpacker.finish(&mut |line| summed(&mut tally, line, each));
+        ended.map_err(plain)
+    })?;
+    Ok(Brought { tally, bytes })
+}
+
+fn summed(tally: &mut Tally, line: Line<'_>, each: Each<'_>) -> Result<(), DbFault> {
+    tally.add(line).map_err(|_| BROKEN)?;
+    each(line)
+}
+
+const BROKEN: DbFault = DbFault::Corrupt { column: "backup" };
+
+fn plain(stopped: Stopped<DbFault>) -> DbFault {
+    match stopped {
+        Stopped::Broken => BROKEN,
+        Stopped::By(fault) => fault,
+    }
+}
+
+/// Puts a backup in the place of what is there now. It is gathered beside that first, while the
+/// studio goes on, and then takes the place in one go.
+pub(crate) async fn replace(
+    (archive, breath): (&dyn Archive, &dyn Breath),
+    replacer: &dyn Replacer,
+    (root, manifest): (&RootKey, &Manifest),
+    (now, how, erased): (&dyn Fn() -> Timestamp, How, Erased<'_>),
+) -> Result<Result<Replaced, ReplaceFault>, Stuck> {
+    let seal = Seal {
+        root,
+        backup: &manifest.backup_id,
+    };
+    let gathered = async {
+        let mut staging = replacer.begin_staging()?;
+        let brought = bring((archive, breath), seal, manifest.parts, &mut |feed| {
+            staging.take(feed)
+        })
+        .await?;
+        if brought.tally.finish()? != manifest.tables {
+            return Err(Stuck::Broken);
+        }
+        Ok(brought.bytes)
+    };
+    let done = match gathered.await {
+        // Gathering took a while, and what became due meanwhile may have been done too.
+        Ok(bytes) => Ok(replacer.replace(manifest, bytes, now(), (how, erased))),
+        Err(stuck) => Err(stuck),
+    };
+    if let Err(fault) = replacer.clear_staging()
+        && !matches!(done, Ok(Ok(_)))
+    {
+        // After a restore that went well, the next start clears them.
+        return Err(fault.into());
+    }
+    done
 }
 
 /// Removes what is older than we keep.
@@ -425,7 +515,7 @@ fn to_try(rows: Vec<BackupRow>, knows: u32) -> Option<Manifest> {
 fn can_try(row: &BackupRow, knows: u32) -> bool {
     row.manifest
         .as_ref()
-        .is_some_and(|manifest| manifest.schema_version <= knows)
+        .is_some_and(|manifest| manifest.form == FORM && manifest.schema_version <= knows)
 }
 
 /// Whether all of it comes back. A fault only means that nobody could tell.
@@ -442,7 +532,7 @@ pub(crate) async fn restores(
         return Ok(false);
     }
     let restored = tools.trial.run(manifest).await?;
-    Ok(restored.as_ref() == Some(&manifest.tables))
+    Ok(restored.is_some_and(|found| found.is_all_of(manifest)))
 }
 
 fn is_asked(row: &BackupRow) -> bool {

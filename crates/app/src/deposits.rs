@@ -4,19 +4,22 @@
 use jiff::Timestamp;
 use openmind_core::appointment::{DepositKept, PaidWhen};
 use openmind_core::booking::{BookingEvent, Ended, TO_SET_RIGHT, Uses};
-use openmind_core::id::{Booking, Id};
+use openmind_core::id::{Booking, Id, Order};
 use openmind_core::money::Cents;
 use openmind_core::order::{Fulfilment, OrderState};
+use openmind_core::pass::{PassFacts, PassState, UsesLeft};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::BookingRow;
 use openmind_ports::repos::orders::{BookingPart, OrderRow, SoldThrough};
+use openmind_ports::repos::passes::NamedPass;
 
 use crate::action::{Ask, Stop};
 use crate::bills::{Due, is_open_bill, let_go, make, price_of};
 use crate::booking::Place;
 use crate::due::is_for_a_booking;
+use crate::jobs::fault;
 use crate::sales::refund::{CANCELLED, all_back};
 
 /// The order that we made for this booking alone, and that pays for it, owed or paid. One that went
@@ -217,26 +220,115 @@ pub fn come_back(booking: &Id<Booking>, repos: &dyn Repos, ask: &Ask<'_>) -> Res
     Ok(())
 }
 
+/// Money for a private session is at the studio again, after a bank had taken it back. If the visit
+/// came back meanwhile, it goes to the client now, as it would have then. Where staff paid some of
+/// it back, or its pass was used for something else, a person decides.
+pub fn is_owed_again(order: &Id<Order>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    let order = repos.orders().get(order)?;
+    let Some(order) = order.filter(|order| order.state == OrderState::Paid) else {
+        return Ok(());
+    };
+    let Some(visit) = repos.orders().visit_of(&order.id)? else {
+        return Ok(());
+    };
+    if is_in_use(&visit.booking, repos)? || !is_untouched(&order, repos)? {
+        return Ok(());
+    }
+    let is_owed = match visit.part {
+        BookingPart::Deposit | BookingPart::Rest => true,
+        BookingPart::Whole => is_of_no_more_use(&order, &visit.booking, as_it_was, repos)?,
+        BookingPart::Fee => false,
+    };
+    if !is_owed {
+        return Ok(());
+    }
+    match all_back(&order, CANCELLED, repos, ask) {
+        // What the studio cannot pay back now stays on the sale, where staff can.
+        Ok(()) | Err(Stop::Refused(_) | Stop::RefusedAndNoted(_)) => Ok(()),
+        Err(Stop::Db(fault)) => Err(fault),
+    }
+}
+
+/// Whether something that was paid for this booking still pays for it.
+fn is_in_use(booking: &Id<Booking>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let Some(held) = repos.passes().used_by(booking)? else {
+        return Ok(false);
+    };
+    for (_, order) in repos.orders().of_booking(booking)? {
+        let mut lines = repos.orders().lines(&order.id)?.into_iter();
+        if lines.any(|one| one.pass.as_ref() == Some(&held.pass)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn passes_of(order: &OrderRow, repos: &dyn Repos) -> Result<Vec<NamedPass>, DbFault> {
+    let lines = repos.orders().lines(&order.id)?.into_iter();
+    let passes = lines.filter_map(|line| line.pass);
+    let passes = passes.map(|pass| repos.passes().get(&pass));
+    Ok(passes
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .collect())
+}
+
+/// Whether every visit of its passes is there.
+fn is_untouched(order: &OrderRow, repos: &dyn Repos) -> Result<bool, DbFault> {
+    let mut passes = passes_of(order, repos)?.into_iter();
+    Ok(passes
+        .all(|pass| pass.facts.left == pass.granted.map_or(UsesLeft::Unlimited, UsesLeft::Count)))
+}
+
+/// The pass as it was when the visit came back to it, whatever became of it since.
+fn as_it_was(pass: PassFacts) -> PassFacts {
+    PassFacts {
+        state: PassState::Active,
+        ..settled(pass)
+    }
+}
+
+/// While a bank has the money for a pass, whoever bought it may still have it back.
+fn settled(pass: PassFacts) -> PassFacts {
+    PassFacts {
+        stopped: false,
+        ..pass
+    }
+}
+
 /// Whoever paid all of a session on the web keeps the visit for another day, if they could book the
 /// same with it. If not, they paid for nothing, and the money goes back.
 fn of_no_more_use(booking: &Id<Booking>, repos: &dyn Repos) -> Result<Option<OrderRow>, Stop> {
-    let whole = parts(booking, BookingPart::Whole, repos)?.into_iter();
-    // The pass of a bill is kept, because staff can let go of it.
-    let mut whole = whole.filter(|order| order.through == SoldThrough::Web);
-    let (Some(order), Some(row)) = (whole.next(), repos.bookings().get(booking)?) else {
-        return Ok(None);
+    let mut whole = parts(booking, BookingPart::Whole, repos)?.into_iter();
+    let whole = whole.find(|order| order.through == SoldThrough::Web);
+    Ok(match whole {
+        Some(order) if is_of_no_more_use(&order, booking, settled, repos)? => Some(order),
+        Some(_) | None => None,
+    })
+}
+
+/// The pass of a bill is always of use, because staff can let go of it.
+fn is_of_no_more_use(
+    order: &OrderRow,
+    booking: &Id<Booking>,
+    seen: fn(PassFacts) -> PassFacts,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    let Some(row) = repos.bookings().get(booking)? else {
+        return Ok(false);
     };
-    let session = Place::read(&row.session, repos)?.facts();
-    for line in repos.orders().lines(&order.id)? {
-        let pass = line.pass.as_ref().map(|pass| repos.passes().get(pass));
-        let pass = pass.transpose()?.flatten();
-        if !is_for_a_booking(&order, &line.line)
-            || pass.is_some_and(|pass| pass.facts.use_for(&session.cover, session.uses).is_ok())
-        {
-            return Ok(None);
-        }
+    let lines = repos.orders().lines(&order.id)?;
+    if !lines.iter().all(|line| is_for_a_booking(order, &line.line)) {
+        return Ok(false);
     }
-    Ok(Some(order))
+    let session = Place::read(&row.session, repos).map_err(fault)?.facts();
+    let mut passes = passes_of(order, repos)?.into_iter();
+    Ok(passes.all(|pass| {
+        seen(pass.facts)
+            .use_for(&session.cover, session.uses)
+            .is_err()
+    }))
 }
 
 /// For who owes or paid a deposit, the kind of session says what a late cancel or a missed session

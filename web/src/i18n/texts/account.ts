@@ -19,7 +19,7 @@ export const account = both(
     mainEmail: 'The studio writes to this one',
     notProven: 'You have not shown yet that it is yours. Add it again to sign in with it.',
     writeTo: 'Write to me here',
-    writeToThis: (email: string) => `Write to me at ${email}`,
+    writeToThis: (email: string) => `Write to me here: ${email}`,
     removeEmail: (email: string) => `Remove ${email}`,
     services: 'Other services that sign you in',
     servicesWhy:
@@ -88,7 +88,7 @@ export const account = both(
     mainEmail: 'El estudio te escribe a este',
     notProven: 'Todavía no mostraste que es tuyo. Agrégalo otra vez para entrar con él.',
     writeTo: 'Escribirme aquí',
-    writeToThis: (email) => `Escribirme a ${email}`,
+    writeToThis: (email) => `Escribirme aquí: ${email}`,
     removeEmail: (email) => `Quitar ${email}`,
     services: 'Otros servicios con los que entras',
     servicesWhy:

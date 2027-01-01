@@ -43,11 +43,26 @@ impl<S: Sql> ReceiptRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn forget(&self, before: Timestamp) -> Result<(), DbFault> {
+    fn forget(&self, before: Timestamp, most: u32) -> Result<u64, DbFault> {
+        let before = before.as_millisecond();
+        // By where the last of them lies, because a list of their keys would be held against each row.
+        let some = self.0.run(
+            "DELETE FROM command_receipts WHERE at < ? AND (actor_key, idempotency_key) <= (
+               SELECT actor_key, idempotency_key FROM command_receipts WHERE at < ?
+               ORDER BY actor_key, idempotency_key LIMIT 1 OFFSET ?)",
+            &[
+                before.into(),
+                before.into(),
+                i64::from(most.saturating_sub(1)).into(),
+            ],
+        )?;
+        if some > 0 {
+            return Ok(some);
+        }
+        // Fewer are left.
         self.0.run(
             "DELETE FROM command_receipts WHERE at < ?",
-            &[before.as_millisecond().into()],
-        )?;
-        Ok(())
+            &[before.into()],
+        )
     }
 }

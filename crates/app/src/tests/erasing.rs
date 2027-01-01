@@ -324,6 +324,7 @@ impl Scene {
         let outside = Outside {
             store: &office.studio.store,
             clock: &*self.clock,
+            pause: &*self.clock,
             secrets: &office.studio.secrets,
             ids: &office.studio.ids,
             messages: &messages,
@@ -389,6 +390,7 @@ fn run_plain(desk: &Desk) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &clock,
+        pause: &clock,
         secrets: &office.studio.secrets,
         ids: &office.studio.ids,
         messages: &messages,
@@ -407,13 +409,14 @@ fn run_plain(desk: &Desk) {
 
 fn assert_no_trace(studio: &Studio) {
     let needles = ["Eve", "Marsh", "eve@example.com", "+12025550155"];
+    // `_ledger` has the rows of before until its readers took them. The one of these tests never does.
     let tables = studio
         .store
         .0
         .look(|tx| {
             tx.rows(
                 "SELECT name FROM sqlite_master WHERE type = 'table'
-                   AND name NOT LIKE 'sqlite_%' ORDER BY name",
+                   AND name NOT LIKE 'sqlite_%' AND name <> '_ledger' ORDER BY name",
                 &[],
                 |row| row.text("name"),
             )
@@ -1200,6 +1203,29 @@ fn receipts_older_than_thirty_days_go_and_younger_ones_stay() {
         ),
         (0, 1)
     );
+}
+
+/// The first night after a long time has many of them, and all at once would hold up everyone.
+#[test]
+fn many_old_receipts_go_in_several_short_runs() {
+    let office = Office::open();
+    office.studio.script(
+        "WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 2500)
+         INSERT INTO command_receipts SELECT 'an-actor', 'old-' || n, 'some_command', 'rh', '{}', 0
+           FROM c;
+         INSERT OR REPLACE INTO jobs (job, next_at) VALUES ('forget_arrivals', 0);",
+    );
+    let left = "SELECT count(*) AS n FROM command_receipts WHERE at = 0";
+    office.run_jobs();
+    assert_eq!(office.studio.count(left), 500);
+    let now = office.now.as_millisecond();
+    let next = "SELECT next_at AS n FROM jobs WHERE job = 'forget_arrivals'";
+    assert_eq!(office.studio.count(next), now.saturating_add(5_000));
+    office
+        .studio
+        .script("UPDATE jobs SET next_at = 0 WHERE job = 'forget_arrivals'");
+    office.run_jobs();
+    assert_eq!(office.studio.count(left), 0);
 }
 
 #[test]

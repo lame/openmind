@@ -178,7 +178,7 @@ repos::connections::old_account | 4c20deb33e32 | syntax error at or near "BY"
 repos::consents::came_back | 1ddf205340b4 | syntax error at or near "OR"
 repos::courses::joined | 48cd9b34123d | collation "nocase" for encoding "UTF8" does not exist
 repos::credit::moves | 30967c9aa79e | column "rowid" does not exist
-repos::credit::stopped | 1321f2a948e1 | function max(integer, numeric) does not exist
+repos::credit::stopped | 0f50a238ed82 | function max(integer, numeric) does not exist
 repos::directory::add_contact | d5720ef2b610 | column "is_primary" is of type bigint but expression is of type boolean
 repos::directory::close_emails | 84bc2d8dd421 | syntax error at or near "$2"
 repos::directory::find | efc4a531dde5 | function group_concat(text) does not exist
@@ -212,7 +212,7 @@ repos::exports::BOOKINGS | a03769ce423e | json_each takes no list there
 repos::exports::CREDIT | d64dd52bd9af | function pg_catalog.json_object(unknown, text, unknown, text) does not exist
 repos::exports::GIFT_CARDS | 75a24b97c7fa | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text) does not exist
 repos::exports::MEMBERSHIPS | 9746ed764254 | json_each takes no list there
-repos::exports::PASSES | daad5bf34e97 | json_each takes no list there
+repos::exports::PASSES | 69876b070650 | json_each takes no list there
 repos::exports::PEOPLE | 812f46b7ad6e | function group_concat(text, unknown) does not exist
 repos::exports::SALES_BEFORE | 96327c2fa546 | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text, unknown, text, unknown, text, unknown, text) does not exist
 repos::exports::SALES_HERE | 8914bd6ed621 | json_each takes no list there
@@ -344,7 +344,7 @@ repos::older_browsers::note | a600030b57b1 | ON CONFLICT DO UPDATE requires infe
 repos::older_browsers::set_clients | 98298f9d5861 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::orders::lines | 3673c946174d | column l.rowid does not exist
 repos::orders::of_person | 6fdc55cb9981 | json_each takes no list there
-repos::orders::payments | 80d5b769e0b6 | function max(numeric, integer) does not exist
+repos::orders::payments | be4e6c1b1e15 | column p.rowid does not exist
 repos::orders::refunds | b7daa73122b5 | column r.rowid does not exist
 repos::orders::settle_dispute | 6b34e6c41d9e | function min(bigint, integer) does not exist
 repos::passes::freeze | 1a7f09cba666 | ON CONFLICT DO UPDATE requires inference specification or constraint name

@@ -5,8 +5,18 @@ use jiff::civil::Date;
 use openmind_core::id::{Export, Id, Merchant, Person};
 use openmind_core::import::ImportPart;
 use openmind_core::import::record::Record;
+use serde_json::Value;
 
 use crate::database::DbFault;
+
+/// Some rows of a table.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WholeRows {
+    /// Each has the values of its columns.
+    pub rows: Vec<Vec<Value>>,
+    /// Where the last one is.
+    pub last: String,
+}
 
 /// Someone took everything along.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,12 +68,11 @@ pub trait ExportRepo {
     /// In the shape that an import reads. A gift card has its sealed code.
     fn rows(&self, wanted: &RowsWanted<'_>) -> Result<Vec<ExportedRow>, DbFault>;
     fn shapes(&self) -> Result<Vec<Shape>, DbFault>;
-    /// Rows of one table, each a JSON array on a line of its own, and where the last one is.
-    /// `None` when there are no more.
+    /// The next rows of one table. `None` when there are no more.
     fn page(
         &self,
         table: &str,
         after: Option<&str>,
         most: u16,
-    ) -> Result<Option<(String, String)>, DbFault>;
+    ) -> Result<Option<WholeRows>, DbFault>;
 }

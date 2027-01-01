@@ -498,6 +498,7 @@ pub fn runs_at(office: &Office, now: &str, mail: &Mailbox) {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now.parse().unwrap()),
+        pause: &SetClock::at(now.parse().unwrap()),
         secrets: &office.studio.secrets,
         ids: &office.studio.ids,
         messages: mail,

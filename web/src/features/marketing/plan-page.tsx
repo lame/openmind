@@ -5,7 +5,7 @@ import { dateText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Note, Section } from '../../ui/page.tsx';
+import { Note, Onward, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
 import { known, type Post, useThisWeek } from './facts.ts';
 import { PlanCodes } from './plan-codes.tsx';
@@ -22,9 +22,9 @@ export function PlanPage({ planId }: { planId: string }) {
   const plans = useRead('/api/v1/marketing/plans');
   return (
     <>
-      <p>
+      <Onward>
         <Link to="/marketing/plans">{texts.allPlans}</Link>
-      </p>
+      </Onward>
       <Shown reading={plans}>
         {({ items }) => {
           const plan = items.find(({ plan_id }) => plan_id === planId);

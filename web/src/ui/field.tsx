@@ -260,12 +260,16 @@ export function Choices({
   return (
     <fieldset
       className={style['field']}
+      aria-labelledby={`${id}-name`}
       aria-describedby={
         [isSaid && `${id}-needed`, saidAbout(id, facts)].filter(Boolean).join(' ') || undefined
       }
       data-wrong={wrong !== undefined || undefined}
     >
-      <legend className={nameLook(facts)}>{facts.label}</legend>
+      {/* Not a legend: in Safari one does not break its line when the page gets narrower. */}
+      <span id={`${id}-name`} data-name className={nameLook(facts)}>
+        {facts.label}
+      </span>
       {isSaid && (
         <span id={`${id}-needed`} hidden>
           {words.needed}
@@ -350,7 +354,7 @@ export const Heard = ({ children }: { children: string }) => (
 /** What a field is called on the page. */
 export function labelOf(form: HTMLFormElement, name: string): string {
   const field = [...form.elements].find((one) => one.getAttribute('name') === name);
-  const group = field?.closest('fieldset')?.querySelector('legend');
+  const group = field?.closest('fieldset')?.querySelector(':scope > :is(legend, [data-name])');
   const own =
     field instanceof HTMLButtonElement
       ? null

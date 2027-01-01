@@ -7,6 +7,7 @@ use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::credit::{CreditMoveRow, CreditRepo};
 
 use super::SqlRepos;
+use super::back_there::paid_back_there;
 use crate::columns::{at, cents, chosen, first, maybe_parsed, parsed, time, word};
 
 fn moved(row: &dyn Row) -> Result<CreditMoveRow, DbFault> {
@@ -37,10 +38,14 @@ impl<S: Sql> CreditRepo for SqlRepos<'_, S> {
     fn stopped(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
         // Of a refund that became credit, only what the client then had back twice.
         let moves = self.0.rows(
-            "WITH twice AS (
+            concat!(
+                "WITH twice AS (
                SELECT s.payment_id, max(0, s.taken_cents - s.amount_cents
                  + (SELECT coalesce(sum(r.amount_cents), 0) FROM refunds AS r
-                    WHERE r.payment_id = s.payment_id AND r.state <> 'failed')) AS twice_cents
+                    WHERE r.payment_id = s.payment_id AND r.state <> 'failed')
+                 + ",
+                paid_back_there!("s"),
+                ") AS twice_cents
                FROM stopped_payments AS s)
              SELECT c.amount_cents, c.reason, CASE c.reason
                  WHEN 'refund' THEN coalesce((SELECT min(c.amount_cents, max(0, t.twice_cents
@@ -56,7 +61,8 @@ impl<S: Sql> CreditRepo for SqlRepos<'_, S> {
                      AND g.merchant_id = c.merchant_id AND g.closed_at = c.at
                      AND g.amount_cents = c.amount_cents), 0)
                  ELSE 0 END AS doubtful_cents
-             FROM credit_moves AS c WHERE c.person_id = ? AND c.merchant_id = ? ORDER BY c.rowid",
+             FROM credit_moves AS c WHERE c.person_id = ? AND c.merchant_id = ? ORDER BY c.rowid"
+            ),
             &[person.as_str().into(), merchant.as_str().into()],
             |row| {
                 Ok(Moved {
