@@ -104,6 +104,7 @@ jobs:
           key: worker-tests-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
       - run: cargo install -q worker-build@$WORKER_BUILD --locked
+      - run: npm run setup:amazon
       - run: npm run test:worker
 
   hook-tests:

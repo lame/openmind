@@ -1,10 +1,13 @@
 //! The sentences Openmind itself sends to people. A text that is missing in a language does not
 //! compile.
 
+use std::collections::BTreeSet;
+
 use openmind_contract::marketing::PostBody;
 use openmind_contract::places::Address;
 use openmind_core::flag::Environment;
 use openmind_core::locale::Locale;
+use openmind_core::role::{HeldRole, Role, RoleAt};
 use openmind_core::social::Network;
 use openmind_ports::effects::{CardNews, Notice};
 use openmind_ports::repos::marketing::ChannelRow;
@@ -184,6 +187,52 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::DeskPinSet => ways_changed(locale, company, Change::DeskPinSet),
         Notice::ProgramAllowed => ways_changed(locale, company, Change::ProgramAllowed),
     }
+}
+
+fn role_name(role: &HeldRole, language: Language) -> &str {
+    let named = match role {
+        HeldRole::Named(role) => role,
+        HeldRole::Custom { name, .. } => return name,
+    };
+    let (english, spanish) = match named {
+        Role::Owner => ("Owner", "Dueña o dueño"),
+        Role::Admin => ("Administrator", "Administración"),
+        Role::Manager => ("Manager", "Gerencia"),
+        Role::FrontDesk => ("Front desk", "Recepción"),
+        Role::Instructor => ("Instructor", "Enseñanza"),
+        Role::Bookkeeper => ("Bookkeeper", "Contabilidad"),
+        Role::Marketer => ("Marketer", "Marketing"),
+    };
+    match language {
+        Language::English => english,
+        Language::Spanish => spanish,
+    }
+}
+
+/// To someone who got a role: which one, and where to sign in.
+pub(crate) fn works_here(
+    locale: &Locale,
+    company: &str,
+    roles: &[RoleAt],
+    address: Option<&str>,
+) -> Letter {
+    let language = language(locale);
+    let names: BTreeSet<_> = roles
+        .iter()
+        .map(|one| role_name(&one.role, language))
+        .collect();
+    let names = names.into_iter().collect::<Vec<_>>().join(", ");
+    let Letter { subject, text } = ways_changed(locale, company, Change::WorksHere);
+    let (your_role, sign_in) = match language {
+        Language::English => ("Your role", "Sign in with this email address"),
+        Language::Spanish => ("Tu rol", "Entra con esta dirección de correo"),
+    };
+    let role = Some(names).filter(|names| !names.is_empty());
+    let role = role.map(|names| format!("{your_role}: {names}\n"));
+    let sign_in = address.map(|address| format!("{sign_in}: {address}/sign-in\n"));
+    let parts: Vec<_> = [Some(text), role, sign_in].into_iter().flatten().collect();
+    let text = parts.join("\n");
+    Letter { subject, text }
 }
 
 fn move_ticket_made(locale: &Locale, company: &str) -> Letter {

@@ -177,6 +177,19 @@ impl PassFacts {
         })
     }
 
+    /// For a visit that is paid for afterwards: what was bought since then counts as if it had begun on
+    /// the day of the visit. A gift pays no debt, and a period of a membership is only for its own days.
+    #[must_use]
+    pub fn bought_since(mut self, visit_on: Date, today: Date) -> Self {
+        if let Window::Fixed { from, .. } = &mut self.window
+            && self.source == PassSource::Order
+            && (visit_on..=today).contains(from)
+        {
+            *from = visit_on;
+        }
+        self
+    }
+
     /// Whether it still gives something on this day, whatever it is for.
     pub fn is_good_on(&self, day: Date) -> bool {
         let is_away = |days: Days| days.from <= day && day < days.until;

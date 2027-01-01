@@ -380,6 +380,10 @@ pub trait CompanyRepo {
     /// The clock of what belongs to no studio: that of the first merchant.
     fn time_zone(&self) -> Result<Zone, DbFault>;
     fn has_studio(&self, studio: &Id<Studio>) -> Result<bool, DbFault>;
+    /// Where its pages are, such as `https://studio.example`, for what is sent when nobody asks.
+    /// `None` until an owner or an admin changed something there.
+    fn address(&self) -> Result<Option<String>, DbFault>;
+    fn set_address(&self, origin: &str) -> Result<(), DbFault>;
     /// Writes only if the version is still `company.version`, and adds one to it.
     fn change(&self, company: &Company) -> Result<Saved, DbFault>;
 }

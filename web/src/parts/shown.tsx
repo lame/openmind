@@ -1,13 +1,29 @@
+import { Link, useLocation } from '@tanstack/react-router';
 import { type ReactNode, useContext } from 'react';
 import type { Failure } from '../api/client.ts';
 import { Confirmation, needed, type Reading } from '../api/hooks.ts';
 import { useMessages } from '../i18n/context.ts';
-import { Button, Note } from '../ui/page.tsx';
+import { Button, Note, Onward } from '../ui/page.tsx';
 import { Failed } from './form.tsx';
 import { isDeskOnly, useMe } from './me.ts';
 
 const isNotFound = (failure: Failure): boolean =>
   failure.type === 'problem' && failure.problem.code === 'not_found';
+const isSignedOut = (failure: Failure): boolean =>
+  failure.type === 'problem' && failure.problem.code === 'needs_sign_in';
+
+/** For whoever came by a link in an email. They come back here. */
+function ToSignIn() {
+  const messages = useMessages();
+  const { href } = useLocation();
+  return (
+    <Onward>
+      <Link to="/sign-in" search={{ to: href }}>
+        {messages.signIn}
+      </Link>
+    </Onward>
+  );
+}
 
 /** At the front desk, with a PIN alone, what the work there does not need is closed. */
 function Closed({ again }: { again: () => void }) {
@@ -62,7 +78,7 @@ function NotShown({ failure, again }: { failure: Failure; again: () => void }) {
   ) : (
     <>
       <Failed failure={failure} />
-      <Button onPress={again}>{messages.tryAgain}</Button>
+      {isSignedOut(failure) ? <ToSignIn /> : <Button onPress={again}>{messages.tryAgain}</Button>}
     </>
   );
 }

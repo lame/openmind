@@ -122,11 +122,14 @@ pub struct ListMyMemberships {
     pub person_id: Option<Id<Person>>,
 }
 
-/// What members still owe to a studio.
+/// What clients still owe to a studio.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ListOwed {
     pub studio_id: Id<Studio>,
+    /// Only those with a higher number, for the next page.
+    #[serde(default)]
+    pub above: Option<i64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

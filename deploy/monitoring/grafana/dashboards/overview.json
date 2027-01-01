@@ -271,7 +271,7 @@
             "type": "prometheus",
             "uid": "numbers"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_name=~\"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)\"}[24h])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(openmind_span_duration_seconds_bucket{service_name=\"$installation\", span_name=~\"POST /api/v1/(bookings/create|bookings/change|appointments/book|appointments/requests/create|desk/book|desk/change|checkout/box/pay)\"}[24h])))",
           "legendFormat": "",
           "instant": true,
           "range": false,

@@ -61,9 +61,29 @@ pub(super) struct Paper<'a> {
     day: String,
     /// Who bought it, if that is not who reads this.
     who: Option<String>,
+    /// Someone else bought it, such as the child of who reads this.
+    reads_for_other: bool,
 }
 
 impl Paper<'_> {
+    /// To the order, or to all that they bought. What was sold at the desk has no page of its own, and
+    /// whoever else reads for a child does not have it in their account.
+    fn link(&self) -> Option<String> {
+        let order = self.order;
+        if self.reads_for_other {
+            return None;
+        }
+        match order.through {
+            SoldThrough::Web | SoldThrough::Billing => self.header.link(
+                ("This purchase", "Esta compra"),
+                &format!("/pay/{}", order.id),
+            ),
+            SoldThrough::Ios | SoldThrough::Android | SoldThrough::Desk | SoldThrough::Import => {
+                self.header.link(("Your account", "Tu cuenta"), "/account")
+            }
+        }
+    }
+
     pub fn price(&self, amount: Cents) -> String {
         price(amount, self.order.currency)
     }
@@ -180,12 +200,13 @@ fn receipt(
         "You find everything you bought in your account.",
         "En tu cuenta encuentras todo lo que compraste.",
     );
+    let where_to_look = [Some(where_to_look), paper.link()].into_iter().flatten();
     let parts = [
         format!("{title}\n{}", paper.head()),
         lines.join("\n"),
         sums(paper)?.join("\n"),
         payments.join("\n"),
-        where_to_look,
+        where_to_look.collect::<Vec<_>>().join("\n"),
     ];
     let parts: Vec<_> = parts.into_iter().filter(|part| !part.is_empty()).collect();
     let number = header.say("number", "número");
@@ -222,10 +243,12 @@ fn given_back(paper: &Paper<'_>, back: &GivenBack, tender: Tender) -> Letter {
     };
     let of = header.say("Of your purchase:", "De tu compra:");
     let parts = [
-        format!("{title}: {amount}"),
-        format!("{of}\n{}", paper.head()),
-        arrives(back, tender, header),
+        Some(format!("{title}: {amount}")),
+        Some(format!("{of}\n{}", paper.head())),
+        Some(arrives(back, tender, header)),
+        paper.link(),
     ];
+    let parts: Vec<_> = parts.into_iter().flatten().collect();
     header.letter(format!("{}: {title}, {amount}", header.company), &parts)
 }
 
@@ -278,6 +301,7 @@ pub(super) fn open<'a>(
         header: reader.header(now),
         seller,
         day,
+        reads_for_other: order.buyer.as_ref() != Some(&reader.person),
         who: who.map(|name| full_name(&name, &reader.locale)),
     };
     Ok(Some((paper, studio)))

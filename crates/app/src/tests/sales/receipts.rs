@@ -66,6 +66,7 @@ fn a_receipt_says_what_was_bought_and_how_it_was_paid() {
         "Paid by check: $150.01",
         "",
         "You find everything you bought in your account.",
+        "Your account: https://studio.example/account",
         "",
         "Harbour Yoga",
         "",

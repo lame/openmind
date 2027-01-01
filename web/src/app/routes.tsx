@@ -10,7 +10,10 @@ import {
   useNavigate,
   useRouter,
 } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useApi } from '../api/context.ts';
+import { readEarly } from '../api/hooks.ts';
 import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
 import { readBoardPlace } from '../features/board/place.ts';
@@ -35,6 +38,7 @@ import { ShowSecond } from '../features/sign-in/again.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
+import { can } from '../parts/me.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
 import { NotLoaded } from '../ui/not-loaded.tsx';
@@ -1065,11 +1069,20 @@ const setUp = createRoute({
   },
 });
 
+/** Where someone goes on who wanted no page in particular: the staff to their day. */
+async function startOf(from: Parameters<typeof readEarly>[0]): Promise<string> {
+  const me = await readEarly(from, '/api/v1/me');
+  return me.type === 'ok' && can(me.value, 'schedule.view') ? '/today' : '/';
+}
+
 /** Goes where the person wanted to go before they signed in. */
-function useGoOn(): (address: string) => void {
+function useGoOn(): (wanted: string) => Promise<void> {
   const { history } = useRouter();
   const { leave } = usePlatform();
-  return (address) => {
+  const api = useApi();
+  const queries = useQueryClient();
+  return async (wanted) => {
+    const address = wanted === '/' ? await startOf({ api, queries }) : wanted;
     if (address.startsWith('/pay/')) {
       leave(address);
     } else {
@@ -1102,7 +1115,7 @@ const signIn = createRoute({
       <Page title={messages.signInPage.title}>
         <SignIn
           onDone={() => {
-            goOn(cameFrom(searchStr, origin));
+            void goOn(cameFrom(searchStr, origin));
           }}
         />
       </Page>
@@ -1129,7 +1142,7 @@ const signInReturn = createRoute({
           history.replace('/sign-in/return');
         }}
         onDone={() => {
-          goOn(kept.take(GO_ON) ?? '/');
+          void goOn(kept.take(GO_ON) ?? '/');
         }}
         onStartOver={() => void navigate({ to: '/sign-in', replace: true })}
       />
@@ -1198,7 +1211,7 @@ const staffSide = createRoute({
     const { origin } = usePlatform();
     const goOn = useGoOn();
     const goTo = () => {
-      goOn(staffSideTarget(searchStr, origin));
+      void goOn(staffSideTarget(searchStr, origin));
     };
     return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={goTo} />;
   },

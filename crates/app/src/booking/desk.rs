@@ -12,7 +12,8 @@ use openmind_core::booking::{
     AskedBy, BookingAsk, BookingEvent, BookingState, Ended, IfFull, PayWish, Uses, can_check_in,
 };
 use openmind_core::id::{Booking, Id, Studio};
-use openmind_core::pass::{PassUse, Wish, choose};
+use openmind_core::pass::{PassFacts, PassUse, Wish, choose};
+use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, BookingSource, PaidWith};
@@ -119,18 +120,46 @@ fn take_again(
     }
 }
 
+/// The same for a visit that is paid for afterwards, also with a pass that was bought since.
+pub fn used_since(
+    row: &BookingRow,
+    place: &Place,
+    wish: &Wish,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<PassUse>, Stop> {
+    let on_time = used_for(row, place, wish, repos)?;
+    if on_time.is_some() {
+        return Ok(on_time);
+    }
+    let today = place.studio.time_zone.day(ask.now);
+    let visit_on = place.session.slot.day;
+    let held = held_by(row, repos)?.into_iter();
+    let held: Vec<_> = held
+        .map(|pass| pass.bought_since(visit_on, today))
+        .collect();
+    Ok(pick(&held, place, wish))
+}
+
+/// The old system still takes visits from those that follow.
+fn held_by(row: &BookingRow, repos: &dyn Repos) -> Result<Vec<PassFacts>, DbFault> {
+    let held = repos.passes().of(&row.person)?.into_iter();
+    let held = held.filter(|pass| !pass.followed);
+    Ok(held.map(|pass| pass.facts).collect())
+}
+
+fn pick(held: &[PassFacts], place: &Place, wish: &Wish) -> Option<PassUse> {
+    let session = place.facts();
+    choose(held, &session.cover, session.uses, wish).ok()
+}
+
 pub fn used_for(
     row: &BookingRow,
     place: &Place,
     wish: &Wish,
     repos: &dyn Repos,
 ) -> Result<Option<PassUse>, Stop> {
-    let session = place.facts();
-    let held = repos.passes().of(&row.person)?.into_iter();
-    // The old system still takes visits from those that follow.
-    let held = held.filter(|pass| !pass.followed);
-    let held: Vec<_> = held.map(|pass| pass.facts).collect();
-    Ok(choose(&held, &session.cover, session.uses, wish).ok())
+    Ok(pick(&held_by(row, repos)?, place, wish))
 }
 
 impl Command for CheckIn {
@@ -372,7 +401,8 @@ impl Command for UsePass {
             return Err(ProblemCode::NotOpen.into());
         }
         let wish = self.pass_id.clone().map_or(Wish::Best, Wish::This);
-        let used = used_for(&row, &place, &wish, repos)?.ok_or(ProblemCode::NoUsablePass)?;
+        let used = used_since(&row, &place, &wish, repos, ask)?;
+        let used = used.ok_or(ProblemCode::NoUsablePass)?;
         if matches!(paid, PaidWith::Bill | PaidWith::Deposit) {
             // The pass pays it instead.
             passes::give_back(&row.id, repos, ask)?;

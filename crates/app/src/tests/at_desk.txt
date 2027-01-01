@@ -61,9 +61,11 @@ list_course_runs
 list_course_people
 leave_course
 list_series
+get_late_cost
 get_roster
 book_for_client
 cancel_for_client
+change_class_for_client
 check_in
 undo_check_in
 mark_no_show

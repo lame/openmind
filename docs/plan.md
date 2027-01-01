@@ -172,6 +172,9 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#248](https://github.com/lame/openmind/issues/248) The receiver of the monitoring beside other work: built, a whole day of it is left
 - [#255](https://github.com/lame/openmind/issues/255) On a phone, the parts of the settings are hard to find
 - [#279](https://github.com/lame/openmind/issues/279) The email that Openmind needs someone does not say what failed
+- [#286](https://github.com/lame/openmind/issues/286) Check-ins without a connection are not kept, though the design says so
+- [#287](https://github.com/lame/openmind/issues/287) Read again only what an action can have changed
+- [#288](https://github.com/lame/openmind/issues/288) Small things written more than once in the web interface
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
 
@@ -179,11 +182,18 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 
 **Done:** People, families, tags, places and services ([#11](https://github.com/lame/openmind/pull/11), [#14](https://github.com/lame/openmind/pull/14)), the schedule ([#17](https://github.com/lame/openmind/pull/17)), booking, waitlist and check-in
 ([#23](https://github.com/lame/openmind/pull/23)), private sessions, requests, standing times and home visits ([#26](https://github.com/lame/openmind/pull/26), [#29](https://github.com/lame/openmind/pull/29), [#31](https://github.com/lame/openmind/pull/31), [#33](https://github.com/lame/openmind/pull/33)), forms and waivers ([#34](https://github.com/lame/openmind/pull/34)),
-courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)).
+courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)),
+changing a booked class to another one ([#270](https://github.com/lame/openmind/issues/270)), and late cancels that stay in sight with what they cost ([#271](https://github.com/lame/openmind/issues/271)).
+What came up when a day was played at phone size: links in emails ([#260](https://github.com/lame/openmind/issues/260)), prices where no cards are taken ([#261](https://github.com/lame/openmind/issues/261)), who hears of a class that is called off
+([#262](https://github.com/lame/openmind/issues/262)), and five small things ([#263](https://github.com/lame/openmind/issues/263)).
 
 **For v0.1:**
 
 - [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
+
+**Open, and not decided whether it belongs to v0.1:**
+
+- [#291](https://github.com/lame/openmind/issues/291) Photos of clients, so that the desk knows who is there
 
 **Design:** [2](design/02-domain.md), [18](design/18-private-sessions.md)
 
@@ -193,7 +203,9 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
 booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)),
-what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)).
+what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)),
+a bill for who came to a class and never paid ([#269](https://github.com/lame/openmind/issues/269)),
+a visit that went back is to be paid again, also when it was bought on the web ([#274](https://github.com/lame/openmind/issues/274)).
 
 **For v0.1:**
 
@@ -269,7 +281,7 @@ of two years of a large studio, 1.5 GB, in which only the names of the large tab
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
 - [#219](https://github.com/lame/openmind/issues/219) v0.1: keep a copy of every change outside Cloudflare, to rebuild the database at any moment. Its first piece is
-  built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. Left are the set-up at the storage company, going back inside Cloudflare, and uploaded files. To prove it takes an account at Cloudflare and one at the storage company
+  built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. The set-up at the storage company is built too, with a [guide](guide/second-copy.md), and not yet tried there. Uploaded files go there as well, and come back by themselves. Left are a look from outside each month with the recovery sheet alone, and going back inside Cloudflare. To prove it takes an account at Cloudflare and one at the storage company
 
 **Later:**
 
@@ -447,10 +459,11 @@ Each piece of work takes a range, so that two never use the same number.
 | 0235 to 0239 | Monitoring | None needed |
 | 0240 | Slow tasks beside bookings. 0241 to 0244 are free again: the copy for reports has tables of its own | 0240 |
 | 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
-| 0250 to 0254 | Unpaid classes become bills ([#269](https://github.com/lame/openmind/issues/269)) | |
-| 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | |
+| 0250 to 0254 | Unpaid classes become bills ([#269](https://github.com/lame/openmind/issues/269)) | None needed |
+| 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | None needed |
 | 0260 to 0264 | Where the pages are, for links in emails ([#260](https://github.com/lame/openmind/issues/260)) | 0260 |
-| 0265 to 0269 | The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#282](https://github.com/lame/openmind/issues/282)) | |
+| 0265 to 0268 | The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#282](https://github.com/lame/openmind/issues/282)) | |
+| 0269 | Photos of clients ([#291](https://github.com/lame/openmind/issues/291)) | |
 | 0270 to 0274 | The computer at the front desk ([#284](https://github.com/lame/openmind/issues/284)) | 0270 |
 | **From 0275** | **The next work. Write your range here** | |
 

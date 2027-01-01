@@ -72,7 +72,7 @@ require: for [known vulnerabilities in packages](#known-vulnerabilities-in-packa
 | `lint` | `npm run gate` without the tests: format, types, lints, complexity, borders, secrets, private data, cryptography, exact money, generated files |
 | `js-tests` | `npm test` |
 | `rust-tests` | `cargo test --locked` |
-| `worker-tests` | `npm run test:worker`: the Worker inside Cloudflare's runtime |
+| `worker-tests` | `npm run test:worker`: the Worker inside Cloudflare's runtime, also against a local copy of Amazon |
 | `hook-tests` | `npm run test:hooks`: a good commit passes every gate, and bad ones are refused. The gates that run tests get one test each here, because the checks above run them all |
 | `worker-bundle` | Builds the Worker for release with `wrangler deploy --dry-run` and checks its size. It uploads nothing |
 

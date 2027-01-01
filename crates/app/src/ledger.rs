@@ -26,6 +26,7 @@ use crate::moving::old::is_shut_store;
 use crate::upkeep::ask_for_backup;
 
 mod care;
+mod files;
 pub use care::{CareTools, begin_anew, tend};
 
 /// How long one run goes on, before it lets the next one begin.
@@ -315,7 +316,10 @@ async fn bring_over(
     Ok(true)
 }
 
-async fn all_names(ledger: &dyn Ledger, folder: &str) -> Result<Vec<String>, ServiceFault> {
+pub(crate) async fn all_names(
+    ledger: &dyn Ledger,
+    folder: &str,
+) -> Result<Vec<String>, ServiceFault> {
     let mut all = ledger.names_after(folder, None).await?;
     while let Some(last) = all.last().cloned() {
         let more = ledger.names_after(folder, Some(&last)).await?;

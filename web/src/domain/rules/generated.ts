@@ -716,6 +716,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "ChangeClass": {
+   "is": "fields",
+   "of": {
+    "agrees_to_fees": {
+     "is": "shared",
+     "name": "AgreedFees"
+    }
+   }
+  },
   "ChangeCompany": {
    "is": "fields",
    "of": {
@@ -5410,6 +5419,10 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/board/set-up": {
    "is": "shared",
    "name": "SetUpBoard"
+  },
+  "/api/v1/bookings/change": {
+   "is": "shared",
+   "name": "ChangeClass"
   },
   "/api/v1/bookings/create": {
    "is": "shared",

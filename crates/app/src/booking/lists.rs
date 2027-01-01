@@ -4,31 +4,35 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use openmind_contract::bookings::{
-    Bookings, GetRoster, ListClientBookings, ListMyBookings, Payment, Roster, RosterLine, Visit,
+    Bookings, GetRoster, LateCost, ListClientBookings, ListMyBookings, Payment, Roster, RosterLine,
+    Visit,
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::Way;
 use openmind_core::booking::{BookingState, can_check_in};
+use openmind_core::business::Business;
 use openmind_core::id::{Id, Person, Studio};
 use openmind_core::schedule::SessionState;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::bookings::{BookingRow, PaidWith, RosterRow, VisitRow};
+use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::places::{StudioRow, StudioRules};
 use openmind_ports::repos::schedule::SessionRow;
 
-use super::{Place, is_over, leads_it, sees_who_comes};
+use super::change::has_place;
+use super::{Place, Sellers, is_over, leads_it, sees_who_comes};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::family::on_behalf_of;
-use crate::fees::waiting;
+use crate::fees::{late_did_cost, waiting};
 use crate::instructors::shown_instructors;
 use crate::notes::{DAY, standing};
 use crate::plan::when;
 
-const MOST_COMING: u32 = 200;
+pub(super) const MOST_COMING: u32 = 200;
 const MOST_PAST: u32 = 50;
 
 fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
@@ -184,6 +188,7 @@ impl Query for GetRoster {
 struct Known {
     studios: BTreeMap<Id<Studio>, (StudioRow, StudioRules)>,
     shown: BTreeSet<Id<Person>>,
+    sellers: Sellers,
 }
 
 fn known(repos: &dyn Repos) -> Result<Known, Stop> {
@@ -194,7 +199,11 @@ fn known(repos: &dyn Repos) -> Result<Known, Stop> {
         studios.insert(studio.id.clone(), (studio, rules));
     }
     let shown = shown_instructors(repos)?;
-    Ok(Known { studios, shown })
+    Ok(Known {
+        studios,
+        shown,
+        sellers: Sellers::read(repos)?,
+    })
 }
 
 /// What a client may move by themselves: `move_appointment` asks the same.
@@ -213,6 +222,38 @@ fn can_move(
     Ok(option.is_some_and(|option| option.way == Way::AtOnce))
 }
 
+/// What a client may change by themselves: `change_class` asks the same. Whoever joined a course has
+/// a place in each of its classes.
+fn can_change(
+    row: &VisitRow,
+    seller: (&MerchantRow, Option<Business>),
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<bool, DbFault> {
+    let (merchant, line) = seller;
+    let is_class = row.session.private.is_none() && row.session.state == SessionState::Open;
+    let is_kept = row.booking.state == BookingState::Booked && now < row.session.slot.starts_at;
+    match &row.session.course {
+        _ if !is_class || !is_kept || merchant.live(line).is_none() => Ok(false),
+        Some(run) => Ok(!repos.courses().is_enrolled(run, &row.booking.person)?),
+        None => Ok(true),
+    }
+}
+
+/// They have the place again, or had it, so what they had cancelled of it is told no more.
+fn is_booked_again(late: &VisitRow, all: &[VisitRow]) -> bool {
+    let at = |row: &VisitRow| {
+        let private = row.session.private.as_ref();
+        private.map(|private| (private.option.clone(), row.session.slot.starts_at))
+    };
+    late.booking.state == BookingState::LateCancelled
+        && all.iter().any(|row| {
+            has_place(row.booking.state)
+                && (row.session.id == late.session.id
+                    || (at(late).is_some() && at(row) == at(late)))
+        })
+}
+
 /// A private session is cancelled with its last booking, and has no places then.
 fn is_cancelled_by_studio(session: &SessionRow) -> bool {
     let places = session
@@ -222,17 +263,33 @@ fn is_cancelled_by_studio(session: &SessionRow) -> bool {
     session.state == SessionState::Cancelled && places > 0
 }
 
+fn late(
+    row: &VisitRow,
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<LateCost>, Stop> {
+    if row.booking.state != BookingState::LateCancelled {
+        return Ok(None);
+    }
+    late_did_cost(&row.booking.id, seller, repos, ask).map(Some)
+}
+
 fn visit(
     row: VisitRow,
     known: &Known,
     repos: &dyn Repos,
-    now: Timestamp,
-) -> Result<Option<Visit>, DbFault> {
+    ask: &Ask<'_>,
+) -> Result<Option<Visit>, Stop> {
+    let now = ask.now;
     let Some((studio, rules)) = known.studios.get(&row.session.studio) else {
         return Ok(None);
     };
     let cancel_until = rules.booking.cancel_until(row.session.slot.starts_at);
     let can_move = can_move(&row, cancel_until, repos, now)?;
+    let seller = known.sellers.of(&rules.merchant, &row.session)?;
+    let can_change = can_change(&row, seller, repos, now)?;
+    let late = late(&row, seller.0, repos, ask)?;
     let payment = payment(&row.booking, row.payment);
     let session_cancelled = is_cancelled_by_studio(&row.session);
     let paid_from = paid_from(&row.session, payment, cancel_until, now);
@@ -244,6 +301,8 @@ fn visit(
         payment,
         paid_from,
         can_move,
+        can_change,
+        late,
         booking_id: row.booking.id,
         session_id: row.session.id,
         service_id: row.session.service,
@@ -265,11 +324,15 @@ fn visit(
 fn bookings_of(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Bookings, Stop> {
     let known = known(repos)?;
     let told = |rows: Vec<VisitRow>| {
-        let rows = rows.into_iter();
-        let still_counts = rows.filter(|row| !is_over(&row.booking, ask.now));
-        still_counts
-            .filter_map(|row| visit(row, &known, repos, ask.now).transpose())
-            .collect::<Result<_, _>>()
+        let again: BTreeSet<_> = rows
+            .iter()
+            .filter(|row| is_booked_again(row, &rows))
+            .map(|row| row.booking.id.clone())
+            .collect();
+        rows.into_iter()
+            .filter(|row| !is_over(&row.booking, ask.now) && !again.contains(&row.booking.id))
+            .filter_map(|row| visit(row, &known, repos, ask).transpose())
+            .collect::<Result<_, Stop>>()
     };
     Ok(Bookings {
         coming: told(repos.bookings().coming(person, ask.now, MOST_COMING)?)?,
