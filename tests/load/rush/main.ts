@@ -9,7 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { at, type Reachable } from '../../worker/studio.ts';
-import { databases, instance, send, sendTo, start } from '../instance.ts';
+import { Budget } from '../budget.ts';
+import { databases, instance, keepWithin, send, sendTo, start } from '../instance.ts';
 import { isStudio } from '../seed.ts';
 import type { Client } from './clients.ts';
 import { fill } from './fill.ts';
@@ -27,11 +28,17 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '60' },
     // The address of an empty try-out studio. Its set-up code comes from the variable SETUP_CODE.
     at: { type: 'string', default: '' },
+    // Somebody pays for what runs elsewhere, so the test ends at once when it has asked this much.
+    requests: { type: 'string' },
+    minutes: { type: 'string' },
     only: { type: 'string', default: '' },
     // How long the studio has been open. 0 is two years.
     days: { type: 'string', default: '0' },
   },
 });
+if (values.at === '' && (values.requests ?? values.minutes) !== undefined) {
+  throw new Error('--requests and --minutes are only for --at: nobody pays for a run here');
+}
 const say = (text: string): void => void process.stdout.write(`${text}\n`);
 const now = Math.floor(performance.timeOrigin + performance.now());
 
@@ -58,6 +65,15 @@ const needed = rushes
   .map(({ people, withinMs: ms }) => people + 2 * Math.floor(ms / 2_000))
   .reduce((sum, count) => sum + count, 0);
 
+/**
+ * About how often all of this asks elsewhere: three times to enter each person with a pass, five for each who
+ * books with the looks before and after, and 20 times a second as long as people come. Counted once:
+ * 2,995 for 200 people, where this says 3,180.
+ */
+const expected = rushes
+  .map(({ people, withinMs: ms }) => 5 * people + 20 * Math.ceil(ms / 1_000) + 200)
+  .reduce((sum, count) => sum + count, 3 * needed);
+
 interface Ready extends Place {
   /** Ends it. Answers what the made-up provider of cards has taken, where that can be seen. */
   readonly close: () => Promise<readonly number[] | null>;
@@ -83,6 +99,12 @@ async function here(): Promise<Ready> {
   const space = () => `The database has ${String(Math.round(statSync(file).size / 1e6))} MB.`;
   const facts = [size.studios, 'studios,', size.people, 'people,', bookings, 'bookings.'];
   say(`${facts.join(' ')} ${space()}`);
+  // The copy of the small studio from before could be full already. The large one begins anew.
+  for (const old of databases(folder).filter((name) => name.includes('ReportsCopy'))) {
+    for (const end of ['', '-wal', '-shm']) {
+      rmSync(`${old}${end}`, { force: true });
+    }
+  }
   const clients = Array.from({ length: size.active }, (_, number): Client => {
     const ip = `10.${String(number >> 16)}.${String((number >> 8) & 255)}.${String(number & 255)}`;
     const cookie = `__Host-openmind=${secretOf(number)}`;
@@ -144,6 +166,26 @@ function chargesIn(file: string): readonly number[] {
  */
 async function elsewhere(address: string): Promise<Ready> {
   const { origin } = new URL(address);
+  const most = {
+    requests: Number(values.requests ?? '60000'),
+    minutes: Number(values.minutes ?? '30'),
+  };
+  say(`This asks about ${String(expected)} times, one after the other until everyone is entered.`);
+  if (expected > most.requests) {
+    throw new Error(
+      `that is more than the ${String(most.requests)} that are allowed. Choose fewer with --people and --only, or allow more with --requests. Nothing was asked`,
+    );
+  }
+  const budget = new Budget(
+    most,
+    () => performance.now(),
+    (why) => {
+      say(`STOPPED: ${why}. Nothing more is asked. What was still running has no result.`);
+      process.exit(2);
+    },
+  );
+  budget.watch();
+  keepWithin(budget);
   // Only a try-out studio answers this, also while it is still empty.
   const { status } = await sendTo(origin, '/api/try-out/mail?to=nobody@example.com');
   if (status !== 200) {
@@ -173,7 +215,10 @@ async function elsewhere(address: string): Promise<Ready> {
       hasBrowser: false,
     });
   }
-  const close = () => Promise.resolve(null);
+  const close = () => {
+    say(`It asked ${String(budget.asked)} times.`);
+    return Promise.resolve(null);
+  };
   return { owner, model, crowd: new Crowd(clients, []), now, isElsewhere: true, close };
 }
 

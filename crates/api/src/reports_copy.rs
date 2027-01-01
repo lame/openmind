@@ -13,11 +13,10 @@ use openmind_app::apart::{Behind, Heard, Tender, no_copy, run_due};
 use openmind_app::pieces::{AT_ONCE, Pieces};
 use openmind_app::reports::questions::answer;
 use openmind_core::backup::Stock;
+use openmind_core::ledger::Place;
 use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
-use openmind_ports::apart::{
-    Batch, Place, Question, Range, ReportsCopy as Port, Said, Stands, Told,
-};
+use openmind_ports::apart::{Batch, Question, Range, ReportsCopy as Port, Said, Stands, Told};
 use openmind_ports::database::DbFault;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
 use openmind_store::apart::{CopyStore, Source, Wanted};
@@ -32,9 +31,11 @@ use worker::{
 use crate::breath;
 use crate::pause::Pause;
 use crate::records::{Db, Records};
+use crate::settings;
 
 /// Nothing outside reaches this object. The address is only a form.
 const ADDRESS: &str = "https://reports.internal/";
+const NAME: &str = "reports";
 /// It counts for so long at most, or the live database does it. A company of 20 studios needs a minute.
 const COUNTS_FOR: Duration = Duration::from_secs(120);
 const ANSWERS_IN: Duration = Duration::from_secs(10);
@@ -173,7 +174,7 @@ impl fmt::Debug for Reports {
 impl Reports {
     pub fn of(env: &Env) -> Self {
         Self {
-            room: env.durable_object("REPORTS_COPY").ok().map(Room),
+            room: Room::of(env),
             wanted: Wanted::default(),
             heard: Heard::default(),
         }
@@ -220,15 +221,29 @@ impl Reports {
     }
 }
 
-struct Room(ObjectNamespace);
+struct Room {
+    objects: ObjectNamespace,
+    /// The same region as the company's own object. Nobody can move the copy later either.
+    near: Option<&'static str>,
+}
 
 impl Room {
+    fn of(env: &Env) -> Option<Self> {
+        Some(Self {
+            objects: env.durable_object("REPORTS_COPY").ok()?,
+            near: settings::near(env).ok().flatten(),
+        })
+    }
+
     async fn send(&self, order: &Order) -> Result<std::result::Result<String, u16>> {
         let body = serde_json::to_string(order)?;
         let mut init = RequestInit::new();
         init.with_method(Method::Post).with_body(Some(body.into()));
         let request = Request::new_with_init(ADDRESS, &init)?;
-        let room = self.0.get_by_name("reports")?;
+        let room = match self.near {
+            Some(place) => self.objects.get_by_name_with_location_hint(NAME, place)?,
+            None => self.objects.get_by_name(NAME)?,
+        };
         let mut answer = room.fetch_with_request(request).await?;
         match answer.status_code() {
             200 => answer.text().await.map(Ok),

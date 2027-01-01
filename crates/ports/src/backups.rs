@@ -9,6 +9,7 @@ use jiff::Timestamp;
 use openmind_core::access::Actor;
 use openmind_core::backup::{Line, Manifest, TableSum};
 use openmind_core::id::{EffectRow, Id};
+use openmind_core::ledger::Place;
 use openmind_core::moving::NewSide;
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +31,7 @@ pub trait Copier {
     fn copy_out(&self, each: Each<'_>) -> Result<(), DbFault> {
         let mut copying = self.begin_copy()?;
         while copying.go_on(each)? {}
-        copying.finish(each)
+        copying.finish(each).map(drop)
     }
 }
 
@@ -42,7 +43,8 @@ pub trait Copying {
     /// A little more, in one short transaction. Answers whether there is more to come.
     fn go_on(&mut self, each: Each<'_>) -> Result<bool, DbFault>;
     /// What changed since the last time. The copy shows this moment.
-    fn finish(self: Box<Self>, each: Each<'_>) -> Result<(), DbFault>;
+    /// It took in the ledger until the line that comes back.
+    fn finish(self: Box<Self>, each: Each<'_>) -> Result<Place, DbFault>;
 }
 
 /// Lets others go first, who share the one thread with this work.

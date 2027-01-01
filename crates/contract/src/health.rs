@@ -12,6 +12,9 @@ pub struct Health {
     /// When the newest good backup was made.
     #[schemars(with = "Option<String>")]
     pub backup_at: Option<Timestamp>,
+    /// When something last arrived at the ledger with another company. `None` also if there is none.
+    #[schemars(with = "Option<String>")]
+    pub ledger_at: Option<Timestamp>,
     /// Timed work that is not well, by the names in the logs.
     pub work: Vec<WorkHealth>,
     /// Messages, payments and changes at other services that are due and not done.

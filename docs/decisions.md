@@ -179,6 +179,8 @@ to change **before** the first studio.
 - When the steps of a release fail, nothing is answered until the release before is back. An earlier plan was to answer reads from the
   old shape. It would have meant that each release can read two shapes everywhere, for a case that the installer ends within minutes.
 - A new column on a table that grows with the years is a table beside it, because SQLite reads the whole table to add one.
+- The settings of the copy at another company are given to the Worker only, and not in the app. Whoever takes over an owner's sign-in can then neither turn it off nor send it elsewhere ([31](design/31-ledger.md#the-settings)).
+- Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
   Cloudflare, a small server beside the database runs the same rules.
@@ -211,6 +213,8 @@ to change **before** the first studio.
 - Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
 - An installation that no monitoring watches emails its owners what needs a person: after an hour, each trouble once, and never more than
   one email a day, also for the end. Where a monitoring is connected it stays silent, so that nobody is told twice.
+- The receiver of the measurements may take 2 GB of memory in all, with a limit for each program, and runs with Docker and with Podman. So it can
+  share a server with other work.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.
@@ -225,3 +229,12 @@ to change **before** the first studio.
   a list that only gets shorter.
 - Deleting a client at a large studio first looks for their name in all that was kept, in short steps, and then deletes everything at
   once. So it takes some seconds for who deletes, and nobody else waits. If something of theirs changes meanwhile, it begins anew
+- The installer takes an address that leads somewhere already only with `--take-address`. Wrangler itself replaces the record, or
+  the domain of another Worker, without a question when it does not run in a terminal of its own. The same when nobody can say whether
+  it is free. A repair puts Openmind back at the address it had, and does not ask.
+- Whoever installs Openmind says in which region the database is made (`--near`, the variable `NEAR`), and the installer makes nothing
+  without it. Otherwise Cloudflare makes it near whoever asks first, and never moves it. In our first real installation that was
+  somebody on another continent, two minutes before us, and every answer had to cross an ocean. A region that is not understood stops the
+  Worker before it makes anything.
+- A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
+  person allows more.

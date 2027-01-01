@@ -7,20 +7,13 @@ use jiff::Timestamp;
 use openmind_core::backup::{Change, Stock};
 use openmind_core::books::Check;
 use openmind_core::id::{Id, Merchant};
+use openmind_core::ledger::Place;
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
 use crate::repos::report_sales::ReportSalesRepo;
 use crate::repos::reports::ReportRepo;
 use crate::service::ServiceFault;
-
-/// The last line of a change in the ledger. Its mark tells it from any other with its number, also
-/// after the database went back in time.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Place {
-    pub number: i64,
-    pub mark: String,
-}
 
 /// Where filling the copy has come to: the rows of this table after this key are next.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

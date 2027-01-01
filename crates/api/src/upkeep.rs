@@ -7,8 +7,8 @@ use openmind_app::upkeep;
 use openmind_app::variables::live_values;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::upkeep::{
-    BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys, MovingInfo,
-    WayBack,
+    BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys, LedgerFacts,
+    LedgerSet, MovingInfo, WayBack,
 };
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::{RootKey, token_hash};
@@ -26,7 +26,7 @@ use worker::{Env, Method, Request, Response, Result};
 use crate::company_store::CompanyStore;
 use crate::records::Records;
 use crate::routes;
-use crate::settings;
+use crate::settings::{self, LedgerSetting};
 
 /// All addresses of the door, for the installer only.
 pub(crate) const FOLDER: &str = "/api/upkeep/";
@@ -128,7 +128,12 @@ async fn state(company: &CompanyStore) -> Result<Response> {
         Ok(moving) => moving,
         Err(fault) => return trouble(&fault),
     };
+    let ledger = match ledger_of(env, store) {
+        Ok(ledger) => ledger,
+        Err(fault) => return trouble(&fault),
+    };
     let state = InstanceState {
+        ledger,
         release: settings::said(env, "RELEASE"),
         database,
         fault,
@@ -144,6 +149,25 @@ async fn state(company: &CompanyStore) -> Result<Response> {
         way_back: way_back_of(company).await,
     };
     routes::json(200, serde_json::to_string(&state)?)
+}
+
+fn ledger_of(env: &Env, store: Option<&Records>) -> std::result::Result<LedgerFacts, DbFault> {
+    let is_set = match settings::ledger(env) {
+        LedgerSetting::Off => LedgerSet::Off,
+        LedgerSetting::Wrong => LedgerSet::Wrong,
+        LedgerSetting::On(_) => LedgerSet::On,
+    };
+    match store {
+        Some(store) => upkeep::ledger(store, is_set, WorkerClock.now()),
+        None => Ok(LedgerFacts {
+            is_set,
+            is_late: false,
+            is_off: false,
+            is_copy_late: false,
+            arrived_at: None,
+            copied_at: None,
+        }),
+    }
 }
 
 /// Whoever asks can do without it, so a bucket that does not answer stops nothing here.

@@ -202,5 +202,17 @@ fn what_to_do(trouble: Trouble) -> (&'static str, &'static str) {
             "A backup was put back, and since then reminders, bills and older messages wait until someone says what becomes of them. Whoever put it back runs `npx openmind-host held` and chooses.",
             "Se restauró una copia de seguridad, y desde entonces los recordatorios, las cuentas y los mensajes de antes esperan a que alguien decida. Quien la restauró usa `npx openmind-host held` y elige.",
         ),
+        Trouble::LedgerLate => (
+            "Changes do not reach the copy that is kept with another company. Nothing is lost, and bookings go on: the changes wait here and are sent as soon as that company answers. If this lasts, tell whoever looks after Openmind for you. Most often its key there has run out.",
+            "Los cambios no llegan a la copia que se guarda en otra empresa. No se pierde nada y las reservas siguen: los cambios esperan aquí y se envían en cuanto esa empresa responda. Si dura, avisa a quien te cuida Openmind. Lo más común es que su clave allí ya no sirva.",
+        ),
+        Trouble::LedgerCopyLate => (
+            "The copy that is kept with another company gets every change, but no new full copy of everything. If it never had one, nothing could be brought back from there yet. Look first whether the nightly backups go well, and then tell whoever looks after Openmind for you.",
+            "La copia que se guarda en otra empresa recibe todos los cambios, pero ninguna copia completa nueva. Si nunca tuvo una, todavía no se podría recuperar nada desde allí. Mira primero si las copias de seguridad de cada noche van bien, y luego avisa a quien te cuida Openmind.",
+        ),
+        Trouble::LedgerOff => (
+            "Changes are no longer copied to another company, because the settings for it were taken away or can't be right. Until they are, a lost database could only be brought back as it was at the last backup. Tell whoever looks after Openmind for you. `npx openmind-host doctor` says what is missing.",
+            "Los cambios ya no se copian a otra empresa, porque los ajustes para ello se quitaron o no pueden ser correctos. Hasta que lo sean, una base de datos perdida solo se podría recuperar como estaba en la última copia de seguridad. Avisa a quien te cuida Openmind. `npx openmind-host doctor` dice qué falta.",
+        ),
     }
 }

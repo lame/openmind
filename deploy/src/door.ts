@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { putObject, removeObject, type WorkerRef } from './cloudflare.ts';
 import { isFields, parseJson, type Fields, type Json } from './json.ts';
+import { ledgerOf, type LedgerFacts } from './ledger-state.ts';
 import { moveDoor, type MoveDoor } from './move-door.ts';
 import { heldOf, restoreDoor, type HeldKind, type RestoreDoor } from './restore-door.ts';
 import { httpBase } from './settings.ts';
@@ -60,6 +61,8 @@ export interface InstanceState {
   readonly moving: Moving | null;
   /** Kept before a release last changed the database. Releases from before that say nothing of it. */
   readonly way_back: WayBack | null;
+  /** The copy of every change with another company. Releases from before that say nothing of it. */
+  readonly ledger: LedgerFacts | null;
 }
 
 /** A backup that finished after it was asked for. */
@@ -250,7 +253,8 @@ function instanceStateOf(fields: Fields): InstanceState | null {
     return null;
   }
   const way_back = wayBackOf(fields['way_back']);
-  return { ...core, ...flags, backup, held: heldOf(fields['held']), moving, way_back };
+  const ledger = ledgerOf(fields['ledger']);
+  return { ...core, ...flags, backup, held: heldOf(fields['held']), moving, way_back, ledger };
 }
 
 function stateOf(body: string): InstanceState | null {

@@ -52,6 +52,8 @@ pub enum Purpose {
     SecondStep,
     /// Whole backups.
     Backup,
+    /// The files of the ledger that is kept with another company.
+    Ledger,
     /// The files that a studio brings from its old system.
     ImportFile,
     /// Which version of a test a visitor sees.
@@ -134,6 +136,7 @@ impl Purpose {
             Self::AgentRefresh => "agent refresh",
             Self::SecondStep => "second step",
             Self::Backup => "backup",
+            Self::Ledger => "ledger",
             Self::ImportFile => "import file",
             Self::ExperimentDraw => "experiment draw",
             Self::FlagDraw => "flag draw",

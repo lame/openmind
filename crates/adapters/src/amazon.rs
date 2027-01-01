@@ -14,6 +14,7 @@ use openmind_ports::service::{
 };
 use serde::{Deserialize, Serialize};
 
+use self::signing::Signer;
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
 const SEND: Step = Step("amazon_ses.send");
@@ -228,9 +229,13 @@ impl AmazonSes {
             },
         };
         let request = Request::new(Method::Post, url).json(&email).ok()?;
-        let path = format!("/{}", PATH.join("/"));
-        let now = self.outside.clock.now();
-        signing::sign(request, (&host, &path), &self.account, now)
+        let signer = Signer {
+            key_id: &self.account.key_id,
+            key: &self.account.key,
+            region: &self.account.region,
+            service: "ses",
+        };
+        signer.sign(request, self.outside.clock.now())
     }
 
     pub async fn send(&self, message: &MarketingMessage) -> Written<()> {
@@ -256,5 +261,6 @@ impl AmazonSes {
 
 pub mod news;
 mod signing;
+pub mod storage;
 #[cfg(test)]
 mod tests;

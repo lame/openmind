@@ -160,4 +160,4 @@ Who was erased stays erased: `erasures` stays, and the last step of a restore er
 
 What nobody can bring back is said afterwards: payments since the backup are known only at the card provider, what was bought since has to be given again (also passes of months that were paid, and the credit of a client who is newer than the backup), and files that were deleted since are missing.
 
-**After the Cloudflare account or the object is lost:** `openmind-host create --root-secret <file>` makes a new instance over the old bucket with the root secret from the recovery sheet, and `restore` fills it. `create` makes no new root secret beside backups that it cannot open.
+**After the Cloudflare account or the object is lost:** `openmind-host create --near <region> --root-secret <file>` makes a new instance over the old bucket with the root secret from the recovery sheet, and `restore` fills it. `create` makes no new root secret beside backups that it cannot open.

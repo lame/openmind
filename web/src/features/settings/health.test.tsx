@@ -27,6 +27,7 @@ it('says that nothing needs anybody', async () => {
   expect(await screen.findByText(/All is well/)).toBeTruthy();
   expect(screen.getByText('48 MB, 0% full')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/another company/)).toBeNull();
 });
 
 it('says what is wrong, what to do, and which work it is', async () => {
@@ -45,4 +46,10 @@ it('says what is wrong, what to do, and which work it is', async () => {
   expect(screen.getByText('back_up')).toBeTruthy();
   expect(screen.getByText('failed the last 3 times')).toBeTruthy();
   expect(screen.queryByText(/All is well/)).toBeNull();
+});
+
+it('says when a change last reached the other company', async () => {
+  show({ ...well, ledger_at: '2027-01-05T14:03:00Z', troubles: ['ledger_late'] });
+  expect((await screen.findByRole('alert')).textContent).toContain('Nothing is lost');
+  expect(screen.getByText('Copy with another company, newest part')).toBeTruthy();
 });

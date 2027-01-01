@@ -20,9 +20,16 @@ export const health = both(
         'The database is getting full. Nothing stops yet. Tell whoever looks after the system, so that there is time to make room.',
       work_held:
         'A backup was put back, and since then reminders, bills and older messages wait. Whoever put it back runs “npx openmind-host held” and says what becomes of them.',
+      ledger_late:
+        'Changes do not reach the copy that is kept with another company. Nothing is lost: they wait here and are sent as soon as it answers. If this lasts, tell whoever looks after the system.',
+      ledger_copy_late:
+        'The copy with another company gets every change, but no new full copy. If it never had one, nothing could be brought back from there yet. Look whether the nightly backups go well.',
+      ledger_off:
+        'Changes are no longer copied to another company: the settings for it were taken away or can’t be right. “npx openmind-host doctor” says what is missing.',
     },
     facts: {
       backup: 'Newest backup',
+      ledger: 'Copy with another company, newest part',
       waits: 'Waiting to be sent',
       failed: 'Not sent today',
       database: 'Database',
@@ -55,9 +62,16 @@ export const health = both(
         'La base de datos se está llenando. Todavía no se detiene nada. Avisa a quien cuida el sistema, para que haya tiempo de hacer espacio.',
       work_held:
         'Se restauró una copia de seguridad, y desde entonces los recordatorios, las cuentas y los mensajes de antes esperan. Quien la restauró usa «npx openmind-host held» y decide qué pasa con ellos.',
+      ledger_late:
+        'Los cambios no llegan a la copia que se guarda en otra empresa. No se pierde nada: esperan aquí y se envían en cuanto responda. Si dura, avisa a quien cuida el sistema.',
+      ledger_copy_late:
+        'La copia en otra empresa recibe todos los cambios, pero ninguna copia completa nueva. Si nunca tuvo una, todavía no se podría recuperar nada desde allí. Mira si las copias de seguridad de cada noche van bien.',
+      ledger_off:
+        'Los cambios ya no se copian a otra empresa: los ajustes para ello se quitaron o no pueden ser correctos. «npx openmind-host doctor» dice qué falta.',
     },
     facts: {
       backup: 'Copia más nueva',
+      ledger: 'Copia en otra empresa, parte más nueva',
       waits: 'En espera de enviarse',
       failed: 'Sin enviar hoy',
       database: 'Base de datos',

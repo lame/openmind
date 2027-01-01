@@ -1,4 +1,5 @@
-use openmind_ports::apart::{Batch, Next, Original, Place, Range, Stands};
+use openmind_core::ledger::Place;
+use openmind_ports::apart::{Batch, Next, Original, Range, Stands};
 use openmind_ports::database::{Database, DbFault, Sql, SqlValue, Table};
 use openmind_testkit::sqlite::Sqlite;
 

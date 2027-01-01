@@ -193,6 +193,33 @@ fn a_change_that_is_undone_leaves_no_line() {
 }
 
 #[test]
+fn many_lines_go_in_steps_whoever_lets_them_go() {
+    let database = database();
+    let count = || read(&database, 0).len();
+    for reader in ["slow", "quick"] {
+        database.transact(|tx| sign_up(tx, reader)).unwrap();
+    }
+    write(
+        &database,
+        "WITH RECURSIVE many (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM many WHERE n < 12000)
+         INSERT INTO loose SELECT n FROM many",
+        &[],
+    );
+    let end = database.look(newest).unwrap().unwrap();
+    database.transact(|tx| leave(tx, "slow")).unwrap();
+    let all = count();
+    database
+        .transact(|tx| read_until(tx, "quick", end.number))
+        .unwrap();
+    assert!(count() > 5_000 && count() < all);
+    let before = count();
+    database.transact(|tx| sign_off(tx, "quick")).unwrap();
+    assert!(count() > 1 && count() < before);
+    while database.transact(clear_some).unwrap() {}
+    assert_eq!(count(), 1);
+}
+
+#[test]
 fn a_line_goes_when_everyone_has_read_it_and_its_number_never_comes_again() {
     let database = database();
     let count = || read(&database, 0).len();
@@ -283,4 +310,25 @@ fn the_triggers_are_those_of_this_form() {
         sum.wrapping_mul(31).wrapping_add(u32::from(byte))
     });
     assert_eq!((FORM, sum), (1, 3_782_517_924));
+}
+
+#[test]
+fn a_step_does_not_hide_that_a_trigger_was_missing() {
+    for (hand, is_on) in [
+        ("DROP TRIGGER _ledger_INSERT_loose", false),
+        ("DROP TRIGGER IF EXISTS no_such_one", true),
+    ] {
+        let database = database();
+        database
+            .transact(|tx| sign_up(tx, "one").map(drop))
+            .unwrap();
+        database.transact(|tx| tx.run(hand, &[])).unwrap();
+        migrate_from(&database, &[SHAPES, LATER], NOW, 1).unwrap();
+        let readers = database.look(|tx| {
+            tx.rows("SELECT reader FROM _ledger_readers", &[], |row| {
+                row.text("reader")
+            })
+        });
+        assert_eq!(readers.unwrap().len(), usize::from(is_on), "{hand}");
+    }
 }

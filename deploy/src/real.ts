@@ -20,6 +20,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { isFields, isList, parseJson } from './json.ts';
 import { keyExchangeOf, knowsHybrid } from './key-exchange.ts';
+import { leadsSomewhere, realNames } from './leads-somewhere.ts';
 import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
@@ -457,6 +458,7 @@ async function waitFor(ms: number): Promise<void> {
 export const realWorld: World = {
   wrangler: runWrangler,
   ask: askRequest,
+  leads_somewhere: async (host) => await leadsSomewhere(realNames, host),
   download: downloadFile,
   knows_hybrid: () => knowsHybrid(),
   key_exchange: async (address) => await keyExchangeOf(address),

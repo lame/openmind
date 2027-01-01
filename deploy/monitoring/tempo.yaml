@@ -1,10 +1,14 @@
 server: { http_listen_port: 3200 }
 distributor:
   receivers: { otlp: { protocols: { grpc: { endpoint: "0.0.0.0:4317" } } } }
-compactor: { compaction: { block_retention: "${KEEP_TRACES}" } }
+# It puts traces together in pieces, and holds one as a whole to finish it. With its usual half an hour in
+# a piece it ran out of memory at a busy studio, started again with the same piece, and never got past it.
+ingester: { max_block_duration: 5m, max_block_bytes: 20000000 }
+compactor: { compaction: { block_retention: "${KEEP_TRACES}", max_block_bytes: 100000000 } }
 storage:
   trace:
     backend: local
+    block: { parquet_row_group_size_bytes: 10000000 }
     wal: { path: /var/tempo/wal }
     local: { path: /var/tempo/blocks }
 usage_report: { reporting_enabled: false }

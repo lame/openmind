@@ -30,6 +30,13 @@ const SLEPT: SignedDuration = SignedDuration::from_mins(90);
 /// Between two emails to the same owner.
 pub const TELLS_EVERY: SignedDuration = SignedDuration::from_hours(24);
 
+/// Nothing is lost while changes wait, so this is no sooner.
+pub const LATE_LEDGER: SignedDuration = SignedDuration::from_mins(5);
+/// After a week is over. A night or two can go wrong.
+pub const LATE_COPY: SignedDuration = SignedDuration::from_hours(48);
+/// Without its first full copy nothing could be brought back from the ledger alone.
+pub const LATE_FIRST_COPY: SignedDuration = SignedDuration::from_hours(2);
+
 /// What a person has to look at.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -50,10 +57,16 @@ pub enum Trouble {
     DatabaseFills,
     /// A backup was put back, and bills, reminders and old messages wait for a word.
     WorkHeld,
+    /// Changes do not reach the ledger at the other company. They wait here.
+    LedgerLate,
+    /// The ledger has no full copy yet, or no new one.
+    LedgerCopyLate,
+    /// The settings of the ledger were taken away or can't be right, so nothing is sent.
+    LedgerOff,
 }
 
 impl Trouble {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 10] = [
         Self::BackupOld,
         Self::WorkLate,
         Self::WorkFails,
@@ -61,6 +74,9 @@ impl Trouble {
         Self::SendingFailed,
         Self::DatabaseFills,
         Self::WorkHeld,
+        Self::LedgerLate,
+        Self::LedgerCopyLate,
+        Self::LedgerOff,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -72,6 +88,9 @@ impl Trouble {
             Self::SendingFailed => "sending_failed",
             Self::DatabaseFills => "database_fills",
             Self::WorkHeld => "work_held",
+            Self::LedgerLate => "ledger_late",
+            Self::LedgerCopyLate => "ledger_copy_late",
+            Self::LedgerOff => "ledger_off",
         }
     }
 }
@@ -96,6 +115,34 @@ pub struct Seen {
     pub database_bytes: u64,
     /// Timed work stands still until a person lets it go on, as after a restore.
     pub work_held: bool,
+    /// `None` without a ledger at another company.
+    pub ledger: Option<LedgerSeen>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LedgerSeen {
+    /// How long the oldest change waits, or the sign of life is missing.
+    pub late: SignedDuration,
+    /// How long a full copy is missing.
+    pub copy_late: SignedDuration,
+    pub has_copy: bool,
+    /// It was on not long ago and is not any more, or someone meant to turn it on.
+    pub is_off: bool,
+}
+
+impl LedgerSeen {
+    fn is_late(self) -> bool {
+        !self.is_off && self.late > LATE_LEDGER
+    }
+
+    fn lacks_copy(self) -> bool {
+        let limit = if self.has_copy {
+            LATE_COPY
+        } else {
+            LATE_FIRST_COPY
+        };
+        !self.is_off && self.copy_late > limit
+    }
 }
 
 pub fn percent_full(bytes: u64) -> u64 {
@@ -115,6 +162,9 @@ pub fn troubles(seen: &Seen) -> Vec<Trouble> {
         Trouble::SendingFailed => seen.needs_person > 0 || seen.failed >= FAILED_IN_A_DAY,
         Trouble::DatabaseFills => percent_full(seen.database_bytes) >= FULL_ABOVE_PERCENT,
         Trouble::WorkHeld => seen.work_held,
+        Trouble::LedgerLate => seen.ledger.is_some_and(LedgerSeen::is_late),
+        Trouble::LedgerCopyLate => seen.ledger.is_some_and(LedgerSeen::lacks_copy),
+        Trouble::LedgerOff => seen.ledger.is_some_and(|ledger| ledger.is_off),
     };
     Trouble::ALL.into_iter().filter(is).collect()
 }
@@ -391,6 +441,13 @@ mod tests {
         needs_person: 0,
         database_bytes: 3_000_000_000,
         work_held: false,
+        ledger: Some(GOOD_LEDGER),
+    };
+    const GOOD_LEDGER: LedgerSeen = LedgerSeen {
+        late: SignedDuration::from_mins(5),
+        copy_late: SignedDuration::from_hours(48),
+        has_copy: true,
+        is_off: false,
     };
 
     #[test]
@@ -402,7 +459,28 @@ mod tests {
     fn each_fault_is_told_by_itself() {
         type Happens = fn(&mut Seen);
         const LONG: SignedDuration = SignedDuration::from_hours(37);
-        let faults: [(Happens, Trouble); 9] = [
+        const LATE: LedgerSeen = LedgerSeen {
+            late: SignedDuration::from_mins(6),
+            ..GOOD_LEDGER
+        };
+        const NO_COPY: LedgerSeen = LedgerSeen {
+            copy_late: SignedDuration::from_hours(49),
+            ..GOOD_LEDGER
+        };
+        const NO_FIRST: LedgerSeen = LedgerSeen {
+            copy_late: SignedDuration::from_hours(3),
+            has_copy: false,
+            ..GOOD_LEDGER
+        };
+        const OFF: LedgerSeen = LedgerSeen {
+            is_off: true,
+            ..NO_COPY
+        };
+        let faults: [(Happens, Trouble); 13] = [
+            (|seen| seen.ledger = Some(LATE), Trouble::LedgerLate),
+            (|seen| seen.ledger = Some(OFF), Trouble::LedgerOff),
+            (|seen| seen.ledger = Some(NO_FIRST), Trouble::LedgerCopyLate),
+            (|seen| seen.ledger = Some(NO_COPY), Trouble::LedgerCopyLate),
             (|seen| seen.backup_age = LONG, Trouble::BackupOld),
             (|seen| seen.work_late = LONG, Trouble::WorkLate),
             (|seen| seen.most_faults = 3, Trouble::WorkFails),

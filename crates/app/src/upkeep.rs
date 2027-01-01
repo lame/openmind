@@ -2,10 +2,13 @@
 //! backup before an upgrade.
 
 use jiff::Timestamp;
-use openmind_contract::upkeep::{BackupFacts, BackupState};
+use openmind_contract::upkeep::{BackupFacts, BackupState, LedgerFacts, LedgerSet};
+use openmind_core::watch::{Trouble, troubles};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
+
+use crate::watch;
 
 /// What the database says about the instance.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,6 +42,30 @@ pub fn facts(store: &dyn Store) -> Result<Facts, DbFault> {
             is_running,
             failed_tries,
         },
+    })
+}
+
+/// How the ledger stands. Before the set-up nobody waits for it.
+pub fn ledger(
+    store: &dyn Store,
+    is_set: LedgerSet,
+    now: Timestamp,
+) -> Result<LedgerFacts, DbFault> {
+    let mut looked = None;
+    store.look(&mut |repos| {
+        looked = watch::look(repos, now)?;
+        Ok(())
+    })?;
+    let here = looked.as_ref().map(|looked| troubles(&looked.seen));
+    let is = |trouble| here.iter().flatten().any(|one| *one == trouble);
+    let look = looked.as_ref().and_then(|looked| looked.ledger);
+    Ok(LedgerFacts {
+        is_set,
+        is_late: is(Trouble::LedgerLate),
+        is_copy_late: is(Trouble::LedgerCopyLate),
+        is_off: is(Trouble::LedgerOff),
+        arrived_at: look.and_then(|look| look.arrived_at),
+        copied_at: look.and_then(|look| look.copied_at),
     })
 }
 

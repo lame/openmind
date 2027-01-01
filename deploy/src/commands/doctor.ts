@@ -9,9 +9,10 @@ import {
   type WorkerRef,
 } from '../cloudflare.ts';
 import { withDoor, type InstanceState } from '../door.ts';
+import { ledgerWords } from '../ledger-state.ts';
 import { compareVersions } from '../manifest.ts';
 import { newestRelease } from '../release-source.ts';
-import { setUpAddress, type Hosted } from '../settings.ts';
+import { httpBase, setUpAddress, type Hosted } from '../settings.ts';
 import { Stopped } from '../stopped.ts';
 import { wayBackWords } from '../way-back.ts';
 import type { World } from '../world.ts';
@@ -225,7 +226,7 @@ async function connectionCheck(world: World, probe: Probe): Promise<Check> {
   if (probe.address === null) {
     return unchecked(probe, 'Whether connections withstand quantum computers was not checked');
   }
-  const seen = await world.key_exchange(probe.address);
+  const seen = await world.key_exchange(httpBase(probe.address));
   if (seen === 'post-quantum') {
     return good(
       'Connections to the instance withstand quantum computers. Staff with an older browser are refused.',
@@ -422,7 +423,8 @@ export async function doctor(world: World, options: DoctorOptions): Promise<numb
   mark(setupCheck(probe));
   mark(emailCheck(probe));
   mark(backupCheck(world, probe));
-  for (const check of [...wayBackCheck(world, probe), ...heldCheck(probe)]) {
+  const copied = ledgerWords(probe.state?.ledger ?? null);
+  for (const check of [...copied, ...wayBackCheck(world, probe), ...heldCheck(probe)]) {
     mark(check);
   }
   mark(await releaseCheck(world, options.trust, currentRelease(worker.now, probe)));
