@@ -223,3 +223,5 @@ to change **before** the first studio.
   minutes after its time. Otherwise nobody could book for seconds.
 - SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in
   a list that only gets shorter.
+- Deleting a client at a large studio first looks for their name in all that was kept, in short steps, and then deletes everything at
+  once. So it takes some seconds for who deletes, and nobody else waits. If something of theirs changes meanwhile, it begins anew

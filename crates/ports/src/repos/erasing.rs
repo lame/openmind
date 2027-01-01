@@ -62,6 +62,41 @@ pub struct ErrandRow {
     pub reference: String,
 }
 
+/// Where a text or a key may name a client. Each of these tables grows with the years.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TraceIn {
+    /// The answers of commands that ran.
+    Answers,
+    /// What was sent, and what is still to do outside.
+    Effects,
+    /// What imports read from an old system.
+    Staged,
+}
+
+impl TraceIn {
+    pub const ALL: [Self; 3] = [Self::Answers, Self::Effects, Self::Staged];
+}
+
+/// A row that names a client, by its key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trace {
+    pub r#in: TraceIn,
+    pub key: Vec<String>,
+    /// An invitation, whose address is sealed. It goes once it is over, whoever it was for.
+    pub is_sealed: bool,
+}
+
+/// What names a few clients who are erased together, in small letters.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NamedBy {
+    /// Their ids, their whole names, and the addresses that nobody else has.
+    pub words: Vec<String>,
+    /// The emails among them.
+    pub emails: Vec<String>,
+    /// Their numbers in each import: its id, a space, and the number.
+    pub numbers: Vec<String>,
+}
+
 pub trait ErasingRepo {
     fn unsettled(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<Unsettled>, DbFault>;
     /// Where their name still stands, at most `most` places.
@@ -70,7 +105,28 @@ pub trait ErasingRepo {
     fn imported(&self, person: &Id<Person>) -> Result<Vec<Imported>, DbFault>;
     /// The distinct non-empty given names of a person and those joined into them.
     fn given_names(&self, person: &Id<Person>) -> Result<Vec<String>, DbFault>;
-    /// Erases one record. Runs the same steps for every person that went into it.
+    /// What names these people. An address that one of them shares with another of them counts.
+    fn named_by(&self, people: &[Id<Person>]) -> Result<NamedBy, DbFault>;
+    /// The key of the last of the next `most` rows after this one. `None`: fewer are left.
+    fn next_part(
+        &self,
+        r#in: TraceIn,
+        after: &[String],
+        most: u32,
+    ) -> Result<Option<Vec<String>>, DbFault>;
+    /// The rows that name them, after one key and up to another. `None`: up to the end.
+    fn traces(
+        &self,
+        r#in: TraceIn,
+        between: (&[String], Option<&[String]>),
+        named: &NamedBy,
+    ) -> Result<Vec<Trace>, DbFault>;
+    /// Those that came since.
+    fn new_traces(&self, since: Timestamp, named: &NamedBy) -> Result<Vec<Trace>, DbFault>;
+    /// Deletes them, and what hangs on a row of an import.
+    fn forget_traces(&self, traces: &[Trace]) -> Result<(), DbFault>;
+    /// Erases one record, without what [`ErasingRepo::traces`] finds. Runs the same steps for every
+    /// person that went into it.
     fn erase(&self, person: &Id<Person>, erasure: &Erasure) -> Result<(), DbFault>;
     /// Writes what of the erasures the database lacks, and erases those who are here and not yet
     /// erased. One entry makes up in the books for what was still open.

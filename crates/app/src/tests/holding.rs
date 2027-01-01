@@ -34,9 +34,9 @@ const SMALLER: u32 = 20;
 /// At most about 90 ms on the computers this was measured on, and two to three times as long on the
 /// platform.
 const MOST: u64 = 1_000_000;
-/// What takes longer today, and how long it may. The work for it is in issue #229. This list only gets
-/// shorter: what has become quick is taken out.
-const LONGER: [(&str, u64); 1] = [("erase_person, a client", 4_000_000)];
+/// What takes longer today, and how long it may. This list only gets shorter: what has become quick is
+/// taken out.
+const LONGER: [(&str, u64); 0] = [];
 /// Jobs that do as much at once as a piece of a report.
 const IN_STEPS: [JobName; 2] = [JobName::WriteToClients, JobName::ForgetArrivals];
 /// Actions that answer a page which is as large as a piece of a report.
@@ -269,9 +269,11 @@ impl Actions<'_> {
         self.found.borrow_mut().insert(name.to_owned(), held);
     }
 
+    /// The command has to find something to do.
     fn change<C: Command>(&self, name: &str, command: &C) {
         let input = serde_json::to_string(command).unwrap();
         self.watch(name, |store, ask| preview::<C>(store, ask, &input));
+        assert!(self.found.borrow()[name].is_answered, "{name} was refused");
     }
 
     fn watch(&self, name: &str, act: impl Fn(&Watched<'_>, &Ask<'_>) -> Outcome) {

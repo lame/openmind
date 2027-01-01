@@ -184,13 +184,10 @@ repos::directory::set_guardian | b3387ee813f2 | ON CONFLICT DO UPDATE requires i
 repos::erasing::ERASES | 1fc693f3f194 | function instr(text, text) does not exist
 repos::erasing::ERASES | 311c864a85b4 | function randomblob(integer) does not exist
 repos::erasing::ERASES | 338f2120b948 | function randomblob(integer) does not exist
-repos::erasing::ERASES | 446771209014 | function instr(text, text) does not exist
 repos::erasing::ERASES | 5ad14daf0adc | function randomblob(integer) does not exist
-repos::erasing::ERASES | 5eee1bf42841 | function json_type(text, unknown) does not exist
 repos::erasing::ERASES | 9aff4bd1a230 | function instr(text, text) does not exist
 repos::erasing::ERASES | b9c48464e41c | function instr(text, text) does not exist
 repos::erasing::ERASES | db95495c4a93 | function instr(text, text) does not exist
-repos::erasing::ERASES | fdf7bd376b98 | function instr(text, text) does not exist
 repos::erasing::LIST | f10604eba0ce | operator does not exist: text ->> unknown
 repos::erasing::MENTIONS | 77ab5228bb86 | function instr(text, text) does not exist
 repos::erasing::SETTLES | 0615249f741a | function iif(boolean, bigint, integer) does not exist

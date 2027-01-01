@@ -51,7 +51,7 @@ The [progress board](../tools/board) counts the first words of "Today", so keep 
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
 So nothing of these lines is still to build, and one thing is to make (a signed release). The rest is to try for real and to mend what that
-shows. Beside the lines, two things are still to build before v0.1: the copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and the last of the work that holds the database for long ([#229](https://github.com/lame/openmind/issues/229)). The percentage does not count them. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
+shows. Beside the lines, one thing is still to build before v0.1: the copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)). The percentage does not count it. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
 
@@ -114,7 +114,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
    Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108), **built**), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
-   Still to build: the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and the rest of [#229](https://github.com/lame/openmind/issues/229).
+   Still to build: the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)). The last work that held the database for long ([#229](https://github.com/lame/openmind/issues/229)) is **built**.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -144,16 +144,10 @@ hooks no longer run all other tests inside them, which took most of an hour. A t
 ([#211](https://github.com/lame/openmind/issues/211)): [section 30](design/30-busiest-day.md).
 Typed fields, and mistakes said while people type ([#195](https://github.com/lame/openmind/issues/195)). The few
 fields without a type have their reason in [untyped-fields.md](untyped-fields.md). Long reports are read in short parts, timed
-jobs pause, reports and the check of the books are answered by a copy of their own ([#231](https://github.com/lame/openmind/issues/231)), emails to groups are planned in steps, and each new SQL statement is refused if it reads all of a large table ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
+jobs pause, reports and the check of the books are answered by a copy of their own ([#231](https://github.com/lame/openmind/issues/231)), emails to groups are planned in steps, deleting a client looks first and in steps ([#229](https://github.com/lame/openmind/issues/229)), and each new SQL statement is refused if it reads all of a large table ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
 ([#114](https://github.com/lame/openmind/issues/114)): [section 32](design/32-slow-work.md). Measurements, alerts and dashboards, and
 the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
 Where nothing else watches an installation, it emails its owners what needs a person ([#227](https://github.com/lame/openmind/issues/227)).
-
-**For v0.1:**
-
-- [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long. Emails to groups, those that
-  send themselves, expenses and the files to take along are done. The nightly check of the books, the people behind visits and the
-  numbers by email came with the copy for reports. Left: deleting a client
 
 **Open:**
 

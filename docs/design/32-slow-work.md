@@ -2,7 +2,7 @@
 
 One object does everything of a company, one thing after the other. So while a long report is counted, nobody can book. This section says how long one piece of work may hold the database, and moves reports and analysis to a copy of their own, apart from the database that takes bookings. Ryan asked for both on 2026-12-31 ([#214](https://github.com/lame/openmind/issues/214)).
 
-> **Status:** the rule and its check are built, reports are read in short pieces, and timed jobs pause. Emails to groups and those that send themselves are planned in steps. What is still too long for a large studio is in [#229](https://github.com/lame/openmind/issues/229). The copy for reports ([#231](https://github.com/lame/openmind/issues/231)) is built, and every report is asked of it. Everything was measured on one computer, and nothing was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
+> **Status:** the rule and its check are built, reports are read in short pieces, and timed jobs pause. Emails to groups and those that send themselves are planned in steps. Nothing that the check sees is too long for a large studio any more ([#229](https://github.com/lame/openmind/issues/229)). The copy for reports ([#231](https://github.com/lame/openmind/issues/231)) is built, and every report is asked of it. Everything was measured on one computer, and nothing was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
 
 ## In short
 
@@ -101,14 +101,25 @@ They turned out to be the slowest after the check of the books, and nobody had s
 
 An email to a group now begins with 80 people and looks at what they did, not at all visits there ever were. The emails that send themselves begin with the days that count, and then look at up to 100 people one by one. A group is counted in rounds, like a report. An email to a group first puts people in line, 80 every five seconds, and begins to go out when all are. For 4,300 clients that takes about four minutes. Who was the last is written down in the same transaction (`campaigns.line_after`), so nobody is left out or taken twice when it stops in between, and two who share an address still get one email. If it is cancelled meanwhile, it reaches nobody. Two rare things are different from before: when staff join two records in those minutes, that client can be passed over, and when an installation stands still for a whole day before all are in line, those who were not yet are in no number of the email.
 
+### Deleting a client
+
+Most of what belongs to a client stands under their id, with an index. But their name or address may also be in an answer that was kept, in a message that went out, or in a row that came from an old system. Every one of these has to be looked at, and there are more with each year. At a large studio that was about 80 million steps in one go, so several seconds in which nobody could book. The test showed less, because the made-up client of the larger studio had a pass left and was refused.
+
+- **It looks first.** A command may say that it searches before it changes anything (`SEARCHES_FIRST`). Then it runs in rounds, like a report. A round reads 1,600 rows, keeps the keys of those that name the client, undoes what it did, and lets others go first.
+- **Then it deletes, all in one transaction,** by those keys. So a client is either whole or gone, as before.
+- **What came meanwhile is not missed.** Kept answers and messages are written once and never change. So the last round looks only at those of the ten minutes before the search and since. That has no limit of its own: about 10,000 messages in that time would fill the budget. If the client got another name or address, or an import went on, the search begins anew. If they booked or bought something, they are not deleted, as if it had been there from the start. And if whoever deletes was signed out or lost a role meanwhile, nothing is deleted.
+- **After a restore** the clients who were deleted since the backup are deleted once more, while everyone waits for the restore anyway. That looks at everything in one go, once for each four words: a client mostly has four, which are their id, name, email and phone.
+
+Tried once in Cloudflare's own runtime, on the same computer, with 295,000 bookings, 680,000 kept answers and 620,000 messages: deleting took 22 seconds. Someone who asked for something small every 50 milliseconds meanwhile waited 12 milliseconds in the middle and 89 at most. So whoever deletes a client at a large studio waits, and nobody else does.
+
 ### The check
 
 A clock cannot be the judge: a busy build machine is slow, and inside a Worker the clock stands still while it computes. So the check counts the **steps of SQLite's own machine**, which are the same each time. Six different statements, each on both studios, took between 11,000 and 37,000 steps in a millisecond. So steps follow the time within a factor of about three, which is enough to tell 20 ms from 2 seconds. A budget of a million steps is at most about 90 ms here. The platform took two to three times as long, so a statement of the slowest kind may come a little above 200 ms there and still pass.
 
 - A test (`crates/app/src/tests/holding.rs`) fills a small made-up studio, and the same one at double the size. It runs every action and every job on both. 260 of the 560 actions find something to do there. `holding/special.rs` adds what their examples don't reach: groups of clients, two records to join, a client to delete, each part of the files to take along, and the numbers by email. How many actions find something to do may only go up, and nothing is known yet about the others. A job that fails there fails the test.
 - **Each count is carried on to 300,000 bookings,** along the line through the two sizes, and held against the budget. This finds work that grows with the history while it is still quick.
-- What breaks the rule today is in a list in the test, with how long it may take. The list may only get shorter, as with the [check of new SQL](https://github.com/lame/openmind/issues/199). What to do about each is in [#229](https://github.com/lame/openmind/issues/229).
-- **Each statement is looked at too,** also those that no test runs (`tools/gates/long-reads.ts`, a part of the check of new SQL before each commit). SQLite says how it would read, and nothing has to run. A statement that reads all of a table that grows with the years, or looks only for something that a large part of it has in common, is refused unless it is in the list `tools/gates/long-reads.txt`. It has 83 lines. Not each of them is slow: some run once a night, or on a table that is large only after many years. It can't tell how many rows a good index still gives, which is what the first check is for.
+- What broke the rule stood in a list in the test, with how long it may take. The list is empty now ([#229](https://github.com/lame/openmind/issues/229)), and nothing may come back to it.
+- **Each statement is looked at too,** also those that no test runs (`tools/gates/long-reads.ts`, a part of the check of new SQL before each commit). SQLite says how it would read, and nothing has to run. A statement that reads all of a table that grows with the years, or looks only for something that a large part of it has in common, is refused unless it is in the list `tools/gates/long-reads.txt`. It has 77 lines. Not each of them is slow: some run once a night, or on a table that is large only after many years. It can't tell how many rows a good index still gives, which is what the first check is for.
 - **Two versions of SQLite can read the same statement in two ways.** One deleted old answers by an index in Node and by reading everything in the tests. So both checks are needed, and a statement should leave no choice.
 - Work that computes instead of reading, such as packing a backup, is not seen by this. It gets a limit of its own for each step, in bytes.
 
@@ -126,7 +137,7 @@ In a real instance, each transaction should add up the rows it read and wrote, w
 | Deleting answers to commands that are older than 30 days | **Built.** An index by time, and 800 at once |
 | Emails to a group, and how many they reach | **Built.** In steps of 80 clients |
 | The files that a studio takes along | **Built.** 200 rows a page, and bookings to come are found by their day |
-| Deleting a client | 3.8 million steps, in one go: it looks for the name in every answer and every message that was kept. Rare, and it has to be whole. It can be cut only if the search is done before the deletion, and the rest after it |
+| Deleting a client | **Built.** [Looks first, in steps](#deleting-a-client), and then deletes everything at once |
 | The list of expenses | **Built.** Begins with the entries about expenses, not with all of those days |
 | Automatic emails: how many, and planning them | **Built.** In steps of 80 to 100 clients. It stays live, because it needs addresses and consent |
 | People who may be there twice | In steps. It stays live, because it compares addresses and birthdays |
@@ -248,6 +259,6 @@ The same test as [above](#what-it-is-now), on the same computer, with each repor
 ## Order of work
 
 1. The check with its list, the jobs with pauses, the reports in pieces, and the copy with its reports. This is built.
-2. What is left on the list ([#229](https://github.com/lame/openmind/issues/229)): deleting a client. And the actions that find nothing to do in the made-up studio ([#236](https://github.com/lame/openmind/issues/236)).
+2. Deleting a client ([#229](https://github.com/lame/openmind/issues/229)). This is built too. What is left are the actions that find nothing to do in the made-up studio ([#236](https://github.com/lame/openmind/issues/236)).
 3. The trial in a real account ([#131](https://github.com/lame/openmind/issues/131)).
 4. Sums by day for a company with many studios, if the measurements ask for them.
