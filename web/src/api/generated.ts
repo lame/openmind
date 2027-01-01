@@ -15790,7 +15790,7 @@ export interface components {
             readonly work: readonly components["schemas"]["WorkHealth"][];
         };
         /** @description What a person has to look at. */
-        readonly HealthTrouble: "database_fills" | "backup_old" | "work_late" | "work_fails" | "sending_stuck" | "sending_failed" | "work_held" | "ledger_late" | "ledger_copy_late" | "ledger_off";
+        readonly HealthTrouble: "database_fills" | "backup_old" | "work_late" | "work_fails" | "sending_stuck" | "sending_failed" | "work_held" | "ledger_late" | "ledger_copy_late" | "ledger_unproven" | "ledger_off";
         /** @description Keeps the key that the old system signs its notices with. Without one it is forgotten. */
         readonly HearOldSystem: {
             readonly import_id: string;

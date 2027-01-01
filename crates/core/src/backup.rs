@@ -220,6 +220,9 @@ pub struct Manifest {
     /// The last line of the ledger that it took in. What comes after it in the ledger is newer.
     #[serde(default)]
     pub until: Option<Place>,
+    /// Made from the ledger, to show an earlier moment. So it says nothing about what is there now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_rebuilt: bool,
 }
 
 #[derive(Debug, Default)]
@@ -273,6 +276,39 @@ impl Tally {
             })
         });
         sums.collect()
+    }
+}
+
+/// What tables truly hold, row by row in the order of their keys. Unlike [`Tally`] it is the same for
+/// two copies that came about in different ways.
+#[derive(Debug, Default)]
+pub struct Contents(BTreeMap<String, Sha256>);
+
+impl Contents {
+    /// A table without a row counts too.
+    pub fn open(&mut self, table: &str) {
+        self.0.entry(table.to_owned()).or_default();
+    }
+
+    /// The next rows of a table, or more of its last one.
+    pub fn add(&mut self, table: &str, text: &str) {
+        let sum = self.0.entry(table.to_owned()).or_default();
+        sum.update(text.as_bytes());
+        sum.update(b"\n");
+    }
+
+    /// The tables that are not the same in both.
+    pub fn differ(self, other: Self) -> Vec<String> {
+        let sums = |all: Self| -> BTreeMap<_, _> {
+            let all = all.0.into_iter();
+            all.map(|(table, sum)| (table, sum.finalize())).collect()
+        };
+        let (one, other) = (sums(self), sums(other));
+        let all: std::collections::BTreeSet<_> = one.keys().chain(other.keys()).collect();
+        let differ = all
+            .into_iter()
+            .filter(|table| one.get(*table) != other.get(*table));
+        differ.cloned().collect()
     }
 }
 

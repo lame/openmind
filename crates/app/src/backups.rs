@@ -3,6 +3,7 @@
 
 use std::fmt;
 
+use async_trait::async_trait;
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
@@ -16,7 +17,7 @@ use openmind_core::backup::{
     part_name, too_old,
 };
 use openmind_core::id::{Backup, Id};
-use openmind_core::keys::RootKey;
+use openmind_core::keys::{NONCE_BYTES, RootKey};
 use openmind_core::ledger::Place;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
@@ -34,6 +35,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::jobs::wait;
+use crate::rebuild::BETWEEN;
 
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
 const WEEK: SignedDuration = SignedDuration::from_hours(7 * 24);
@@ -110,7 +112,7 @@ impl fmt::Display for Stuck {
 }
 
 /// Where all of one backup is kept.
-pub(crate) fn place(id: &Id<Backup>) -> String {
+pub fn place(id: &Id<Backup>) -> String {
     format!("backups/{id}/")
 }
 
@@ -253,37 +255,103 @@ async fn remove(tools: Tools<'_>, id: &Id<Backup>) -> Result<(), Stuck> {
     Ok(())
 }
 
-/// Copies, reads back what arrived, and only then calls it a backup.
 async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(), Stuck> {
     let seal = Seal {
         root: &ask.secrets.root,
         backup: id,
     };
-    let schema_version = tools.copier.schema_version()?;
-    let sent = send_copy(tools, ask, seal).await?;
-    let manifest = Manifest {
+    let folder = Folder {
+        archive: tools.archive,
+        name: &place(id),
+    };
+    let with = (tools.copier, tools.breath);
+    let (manifest, bytes) = write_copy(with, folder, seal, &|| ask.random(), |_| {}).await?;
+    tools.store.change(&mut |repos| {
+        repos.backups().checked(&manifest, bytes)?;
+        Ok(Ending::Keep)
+    })?;
+    Ok(())
+}
+
+/// Where the parts of a copy are.
+#[async_trait(?Send)]
+pub trait Parts {
+    async fn part(&self, seal: Seal<'_>, name: &str) -> Result<Option<Vec<u8>>, ServiceFault>;
+}
+
+/// A folder in our own bucket. Its name ends with `/`.
+#[derive(Clone, Copy)]
+pub struct Folder<'a> {
+    pub archive: &'a dyn Archive,
+    pub name: &'a str,
+}
+
+impl fmt::Debug for Folder<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Folder({})", self.name)
+    }
+}
+
+#[async_trait(?Send)]
+impl Parts for Folder<'_> {
+    async fn part(&self, _seal: Seal<'_>, name: &str) -> Result<Option<Vec<u8>>, ServiceFault> {
+        self.archive.get(&format!("{}{name}", self.name)).await
+    }
+}
+
+/// The backups in our own bucket, each in its folder.
+#[derive(Clone, Copy)]
+pub struct OwnBackups<'a>(pub &'a dyn Archive);
+
+impl fmt::Debug for OwnBackups<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("OwnBackups(..)")
+    }
+}
+
+#[async_trait(?Send)]
+impl Parts for OwnBackups<'_> {
+    async fn part(&self, seal: Seal<'_>, name: &str) -> Result<Option<Vec<u8>>, ServiceFault> {
+        self.0.get(&(place(seal.backup) + name)).await
+    }
+}
+
+/// Copies a database, reads back what arrived, and only then writes the manifest, which makes it a
+/// whole copy. Answers how many bytes it has.
+pub(crate) async fn write_copy(
+    (copier, breath): (&dyn Copier, &dyn Breath),
+    folder: Folder<'_>,
+    seal: Seal<'_>,
+    nonce: &dyn Fn() -> [u8; NONCE_BYTES],
+    change: impl Fn(&mut Manifest),
+) -> Result<(Manifest, u64), Stuck> {
+    let schema_version = copier.schema_version()?;
+    let sent = send_copy((copier, breath), folder, seal, nonce).await?;
+    let mut manifest = Manifest {
         form: FORM,
-        backup_id: id.clone(),
+        backup_id: seal.backup.clone(),
         schema_version,
         parts: sent.parts,
         tables: sent.tally.finish()?,
         until: sent.until,
+        is_rebuilt: false,
     };
-    let arrived = read_back(tools, seal, sent.parts).await?;
+    change(&mut manifest);
+    let arrived = bring((&folder, breath), seal, sent.parts, &mut |feed| {
+        feed(&mut |_| Ok(()))
+    })
+    .await?;
     if arrived.tally.finish()? != manifest.tables {
         return Err(Stuck::Broken);
     }
     let text = serde_json::to_vec(&manifest).map_err(|_| Stuck::Broken)?;
-    let sealed = seal.close(MANIFEST, &text, ask.random())?;
-    tools.archive.put(&(place(id) + MANIFEST), sealed).await?;
-    if !has_manifest(tools.archive, seal, &manifest).await? {
+    let sealed = seal.close(MANIFEST, &text, nonce())?;
+    let name = format!("{}{MANIFEST}", folder.name);
+    folder.archive.put(&name, sealed).await?;
+    if !has_manifest(&folder, seal, &manifest).await? {
         return Err(Stuck::Broken);
     }
-    tools.store.change(&mut |repos| {
-        repos.backups().checked(&manifest, sent.bytes)?;
-        Ok(Ending::Keep)
-    })?;
-    Ok(())
+    Ok((manifest, sent.bytes))
 }
 
 /// What went to the archive.
@@ -295,16 +363,11 @@ struct SentCopy {
 }
 
 impl SentCopy {
-    async fn send(
-        &mut self,
-        archive: &dyn Archive,
-        seal: Seal<'_>,
-        parts: Vec<Vec<u8>>,
-    ) -> Result<(), Stuck> {
+    async fn send(&mut self, folder: Folder<'_>, parts: Vec<Vec<u8>>) -> Result<(), Stuck> {
         for part in parts {
             let bytes = u64::try_from(part.len()).map_err(|_| Stuck::Broken)?;
-            let name = place(seal.backup) + &part_name(self.parts);
-            archive.put(&name, part).await?;
+            let name = format!("{}{}", folder.name, part_name(self.parts));
+            folder.archive.put(&name, part).await?;
             self.bytes = self.bytes.saturating_add(bytes);
             self.parts = self.parts.checked_add(1).ok_or(Stuck::Broken)?;
         }
@@ -314,27 +377,31 @@ impl SentCopy {
 
 /// Reads a little, sends it, and lets the studio go on in between. So no more than a part or two
 /// stand in memory, however large the database is.
-async fn send_copy(tools: Tools<'_>, ask: &Ask<'_>, seal: Seal<'_>) -> Result<SentCopy, Stuck> {
-    let nonce = || ask.random();
-    let mut packer = Packer::new(seal, &nonce);
+async fn send_copy(
+    (copier, breath): (&dyn Copier, &dyn Breath),
+    folder: Folder<'_>,
+    seal: Seal<'_>,
+    nonce: &dyn Fn() -> [u8; NONCE_BYTES],
+) -> Result<SentCopy, Stuck> {
+    let mut packer = Packer::new(seal, nonce);
     let mut sent = SentCopy {
         parts: 0,
         bytes: 0,
         tally: Tally::default(),
         until: None,
     };
-    let mut copying = tools.copier.begin_copy()?;
+    let mut copying = copier.begin_copy()?;
     loop {
         let is_more = copying.go_on(&mut |line| add(&mut packer, &mut sent.tally, line))?;
-        sent.send(tools.archive, seal, packer.sealed()).await?;
+        sent.send(folder, packer.sealed()).await?;
         if !is_more {
             break;
         }
-        tools.breath.take().await;
+        breath.take().await;
     }
     let until = copying.finish(&mut |line| add(&mut packer, &mut sent.tally, line))?;
     sent.until = Some(until);
-    sent.send(tools.archive, seal, packer.finish()?).await?;
+    sent.send(folder, packer.finish()?).await?;
     Ok(sent)
 }
 
@@ -345,22 +412,14 @@ fn add(packer: &mut Packer<'_>, tally: &mut Tally, line: Line<'_>) -> Result<(),
 
 /// Whether the archive has it too. Without it, nobody could open the backup elsewhere.
 async fn has_manifest(
-    archive: &dyn Archive,
+    from: &dyn Parts,
     seal: Seal<'_>,
     manifest: &Manifest,
 ) -> Result<bool, ServiceFault> {
-    let sealed = archive.get(&(place(seal.backup) + MANIFEST)).await?;
+    let sealed = from.part(seal, MANIFEST).await?;
     let text = sealed.and_then(|sealed| seal.open(MANIFEST, &sealed).ok());
     let kept = text.and_then(|text| serde_json::from_slice::<Manifest>(&text).ok());
     Ok(kept.as_ref() == Some(manifest))
-}
-
-/// Opens part after part as they are in the archive, and sums what is in them.
-async fn read_back(tools: Tools<'_>, seal: Seal<'_>, parts: u32) -> Result<Brought, Stuck> {
-    bring((tools.archive, tools.breath), seal, parts, &mut |feed| {
-        feed(&mut |_| Ok(()))
-    })
-    .await
 }
 
 /// Takes some lines of a backup. They come from what it is given.
@@ -376,7 +435,7 @@ pub struct Brought {
 
 /// Opens a backup part after part and hands its lines on, a few at a time.
 pub async fn bring(
-    (archive, breath): (&dyn Archive, &dyn Breath),
+    (from, breath): (&dyn Parts, &dyn Breath),
     seal: Seal<'_>,
     parts: u32,
     take: Take<'_>,
@@ -388,7 +447,7 @@ pub async fn bring(
     let mut unpacker = Unpacker::default();
     for number in 0..parts {
         let name = part_name(number);
-        let part = archive.get(&(place(seal.backup) + &name)).await?;
+        let part = from.part(seal, &name).await?;
         let part = part.ok_or(Stuck::Broken)?;
         bytes = bytes.saturating_add(u64::try_from(part.len()).unwrap_or(u64::MAX));
         let part = seal.open(&name, &part)?;
@@ -442,9 +501,12 @@ pub(crate) async fn replace(
     let gathered = async {
         let bytes = {
             let mut staging = replacer.begin_staging()?;
-            let brought = bring((archive, breath), seal, manifest.parts, &mut |feed| {
-                staging.take(feed)
-            })
+            let brought = bring(
+                (&OwnBackups(archive), breath),
+                seal,
+                manifest.parts,
+                &mut |feed| staging.take(feed),
+            )
             .await?;
             if brought.tally.finish()? != manifest.tables {
                 return Err(Stuck::Broken);
@@ -476,18 +538,42 @@ pub async fn clear(replacer: &dyn Replacer, breath: &dyn Breath) -> Result<(), D
     Ok(())
 }
 
+/// A note for each backup that was made from the ledger, with the time.
+pub(crate) const REBUILT: &str = "rebuilt/";
+const KEEPS_REBUILT: SignedDuration = SignedDuration::from_hours(24);
+
 /// Removes what is older than we keep.
 async fn let_go(tools: Tools<'_>, ask: &Ask<'_>, zone: &Zone) -> Result<(), Stuck> {
     let rows = all(tools)?;
     let good: Vec<_> = rows
         .iter()
-        .filter(|row| row.state == BackupState::Checked)
+        .filter(|row| row.is_of_its_day())
         .map(|row| (row.id.clone(), zone.day(row.started_at)))
         .collect();
     for id in too_old(&good, zone.day(ask.now)) {
         remove(tools, &id).await?;
     }
+    let_go_rebuilt(tools, ask.now).await?;
     clear_moved_with(tools).await
+}
+
+/// One that shows an earlier moment was made for a person who wanted it then. It goes after a day,
+/// also if it was never finished, and no row tells of it.
+async fn let_go_rebuilt(tools: Tools<'_>, now: Timestamp) -> Result<(), Stuck> {
+    for note in tools.archive.names(REBUILT).await? {
+        let made_at = tools.archive.get(&note).await?.unwrap_or_default();
+        let made_at = std::str::from_utf8(&made_at).ok();
+        let made_at = made_at.and_then(|at| Timestamp::from_millisecond(at.parse().ok()?).ok());
+        if made_at.is_some_and(|at| now < after(at, KEEPS_REBUILT)) {
+            continue;
+        }
+        match note.strip_prefix(REBUILT).and_then(|id| id.parse().ok()) {
+            Some(id) => remove(tools, &id).await?,
+            None => tools.archive.remove_all(BETWEEN).await?,
+        }
+        tools.archive.remove(&note).await?;
+    }
+    Ok(())
 }
 
 /// The backup an instance was moved with goes after the first own one that was checked.
@@ -550,7 +636,7 @@ pub(crate) async fn restores(
         root,
         backup: &manifest.backup_id,
     };
-    if !has_manifest(tools.archive, seal, manifest).await? {
+    if !has_manifest(&OwnBackups(tools.archive), seal, manifest).await? {
         return Ok(None);
     }
     let restored = tools.trial.run(manifest).await?;

@@ -25,6 +25,9 @@ use crate::backups::{Stuck, look, place};
 use crate::moving::old::is_shut_store;
 use crate::upkeep::ask_for_backup;
 
+mod care;
+pub use care::{CareTools, begin_anew, tend};
+
 /// How long one run goes on, before it lets the next one begin.
 const RUNS_FOR: SignedDuration = SignedDuration::from_mins(1);
 /// Between two looks whether someone took a table or a trigger away.
@@ -249,7 +252,7 @@ async fn newest(
     let rows = look(with.store, |repos| repos.backups().backups())?;
     let good = rows.into_iter().filter(|row| {
         let is_new = sending.copied_at.is_none_or(|at| row.started_at > at);
-        row.state == BackupState::Checked && is_new && row.started_at >= sending.begun_at
+        row.is_of_its_day() && is_new && row.started_at >= sending.begun_at
     });
     let Some(row) = good.max_by_key(|row| row.started_at) else {
         return Ok(None);

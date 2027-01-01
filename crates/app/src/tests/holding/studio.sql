@@ -62,7 +62,8 @@ INSERT INTO journal_lines SELECT entry_id,2,CASE kind WHEN 'sale' THEN 'deferred
 INSERT INTO earned_uses SELECT 'use'||substr(booking_id,4),at FROM v WHERE state<>'booked';
 INSERT INTO events (kind,studio_id,subject_kind,subject_id,actor_kind,actor_id,event_json,at) SELECT 'BookingMoved',studio_id,'booking',booking_id,'person',person_id,'{"booking":"'||booking_id||'"}',at FROM v ORDER BY at;
 INSERT INTO effects SELECT 'eff'||substr(booking_id,4),'TellOfBookings','{"type":"tell_of_bookings","person":"'||person_id||'"}','mer_0000000001000000000000000a','background','t:'||booking_id,'safe','person:'||person_id,'done',1,at,at,NULL,NULL,at FROM v;
-INSERT INTO command_receipts SELECT person_id,booking_id,'book_session','h','{}',at FROM v;
+-- None is of the last ten minutes, as at a studio at rest.
+INSERT INTO command_receipts SELECT person_id,booking_id,'book_session','h','{}',min(at,(SELECT now FROM size)-3600000) FROM v;
 INSERT INTO imports (import_id,merchant_id,studio_id,source,future_uses,state,round,started_by,started_at) VALUES ('imp_0000000001000000000000000a','mer_0000000001000000000000000a','stu_0000000001000000000000000a','csv','not_yet','moved',1,'per_0000000001000000000000000a',0);
 INSERT INTO past_visits SELECT 'imp_0000000001000000000000000a',booking_id,person_id,'Flow',NULL,date(day,'-'||(rowid%5*150)||' days'),'attended' FROM v WHERE rowid%2;
 INSERT INTO auto_emails (studio_id,occasion,is_on,number,link,letters_json,origin,approved_by,version)

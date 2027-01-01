@@ -1,13 +1,15 @@
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { BrokenRelease } from './broken.ts';
-import { backup, type BackupOptions } from './commands/backup.ts';
-import { create, type CreateOptions } from './commands/create.ts';
-import { doctor, type DoctorOptions } from './commands/doctor.ts';
-import { goBack, type GoBackOptions } from './commands/go-back.ts';
-import { moveIn, type MoveInOptions } from './commands/move-in.ts';
+import { backup } from './commands/backup.ts';
+import { create } from './commands/create.ts';
+import { doctor } from './commands/doctor.ts';
+import { goBack } from './commands/go-back.ts';
+import { ledgerAnew, rebuild } from './commands/ledger.ts';
+import { moveIn } from './commands/move-in.ts';
 import { propose, type ProposeOptions } from './commands/propose.ts';
-import { held, restore, type HeldOptions, type RestoreOptions } from './commands/restore.ts';
-import { upgrade, type UpgradeOptions } from './commands/upgrade.ts';
+import { held, restore, type HeldOptions } from './commands/restore.ts';
+import { upgrade } from './commands/upgrade.ts';
 import { realWorld } from './real.ts';
 import { isRegion, regionList } from './near.ts';
 import { Stopped } from './stopped.ts';
@@ -22,6 +24,8 @@ const COMMANDS = [
   'backup',
   'restore',
   'held',
+  'rebuild',
+  'ledger-anew',
   'move-in',
 ] as const;
 type CommandName = (typeof COMMANDS)[number];
@@ -40,6 +44,7 @@ interface Raw {
   root_secret: string | undefined;
   backup: string | undefined;
   then: string | undefined;
+  at: string | undefined;
   folder: string | undefined;
   report: string | undefined;
   without_backup: boolean;
@@ -64,6 +69,8 @@ const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
   backup: [],
   restore: ['--backup', '--yes', '--without-backup', '--other-side-is-gone'],
   held: ['--then'],
+  rebuild: ['--at'],
+  'ledger-anew': ['--yes'],
   'move-in': [
     '--domain',
     '--take-address',
@@ -75,19 +82,15 @@ const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
   ],
 };
 
-type CommandParsed =
-  | { readonly kind: 'create'; readonly options: CreateOptions }
-  | { readonly kind: 'doctor'; readonly options: DoctorOptions }
-  | { readonly kind: 'upgrade'; readonly options: UpgradeOptions }
-  | { readonly kind: 'propose'; readonly options: ProposeOptions }
-  | { readonly kind: 'go-back'; readonly options: GoBackOptions }
-  | { readonly kind: 'backup'; readonly options: BackupOptions }
-  | { readonly kind: 'restore'; readonly options: RestoreOptions }
-  | { readonly kind: 'held'; readonly options: HeldOptions }
-  | { readonly kind: 'move-in'; readonly options: MoveInOptions };
+interface Whose {
+  readonly name: string;
+  readonly account: string | undefined;
+}
 
 type Parsed =
-  { readonly kind: 'help' } | { readonly kind: 'error'; readonly message: string } | CommandParsed;
+  | { readonly kind: 'help' }
+  | { readonly kind: 'error'; readonly message: string }
+  | { readonly kind: 'command'; readonly command: CommandName; readonly raw: Raw };
 
 function emptyRaw(): Raw {
   return {
@@ -99,6 +102,7 @@ function emptyRaw(): Raw {
     root_secret: undefined,
     backup: undefined,
     then: undefined,
+    at: undefined,
     folder: undefined,
     report: undefined,
     without_backup: false,
@@ -156,6 +160,9 @@ const SETTERS: Readonly<Record<string, (raw: Raw, value: string) => void>> = {
   },
   '--then': (raw, value) => {
     raw.then = value;
+  },
+  '--at': (raw, value) => {
+    raw.at = value;
   },
   '--folder': (raw, value) => {
     raw.folder = value;
@@ -230,6 +237,7 @@ function given(raw: Raw): readonly string[] {
     ['--root-secret', raw.root_secret !== undefined],
     ['--backup', raw.backup !== undefined],
     ['--then', raw.then !== undefined],
+    ['--at', raw.at !== undefined],
     ['--folder', raw.folder !== undefined],
     ['--report', raw.report !== undefined],
     ['--yes', raw.yes],
@@ -251,7 +259,11 @@ function flagProblem(raw: Raw, command: CommandName): string | null {
   if (raw.then !== undefined && raw.then !== 'send' && raw.then !== 'drop') {
     return 'After --then comes send or drop. Run with --help to see its options.';
   }
-  if (raw.yes && raw.backup === undefined) {
+  return missingProblem(raw, command);
+}
+
+function missingProblem(raw: Raw, command: CommandName): string | null {
+  if (command === 'restore' && raw.yes && raw.backup === undefined) {
     return 'Say which backup to restore with --backup <id>. Run npx openmind-host restore to see them.';
   }
   if (command === 'propose' && raw.folder === undefined) {
@@ -306,52 +318,41 @@ function proposeOptions(raw: Raw): ProposeOptions {
   };
 }
 
-function heldOptions(
-  raw: Raw,
-  whose: { readonly name: string; readonly account: string | undefined },
-): HeldOptions {
+function heldOptions(raw: Raw, whose: Whose): HeldOptions {
   const then = raw.then === 'send' || raw.then === 'drop' ? raw.then : undefined;
   return { ...whose, then };
 }
 
-function commandParsed(raw: Raw, command: CommandName, name: string): CommandParsed {
-  const { account, release, trust, backup: id, yes, without_backup } = raw;
-  const whose = { name, account };
-  const { domain, take_address, near } = raw;
-  const fresh = { ...whose, domain, take_address, near, release, trust };
-  switch (command) {
-    case 'create':
-      return { kind: 'create', options: { ...fresh, root_secret: raw.root_secret } };
-    case 'doctor':
-      return { kind: 'doctor', options: { ...whose, trust } };
-    case 'upgrade':
-      return { kind: 'upgrade', options: { ...whose, release, trust, without_backup } };
-    case 'propose':
-      return { kind: 'propose', options: proposeOptions(raw) };
-    case 'go-back':
-      return { kind: 'go-back', options: { ...whose, without_backup } };
-    case 'backup':
-      return { kind: 'backup', options: whose };
-    case 'restore':
-      return {
-        kind: 'restore',
-        options: {
-          ...whose,
-          backup: id,
-          yes,
-          without_backup,
-          other_side_is_gone: raw.other_side_is_gone,
-        },
-      };
-    case 'held':
-      return { kind: 'held', options: heldOptions(raw, whose) };
-    case 'move-in':
-      return {
-        kind: 'move-in',
-        options: { ...fresh, call_off: raw.call_off, forget: raw.forget },
-      };
-  }
+/** What a new Worker is made with. */
+function freshOptions({ domain, take_address, near, release, trust }: Raw) {
+  return { domain, take_address, near, release, trust };
 }
+
+type Runs = (world: World, raw: Raw, whose: Whose) => Promise<number>;
+
+/** What each command does with its options. */
+const RUNS: Readonly<Record<CommandName, Runs>> = {
+  create: async (world, raw, whose) =>
+    await create(world, { ...whose, ...freshOptions(raw), root_secret: raw.root_secret }),
+  doctor: async (world, { trust }, whose) => await doctor(world, { ...whose, trust }),
+  upgrade: async (world, { release, trust, without_backup }, whose) =>
+    await upgrade(world, { ...whose, release, trust, without_backup }),
+  propose: async (world, raw) => await propose(world, proposeOptions(raw)),
+  'go-back': async (world, { without_backup }, whose) =>
+    await goBack(world, { ...whose, without_backup }),
+  backup: async (world, _raw, whose) => await backup(world, whose),
+  restore: async (world, raw, whose) => {
+    const { backup: id, yes, without_backup, other_side_is_gone } = raw;
+    return await restore(world, { ...whose, backup: id, yes, without_backup, other_side_is_gone });
+  },
+  held: async (world, raw, whose) => await held(world, heldOptions(raw, whose)),
+  rebuild: async (world, { at }, whose) => await rebuild(world, { ...whose, at }),
+  'ledger-anew': async (world, { yes }, whose) => await ledgerAnew(world, { ...whose, yes }),
+  'move-in': async (world, raw, whose) => {
+    const { call_off, forget } = raw;
+    return await moveIn(world, { ...whose, ...freshOptions(raw), call_off, forget });
+  },
+};
 
 function parse(args: readonly string[]): Parsed {
   const raw = parseRaw(args);
@@ -382,7 +383,7 @@ function parse(args: readonly string[]): Parsed {
   if (problem !== null) {
     return { kind: 'error', message: problem };
   }
-  return commandParsed(raw, word, raw.name ?? DEFAULT_NAME);
+  return { kind: 'command', command: word, raw };
 }
 
 function sayHelp(world: World): void {
@@ -413,6 +414,12 @@ function sayHelp(world: World): void {
   );
   world.say('  openmind-host held [--then send|drop]');
   world.say('    Shows what a restore holds back, or lets it go.');
+  world.say('  openmind-host rebuild [--at <time>]');
+  world.say(
+    '    Makes a backup from the copy with another company, of now or of an earlier moment such as "2027-01-05 14:30", and shows what it would bring back.',
+  );
+  world.say('  openmind-host ledger-anew [--yes]');
+  world.say('    Begins the copy with another company again, with a new full copy.');
   world.say(
     '  openmind-host move-in [--near <region>] [--domain <host> [--take-address]] [--release <file>] [--trust <file>] [--call-off | --forget]',
   );
@@ -438,29 +445,6 @@ function reportFailure(world: World, error: unknown): number {
   return 1;
 }
 
-async function dispatch(world: World, parsed: CommandParsed): Promise<number> {
-  switch (parsed.kind) {
-    case 'create':
-      return await create(world, parsed.options);
-    case 'doctor':
-      return await doctor(world, parsed.options);
-    case 'upgrade':
-      return await upgrade(world, parsed.options);
-    case 'propose':
-      return await propose(world, parsed.options);
-    case 'go-back':
-      return await goBack(world, parsed.options);
-    case 'backup':
-      return await backup(world, parsed.options);
-    case 'restore':
-      return await restore(world, parsed.options);
-    case 'held':
-      return await held(world, parsed.options);
-    case 'move-in':
-      return await moveIn(world, parsed.options);
-  }
-}
-
 /** The root key goes to Cloudflare from here. What is recorded of that should never open. */
 const OLD_NODE =
   'This Node.js cannot make connections that withstand quantum computers. Install the newest Node.js 22 or 24 from https://nodejs.org, then try again. If you have that, look whether NODE_OPTIONS limits TLS.';
@@ -481,7 +465,9 @@ export async function run(args: readonly string[], world: World): Promise<number
     return 1;
   }
   try {
-    return await dispatch(world, parsed);
+    const { raw } = parsed;
+    const whose = { name: raw.name ?? DEFAULT_NAME, account: raw.account };
+    return await RUNS[parsed.command](world, raw, whose);
   } catch (error) {
     return reportFailure(world, error);
   }
@@ -493,7 +479,8 @@ function invokedDirectly(): boolean {
     return false;
   }
   try {
-    return pathToFileURL(entry).href === import.meta.url;
+    // npm starts a program through a link, which points elsewhere.
+    return pathToFileURL(realpathSync(entry)).href === import.meta.url;
   } catch {
     return false;
   }

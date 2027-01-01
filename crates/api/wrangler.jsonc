@@ -7,7 +7,9 @@
   "preview_urls": false,
   // Five minutes, the most there is. A backup, a trial and a restore of a large studio need more
   // than the usual 30 seconds. Needs the Workers Paid plan.
-  "limits": { "cpu_ms": 300000 },
+  // The requests to other services in one go: the copy with another company has a file for each few
+  // changes, and the weekly proof reads those of two weeks. Cloudflare's own limit is 10,000.
+  "limits": { "cpu_ms": 300000, "subrequests": 1000000 },
   // Without a line for each request, because some addresses hold a secret: /t/, /u/.
   "observability": {
     "enabled": true,

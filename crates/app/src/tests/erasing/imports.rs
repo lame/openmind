@@ -353,3 +353,56 @@ fn erasing_a_client_forgets_what_an_import_staged_for_them() {
     );
     assert_eq!(moving.counts("SELECT count(*) AS n FROM import_rows"), 0);
 }
+
+/// Ann, whose row of an open import has only what `changes` gives her during the search.
+fn erased_while(row: &'static str, changes: &'static str) -> i64 {
+    let moving = Moving::begin();
+    moving.office.studio.script(
+        "INSERT INTO people
+           (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000090000000000000000', 'Ann', 'Lee', 'active', 0, 0),
+           ('per_00000000080000000000000000', 'Ben', 'Lee', 'active', 0, 0);
+         INSERT INTO contact_points
+           (contact_point_id, person_id, kind, value, sign_in, is_primary)
+         VALUES ('cnt_00000000990000000000000000', 'per_00000000090000000000000000',
+             'email', 'ann@example.com', 1, 1),
+           ('cnt_00000000980000000000000000', 'per_00000000080000000000000000',
+             'phone', '+12025550188', 0, 1);",
+    );
+    moving.brings(ImportPart::People, row);
+    read_then_decide(&moving);
+    let erase = ErasePerson {
+        person_id: id::<Person>(9),
+        typed_name: "Ann Lee".into(),
+    };
+    let rounds = std::cell::Cell::new(0);
+    let done = moving.office.act_between(ANA, &erase, |round| {
+        rounds.set(round);
+        // The rows were looked at by then, which took all eight rounds.
+        if round == 8 {
+            moving.office.studio.script(changes);
+        }
+    });
+    assert!(done.is_ok());
+    assert!(rounds.get() >= 8, "{}", rounds.get());
+    moving.counts("SELECT count(*) AS n FROM import_rows")
+}
+
+#[test]
+fn a_phone_of_the_family_given_during_the_search_finds_the_staged_row() {
+    let row = "Client ID,First Name,Last Name,Mobile Phone\n100,Ann,Marsh,+12025550188\n";
+    let changes = "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+         is_primary) VALUES ('cnt_00000000970000000000000000', 'per_00000000090000000000000000',
+         'phone', '+12025550188', 0, 0);";
+    assert_eq!(erased_while(row, "SELECT 1;"), 1);
+    assert_eq!(erased_while(row, changes), 0);
+}
+
+#[test]
+fn an_import_that_went_on_during_the_search_is_looked_at_again() {
+    let row = "Client ID,First Name,Last Name,Email\n100,Cleo,Marsh,cleo@example.com\n";
+    let changes = "UPDATE import_rows SET who = 'ann@example.com';
+       UPDATE imports SET round = round + 1;";
+    assert_eq!(erased_while(row, "SELECT 1;"), 1);
+    assert_eq!(erased_while(row, changes), 0);
+}

@@ -29,12 +29,17 @@ impl Clock for SetClock {
 
 /// Ids that count up: the first is `..._0000...01`.
 #[derive(Debug, Default)]
-pub struct CountedIds(Cell<u64>);
+pub struct CountedIds {
+    count: Cell<u64>,
+    /// The time that they say, in milliseconds. Each is one later than the one before.
+    pub from: Cell<u64>,
+}
 
 impl IdSource for CountedIds {
     fn next(&self, prefix: &'static str) -> String {
-        self.0.set(self.0.get().saturating_add(1));
-        id_text(prefix, self.0.get(), [0; 10])
+        self.count.set(self.count.get().saturating_add(1));
+        let at = self.from.get().saturating_add(self.count.get());
+        id_text(prefix, at, [0; 10])
     }
 }
 

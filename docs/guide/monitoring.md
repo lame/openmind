@@ -28,10 +28,10 @@ Use another computer and another network than the one you open Openmind with. So
    Several sites go between the brackets, with a comma and a space between. Each ends with `/api/health`.
 3. Copy `settings/alertmanager.example.yaml` to `settings/alertmanager.yaml`, and write in it who is told and through which mail server. The password of the mail server goes alone into `settings/mail-password`. For a phone, use any service that takes a webhook: put its address into `settings/phone-address`, and take the `#` away before the line with that name. Take away only the `#`, because the spaces count.
 4. Give it an address. Either way, only HTTPS may reach it.
-   - **With Cloudflare Tunnel,** no port has to be open. At Cloudflare, under **Zero Trust**, **Networks**, **Tunnels**, make a tunnel, and lead an address such as `otel.example.com` to `http://collector:4318`. Put its token as `TUNNEL_TOKEN` into `.env`. The tunnel is in `compose.tunnel.yaml`, which step 5 names. This tunnel refuses a connection that a quantum computer could open later.
+   - **With Cloudflare Tunnel,** no port has to be open. At Cloudflare, under **Zero Trust**, **Networks**, **Tunnels**, make a tunnel, and lead an address such as `otel.example.com` to `http://collector:4318`. Put its token as `TUNNEL_TOKEN` into `.env`. The tunnel is in `compose.tunnel.yaml`, which step 5 names. What goes through this tunnel is safe from a quantum computer later. If a firewall limits what the computer may call, the tunnel also needs `api.cftunnel.com`.
    - **With a web server of your own** that has a certificate, lead the address to `http://127.0.0.1:4318`. It should offer `X25519MLKEM768`, as current versions of Caddy and nginx can.
 5. Start it: `docker compose -f compose.yaml -f compose.tunnel.yaml up -d`, or only `docker compose up -d` if you have your own web server.
-6. Open `http://localhost:3000` on that computer. The name is `admin`, the password is the one from `.env`. Don't lead a public address to this page. From elsewhere, use a VPN or `ssh -L 3000:localhost:3000`. Then set `DASHBOARD_URL` to the address that you open, because the alerts link to it.
+6. Open `http://localhost:3000` on that computer. The name is `admin`, the password is the one from `.env`. Don't lead a public address to this page. From elsewhere, use `ssh -L 3000:localhost:3000`, or a VPN: put the address that the computer has in the VPN as `DASHBOARD_BIND` into `.env`, and the page is open only there, at `http://<that address>:3000`. Never put `0.0.0.0` or a public address there: the page has no HTTPS, and a firewall on the computer may not hold it back. If the page is gone after the computer was off, the VPN came up too late: start it again as in step 5. If port 3000 is taken, set `DASHBOARD_PORT`. Then set `DASHBOARD_URL` to the address that you open, because the alerts link to it.
 
 **After each change** to one of these files, run the command of step 5 with `--force-recreate` at its end. Without that, the old one stays in use. Then look at `docker compose ps -a`: all lines have to say `Up`. If `alertmanager` keeps restarting, nobody is told anything, and `docker compose logs alertmanager` names the line that is wrong.
 
@@ -45,11 +45,11 @@ Use another computer and another network than the one you open Openmind with. So
 
 ```
 COLLECTOR_MEMORY=192
-PROMETHEUS_MEMORY=384
+PROMETHEUS_MEMORY=256
 ALERTMANAGER_MEMORY=96
 TEMPO_MEMORY=768
 LOKI_MEMORY=256
-GRAFANA_MEMORY=256
+GRAFANA_MEMORY=384
 TUNNEL_MEMORY=96
 CPUS=0.5
 ```

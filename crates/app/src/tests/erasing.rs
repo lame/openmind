@@ -4,6 +4,7 @@ mod back;
 mod back_tests;
 mod imports;
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use async_trait::async_trait;
@@ -18,7 +19,7 @@ use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, OwnWork, Role, RoleAt, Scope, Strength};
 use openmind_core::contact::Email;
 use openmind_core::erasing::{MentionIn, Unsettled};
-use openmind_core::id::{Connection, EffectRow, Merchant, Person, Session};
+use openmind_core::id::{Connection, EffectRow, Merchant, Person, Session, id_text};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::{Http, Limits, Request};
@@ -568,6 +569,132 @@ fn nothing_knows_them_afterwards() {
     let list: Erasures = read(desk.classes.office.look::<ListErasures>(ANA));
     assert_eq!(list.items[0].open_at, Vec::<String>::new());
     assert_no_trace(studio);
+}
+
+/// A command someone sent, and an email to them, each with an address.
+fn sent_something(studio: &Studio, (number, at): (usize, i64), address: &str) {
+    let time = u64::try_from(at).unwrap();
+    let effect = id_text("eff", time, [u8::try_from(number).unwrap(); 10]);
+    let sql = format!(
+        r#"INSERT INTO command_receipts VALUES ('!{number:03}', 'k', 'c', 'h', '{{"to":"{address}"}}', {at});
+         INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+           run_after, give_up_at, created_at) VALUES
+         ('{effect}', 'SendNotice', '{{"to":"{address}"}}', 'background', 'sent:{number}', 'safe',
+          'sent:{number}', 'done', {at}, {at}, {at});"#
+    );
+    studio.script(Box::leak(sql.into_boxed_str()));
+}
+
+fn left(studio: &Studio) -> (i64, i64) {
+    (
+        studio.count("SELECT count(*) AS n FROM command_receipts WHERE actor_key GLOB '!*'"),
+        studio.count("SELECT count(*) AS n FROM effects WHERE once_key GLOB 'sent:*'"),
+    )
+}
+
+#[test]
+fn what_others_do_during_the_search_is_found_too() {
+    let desk = Desk::open();
+    let office = &desk.classes.office;
+    let studio = &office.studio;
+    studio.is_spoiled.set(true);
+    studio.script(FULL_RECORD);
+    let now = office.now.as_millisecond();
+    sent_something(studio, (100, 1), "eve@example.com");
+    sent_something(studio, (101, 1), "new@example.com");
+    sent_something(studio, (102, 1), "someone@example.com");
+    let erase = ErasePerson {
+        person_id: id(EVE),
+        typed_name: "Eve Marsh".into(),
+    };
+    let rounds = Cell::new(0);
+    let done = office.act_between(ANA, &erase, |round| {
+        rounds.set(round);
+        // Each stands before the last one, where the search has been.
+        if round <= 60 {
+            sent_something(studio, (99 - round, now), "eve@example.com");
+        }
+        // The search has passed what has this address by now.
+        if round == 8 {
+            studio.script(
+                "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+                   is_primary) VALUES ('cnt_00000000970000000000000000',
+                   'per_00000000050000000000000000', 'email', 'new@example.com', 0, 0);",
+            );
+        }
+    });
+    assert!(done.is_ok());
+    assert!(rounds.get() > 12, "{}", rounds.get());
+    // Only the one to someone else.
+    assert_eq!(left(studio), (1, 1));
+}
+
+#[test]
+fn whoever_lost_their_role_during_the_search_erases_nobody() {
+    let desk = Desk::open();
+    let office = &desk.classes.office;
+    office.studio.script(FULL_RECORD);
+    let erase = ErasePerson {
+        person_id: id(EVE),
+        typed_name: "Eve Marsh".into(),
+    };
+    let refused = office.act_between(ANA, &erase, |round| {
+        if round == 2 {
+            office.studio.script(
+                "DELETE FROM role_grants WHERE person_id = 'per_00000000010000000000000000';",
+            );
+        }
+    });
+    assert_eq!(refused.unwrap_err().problem.code, ProblemCode::NotAllowed);
+    let here = "SELECT count(*) AS n FROM people WHERE family_name = 'Marsh'";
+    assert_eq!(office.studio.count(here), 1);
+}
+
+#[test]
+fn an_address_that_two_joined_records_share_is_theirs() {
+    let desk = Desk::open();
+    let office = &desk.classes.office;
+    let studio = &office.studio;
+    studio.is_spoiled.set(true);
+    studio.script(FULL_RECORD);
+    studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, merged_into, created_at,
+           updated_at) VALUES ('per_00000000080000000000000000', 'Evi', 'Marsh', 'merged',
+           'per_00000000050000000000000000', 0, 0);
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in, is_primary)
+         VALUES ('cnt_00000000980000000000000000', 'per_00000000080000000000000000', 'email',
+           'eve@example.com', 0, 1);",
+    );
+    sent_something(studio, (1, 1), "eve@example.com");
+    sent_something(studio, (2, 1), "Evi Marsh");
+    sent_something(studio, (3, 1), "Evi Marshall");
+    sent_something(studio, (4, 1), "someone@example.com");
+    let erase = ErasePerson {
+        person_id: id(EVE),
+        typed_name: "Eve Marsh".into(),
+    };
+    assert!(office.act(ANA, &erase).is_ok());
+    // The whole name counts inside a longer one too.
+    assert_eq!(left(studio), (1, 1));
+}
+
+#[test]
+fn whoever_gets_something_to_settle_during_the_search_is_not_erased() {
+    let desk = Desk::open();
+    let office = &desk.classes.office;
+    office.studio.script(FULL_RECORD);
+    let erase = ErasePerson {
+        person_id: id(EVE),
+        typed_name: "Eve Marsh".into(),
+    };
+    let refused = office.act_between(ANA, &erase, |round| {
+        if round == 2 {
+            desk.give_pass(EVE, 10);
+        }
+    });
+    assert_eq!(refused.unwrap_err().problem.code, ProblemCode::NotSettled);
+    let here = "SELECT count(*) AS n FROM people WHERE family_name = 'Marsh'";
+    assert_eq!(office.studio.count(here), 1);
 }
 
 #[test]

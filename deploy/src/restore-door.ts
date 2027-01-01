@@ -5,6 +5,8 @@ import { Stopped } from './stopped.ts';
 const FOLDER = '/api/upkeep/';
 /** It is tried in an empty database first, and a large one takes minutes. */
 const RESTORE_MS = 900_000;
+/** All files of a week or more are read from the other company first. */
+const REBUILD_MS = 3_600_000;
 
 export type CanRestore = 'restore' | 'not_open' | 'needs_newer_release' | 'not_finished';
 
@@ -41,6 +43,29 @@ export type RestoreAnswer =
     }
   | { readonly outcome: 'refused'; readonly why: string };
 
+/** What came of making a backup from the copy with the other company. */
+export type RebuildAnswer =
+  | {
+      readonly outcome: 'rebuilt';
+      readonly backup_id: string;
+      /** The end of the last change in it. */
+      readonly shows_at: string;
+      /** The copy begins anew here, before the moment that was asked for. */
+      readonly begins_anew_at: string | null;
+      /** Clients who were deleted after that moment. */
+      readonly erased_since: number;
+      /** Someone wrote another file under a name that was taken. */
+      readonly has_doubles: boolean;
+      /** Something newer lies there that does not open. */
+      readonly is_passed_over: boolean;
+    }
+  | {
+      readonly outcome: 'refused';
+      readonly why: string;
+      readonly file: string | null;
+      readonly good_until: string | null;
+    };
+
 export type HeldThen = 'send' | 'drop';
 
 /** What the door does about backups that are there already. */
@@ -50,6 +75,10 @@ export interface RestoreDoor {
   preview(id: string): Promise<RestorePreview>;
   restore(id: string, withoutBackup: boolean, otherSideIsGone: boolean): Promise<RestoreAnswer>;
   letGo(then: HeldThen): Promise<void>;
+  /** Makes a backup from the copy with the other company. Without a moment, of the newest state. */
+  rebuild(at: string | null): Promise<RebuildAnswer>;
+  /** False where there is no such copy. */
+  beginAnew(): Promise<boolean>;
 }
 
 const CAN: readonly CanRestore[] = ['restore', 'not_open', 'needs_newer_release', 'not_finished'];
@@ -78,7 +107,11 @@ function tableOf(fields: Fields): TableThen | null {
   if (typeof table !== 'string' || typeof then !== 'number') {
     return null;
   }
-  return { table, rows_then: then, rows_now: typeof now === 'number' ? now : null };
+  return {
+    table,
+    rows_then: then,
+    rows_now: typeof now === 'number' ? now : null,
+  };
 }
 
 function kindOf(fields: Fields): HeldKind | null {
@@ -112,6 +145,39 @@ function answerOf(body: Json): RestoreAnswer | null {
     return { outcome, memberships_held: held, knows_today: kept };
   }
   return null;
+}
+
+const textOrNull = (value: Json | undefined): string | null =>
+  typeof value === 'string' ? value : null;
+
+function rebuiltOf(body: Json): RebuildAnswer | null {
+  if (!isFields(body)) {
+    return null;
+  }
+  const { outcome, why, backup_id: id, shows_at: showsAt, erased_since: erased } = body;
+  if (outcome === 'refused' && typeof why === 'string') {
+    const goodUntil = textOrNull(body['good_until']);
+    return {
+      outcome,
+      why,
+      file: textOrNull(body['file']),
+      good_until: goodUntil,
+    };
+  }
+  if (typeof id !== 'string' || typeof showsAt !== 'string' || typeof erased !== 'number') {
+    return null;
+  }
+  return outcome === 'rebuilt'
+    ? {
+        outcome,
+        backup_id: id,
+        shows_at: showsAt,
+        begins_anew_at: textOrNull(body['begins_anew_at']),
+        erased_since: erased,
+        has_doubles: body['has_doubles'] === true,
+        is_passed_over: body['is_passed_over'] === true,
+      }
+    : null;
 }
 
 interface Asked {
@@ -167,7 +233,11 @@ const NO_ANSWER = 'The instance did not answer. Run npx openmind-host doctor to 
 export function restoreDoor(call: DoorCall): RestoreDoor {
   return {
     backups: async () => {
-      const body = await ifKnown(call, { method: 'GET', path: 'backups', silence: NO_ANSWER });
+      const body = await ifKnown(call, {
+        method: 'GET',
+        path: 'backups',
+        silence: NO_ANSWER,
+      });
       return body === null ? null : readable(isFields(body) ? listOf(body['items'], keptOf) : null);
     },
     preview: async (id) => {
@@ -187,7 +257,30 @@ export function restoreDoor(call: DoorCall): RestoreDoor {
       return readable(answerOf(body));
     },
     letGo: async (then) => {
-      await asked(call, { method: 'POST', path: `held?then=${then}`, silence: NO_ANSWER });
+      await asked(call, {
+        method: 'POST',
+        path: `held?then=${then}`,
+        silence: NO_ANSWER,
+      });
+    },
+    rebuild: async (at) => {
+      const moment = at === null ? '' : `?at=${encodeURIComponent(at)}`;
+      const body = await asked(call, {
+        method: 'POST',
+        path: `ledger/rebuild${moment}`,
+        silence:
+          'The instance did not say how it ended. A large studio can take long, and nothing of today changes meanwhile. Look in half an hour with npx openmind-host restore whether a backup with that time is there.',
+        patience_ms: REBUILD_MS,
+      });
+      return readable(rebuiltOf(body));
+    },
+    beginAnew: async () => {
+      const body = await asked(call, {
+        method: 'POST',
+        path: 'ledger/anew',
+        silence: NO_ANSWER,
+      });
+      return readable(isFields(body) ? body : null)['has_begun'] === true;
     },
   };
 }

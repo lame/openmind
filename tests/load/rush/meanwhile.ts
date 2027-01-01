@@ -2,19 +2,22 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { at } from '../../worker/studio.ts';
 import type { Answered, Asking, Someone, Wanted } from './asking.ts';
 import type { Client } from './clients.ts';
+import { type Leaver, leavesLate, type Till, wayOf } from './ways.ts';
 
 /** What goes on in the studio while everyone books. */
 export interface Meanwhile {
   readonly owner: Someone;
   readonly studio_id: string;
   readonly product_id: string;
-  readonly price: number;
   /** People of today's classes, who come in now. */
   readonly arriving: readonly { studio_id: string; session_id: string; booking_id: string }[];
   /** Each buys one pass online, with a made-up card. */
   readonly buyers: readonly Client[];
   /** They buy one at the desk. */
   readonly walkIns: readonly Client[];
+  /** They have a place in a class of today, and cancel it. */
+  readonly leavers: readonly Leaver[];
+  readonly till: Till;
 }
 
 /** Does it again and again at a steady pace, whether or not the one before is over. */
@@ -56,30 +59,38 @@ async function twice(asking: Asking, wanted: Wanted): Promise<Answered> {
   return first;
 }
 
-/** A pass sold for cash, every two seconds. */
-export const cashSales = (asking: Asking, about: Meanwhile): Promise<void> =>
-  every(2_000, about.walkIns, async ({ person_id }) => {
-    const { owner: who, studio_id, product_id, price } = about;
-    const sale = '/api/v1/desk/sale';
-    const lines = [{ product_id }];
-    const input = { studio_id, buyer_id: person_id, lines };
-    const begun = await asking.ask({ kind: 'desk: sell', who, path: `${sale}/start`, input });
-    const order_id = at(begun.answer, ['order_id']);
-    const payments = [{ with: 'cash', amount: price }];
-    const paid = { order_id, payments };
-    await twice(asking, { kind: 'desk: take cash', who, path: `${sale}/pay`, input: paid });
+/** A pass sold at the desk, every two seconds, and each time paid in another way. */
+export const deskSales = (asking: Asking, { walkIns, till }: Meanwhile): Promise<void> =>
+  every(2_000, [...walkIns.entries()], ([number, who]) => wayOf(number).pays(asking, who, till));
+
+/** Somebody leaves a class of today, every two seconds. */
+export async function leaving(asking: Asking, about: Meanwhile): Promise<readonly string[]> {
+  const wrongs: string[] = [];
+  await every(2_000, about.leavers, async (leaver) => {
+    wrongs.push(...(await leavesLate(asking, leaver, about.till)));
   });
+  return wrongs;
+}
 
 /**
  * A pass bought online, every two seconds. The card is made up, and its provider is a part of the
  * try-out studio. So nobody waits for a real one here, and its work is done by the studio's own object.
  */
 export const cardSales = (asking: Asking, about: Meanwhile): Promise<void> =>
-  every(2_000, about.buyers, (who) => buys(asking, who, about));
+  every(2_000, [...about.buyers.entries()], ([number, who]) =>
+    buys(asking, who, { about, code: hasCode(number) ? about.till.offers.part : null }),
+  );
 
-async function buys(asking: Asking, who: Client, about: Meanwhile): Promise<void> {
+/** Every second buyer online has a code. */
+export const hasCode = (number: number): boolean => number % 2 === 1;
+
+async function buys(
+  asking: Asking,
+  who: Client,
+  { about, code }: { about: Meanwhile; code: string | null },
+): Promise<void> {
   const { studio_id, product_id } = about;
-  const input = { studio_id, lines: [{ product_id }] };
+  const input = { studio_id, lines: [{ product_id }], code };
   const start = { kind: 'online: start to pay', who, path: '/api/v1/checkout/start', input };
   const order_id = at((await twice(asking, start)).answer, ['order', 'order_id']);
   if (typeof order_id !== 'string') {

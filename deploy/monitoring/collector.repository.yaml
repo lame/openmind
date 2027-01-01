@@ -1,6 +1,6 @@
 # Joined to collector.yaml by compose.repository.yaml.
 receivers:
-  httpcheck/repository:
+  http_check/repository:
     collection_interval: ${env:RUNS_EVERY}
     targets:
       - endpoint: ${env:RUNS}
@@ -13,6 +13,6 @@ receivers:
 service:
   pipelines:
     metrics/repository:
-      receivers: [httpcheck/repository]
-      processors: [memory_limiter, batch]
-      exporters: [otlphttp/numbers]
+      receivers: [http_check/repository]
+      processors: [memory_limiter]
+      exporters: [otlp_http/numbers]

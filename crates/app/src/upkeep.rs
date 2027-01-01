@@ -2,7 +2,7 @@
 //! backup before an upgrade.
 
 use jiff::Timestamp;
-use openmind_contract::upkeep::{BackupFacts, BackupState, LedgerFacts, LedgerSet};
+use openmind_contract::upkeep::{BackupFacts, BackupState, LedgerFacts, LedgerProof, LedgerSet};
 use openmind_core::watch::{Trouble, troubles};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::jobs::JobName;
@@ -31,7 +31,7 @@ pub fn facts(store: &dyn Store) -> Result<Facts, DbFault> {
         failed_tries = jobs.failed_tries(JobName::BackUp)?;
         Ok(())
     })?;
-    let newest = rows.iter().find(|row| row.state == BackupState::Checked);
+    let newest = rows.iter().find(|row| row.is_of_its_day());
     let is_running = rows.iter().any(|row| row.state == BackupState::Copying);
     Ok(Facts {
         is_set_up,
@@ -63,9 +63,15 @@ pub fn ledger(
         is_set,
         is_late: is(Trouble::LedgerLate),
         is_copy_late: is(Trouble::LedgerCopyLate),
+        proof: if is(Trouble::LedgerUnproven) {
+            LedgerProof::Wrong
+        } else {
+            LedgerProof::Good
+        },
         is_off: is(Trouble::LedgerOff),
         arrived_at: look.and_then(|look| look.arrived_at),
         copied_at: look.and_then(|look| look.copied_at),
+        proven_at: look.and_then(|look| look.proven_at),
     })
 }
 

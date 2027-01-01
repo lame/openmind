@@ -44,6 +44,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
 | 2027-01-01 | A copy of every change is kept outside Cloudflare, and built before v0.1. What was replaced goes from it after 90 days. No booking waits for it | No data may ever be lost. About the last second can be missing if someone destroys the database. [31](design/31-ledger.md), [#219](https://github.com/lame/openmind/issues/219) |
 | 2027-01-01 | The copy for reports is built before v0.1 | Reports are fully apart from the first day. Built. Its trial in a real account is still to come. [32](design/32-slow-work.md), [#231](https://github.com/lame/openmind/issues/231) |
+| 2027-01-01 | Three faults found in the rehearsal are mended before the first release: an unpaid class is forgotten, a class can't be changed in one step, a late cancel is not seen | [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) |
 
 ## Chosen while building, open to change
 
@@ -180,6 +181,8 @@ to change **before** the first studio.
   old shape. It would have meant that each release can read two shapes everywhere, for a case that the installer ends within minutes.
 - A new column on a table that grows with the years is a table beside it, because SQLite reads the whole table to add one.
 - The settings of the copy at another company are given to the Worker only, and not in the app. Whoever takes over an owner's sign-in can then neither turn it off nor send it elsewhere ([31](design/31-ledger.md#the-settings)).
+- A state that is rebuilt from the copy at another company becomes an ordinary backup first, and a person restores it with the same command and the same care as any other. There is no second way to replace the data ([31](design/31-ledger.md#rebuilding)).
+- What a new full copy replaced there is marked only after the weekly comparison has found it equal, table by table. While a comparison fails, nothing goes, and a person decides when a new line begins.
 - Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
@@ -213,6 +216,7 @@ to change **before** the first studio.
 - Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
 - An installation that no monitoring watches emails its owners what needs a person: after an hour, each trouble once, and never more than
   one email a day, also for the end. Where a monitoring is connected it stays silent, so that nobody is told twice.
+- The programs that receive the measurements are pinned, and renewed by hand with a run under load, because their limits fit only what was tried. Tempo stays at 2.10 for now.
 - The receiver of the measurements may take 2 GB of memory in all, with a limit for each program, and runs with Docker and with Podman. So it can
   share a server with other work.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
@@ -227,6 +231,8 @@ to change **before** the first studio.
   minutes after its time. Otherwise nobody could book for seconds.
 - SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in
   a list that only gets shorter.
+- Deleting a client at a large studio first looks for their name in all that was kept, in short steps, and then deletes everything at
+  once. So it takes some seconds for who deletes, and nobody else waits. If something of theirs changes meanwhile, it begins anew
 - The installer takes an address that leads somewhere already only with `--take-address`. Wrangler itself replaces the record, or
   the domain of another Worker, without a question when it does not run in a terminal of its own. The same when nobody can say whether
   it is free. A repair puts Openmind back at the address it had, and does not ask.

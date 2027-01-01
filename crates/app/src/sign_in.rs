@@ -8,6 +8,7 @@ use openmind_core::connection::Connection;
 use openmind_core::contact::Email;
 use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
 use openmind_core::keys::{Purpose, token, token_hash};
+use openmind_core::role::RoleAt;
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{
     CODE_LASTS, CODES_WITHIN, Client, Factors, Proof, SEEN_EVERY, SESSION_LASTS, STRONG_LASTS,
@@ -80,6 +81,46 @@ pub(crate) fn add_person(
 /// Whether someone still comes here, and nobody keeps them out.
 pub(crate) fn may_sign_in(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
     Ok(repos.people().is_active(person)? && repos.accounts().block(person)?.is_none())
+}
+
+/// What whoever asks may build on. A command that searches for a while takes it before and after.
+pub(crate) struct Standing {
+    may_sign_in: bool,
+    is_signed_in: bool,
+    roles: Vec<RoleAt>,
+}
+
+impl Standing {
+    pub fn now(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Self, DbFault> {
+        let (Actor::Person { id, .. }
+        | Actor::Agent { person: id, .. }
+        | Actor::OnSite { person: id, .. }) = ask.actor
+        else {
+            return Ok(Self {
+                may_sign_in: false,
+                is_signed_in: false,
+                roles: Vec::new(),
+            });
+        };
+        let open = repos.sign_in().sessions_of(id, ask.now)?;
+        Ok(Self {
+            may_sign_in: may_sign_in(id, repos)?,
+            is_signed_in: open.iter().any(|one| Some(&one.id) == ask.session),
+            roles: repos.people().roles(id)?,
+        })
+    }
+
+    /// Refused if they were signed out, kept out or lost a role since.
+    pub fn check_same(&self, now: &Self) -> Result<(), Stop> {
+        if self.is_signed_in && !now.is_signed_in {
+            return Err(ProblemCode::NeedsSignIn.into());
+        }
+        let is_kept_out = self.may_sign_in && !now.may_sign_in;
+        if is_kept_out || self.roles.iter().any(|role| !now.roles.contains(role)) {
+            return Err(ProblemCode::NotAllowed.into());
+        }
+        Ok(())
+    }
 }
 
 /// Whoever works here has to come with a browser whose connection withstands quantum computers.

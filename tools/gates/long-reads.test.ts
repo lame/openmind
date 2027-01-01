@@ -57,4 +57,35 @@ describe('the list of those that do', () => {
       'the list has 2 lines, and at most 1 may be',
     ]);
   });
+
+  it('takes a scan for the same, whichever index SQLite goes through', () => {
+    expect(notInList(['a | t | scan'], 'a | t | scan of by_state\n', 1)).toEqual([]);
+    expect(notInList(['a | t | scan of by_state'], 'a | t | scan\n', 1)).toEqual([]);
+    expect(notInList(['a | t | scan for an index'], 'a | t | scan\n', 1)).toHaveLength(2);
+  });
+
+  it('reports a second read of the same table, and the one without an exact pair', () => {
+    expect(notInList(['a | t | scan', 'a | t | scan'], 'a | t | scan\n', 2)).toEqual([
+      'a | t | scan: reads a large table. Use an index, or a part at a time',
+    ]);
+    expect(notInList(['a | t | scan', 'a | t | scan of by_state'], 'a | t | scan\n', 2)).toEqual([
+      expect.stringContaining('a | t | scan of by_state: reads a large table'),
+    ]);
+  });
+
+  it('reports a listed read of which one is gone, and pairs exact matches first', () => {
+    expect(notInList(['a | t | scan'], 'a | t | scan\na | t | scan of by_state\n', 2)).toEqual([
+      expect.stringContaining('a | t | scan of by_state: is short now'),
+    ]);
+  });
+
+  it('takes different index names when the numbers agree', () => {
+    expect(
+      notInList(
+        ['a | t | scan of by_state', 'a | t | scan of by_person'],
+        'a | t | scan\na | t | scan of other\n',
+        2,
+      ),
+    ).toEqual([]);
+  });
 });

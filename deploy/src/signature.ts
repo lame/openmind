@@ -48,6 +48,11 @@ function decodeBase64Url(text: string, length: number): Uint8Array | null {
   return bytes;
 }
 
+/** True for a whole public key in base64url, as publicKeyOf gives it. */
+export function isPublicKey(text: string): boolean {
+  return decodeBase64Url(text, PUBLIC_KEY_BYTES) !== null;
+}
+
 function verifies(manifest: Uint8Array, signature: Uint8Array, publicKey: Uint8Array): boolean {
   try {
     return ml_dsa87.verify(signature, manifest, publicKey, { context: CONTEXT });
