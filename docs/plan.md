@@ -402,7 +402,7 @@ Issues that can't go on yet are marked [waiting](https://github.com/lame/openmin
 
 [Section 13](design/13-open-points.md) lists each point, and what to do if it is wrong. The largest:
 
-- At Cloudflare: a studio with years of bookings, an upgrade that changes the database, queues, the speed of permission checks,
+- At Cloudflare: a studio with years of bookings, queues, the speed of permission checks,
   and whether a long report in the copy holds up bookings. In the trial 1,000 made-up people booked through the desk, in a
   new studio, and a few clients who signed in and paid online ([#259](https://github.com/lame/openmind/issues/259)). Many who pay at the same moment are not tried.
 - Every outside service: Stripe, email, Twilio, Mindbody, Arketa, Google, Apple, Mailchimp, Stream, Realtime.
