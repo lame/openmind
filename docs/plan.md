@@ -42,7 +42,7 @@ was seen to work for real.
 | 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. Built, also what brings it the bookings and cancels. Not tried with a real studio | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Built: with one factor a member of staff is only a client, and the app leads them to a second. Not tried on a real phone | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. Built, and tried only with made-up data | [#117](https://github.com/lame/openmind/issues/117) |
-| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Both halves are reviewed, with the second factor of [#116](https://github.com/lame/openmind/issues/116), and the work on it goes on | [#118](https://github.com/lame/openmind/issues/118) |
+| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | Yes, 2027-01-01. Both halves, with the second factor of [#116](https://github.com/lame/openmind/issues/116). What is small and remains is [#241](https://github.com/lame/openmind/issues/241) | [#118](https://github.com/lame/openmind/issues/118) |
 
 The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
 They find mistakes early, and they answer none of these lines.
@@ -116,7 +116,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
    This waits for accounts.
-5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) and the first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
+5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) is **done**. The first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
    the practice week ([#126](https://github.com/lame/openmind/issues/126)).
 6. **v0.1.**
 7. The other steps of the permissions, then the open parts of epics 7, 8 and 10 as the first studio needs them.
@@ -154,6 +154,7 @@ the page that shows how an installation does ([#220](https://github.com/lame/ope
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet: an outside site, a private-only business, a paused membership,
   a month planned by an assistant, moving in, and a workshop that is joined as a whole
+- [#236](https://github.com/lame/openmind/issues/236) Two small gaps left from monitoring and the check for slow work
 - [#231](https://github.com/lame/openmind/issues/231) A copy for reports, apart from bookings. Ryan decides if it comes in v0.1 or right after
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
@@ -187,6 +188,7 @@ what staff and clients see and can still do while Stripe, emails or texts are do
 - [#111](https://github.com/lame/openmind/issues/111) Try the card reader at the desk with a real reader
 - [#112](https://github.com/lame/openmind/issues/112) Pay a membership from a bank account
 - [#113](https://github.com/lame/openmind/issues/113) Franchise: hide buttons for passes that another owner sold
+- [#241](https://github.com/lame/openmind/issues/241) Small points left from the review of money and access
 
 **Design:** [2](design/02-domain.md), [5](design/05-integrations.md)
 
@@ -196,10 +198,7 @@ what staff and clients see and can still do while Stripe, emails or texts are do
 sign people in with Openmind, and staff manage accounts ([#87](https://github.com/lame/openmind/pull/87)). The rules in Cedar beside the present check ([#90](https://github.com/lame/openmind/pull/90)). Every action says what it is about
 and is compared with the rules ([#174](https://github.com/lame/openmind/pull/174)). What a role allows waits for a second factor ([#116](https://github.com/lame/openmind/issues/116)). A client can be erased, by an owner or by themself, also at connected services, and stays
 erased after a restore and an import ([#117](https://github.com/lame/openmind/issues/117)).
-
-**For v0.1:**
-
-- [#118](https://github.com/lame/openmind/issues/118) v0.1: have sign-in, money and access reviewed as a whole
+Sign-in, money and access reviewed as a whole, by someone who wrote none of it ([#118](https://github.com/lame/openmind/issues/118)).
 
 **Later:**
 
@@ -393,7 +392,7 @@ Issues that can't go on yet are marked [waiting](https://github.com/lame/openmin
 
 - Anything at Cloudflare itself: start time, backup and restore, upgrades, queues, the speed of permission checks.
 - Every outside service: Stripe, email, Twilio, Mindbody, Arketa, Google, Apple, Mailchimp, Stream, Realtime.
-- Safari, Firefox, screen readers and real phones. Only Chromium was used.
+- Screen readers, real phones, and Safari itself. The tests use the engines of Chrome, Safari and Firefox on a computer.
 - Stripe's form inside our box on another site, with Apple Pay and Google Pay, and sites made with Wix.
 - The files for the accountant.
 
@@ -428,7 +427,6 @@ Each piece of work takes a range, so that two never use the same number.
 | 0235 to 0239 | Monitoring | None needed |
 | 0240 to 0244 | Slow tasks beside bookings | |
 | 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
-| 0250 to 0254 | Staff work in real browsers | |
-| **From 0255** | **The next work. Write your range here** | |
+| **From 0250** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.
