@@ -39,7 +39,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | Staff with a browser whose connection a quantum computer could open later are refused. Clients are warned and can go on. The share of such browsers is counted, so that clients can be refused later: a setting, not a change of the code | [10](design/10-security-privacy.md#old-browsers) |
 | 2026-12-31 | The design allows for a choice of data store, with a PostgreSQL hosted elsewhere as one | Doubt that SQLite is fast enough in the long run. [29](design/29-data-store.md), [#193](https://github.com/lame/openmind/issues/193) |
 | 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-order) |
-| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report or a backup makes everybody wait today. When each part is built is not decided yet. [31](design/31-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
+| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report or a backup makes everybody wait today. When each part is built is not decided yet. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
 
 ## Chosen while building, open to change
 
