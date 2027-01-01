@@ -88,7 +88,7 @@ it('says where a card reader stands', async () => {
   await press('Use it there');
   const stands = `Off, or without network · Stands in ${bay.studio.name}`;
   expect(await screen.findByText(stands)).toBeTruthy();
-  await press('No longer use Front desk');
+  await press('No longer use it: Front desk');
   await waitFor(() => {
     expect(sent.map(({ input }) => input)).toEqual([
       { merchant_id: 'mer_1', known_as, studio_id: bay.studio.studio_id },

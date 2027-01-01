@@ -116,18 +116,18 @@ it('changes the visits and the last day of a pass, and takes it away', async () 
     '/api/v1/passes/end': {},
   };
   const sent = open(AT, { ...answers, ...done });
-  await press('Visits of Ten visits');
+  await press('Change the visits: Ten visits');
   await type('How many more', '0');
   await press('Save');
   expect(await screen.findByText('This does not fit here.')).toBeTruthy();
   await type('How many more', '-2');
   await press('Save');
   await isClosed();
-  await press('Last day of Ten visits');
+  await press('Change the last day: Ten visits');
   await type('Last day', '2027-04-01');
   await press('Save');
   await isClosed();
-  await press('Take away Ten visits');
+  await press('Take it away: Ten visits');
   await press('Take it away');
   await isClosed();
   expect(sent.map(({ input }) => input)).toEqual([
@@ -147,9 +147,9 @@ it('leaves the pass of a membership to the membership', async () => {
   expect(await screen.findByRole('button', { name: 'Let it go on' })).toBeTruthy();
   expect(screen.getByText(/from February 1, 2027 · until March 1, 2027/)).toBeTruthy();
   expect(buttons()).toEqual([
-    'Visits of Ten visits',
+    'Change the visits: Ten visits',
     'Let it go on',
-    'Take away Ten visits',
+    'Take it away: Ten visits',
     'Give a pass',
     'Use a gift card',
   ]);
@@ -182,7 +182,7 @@ it('gives a break, and ends a membership when it was asked for', async () => {
   await type('The day it continues', '2027-01-20');
   await pressLast('Give them a break');
   await isClosed();
-  await press('End Every day');
+  await press('End it: Every day');
   fireEvent.click(await screen.findByLabelText('After the paid days'));
   await press('End it');
   await isClosed();
@@ -203,7 +203,7 @@ it('shows what is owed, lets go of it, and goes on charging after a look', async
   });
   const link = await screen.findByRole('link', { name: 'Take the money' });
   expect(link.getAttribute('href')).toBe('/sales/ord_4');
-  await press('Let go of $120.00');
+  await press('Let go of it: $120.00');
   await press('Let go of it');
   await isClosed();
   await press('Go on charging');
@@ -242,7 +242,7 @@ it('offers only the ends that the server takes', async () => {
   const owed = { order_id: 'ord_4', from: '2027-01-05', total: 12_000, currency: 'USD' };
   const choices = async (one: object) => {
     open(AT, { ...answers, [MEMBERSHIPS]: { items: [{ ...membership, ...one }] } });
-    await press('End Every day');
+    await press('End it: Every day');
     const found = (await screen.findAllByRole('radio')).map((radio) => radio.getAttribute('value'));
     const said = screen.queryByText(/still owed for it is let go of/)?.textContent;
     cleanup();
@@ -267,7 +267,7 @@ it('offers only the ends that the server takes', async () => {
 
 it('sells and gives nothing to someone who is archived', async () => {
   open(AT, { ...answers, '/api/v1/people/one': { ...dee, archived: true } });
-  expect(await screen.findByRole('button', { name: 'Take away Ten visits' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Take it away: Ten visits' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Give a pass' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Sell them something' })).toBeNull();
 });

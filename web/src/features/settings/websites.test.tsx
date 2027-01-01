@@ -142,7 +142,7 @@ it('makes a key for the server of a website, shows it once, and ends one', async
     [MAKE]: { site_key_id: 'sik_2', key: 'osk.made', ends_at: '2028-01-05T12:00:00Z' },
     [END]: {},
   });
-  await press('Keys for the server of Our website');
+  await press('Keys for its server: Our website');
   expect(await screen.findByText(/until June 1, 2027/)).toBeTruthy();
   expect(screen.getByText(/^Make a new key and give it/)).toBeTruthy();
   await type('Where it is used', 'New server');
@@ -167,15 +167,15 @@ it('starts the build of a website, says how it went, and stops it', async () => 
     [SET]: {},
   });
   expect(await screen.findByText(/api.example.com did not start the build/)).toBeTruthy();
-  await press('Start the build of Our website');
+  await press('Start its build: Our website');
   const hook = 'https://api.example.com/hooks/1';
   await type('Address that starts the build', hook);
   fireEvent.submit((await screen.findByRole('dialog')).querySelector('form') ?? document.body);
   await waitFor(() => {
     expect(sent.at(-1)).toMatchObject({ path: SET, input: { site_id: 'sit_1', address: hook } });
   });
-  await press('Start the build of Our website');
-  await press('No longer start the build of Our website');
+  await press('Start its build: Our website');
+  await press('No longer start it: Our website');
   await waitFor(() => {
     expect(sent.at(-1)).toMatchObject({ path: SET, input: { site_id: 'sit_1', address: null } });
   });
@@ -189,7 +189,7 @@ it('offers no sixth key', async () => {
     ends_soon: false,
   }));
   open('/settings/websites', { ...office, '/api/v1/sites': { items: [{ ...site, keys }] } });
-  await press('Keys for the server of Our website');
+  await press('Keys for its server: Our website');
   expect(await screen.findByText('End a key to make another one.')).toBeTruthy();
   expect(screen.queryByLabelText('Where it is used')).toBeNull();
 });

@@ -65,7 +65,8 @@ export function keyboard(page: Page): Hands {
     const mark = await markOf(control);
     expect(mark, 'the keyboard leaves a mark').not.toBe('');
     expect(mark, 'the mark is there only now').not.toBe(before);
-    expect(await isInView(control), 'one sees where the keyboard is').toBe(true);
+    // Safari's engine scrolls there a moment later.
+    await expect.poll(() => isInView(control), 'one sees where the keyboard is').toBe(true);
   };
   return {
     press: async (control) => {

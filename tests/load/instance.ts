@@ -17,7 +17,7 @@ const secureCrowd = new SecureAgent({ keepAlive: true, maxSockets: 4_096 });
 interface Asked {
   readonly method?: string;
   readonly headers?: Readonly<Record<string, string>>;
-  readonly body?: string;
+  readonly body?: string | Uint8Array<ArrayBuffer>;
 }
 
 /** One request to the instance on this machine, with its answer read to the end. */
@@ -33,7 +33,7 @@ export const sendTo = async (origin: string, path: string, asked: Asked = {}) =>
   return answerTo(asking, asked.body);
 };
 
-async function answerTo(asking: ClientRequest, body?: string) {
+async function answerTo(asking: ClientRequest, body?: Asked['body']) {
   asking.end(body);
   const answer = await new Promise<IncomingMessage>((done, failed) => {
     asking.once('response', done).once('error', failed);

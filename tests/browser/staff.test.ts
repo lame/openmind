@@ -3,6 +3,7 @@ import {
   aFutureDay,
   book,
   classOn,
+  dayPlus,
   localDay,
   localTime,
   makeClient,
@@ -22,7 +23,7 @@ const heading = (page: Page, name: string | RegExp) => page.getByRole('heading',
 const line = (page: Page, text: string | RegExp) =>
   page.getByRole('listitem').filter({ hasText: text });
 
-/** Searches for someone, and takes the first who is found. */
+/** Searches for someone. Only one may be found. */
 async function pick({ page, hands }: Desk, name: string): Promise<void> {
   await hands.type(page.getByLabel('Name, email or phone'), name);
   await hands.press(button(page, 'Search'));
@@ -144,9 +145,11 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   await expect(page.getByText('A manager has yet to agree.')).toBeVisible();
 
   await sitsDown(mina, '/substitutes');
+  const give = button(page, /^Give it to Uma Staff: Cover flow/);
+  await expect(give).toBeVisible();
   await check('a manager decides');
   await expectMenu(page, 'manager');
-  await hands.press(button(page, /^Give it to Uma Staff: Cover flow/));
+  await hands.press(give);
   await expect(page.getByText('They give the class now')).toBeVisible();
 
   await sitsDown(uma, `/today?day=${day}`);
@@ -258,6 +261,9 @@ test('a marketer writes a post and an email, and a manager approves both', async
   await check('approving a post');
   await hands.press(button(page, 'Approve it'));
   await expect(heading(page, 'Waits for approval')).toBeHidden();
+  // Without a time of their own it goes out a day from now.
+  await page.goto(`/marketing?day=${dayPlus(localDay(), 1)}`);
+  await expect(page.getByRole('button').filter({ hasText: POST })).toContainText('Planned');
   await goTo(desk, 'Emails', 'Marketing');
   await hands.press(button(page, 'Approve and send: Winter news'));
   await check('approving an email');

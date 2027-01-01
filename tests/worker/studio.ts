@@ -57,7 +57,7 @@ export interface Reachable {
     asked?: {
       method?: string;
       headers?: Record<string, string>;
-      body?: string;
+      body?: string | Uint8Array<ArrayBuffer>;
       redirect?: 'manual' | 'follow';
     },
   ): Promise<Answer>;

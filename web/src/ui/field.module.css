@@ -1,3 +1,10 @@
+/* Else a long choice or a date makes the whole form wider than a phone in Safari. */
+.form,
+.inside,
+.field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .form {
   display: grid;
   gap: var(--gap);

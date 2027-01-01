@@ -1,0 +1,153 @@
+/** One screen of the staff, and how one knows that it came. */
+export interface Screen {
+  /** As `web/src/app/routes.tsx` has it. `furnished.ts` knows what stands for a part with `$`. */
+  readonly path: string;
+  /** What comes after the path, with the same parts. */
+  readonly search?: string;
+  /** What the window is called, before the name of the business. */
+  readonly title: string;
+  /** Which tab is open, where the name of the window does not say it. */
+  readonly tab?: string;
+}
+
+const settings = (path: string, part: string): Screen => ({
+  path: `/settings/${path}`,
+  title: `${part} · Settings`,
+});
+const marketing = (path: string, part: string): Screen => ({
+  path: `/marketing/${path}`,
+  title: `${part} · Marketing`,
+});
+const board = (view: string, tab: string): Screen => ({
+  path: '/board',
+  search: `?view=${view}`,
+  title: 'Tasks',
+  tab,
+});
+const hours = (view: string, tab: string): Screen => ({
+  path: '/hours',
+  search: `?view=${view}`,
+  title: 'Hours',
+  tab,
+});
+const reports = (view: string, part: string): Screen => ({
+  path: '/reports',
+  search: `?view=${view}`,
+  title: `${part} · Reports`,
+});
+
+/** Every screen that only the staff open. `tools/gates/screens.test.ts` fails when one is missing. */
+export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
+  'of the day': [
+    { path: '/today', search: '?day=$day', title: 'Today' },
+    { path: '/calendar', search: '?day=$day', title: 'Calendar' },
+    { path: '/substitutes', title: 'Substitutes' },
+    { path: '/private', search: '?day=$day', title: 'Private sessions' },
+    { path: '/courses', title: 'Courses' },
+    { path: '/online', title: 'Webinars and meetings' },
+    { path: '/videos/manage', title: 'Manage the videos' },
+    { path: '/proposals', title: 'Proposed changes' },
+    { path: '/proposals/$set', title: 'One more class' },
+  ],
+  'of clients and money': [
+    { path: '/clients', title: 'Clients' },
+    { path: '/clients/$person', title: 'Nell Client' },
+    { path: '/clients/doubles', title: 'Possible doubles' },
+    { path: '/accounts', title: 'Accounts' },
+    { path: '/accounts', search: '?show=blocked', title: 'Accounts' },
+    { path: '/sell', search: '?person=$person', title: 'Sell' },
+    { path: '/sales', title: 'Sales' },
+    { path: '/sales/$order', title: 'Sale 1' },
+    { path: '/cash', title: 'Cash drawer' },
+    { path: '/books', title: 'Books' },
+  ],
+  'of the team': [
+    board('board', 'Board'),
+    board('week', 'This week'),
+    board('backlog', 'Backlog'),
+    board('projects', 'Projects'),
+    board('timeline', 'Timeline'),
+    board('closed', 'Finished'),
+    board('lists', 'Rows and kinds'),
+    hours('card', 'My hours'),
+    hours('team', 'Team'),
+    hours('pay', 'Pay'),
+    { path: '/staff-pay', title: 'Pay periods · Pay' },
+    { path: '/staff-pay', search: '?view=terms', title: 'What was agreed · Pay' },
+    { path: '/staff-pay', search: '?view=own', title: 'My pay · Pay' },
+    { path: '/staff-pay', search: '?day=$day&person=$teacher', title: 'Pay periods · Pay' },
+  ],
+  'of marketing': [
+    { path: '/marketing', search: '?day=$day', title: 'Posts · Marketing' },
+    marketing('plans', 'Plans'),
+    marketing('plans/$plan', 'Plans'),
+    marketing('ideas', 'Ideas'),
+    marketing('media', 'Pictures and videos'),
+    marketing('emails', 'Emails'),
+    marketing('codes', 'Discount codes'),
+    marketing('friends', 'Friends'),
+    marketing('channels', 'Channels'),
+  ],
+  'of reports and tests': [
+    reports('attendance', 'Attendance'),
+    reports('stay', 'Clients who stay'),
+    reports('sales', 'Sales'),
+    reports('instructors', 'Instructors'),
+    marketing('feeds', 'Website feed'),
+    marketing('tests', 'A/B tests'),
+    marketing('flags', 'Flags'),
+    marketing('flags/$flag', 'Flags'),
+    marketing('segments', 'Flags'),
+    marketing('metrics', 'Flags'),
+  ],
+  'of the offer': [
+    settings('company', 'Business'),
+    settings('studios', 'Studios and rooms'),
+    settings('offer', 'What you offer'),
+    settings('private', 'Private sessions'),
+    settings('rules', 'Booking rules'),
+    settings('forms', 'Forms and waivers'),
+    settings('products', 'What is sold'),
+    settings('payments', 'Payments'),
+    settings('texts', 'Text messages'),
+  ],
+  'of the settings': [
+    settings('connections', 'Connected apps'),
+    settings('team', 'Team'),
+    settings('clients', 'Tags and levels'),
+    settings('websites', 'Websites'),
+    settings('programs', 'Assistants'),
+    settings('import', 'Move here'),
+    settings('export', 'Take along'),
+    settings('variables', 'Variables and secrets'),
+    settings('backups', 'Backups'),
+  ],
+};
+
+/** What `routes.tsx` has besides, and why nobody opens it here. */
+export const NOT_HERE: Readonly<Record<string, string>> = {
+  '/settings/': 'It leads to the first part at once',
+  '/settings/moving': 'A try-out studio cannot move, so there it only says so',
+  '/': 'For clients',
+  '/bookings': 'For clients',
+  '/book': 'For clients',
+  '/prices': 'For clients',
+  '/videos': 'For clients',
+  '/webinars': 'For clients',
+  '/account': 'For clients',
+  '/pay/$order': 'For clients',
+  '/pay/card/$studio': 'For clients',
+  '/sign-in': 'For clients',
+  '/sign-in/return': 'For clients',
+  '/sign-in/for-site': 'For clients',
+  '/oidc/authorize': 'For clients',
+  '/oidc/sign-out': 'For clients',
+  '/stop/$token': 'For clients',
+  '/pause/$token': 'For clients',
+  '/hello/$token': 'For clients',
+  '/staff-side': 'In staff.test.ts',
+  '/connections/return': 'Passed on the way back from another app',
+  '/set-up': 'Only before there is a studio',
+  '/oauth/authorize': 'Opened by an assistant that asks for access',
+  '/oauth/code': 'Opened by an assistant that asks for access',
+};

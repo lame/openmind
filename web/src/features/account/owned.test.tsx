@@ -58,7 +58,7 @@ it('shows what someone is a member of, and lets them leave', async () => {
   expect(
     memberships.getByText('Active · Next bill on February 5, 2027 · Paid with Visa •••• 4242'),
   ).toBeTruthy();
-  await press('Leave Every day');
+  await press('Leave: Every day');
   await waitFor(() => {
     expect(sent.at(-1)?.input).toEqual({ membership_id: 'mbs_1' });
   });
