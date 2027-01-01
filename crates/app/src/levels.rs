@@ -10,6 +10,7 @@ use openmind_contract::levels::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Typed;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{ClientLevel, Id, Person};
 use openmind_core::level::highest;
@@ -105,7 +106,7 @@ impl Command for CreateClientLevel {
 
     fn example() -> Self {
         Self {
-            name: "Gold".to_owned(),
+            name: "Gold".into(),
         }
     }
 
@@ -116,7 +117,11 @@ impl Command for CreateClientLevel {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ClientLevelCreated, Stop> {
         let rows = repos.levels().all()?;
         let mut form = Form::default();
-        let name = form.new_name("name", &self.name, rows.iter().map(|row| row.name.as_str()));
+        let name = form.new_name(
+            "name",
+            self.name.as_typed(),
+            rows.iter().map(|row| row.name.as_str()),
+        );
         form.finish()?;
         let level = LevelRow {
             id: ask.new_id()?,
@@ -145,7 +150,7 @@ impl Command for RenameClientLevel {
     fn example() -> Self {
         Self {
             client_level_id: Id::example(1),
-            name: "Gold".to_owned(),
+            name: "Gold".into(),
         }
     }
 
@@ -158,7 +163,11 @@ impl Command for RenameClientLevel {
         check_exists(&self.client_level_id, &rows)?;
         let others = rows.iter().filter(|row| row.id != self.client_level_id);
         let mut form = Form::default();
-        let name = form.new_name("name", &self.name, others.map(|row| row.name.as_str()));
+        let name = form.new_name(
+            "name",
+            self.name.as_typed(),
+            others.map(|row| row.name.as_str()),
+        );
         form.finish()?;
         let level = LevelRow {
             id: self.client_level_id.clone(),
@@ -236,13 +245,17 @@ impl Command for ArchiveClientLevel {
 }
 
 /// `None` for no last day. One that is over would give nothing.
-fn last_day(typed: Option<&str>, repos: &dyn Repos, now: Timestamp) -> Result<Option<Date>, Stop> {
+fn last_day(
+    typed: Option<&Typed<Date>>,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Option<Date>, Stop> {
     let Some(typed) = typed else {
         return Ok(None);
     };
     let today = repos.company().time_zone()?.day(now);
     let mut form = Form::default();
-    let day = form.read::<Date>("last_day", typed);
+    let day = form.take("last_day", typed);
     form.check("last_day", day.as_ref().map_or(true, |day| *day >= today));
     form.finish()?;
     Ok(Some(day?))
@@ -281,7 +294,7 @@ impl Command for GiveClientLevel {
             id: ask.new_id()?,
             person: self.person_id.clone(),
             level: self.client_level_id.clone(),
-            last_day: last_day(self.last_day.as_deref(), repos, ask.now)?,
+            last_day: last_day(self.last_day.as_ref(), repos, ask.now)?,
             given_by: ask.person()?.clone(),
         };
         repos.levels().give(&given, ask.now)?;

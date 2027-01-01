@@ -39,25 +39,37 @@ const isAmount = (value: Json | undefined): value is number => typeof value === 
 
 /** How many months are paid at once. */
 function monthsOf(every: Fields): number {
-  const count = Number(every['count'] ?? 1);
-  const each = { months: 1, years: 12 }[textOf(every['type'])] ?? 1 / count;
-  return count * each;
+  const each = { months: 1, years: 12 }[textOf(every['type'])];
+  return each === undefined ? 1 : Number(every['count'] ?? 1) * each;
 }
+
+/** For how many visits it is. A membership says so in a group of its own, and may have no limit. */
+function usesOf(uses: Json | undefined): number {
+  const count = isAmount(uses) ? uses : fieldsOf(uses)['count'];
+  return isAmount(count) && count > 0 ? count : 1;
+}
+
+/** `price × part / whole` in whole units, rounded down and to the nearest one, without a fraction. */
+function sharesOf(price: number, part: number, whole: number): readonly number[] {
+  const [all, by] = [BigInt(price) * BigInt(part), BigInt(whole)];
+  return [all / by, (2n * all + by) / (2n * by)].map(Number);
+}
+
+const MILLION = 1_000_000;
 
 /** A site may show the price with its tax, for one visit of several, or for one month of a year. */
 function amountsOf(offer: Fields): readonly number[] {
   const terms = fieldsOf(offer['terms']);
-  const rate = Number(offer['tax_rate_millionths'] ?? 0) / 1_000_000;
-  const uses = Number(terms['uses'] ?? 1);
+  const rate = Number(offer['tax_rate_millionths'] ?? 0);
+  const uses = usesOf(terms['uses']);
   const own = [offer['price'], offer['new_client_price']].filter(isAmount);
   const months = monthsOf(fieldsOf(terms['every']));
   const besides = Object.values(terms).filter(isAmount);
   const more = own.flatMap((price) => [
-    Math.round(price * (1 + rate)),
-    Math.round(price / uses),
-    Math.floor(price / uses),
-    Math.round(price / months),
-    Math.floor(price / months),
+    // The tax alone is rounded, as the server does it.
+    price + (sharesOf(price, rate, MILLION)[1] ?? 0),
+    ...sharesOf(price, 1, uses),
+    ...sharesOf(price, 1, months),
   ]);
   return own.length === 0 ? [] : [...own, ...more, ...besides];
 }

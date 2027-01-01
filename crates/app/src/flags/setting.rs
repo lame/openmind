@@ -15,7 +15,7 @@ use super::watching::end_changed;
 use super::{FIRST, known, makes, setting_of, tell, wrong};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
+use crate::form::{Form, LONGEST_NAME};
 
 pub const MOST_STEPS: usize = 50;
 const PAGE: u32 = 50;
@@ -100,10 +100,10 @@ impl Command for SetFlag {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             environment: Environment::Live,
             steps: vec![FlagStep::TurnOn],
-            note: "The front desk has seen it.".to_owned(),
+            note: "The front desk has seen it.".into(),
             version: 1,
             flag_version: 2,
         }
@@ -121,7 +121,7 @@ impl Command for SetFlag {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        if repos.flags().flag(&self.key)?.is_none() {
+        if repos.flags().flag(self.key.as_typed())?.is_none() {
             return Ok(About::default());
         }
         let permission = permission(self.environment, &self.steps);
@@ -129,9 +129,9 @@ impl Command for SetFlag {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let flag = repos.flags().flag(&self.key)?;
+        let flag = repos.flags().flag(self.key.as_typed())?;
         let flag = flag.ok_or(ProblemCode::NotFound)?;
-        let row = setting_of(&self.key, self.environment, repos)?;
+        let row = setting_of(self.key.as_typed(), self.environment, repos)?;
         // The values could have changed since someone looked at what this does.
         if row.version != self.version || flag.version != self.flag_version {
             return Err(ProblemCode::ChangedMeanwhile.into());
@@ -140,7 +140,7 @@ impl Command for SetFlag {
             check_alone(&flag, self.environment)?;
         }
         let mut form = Form::default();
-        let words = form.maybe_text("note", &self.note, LONGEST_SUMMARY);
+        let words = form.words("note", &self.note);
         form.check("steps", (1..=MOST_STEPS).contains(&self.steps.len()));
         form.finish()?;
         let setting = stepped(&flag, &row, &self.steps, repos, ask)?;
@@ -165,7 +165,7 @@ impl Query for GetFlagHistory {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             environment: Environment::Live,
             before: None,
         }
@@ -176,9 +176,10 @@ impl Query for GetFlagHistory {
     }
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<FlagHistory, Stop> {
-        let items = repos
-            .flags()
-            .history(&self.key, self.environment, self.before, PAGE)?;
+        let items =
+            repos
+                .flags()
+                .history(self.key.as_typed(), self.environment, self.before, PAGE)?;
         Ok(FlagHistory { items })
     }
 }

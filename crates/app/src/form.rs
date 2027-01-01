@@ -5,13 +5,14 @@ use std::str::FromStr;
 
 use jiff::SignedDuration;
 use openmind_contract::problem::{FieldCode, Param, ProblemCode};
+use openmind_contract::typed::{Held, Typed, Words};
 use openmind_core::locale::Locale;
+use openmind_core::looks::{Typable, WebAddress};
 
 use crate::action::{Refusal, Stop};
 
 /// Of a company, a studio, a room or a class.
 pub const LONGEST_NAME: usize = 80;
-pub const LONGEST_SUMMARY: usize = 300;
 pub const LONGEST_DESCRIPTION: usize = 5000;
 
 /// Try again later, `within` at the longest.
@@ -22,16 +23,53 @@ pub fn too_many(within: SignedDuration) -> Stop {
     refusal.into()
 }
 
-/// Such as `#336699`.
-pub fn is_color(text: &str) -> bool {
-    text.strip_prefix('#')
-        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
-}
-
 #[derive(Debug, Default)]
 pub struct Form(Vec<(&'static str, FieldCode)>);
 
 impl Form {
+    /// Words with their limits in their type. After [`Self::finish`] has passed, they fit.
+    pub fn words(&mut self, field: &'static str, typed: &impl Words) -> String {
+        let (words, wrong) = typed.words();
+        self.0.extend(wrong.into_iter().map(|code| (field, code)));
+        words
+    }
+
+    /// The same, where the field may stay empty or be left out.
+    pub fn maybe_words(
+        &mut self,
+        field: &'static str,
+        typed: Option<&impl Words>,
+    ) -> Option<String> {
+        let words = self.words(field, typed?);
+        Some(words).filter(|words| !words.is_empty())
+    }
+
+    /// A page on the web, or nothing.
+    pub fn link(
+        &mut self,
+        field: &'static str,
+        typed: &impl Held<Value = Option<WebAddress>>,
+    ) -> Option<String> {
+        let link = self.take(field, typed).ok().flatten();
+        link.map(WebAddress::into_text)
+    }
+
+    /// Anything else with its limits in its type. After [`Self::finish`] has passed, the answer is
+    /// never a refusal.
+    pub fn take<H: Held>(&mut self, field: &'static str, typed: &H) -> Result<H::Value, Refusal> {
+        typed.held().map_err(|code| {
+            self.0.push((field, code));
+            Refusal::fields(&[(field, code)])
+        })
+    }
+
+    /// The same as it was typed, without the spaces around it.
+    pub fn trimmed<T: Typable>(&mut self, field: &'static str, typed: &Typed<T>) -> Typed<T> {
+        // Only whether it fits is asked here.
+        drop(self.take(field, typed));
+        typed.as_typed().trim().into()
+    }
+
     /// A text that must be there.
     pub fn text(&mut self, field: &'static str, typed: &str, longest: usize) -> String {
         let text = self.maybe_text(field, typed, longest);
@@ -72,7 +110,7 @@ impl Form {
     /// A page on the web, or nothing. Only `https`, so a link never runs a script.
     pub fn web_address(&mut self, field: &'static str, typed: Option<&str>) -> Option<String> {
         let text = typed.map(str::trim).filter(|text| !text.is_empty())?;
-        self.check(field, is_web_address(text));
+        self.check(field, WebAddress::read(text).is_some());
         Some(text.to_owned())
     }
 
@@ -129,18 +167,4 @@ impl Form {
             Err(Refusal::fields(&self.0))
         }
     }
-}
-
-const LONGEST_ADDRESS: usize = 500;
-
-fn is_web_address(text: &str) -> bool {
-    let Some(rest) = text.strip_prefix("https://") else {
-        return false;
-    };
-    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
-    let fits = |letter: char| letter.is_alphanumeric() || matches!(letter, '-' | '.' | ':');
-    text.len() <= LONGEST_ADDRESS
-        && !text.contains(|letter: char| letter.is_whitespace() || letter.is_control())
-        && host.contains('.')
-        && host.chars().all(fits)
 }

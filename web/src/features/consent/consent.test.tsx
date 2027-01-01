@@ -108,6 +108,11 @@ it('lets someone new say their name before they choose', async () => {
   await type('Email', 'ana@example.com');
   await type('Password', 'two words');
   await press('Continue');
+  // The page has asked again who they are, and shows this step in place of the sign-in.
+  const first = await screen.findByLabelText('First name');
+  await waitFor(() => {
+    expect(first.isConnected).toBe(false);
+  });
   await type('First name', 'Ana');
   expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
   await press('Continue');

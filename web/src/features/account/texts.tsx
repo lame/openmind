@@ -4,6 +4,7 @@ import { useAct, useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { Form, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import { Tick } from '../../ui/field.tsx';
 import type { Typed } from '../../domain/typed.ts';
 import { Note, Section } from '../../ui/page.tsx';
@@ -23,11 +24,10 @@ function Choice({ mine }: { mine: Schemas['MyTexts'] }) {
   const acting = useAct('/api/v1/me/texts/set');
   const [isSaved, setIsSaved] = useState(false);
   const [isWanted, setIsWanted] = useState(mine.wanted);
+  const read = (typed: Typed) =>
+    isWanted ? { wanted: true, phone: typed.text('phone') } : { wanted: false, phone: null };
   const save = async (typed: Typed) => {
-    const answer = isWanted
-      ? { wanted: true, phone: typed.text('phone') }
-      : { wanted: false, phone: null };
-    const outcome = await acting.act(answer);
+    const outcome = await acting.act(read(typed));
     setIsSaved(outcome.type === 'ok');
   };
   return (
@@ -36,6 +36,7 @@ function Choice({ mine }: { mine: Schemas['MyTexts'] }) {
       <Form
         acting={acting}
         submit={messages.save}
+        check={useRules('/api/v1/me/texts/set', read)}
         onSend={(typed) => void save(typed)}
         onTyped={() => {
           setIsSaved(false);

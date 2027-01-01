@@ -75,7 +75,7 @@ fn to_choose(tasks: &[TaskInfo], person: &Id<Person>) -> Vec<TaskToChoose> {
     let mut found: Vec<_> = fits
         .map(|task| TaskToChoose {
             task_id: task.task_id.clone(),
-            title: task.plan.title.clone(),
+            title: task.plan.title.as_typed().to_owned(),
             is_own: is_own(task, person),
         })
         .collect();
@@ -96,7 +96,7 @@ fn suggestions(
         let day = zone.day(task.closed_at?);
         week.has(day).then(|| TimeSuggestion {
             task_id: task.task_id.clone(),
-            title: task.plan.title.clone(),
+            title: task.plan.title.as_typed().to_owned(),
             day,
             minutes: task.planned_minutes.map(|minutes| minutes.min(DAY)),
         })

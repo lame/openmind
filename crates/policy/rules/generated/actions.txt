@@ -517,7 +517,7 @@ get_change_set: by.about hidden pages.ours scope.draft
 apply_changes: by.about hidden pages.ours scope.draft
 refuse_changes: by.about hidden pages.ours scope.draft
 get_access_asked: open.signed_in pages.ours people.only
-allow_agent: open.signed_in step.fresh pages.ours people.only risk.serious
+allow_agent: open.signed_in step.strong pages.ours people.only risk.serious
 list_grants: open.signed_in pages.ours people.only
 end_grant: by.about hidden pages.ours people.only risk.serious
 stop_agents: by.about takes.anywhere pages.ours people.only

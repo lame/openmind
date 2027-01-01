@@ -133,7 +133,7 @@ impl Command for AddMyPlace {
     fn example() -> Self {
         Self {
             person_id: None,
-            label: "Home".to_owned(),
+            label: "Home".into(),
             address: example_address(),
         }
     }
@@ -149,7 +149,7 @@ impl Command for AddMyPlace {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PlaceAdded, Stop> {
         let person = on_behalf_of(self.person_id.as_ref(), repos, ask)?;
         let said = Said {
-            label: &self.label,
+            label: self.label.as_typed(),
             address: &self.address,
             // Staff say how long the way is. Until then it is as long as the longest they know.
             travel_minutes: repos.homes().longest_way(&person)?,
@@ -321,9 +321,9 @@ impl Command for AddClientPlace {
         Self {
             studio_id: Id::example(1),
             person_id: Id::example(1),
-            label: "Home".to_owned(),
+            label: "Home".into(),
             address: example_address(),
-            travel_minutes: 20,
+            travel_minutes: 20.into(),
         }
     }
 
@@ -335,9 +335,9 @@ impl Command for AddClientPlace {
         setting(&self.studio_id, repos, ask)?;
         let said = Said {
             person: self.person_id.clone(),
-            label: &self.label,
+            label: self.label.as_typed(),
             address: &self.address,
-            travel_minutes: self.travel_minutes,
+            travel_minutes: self.travel_minutes.get(),
         };
         add(said, repos, ask)
     }
@@ -361,7 +361,7 @@ impl Command for SetTravelTime {
         Self {
             studio_id: Id::example(1),
             client_place_id: Id::example(1),
-            travel_minutes: 20,
+            travel_minutes: 20.into(),
         }
     }
 
@@ -384,10 +384,9 @@ impl Command for SetTravelTime {
         if repos.homes().is_offered(&home.id, ask.now)? {
             return Err(ProblemCode::InUse.into());
         }
-        if self.travel_minutes > LONGEST_TRAVEL {
-            return Err(Refusal::wrong("travel_minutes").into());
-        }
-        repos.homes().set_travel(&home.id, self.travel_minutes)?;
+        repos
+            .homes()
+            .set_travel(&home.id, self.travel_minutes.get())?;
         Ok(TravelTimeSet {
             not_free: not_free_at(&home, repos, ask)?,
         })

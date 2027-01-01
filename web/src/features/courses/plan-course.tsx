@@ -7,9 +7,10 @@ import { type Service, useOffer } from '../../parts/company.ts';
 import { ChoicesField, Form, SelectField, TextField } from '../../parts/form.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { DAYS, PlanFields, readPlan, usualPlan } from '../../parts/plan-fields.tsx';
+import { found } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
-import { Alert, Button, Row, Stack } from '../../ui/page.tsx';
+import { Button, Row, Stack } from '../../ui/page.tsx';
 import { JoinUntilFields, PLAN_MARKS, readUntil } from './change-course.tsx';
 
 const MOST_DAYS = 60;
@@ -82,21 +83,22 @@ function WhichDays({ studio, cancel, onDays }: Planning & { onDays: (days: strin
   const messages = useMessages();
   const texts = messages.coursesPage;
   const { now } = usePlatform();
-  const [problem, setProblem] = useState<string>();
+  const check = (typed: Typed) => {
+    const { length } = daysOf(typed);
+    if (length > 0 && length <= MOST_DAYS) {
+      return [];
+    }
+    return [found('weekdays', 'wrong_form', length === 0 ? texts.noDays : texts.tooMany)];
+  };
   const tomorrow = later(dayIn(studio.time_zone, now()), 1);
   return (
     <Form
       acting={{ busy: false, failure: undefined }}
       submit={texts.next}
+      needs={() => ['from', 'until']}
+      check={check}
       onSend={(typed) => {
-        const days = daysOf(typed);
-        if (days.length === 0) {
-          setProblem(texts.noDays);
-        } else if (days.length > MOST_DAYS) {
-          setProblem(texts.tooMany);
-        } else {
-          onDays(days);
-        }
+        onDays(daysOf(typed));
       }}
       more={cancel}
     >
@@ -109,7 +111,6 @@ function WhichDays({ studio, cancel, onDays }: Planning & { onDays: (days: strin
         chosen={DAYS.filter((_, place) => place === placeInWeek(tomorrow))}
         choices={DAYS.map((day) => [day, messages.schedulePage.weekdays[day]])}
       />
-      {problem !== undefined && <Alert>{problem}</Alert>}
     </Form>
   );
 }

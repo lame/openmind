@@ -12,7 +12,7 @@ use crate::marketing::links::{ListShortLinks, follow};
 
 fn make(office: &Office, target: &str) -> ShortLinkInfo {
     let create = CreateShortLink {
-        target: target.to_owned(),
+        target: target.to_owned().into(),
         ..CreateShortLink::example()
     };
     read(office.act(ANA, &create))
@@ -40,7 +40,7 @@ fn a_short_link_says_where_the_visitor_came_from() {
     ] {
         let change = ChangeShortLink {
             code: link.code.clone(),
-            target: target.to_owned(),
+            target: target.to_owned().into(),
         };
         assert!(office.act(ANA, &change).is_ok());
         assert_eq!(leads_to(&office, &link), Some(wanted));
@@ -71,7 +71,7 @@ fn each_opening_counts_and_a_printed_link_can_lead_elsewhere() {
     leads_to(&office, &link);
     let change = ChangeShortLink {
         code: link.code.clone(),
-        target: "https://a.example/new".to_owned(),
+        target: "https://a.example/new".into(),
     };
     assert!(office.act(ANA, &change).is_ok());
     let address = leads_to(&office, &link).unwrap();
@@ -90,7 +90,7 @@ fn a_link_leads_only_to_a_web_page_and_is_made_only_by_marketing() {
     let office = Office::open();
     for target in ["", "javascript:alert(1)", "http://a.example"] {
         let create = CreateShortLink {
-            target: target.to_owned(),
+            target: target.to_owned().into(),
             ..CreateShortLink::example()
         };
         let refused = wrong(office.act(ANA, &create));
@@ -102,8 +102,8 @@ fn a_link_leads_only_to_a_web_page_and_is_made_only_by_marketing() {
         assert_eq!(code(made), Some(ProblemCode::NotAllowed));
     }
     let as_a_code = CreateShortLink {
-        source: "code".to_owned(),
-        medium: "code".to_owned(),
+        source: "code".into(),
+        medium: "code".into(),
         ..CreateShortLink::example()
     };
     assert_eq!(wrong(office.act(ANA, &as_a_code))[0].0, "source");

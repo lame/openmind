@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Api, Failure, Outcome, Schemas } from '../../api/client.ts';
 import { useApi } from '../../api/context.ts';
+import { type Cents, negated, sumOf, ZERO } from '../../domain/cents.ts';
 import { csvOf } from '../../domain/csv.ts';
 import { amountText } from '../../domain/money.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -44,9 +45,8 @@ async function readAll(api: Api, { merchant_id, from, until }: Report): Promise<
   return { failure: { type: 'offline' } };
 }
 
-const debit = (amount: number, currency: string) =>
-  amount > 0 ? amountText(amount, currency) : '';
-const credit = (amount: number, currency: string) => debit(-amount, currency);
+const debit = (amount: Cents, currency: string) => (amount > 0 ? amountText(amount, currency) : '');
+const credit = (amount: Cents, currency: string) => debit(negated(amount), currency);
 
 /** Every line of every entry. */
 const linesOf = (entries: readonly Entry[], currency: string, texts: Texts, nameOf: NameOf) =>
@@ -69,10 +69,10 @@ const linesOf = (entries: readonly Entry[], currency: string, texts: Texts, name
 
 /** Each account once, as one entry for the month. Debits and credits are the same in the end. */
 const sumsOf = (entries: readonly Entry[], currency: string, texts: Texts, nameOf: NameOf) => {
-  const sums = new Map<string, number>();
+  const sums = new Map<string, Cents>();
   for (const line of entries.flatMap(({ lines }) => lines)) {
     const name = nameOf(line);
-    sums.set(name, (sums.get(name) ?? 0) + line.amount);
+    sums.set(name, sumOf([sums.get(name) ?? ZERO, line.amount]));
   }
   const moved = [...sums].filter(([, amount]) => amount !== 0);
   return csvOf([

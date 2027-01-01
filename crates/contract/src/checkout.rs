@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::sales::{OrderInfo, SaleLine};
 use crate::sign_in::Token;
+use crate::typed::Line;
 
 /// Works out what the caller has to pay, and begins a payment for it. It holds for half an hour.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -23,8 +24,7 @@ pub struct StartCheckout {
     pub lines: Vec<SaleLine>,
     /// A discount code of the studio.
     #[serde(default)]
-    #[schemars(length(max = 40))]
-    pub code: Option<String>,
+    pub code: Option<Line<0, 40>>,
     /// Pay with the caller's credit first, as far as it goes. Not for a membership, which needs a
     /// card.
     #[serde(default)]
@@ -134,8 +134,7 @@ pub struct UnusedPayment {
 #[serde(deny_unknown_fields)]
 pub struct NoteMoneyReturned {
     pub payment_id: Id<Payment>,
-    #[schemars(length(min = 1, max = 300))]
-    pub reason: String,
+    pub reason: Line<1, 300>,
 }
 
 /// Where the card for an order is asked for.

@@ -10,7 +10,7 @@ use openmind_ports::repos::orders::SettledDispute;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::lists::{info, paid_with};
-use super::refund::{LONGEST_REASON, not_for_oneself, of_refund};
+use super::refund::{not_for_oneself, of_refund};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::run::require;
@@ -33,7 +33,7 @@ impl Command for SettleDispute {
         Self {
             order_id: Id::example(1),
             payment_id: Id::example(1),
-            reason: "Paid in cash".to_owned(),
+            reason: "Paid in cash".into(),
         }
     }
 
@@ -53,7 +53,7 @@ impl Command for SettleDispute {
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
         not_for_oneself(&order, repos, ask)?;
         let mut form = Form::default();
-        let reason = form.text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         let payment = paid_with(&order, &self.payment_id, repos)?;
         let payment = payment.ok_or(ProblemCode::NotFound)?;

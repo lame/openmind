@@ -17,7 +17,7 @@ pub const HELPS_FOR: SignedDuration = SignedDuration::from_hours(24);
 /// Whoever booked so shortly before a reminder has just been told all of it.
 pub const JUST_TOLD: SignedDuration = SignedDuration::from_hours(3);
 /// The longest time before a session at which anyone can be reminded: a week.
-pub const EARLIEST_REMINDER_HOURS: u16 = 7 * 24;
+pub const EARLIEST_REMINDER_HOURS: u32 = 7 * 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { ZERO } from '../../domain/cents.ts';
 import { dateText } from '../../domain/days.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -199,7 +200,7 @@ function WriteForm({ report, like, onDone, cancel }: Asked) {
         day: typed.text('day'),
         kind: KINDS.find((one) => one === typed.text('kind')) ?? 'other',
         payee: typed.text('payee'),
-        amount: amountOf(typed.text('amount'), currency) ?? 0,
+        amount: amountOf(typed.text('amount'), currency) ?? ZERO,
         from: typed.text('from') === 'drawer' ? 'drawer' : 'bank',
         note: typed.maybe('note'),
       })}

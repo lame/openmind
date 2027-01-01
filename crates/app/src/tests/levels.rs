@@ -14,7 +14,8 @@ use crate::levels::ListClientLevels;
 impl Office {
     fn level(&self, name: &str) -> Id<ClientLevel> {
         let name = name.to_owned();
-        let made: ClientLevelCreated = read(self.act(ANA, &CreateClientLevel { name }));
+        let made: ClientLevelCreated =
+            read(self.act(ANA, &CreateClientLevel { name: name.into() }));
         made.client_level_id
     }
 
@@ -22,7 +23,7 @@ impl Office {
         let give = GiveClientLevel {
             person_id: id(CY),
             client_level_id: level.clone(),
-            last_day: last_day.map(str::to_owned),
+            last_day: last_day.map(Into::into),
         };
         self.act(by, &give)
     }
@@ -94,7 +95,7 @@ fn a_level_has_a_name_of_its_own_and_leaves_with_everyone_who_has_it() {
     let (member, gold) = (office.level("Member"), office.level("Gold"));
     let rename = |name: &str| RenameClientLevel {
         client_level_id: gold.clone(),
-        name: name.to_owned(),
+        name: name.to_owned().into(),
     };
     let taken = office.act(ANA, &rename("member"));
     assert_eq!(taken.unwrap_err().problem.fields[0].code, FieldCode::Taken);

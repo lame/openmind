@@ -770,7 +770,7 @@ fn a_key_is_not_kept_in_the_clear_and_without_one_it_is_forgotten() {
 
 fn connect_elsewhere(moving: &Moving, site: &str) {
     let connect = ConnectOldSystem {
-        site: site.to_owned(),
+        site: site.to_owned().into(),
         ..moving.wish(PASSWORD)
     };
     let actor = moving.office.person(ANA);

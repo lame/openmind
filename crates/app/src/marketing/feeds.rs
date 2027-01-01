@@ -8,8 +8,9 @@ use openmind_contract::feeds::{
 use openmind_contract::marketing::PostBody;
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::{Held, Line};
 use openmind_core::access::{ApiScope, Need, Permission};
-use openmind_core::feed::{MOST_SHOWN, has_hashtag, read_hashtag};
+use openmind_core::feed::{Hashtag, has_hashtag};
 use openmind_core::id::{Id, MediaItem, SocialFeed};
 use openmind_core::social::{PeopleShown, PostKind};
 use openmind_ports::database::DbFault;
@@ -25,7 +26,7 @@ use super::media::info;
 use super::{about_channel, about_feed, channel, kept, makes, may};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::actions::Failed;
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 use crate::run::failed;
 
 /// What a website asks for.
@@ -65,15 +66,18 @@ struct Settings {
     hashtag: Option<String>,
 }
 
-fn read(name: &str, hashtag: Option<&str>, most: u8) -> Result<Settings, Stop> {
+fn read(
+    name: &Line<1, 80>,
+    hashtag: &impl Held<Value = Option<Hashtag>>,
+) -> Result<Settings, Stop> {
     let mut form = Form::default();
-    let name = form.text("name", name, LONGEST_NAME);
-    let typed = hashtag.filter(|typed| !typed.trim().is_empty());
-    let hashtag = typed.and_then(read_hashtag);
-    form.check("hashtag", typed.is_some() == hashtag.is_some());
-    form.check("most", (1..=MOST_SHOWN).contains(&most));
+    let name = form.words("name", name);
+    let hashtag = form.take("hashtag", hashtag);
     form.finish()?;
-    Ok(Settings { name, hashtag })
+    Ok(Settings {
+        name,
+        hashtag: hashtag?.map(Hashtag::into_text),
+    })
 }
 
 /// A post with the picture that stands for it.
@@ -92,7 +96,7 @@ impl Shown {
                 feed.id
             ),
             media: u32::try_from(post.body.media.len()).unwrap_or(u32::MAX),
-            text: post.body.text,
+            text: post.body.text.as_typed().to_owned(),
             link: post.link.or_else(|| channel.link.clone()),
             posted_at: post.published_at.unwrap_or(ask.now),
             post_id: post.id,
@@ -127,7 +131,7 @@ fn belongs(post: &PostRow, feed: &FeedRow) -> bool {
                 first_comment,
                 ..
             } = &post.body;
-            has_hashtag(text, hashtag) || has_hashtag(first_comment, hashtag)
+            has_hashtag(text.as_typed(), hashtag) || has_hashtag(first_comment.as_typed(), hashtag)
         })
 }
 
@@ -345,9 +349,9 @@ impl Command for CreateFeed {
     fn example() -> Self {
         Self {
             channel_id: Id::example(1),
-            name: "Home page".to_owned(),
-            hashtag: Some("prenatalyoga".to_owned()),
-            most: 9,
+            name: "Home page".into(),
+            hashtag: Some("prenatalyoga".into()),
+            most: 9.into(),
             layout: FeedLayout::Grid,
         }
     }
@@ -362,13 +366,13 @@ impl Command for CreateFeed {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FeedCreated, Stop> {
         let channel = channel(&self.channel_id, Permission::MarketingEdit, repos, ask)?;
-        let Settings { name, hashtag } = read(&self.name, self.hashtag.as_deref(), self.most)?;
+        let Settings { name, hashtag } = read(&self.name, &self.hashtag)?;
         let row = FeedRow {
             id: ask.new_id()?,
             channel: channel.id,
             name,
             hashtag,
-            most: self.most,
+            most: self.most.get(),
             layout: self.layout,
             version: 1,
         };
@@ -395,9 +399,9 @@ impl Command for ChangeFeed {
     fn example() -> Self {
         Self {
             feed_id: Id::example(1),
-            name: "Home page".to_owned(),
+            name: "Home page".into(),
             hashtag: None,
-            most: 6,
+            most: 6.into(),
             layout: FeedLayout::Row,
             version: 1,
         }
@@ -413,11 +417,11 @@ impl Command for ChangeFeed {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = own(&self.feed_id, repos, ask)?;
-        let Settings { name, hashtag } = read(&self.name, self.hashtag.as_deref(), self.most)?;
+        let Settings { name, hashtag } = read(&self.name, &self.hashtag)?;
         let row = FeedRow {
             name,
             hashtag,
-            most: self.most,
+            most: self.most.get(),
             layout: self.layout,
             version: self.version,
             ..row

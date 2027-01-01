@@ -234,3 +234,21 @@ fn the_recovery_codes_last_as_long_as_any_second_factor() {
     let left = "SELECT count(*) AS n FROM recovery_codes";
     assert_eq!(desk.studio.count(left), 0);
 }
+
+/// The other sign-ins are as good as this one then, so only the codes are new.
+#[test]
+fn another_passkey_after_the_last_code_signs_nobody_out() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.add_app(&session);
+    let phone = Device::number(1);
+    assert!(desk.add_passkey(&session, &phone).is_ok());
+    let started = desk.start_passkey();
+    let shown = phone.show(&started.passkey);
+    let elsewhere = cookie(desk.finish_passkey(&started, shown));
+
+    desk.studio.script("UPDATE recovery_codes SET used_at = 1");
+    let new: RecoveryCodes = read(desk.add_passkey(&session, &Device::number(2)));
+    assert_eq!(new.codes.len(), 10);
+    assert!(desk.me(&elsewhere).is_ok());
+}

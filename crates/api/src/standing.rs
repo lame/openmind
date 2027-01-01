@@ -17,16 +17,15 @@ use openmind_core::keys::RootKey;
 use openmind_core::moving::{PassedOn, Question, check_other};
 use openmind_core::secret::Secret;
 use openmind_platform::ambient::{IDS, WorkerEntropy};
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::{Entropy as _, IdSource as _};
 use openmind_ports::moving::OldInstances;
 use openmind_ports::repos::{Ending, Store};
-use openmind_store::repos::SqlStore;
 use worker::{Delay, Method, Request, Response, Result};
 
 use crate::caller::{self, PASSED_ON};
 use crate::company_store::{CompanyStore, TRY_AGAIN};
 use crate::forward::{self, ForwardError};
+use crate::records::Records;
 use crate::routes;
 use crate::settings;
 
@@ -86,7 +85,7 @@ fn db_error(fault: &openmind_ports::database::DbFault) -> worker::Error {
 /// Where this instance stands now; an hour that passed asks the other side once.
 pub async fn look(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     now: Timestamp,
 ) -> std::result::Result<Standing, openmind_ports::database::DbFault> {
     match old::look(store, now, company.running.get() == 0)? {
@@ -134,7 +133,7 @@ pub async fn other_answers(company: &CompanyStore, root: &RootKey, own: &str, ot
 
 async fn resolve_hour(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     old: openmind_core::moving::OldSide,
     now: Timestamp,
 ) -> std::result::Result<Standing, openmind_ports::database::DbFault> {
@@ -172,7 +171,7 @@ pub fn might_keep_no(method: &str, path: &str) -> bool {
 }
 
 pub async fn keep_stopped_no(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     root: &RootKey,
     mut request: Request,
     now: Timestamp,
@@ -205,7 +204,7 @@ pub async fn keep_stopped_no(
 }
 
 fn keep_stopped(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     no: &openmind_ports::repos::moves::KeptNo,
 ) -> Result<Option<Response>> {
     if !noes::keep(store, no).unwrap_or(false) {
@@ -227,7 +226,7 @@ fn twiml() -> Result<Response> {
 
 /// A request after the instance moved: passed on, or told where it went.
 pub async fn moved(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     root: &RootKey,
     old: &openmind_core::moving::OldSide,
     mut request: Request,
@@ -256,7 +255,7 @@ pub async fn moved(
 }
 
 fn after_forward(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     (request, address): (&Request, &str),
     (path, now): (&str, Timestamp),
     candidate: Option<openmind_ports::repos::moves::KeptNo>,
@@ -300,7 +299,7 @@ fn no_candidate(
 }
 
 fn keep_failed_or_answer(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     no: &openmind_ports::repos::moves::KeptNo,
     path: &str,
     now: Timestamp,
@@ -319,7 +318,7 @@ fn keep_failed_or_answer(
 /// The backup-only alarm of a stopping or stopped old side.
 pub async fn alarm_shut(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     old: &openmind_core::moving::OldSide,
     now: Timestamp,
 ) -> Result<Response> {
@@ -350,7 +349,7 @@ pub async fn alarm_shut(
 /// The alarm of a moved old side: only what it kept for the new one.
 pub async fn alarm_moved(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     old: &openmind_core::moving::OldSide,
     now: Timestamp,
 ) -> Result<Response> {
@@ -413,7 +412,7 @@ fn is_for_later(status: u16) -> bool {
 }
 
 /// Whether anything still waits to be passed on.
-pub fn has_kept(store: &SqlStore<DurableDatabase>, given_at: Option<Timestamp>) -> bool {
+pub fn has_kept(store: &Records, given_at: Option<Timestamp>) -> bool {
     let mut has = false;
     let looked = store.look(&mut |repos| {
         has = repos
@@ -447,7 +446,7 @@ async fn pass_no(
 /// Carries out what was kept, after let-go or the hour, and forgets it. Each stands alone, so that
 /// one that fails holds up no other.
 pub fn carry_kept_noes(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     now: Timestamp,
 ) -> std::result::Result<(), openmind_ports::database::DbFault> {
     let mut kept = Vec::new();

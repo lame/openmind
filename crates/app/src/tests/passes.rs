@@ -66,7 +66,7 @@ impl Desk {
     }
 
     fn ends_on(&self, pass: u8, until: &str) -> Outcome {
-        let until = until.parse().unwrap();
+        let until = until.into();
         let pass_id = id(pass);
         self.act(ANA, &SetPassEnd { pass_id, until })
     }
@@ -375,7 +375,7 @@ fn staff_of_one_owner_leave_the_passes_of_another_alone() {
     assert!(office.give(ANA, BO, Role::Manager, Some(1)).is_ok());
     let act = || {
         let pass_id = id(EVE);
-        let until = "2027-02-28".parse().unwrap();
+        let until = "2027-02-28".into();
         [
             desk.act(BO, &FreezePass { pass_id: id(EVE) }),
             desk.act(BO, &UnfreezePass { pass_id: id(EVE) }),
@@ -464,7 +464,7 @@ fn a_visit_that_is_booked_again_after_midnight_is_paid_once() {
     let mut desk = Desk::open();
     desk.give_pass(EVE, 4);
     let mut plan = desk.classes.plan("23:50");
-    plan.capacity = 5;
+    plan.capacity = 5.into();
     let class = desk.act(ANA, &desk.classes.on("2027-01-31", plan));
     let class: openmind_contract::schedule::SessionCreated = read(class);
     let booked: BookingMade = read(desk.book(EVE, &class.session_id));
@@ -556,7 +556,7 @@ fn started_later() -> (Desk, Id<Pass>) {
 #[test]
 fn an_earlier_visit_can_still_be_booked_after_the_end_was_moved() {
     let (desk, pass_id) = started_later();
-    let until = "2027-03-31".parse().unwrap();
+    let until = "2027-03-31".into();
     assert!(desk.act(ANA, &SetPassEnd { pass_id, until }).is_ok());
     desk.booking(EVE, "2027-01-08");
     assert_eq!(desk.until(EVE).as_deref(), Some("2027-03-31"));

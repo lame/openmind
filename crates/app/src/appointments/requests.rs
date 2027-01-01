@@ -44,7 +44,6 @@ use crate::run::require;
 use crate::telling;
 
 const MOST_TIMES: usize = 5;
-const LONGEST_MESSAGE: usize = 1000;
 /// As far ahead as anyone can be booked.
 const AHEAD: SignedDuration = SignedDuration::from_hours(365 * 24);
 const MOST_SHOWN: u32 = 50;
@@ -126,7 +125,7 @@ fn check_not_too_many(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> 
 /// The message, once all of it can be asked.
 fn message(asked: &RequestAppointment, ask: &Ask<'_>) -> Result<String, Stop> {
     let mut form = Form::default();
-    let message = form.lines("message", &asked.message, LONGEST_MESSAGE);
+    let message = form.words("message", &asked.message);
     if asked.times.is_empty() {
         form.must_be_there("message", &message);
     }
@@ -193,7 +192,7 @@ impl Command for RequestAppointment {
             instructor_id: None,
             person_id: None,
             times: vec![example_time()],
-            message: String::new(),
+            message: String::new().into(),
             client_place_id: None,
         }
     }
@@ -488,7 +487,7 @@ impl Command for AnswerRequest {
                 starts_at: example_time(),
                 instructor_id: Id::example(1),
             },
-            note: String::new(),
+            note: String::new().into(),
         }
     }
 
@@ -528,7 +527,7 @@ impl Command for AnswerRequest {
             require(ask.actor, &works_the_desk(&row.studio))?;
         }
         let mut form = Form::default();
-        let note = form.lines("note", &self.note, LONGEST_MESSAGE);
+        let note = form.words("note", &self.note);
         form.finish()?;
         repos.requests().let_go(&row.id)?;
         let row = RequestRow { note, ..row };

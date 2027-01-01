@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::civil::Time;
 use openmind_core::id::{
     AppointmentOption, ClientPlace, CourseRun, Id, Person, Room, Series, Service, Session, Studio,
 };
@@ -9,15 +10,17 @@ use openmind_core::schedule::{Day, SessionState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Typed, Within, or_blank};
+
 /// What a studio holds, by time. At most 62 days at once.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GetSchedule {
     pub studio_id: Id<Studio>,
     /// A day, such as `2027-01-05`.
-    pub from: String,
+    pub from: Typed<Date>,
     /// The last day, included.
-    pub to: String,
+    pub to: Typed<Date>,
     #[serde(default)]
     pub service_id: Option<Id<Service>>,
     #[serde(default)]
@@ -67,8 +70,8 @@ pub struct When {
 #[serde(deny_unknown_fields)]
 pub struct GetOfficeSchedule {
     pub studio_id: Id<Studio>,
-    pub from: String,
-    pub to: String,
+    pub from: Typed<Date>,
+    pub to: Typed<Date>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -105,16 +108,13 @@ pub struct OfficeSession {
 #[serde(deny_unknown_fields)]
 pub struct Plan {
     /// On the studio's clock, such as `09:30`.
-    pub time: String,
-    #[schemars(range(min = 5, max = 1440))]
-    pub minutes: u32,
+    pub time: Typed<Time>,
+    pub minutes: Within<u32, 5, 1440>,
     /// How many people can come. Never more than fit in the room.
-    #[schemars(range(max = 10_000))]
-    pub capacity: u32,
+    pub capacity: Within<u32, 0, 10_000>,
     /// How many people can join from elsewhere.
     #[serde(default)]
-    #[schemars(range(max = 10_000))]
-    pub online_capacity: u32,
+    pub online_capacity: Within<u32, 0, 10_000>,
     #[serde(default)]
     pub room_id: Option<Id<Room>>,
     #[serde(default)]
@@ -127,7 +127,7 @@ pub struct Plan {
 pub struct CreateSession {
     pub studio_id: Id<Studio>,
     pub service_id: Id<Service>,
-    pub day: String,
+    pub day: Typed<Date>,
     pub plan: Plan,
     /// Only staff see it until it is opened.
     #[serde(default)]
@@ -145,7 +145,7 @@ pub struct SessionCreated {
 pub struct ChangeSession {
     pub studio_id: Id<Studio>,
     pub session_id: Id<Session>,
-    pub day: String,
+    pub day: Typed<Date>,
     pub plan: Plan,
     pub version: u32,
 }
@@ -165,8 +165,7 @@ pub struct CancelSession {
     pub session_id: Id<Session>,
     /// For staff.
     #[serde(default)]
-    #[schemars(length(max = 300))]
-    pub reason: String,
+    pub reason: Line<0, 300>,
 }
 
 /// The days of a series.
@@ -176,11 +175,10 @@ pub struct Repeats {
     #[schemars(length(min = 1))]
     pub days: Vec<Day>,
     /// 1 is every week, 2 is every second week.
-    #[schemars(range(min = 1, max = 8))]
-    pub every_weeks: u8,
+    pub every_weeks: Within<u8, 1, 8>,
     /// The last day it can be held. Without one, it goes on until someone ends it.
-    #[serde(default)]
-    pub until: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub until: Option<Typed<Date>>,
 }
 
 /// Plans something for certain days of the week, from a day on.
@@ -189,7 +187,7 @@ pub struct Repeats {
 pub struct CreateSeries {
     pub studio_id: Id<Studio>,
     pub service_id: Id<Service>,
-    pub from: String,
+    pub from: Typed<Date>,
     pub repeats: Repeats,
     pub plan: Plan,
 }
@@ -208,7 +206,7 @@ pub struct ChangeSeries {
     pub studio_id: Id<Studio>,
     pub series_id: Id<Series>,
     /// A day after today.
-    pub from: String,
+    pub from: Typed<Date>,
     pub repeats: Repeats,
     pub plan: Plan,
     pub version: u32,
@@ -221,7 +219,7 @@ pub struct EndSeries {
     pub studio_id: Id<Studio>,
     pub series_id: Id<Series>,
     /// The last day it can be held. Today or later.
-    pub last_day: String,
+    pub last_day: Typed<Date>,
     pub version: u32,
 }
 

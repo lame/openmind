@@ -43,6 +43,8 @@ impl About<'_> {
         self.copy(reads)
             .map(|copy| copy.title.clone())
             .unwrap_or_default()
+            .as_typed()
+            .to_owned()
     }
 
     /// "Thursday, January 28 at 7:00 PM (New York time)".
@@ -305,7 +307,7 @@ fn of_gift(
         ));
     }
     let gift = about.event.gift.as_ref();
-    let minutes = gift.map(|gift| gift.stays_for).unwrap_or_default();
+    let minutes = gift.map_or(0, |gift| gift.stays_for.get());
     let only_new = gift.is_some_and(|gift| gift.only_new);
     let mut for_whom = header.say(
         &format!("It is for guests who were in the webinar for at least {minutes} minutes and have not had one before."),
@@ -360,12 +362,12 @@ fn afterwards(
     let copy = about.copy(header.locale);
     if let Some(handout) = copy.and_then(|copy| copy.handout.as_ref()) {
         let read = header.say("To read:", "Para leer:");
-        parts.push(format!("{read}\n{handout}"));
+        parts.push(format!("{read}\n{}", handout.as_typed()));
     }
     let gift = about.event.gift.as_ref();
     let is_owed = did_come && guest.claim.is_none() && about.event.elsewhere.is_none();
     if let Some(gift) = gift.filter(|_| is_owed) {
-        let (name, minutes) = (gift_name(about, header, repos)?, gift.stays_for);
+        let (name, minutes) = (gift_name(about, header, repos)?, gift.stays_for.get());
         let offer = header.say(
             &format!("Were you there for at least {minutes} minutes? Then this may be yours: {name}. Ask for it here:"),
             &format!("¿Estuviste al menos {minutes} minutos? Entonces esto puede ser tuyo: {name}. Pídelo aquí:"),

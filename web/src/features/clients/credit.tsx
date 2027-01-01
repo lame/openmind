@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, negated, ZERO } from '../../domain/cents.ts';
 import { amountOf } from '../../domain/money.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -104,10 +105,10 @@ function UseCard({ studio, person, close, cancel }: AtOne) {
 }
 
 /** Such as "20" or "-5.50". */
-function changeOf(text: string, currency: string): number {
+function changeOf(text: string, currency: string): Cents {
   const isLess = text.startsWith('-');
-  const amount = amountOf(isLess ? text.slice(1) : text, currency) ?? 0;
-  return isLess ? -amount : amount;
+  const amount = amountOf(isLess ? text.slice(1) : text, currency) ?? ZERO;
+  return isLess ? negated(amount) : amount;
 }
 
 function Change({ studio, person, close, cancel }: AtOne) {

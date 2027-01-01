@@ -7,6 +7,8 @@ use openmind_core::id::{Id, Pass, Person, Product};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::Typed;
+
 /// Gives a visit or a pack for nothing. It is worth nothing in the books, so no income comes of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -35,8 +37,7 @@ pub struct ChangeVisits {
 #[serde(deny_unknown_fields)]
 pub struct SetPassEnd {
     pub pass_id: Id<Pass>,
-    #[schemars(with = "String")]
-    pub until: Date,
+    pub until: Typed<Date>,
 }
 
 /// Nobody can use it for now. What is booked already stays.

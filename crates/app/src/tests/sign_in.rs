@@ -18,6 +18,7 @@ use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
 
 use super::cards::{no_apps, no_cards};
+use super::office::wrong;
 use super::*;
 use crate::action::SessionChange;
 use crate::effects::{Outside, run_due};
@@ -31,6 +32,8 @@ pub struct Desk {
     pub clock: SetClock,
     pub mail: Mailbox,
     presses: std::cell::Cell<u32>,
+    /// Where the requests come from.
+    pub network: std::cell::Cell<&'static str>,
 }
 
 impl Desk {
@@ -40,6 +43,7 @@ impl Desk {
             clock: SetClock::at("2027-01-05T14:00:00Z".parse().unwrap()),
             mail: Mailbox::default(),
             presses: std::cell::Cell::default(),
+            network: std::cell::Cell::new("192.0.2.1"),
         }
     }
 
@@ -57,6 +61,7 @@ impl Desk {
         let ask = Ask {
             session: caller.session.as_ref(),
             now: self.clock.now(),
+            network: self.network.get(),
             ..self.studio.ask(&caller.actor)
         };
         work(&ask)
@@ -264,6 +269,20 @@ fn an_address_that_waits_for_the_studio_begins_no_second_account() {
 }
 
 #[test]
+fn a_currency_without_cents_is_refused() {
+    let desk = Desk::of(Studio::empty());
+    let of = |currency: &str| SetUp {
+        currency: currency.to_owned(),
+        ..SetUp::example()
+    };
+    for no in ["JPY", "KWD", "usd"] {
+        let refused = wrong(desk.act(None, &of(no)));
+        assert_eq!(refused, [("currency".to_owned(), FieldCode::WrongForm)]);
+    }
+    assert!(desk.act(None, &of("COP")).is_ok());
+}
+
+#[test]
 fn someone_new_signs_in_with_the_code_of_the_email() {
     let desk = Desk::open();
     let sent = desk.start(" Bea@Example.com").unwrap();
@@ -414,6 +433,36 @@ fn an_email_that_fails_is_tried_again_and_a_missing_service_waits_for_a_person()
     assert_eq!(desk.studio.count(waiting), 1);
 }
 
+/// Whoever asks on purpose uses up only what their own network gets.
+#[test]
+fn a_stranger_who_asks_for_codes_does_not_keep_the_person_out() {
+    let desk = Desk::open();
+    let too_many = Some(ProblemCode::TooManyRequests);
+    let strangers = ["192.0.2.66", "2001:db8:1:2::1", "192.0.2.68"];
+    for network in strangers {
+        desk.network.set(network);
+        for _ in 0..5 {
+            desk.start("bea@example.com").unwrap();
+        }
+        assert_eq!(code(desk.start("bea@example.com")), too_many);
+    }
+    // Whoever has one of the newer addresses can have a whole range of them.
+    desk.network.set("2001:db8:1:3::2");
+    assert_eq!(code(desk.start("bea@example.com")), too_many);
+
+    desk.network.set("192.0.2.1");
+    desk.sign_in("bea@example.com");
+    for _ in 0..4 {
+        desk.start("bea@example.com").unwrap();
+    }
+    // Twenty went there, and no mailbox gets more.
+    desk.network.set("192.0.2.69");
+    assert_eq!(code(desk.start("bea@example.com")), too_many);
+    desk.start("cleo@example.com").unwrap();
+    desk.pass(61);
+    desk.start("bea@example.com").unwrap();
+}
+
 #[test]
 fn a_code_that_is_over_is_not_sent() {
     let desk = Desk::open();
@@ -439,9 +488,10 @@ fn no_address_token_or_code_is_kept_in_the_open() {
         rows.unwrap().concat()
     };
     let kept = dump(
-        "SELECT data_json || subject_hash AS all_of_it FROM auth_challenges
+        "SELECT data_json || subject_hash || from_hash AS all_of_it FROM auth_challenges
          UNION ALL SELECT effect_json || once_key || lane FROM effects",
     );
+    assert!(!kept.is_empty() && !kept.contains("192.0.2"));
     assert!(!kept.contains("bea") && !kept.contains(&typed));
     let token = cookie(desk.finish(&sent, &typed, Client::Web));
     let kept = dump(

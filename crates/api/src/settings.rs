@@ -3,6 +3,7 @@
 use std::rc::Rc;
 
 use crate::made_up_cards::MadeUpCards;
+use crate::records::Records;
 use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
 use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
@@ -28,7 +29,6 @@ use openmind_core::variable::{Deployment, Values, Variable};
 use openmind_made_up::robots::MadeUpRobots;
 use openmind_platform::ambient::{WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
-use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{BoundHttp, WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
@@ -40,7 +40,6 @@ use openmind_ports::robots::RobotChecks;
 use openmind_ports::service::{
     CallReport, FaultKind, Service, ServiceFault, ServiceWatch, Step, Written,
 };
-use openmind_store::repos::SqlStore;
 use worker::Env;
 
 pub fn said(env: &Env, name: &str) -> Option<String> {
@@ -214,7 +213,7 @@ enum Marketing {
     Resend(Resend),
 }
 
-pub type KeptMail = Rc<SqlStore<DurableDatabase>>;
+pub type KeptMail = Rc<Records>;
 
 fn keep(store: &KeptMail, to: &Email, subject: &str, body: &str) -> Written<()> {
     let mail = TryOutMail {

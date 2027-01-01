@@ -210,7 +210,9 @@ impl<S: Sql> ProductRepo for SqlRepos<'_, S> {
             |row| json::<BTreeMap<String, ProductCopy>>(row, "copy_json"),
         )?;
         let copy = first(found).unwrap_or_default().into_iter();
-        Ok(copy.map(|(language, copy)| (language, copy.name)).collect())
+        Ok(copy
+            .map(|(language, copy)| (language, copy.name.as_typed().to_owned()))
+            .collect())
     }
 
     fn tax_of(&self, product: &Id<Product>) -> Result<Option<Id<TaxRateKind>>, DbFault> {

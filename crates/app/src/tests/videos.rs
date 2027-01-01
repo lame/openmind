@@ -46,8 +46,8 @@ struct Studio {
 
 fn copy(title: &str) -> BTreeMap<String, VideoCopy> {
     let copy = VideoCopy {
-        title: title.to_owned(),
-        description: "On the floor.\nBring a blanket.".to_owned(),
+        title: title.to_owned().into(),
+        description: "On the floor.\nBring a blanket.".into(),
     };
     BTreeMap::from([("en".to_owned(), copy)])
 }
@@ -548,9 +548,9 @@ fn old_videos_are_taken_over_once_and_locked() {
     let mut titles: Vec<_> = office
         .items
         .iter()
-        .map(|one| &one.copy["en"].title)
+        .map(|one| one.copy["en"].title.as_typed())
         .collect();
-    titles.sort();
+    titles.sort_unstable();
     assert_eq!(titles, ["Ours", "Stretch", "old-"]);
     assert!(
         office

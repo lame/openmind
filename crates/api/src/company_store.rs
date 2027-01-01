@@ -45,7 +45,6 @@ use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
-use openmind_platform::database::DurableDatabase;
 use openmind_platform::files::BucketFiles;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::DbFault;
@@ -68,6 +67,7 @@ use crate::connection;
 use crate::files;
 use crate::made_up_cards::MadeUpCards;
 use crate::public;
+use crate::records::{Db, Records};
 use crate::trial_restore::TrialRoom;
 use crate::variables::{InUse, Loaded};
 use crate::{routes, settings};
@@ -94,7 +94,7 @@ pub struct CompanyStore {
     state: State,
     pub(crate) env: Env,
     /// Only there if the database has the shape this release expects. Settled once, on waking.
-    pub(crate) store: std::result::Result<SqlStore<DurableDatabase>, String>,
+    pub(crate) store: std::result::Result<Records, String>,
     is_try_out: bool,
     pub(crate) in_use: InUse,
     files: Rc<BucketFiles>,
@@ -128,7 +128,7 @@ impl fmt::Debug for CompanyStore {
 
 impl DurableObject for CompanyStore {
     fn new(state: State, env: Env) -> Self {
-        let database = DurableDatabase::of(&state);
+        let database = Db::of(&state);
         let store = migrations::migrate(&database, migrations::ALL, WorkerClock.now())
             .map(|_| SqlStore(database))
             .map_err(|fault| fault.to_string());
@@ -259,7 +259,7 @@ impl DurableObject for CompanyStore {
 impl CompanyStore {
     async fn carry_on(
         &self,
-        store: &SqlStore<DurableDatabase>,
+        store: &Records,
         request: Request,
         now: Timestamp,
     ) -> Result<Response> {
@@ -283,11 +283,7 @@ impl CompanyStore {
         self.serve(store, &with, request).await
     }
 
-    async fn alarm_new_side(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        now: Timestamp,
-    ) -> Result<Response> {
+    async fn alarm_new_side(&self, store: &Records, now: Timestamp) -> Result<Response> {
         let _running = crate::standing::guard(self);
         let Ok(with) = self.in_use.now(store).await else {
             return self.wake_in(TRY_AGAIN).await;
@@ -308,11 +304,7 @@ impl CompanyStore {
         }
     }
 
-    async fn alarm_running(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        now: Timestamp,
-    ) -> Result<Response> {
+    async fn alarm_running(&self, store: &Records, now: Timestamp) -> Result<Response> {
         let Ok(with) = self.in_use.now(store).await else {
             return self.wake_in(TRY_AGAIN).await;
         };
@@ -377,7 +369,7 @@ impl CompanyStore {
 
     async fn passing_on(
         &self,
-        store: &SqlStore<DurableDatabase>,
+        store: &Records,
         old: &openmind_core::moving::OldSide,
         request: Request,
         now: Timestamp,
@@ -398,7 +390,7 @@ impl CompanyStore {
 
     async fn shutting(
         &self,
-        store: &SqlStore<DurableDatabase>,
+        store: &Records,
         request: Request,
         now: Timestamp,
     ) -> Result<Response> {
@@ -416,12 +408,7 @@ impl CompanyStore {
         }
     }
 
-    async fn serve(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        with: &Loaded,
-        request: Request,
-    ) -> Result<Response> {
+    async fn serve(&self, store: &Records, with: &Loaded, request: Request) -> Result<Response> {
         let path = request.path();
         if path.starts_with(try_out::FOLDER) {
             let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
@@ -457,12 +444,7 @@ impl CompanyStore {
     }
 
     /// Does the short jobs and sends what waits, and again until the longer work is over.
-    async fn work(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        with: &Rc<Loaded>,
-        still: &Cell<u8>,
-    ) -> (Went, Went) {
+    async fn work(&self, store: &Records, with: &Rc<Loaded>, still: &Cell<u8>) -> (Went, Went) {
         let mut with = Rc::clone(with);
         loop {
             if stopped(store) {
@@ -490,7 +472,7 @@ impl CompanyStore {
 
     /// Tells whoever listens that something changed. A listener that is gone hears nothing, and
     /// reads again when it comes back.
-    fn tell(&self, store: &SqlStore<DurableDatabase>) {
+    fn tell(&self, store: &Records) {
         let news = match live::news(store, self.told.get()) {
             Ok(news) => news,
             Err(fault) => {
@@ -531,12 +513,7 @@ impl CompanyStore {
     }
 
     /// An email program asks to stop the emails it showed. The link says for whom.
-    fn stop_marketing(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        with: &Loaded,
-        token: &str,
-    ) -> Result<Response> {
+    fn stop_marketing(&self, store: &Records, with: &Loaded, token: &str) -> Result<Response> {
         let ask = with.ask(&Caller::VISITOR, WorkerClock.now(), "");
         let response = routes::stop_marketing(store, &ask, token);
         self.tell(store);
@@ -546,7 +523,7 @@ impl CompanyStore {
     /// Another service turns a flag on or off. It is known by the secret in the address.
     fn pull(
         &self,
-        store: &SqlStore<DurableDatabase>,
+        store: &Records,
         with: &Loaded,
         (secret, method): (&str, &Method),
     ) -> Result<Response> {
@@ -563,7 +540,7 @@ impl CompanyStore {
     /// Another service has news. It is known by its signature, so nobody signs in.
     async fn hear(
         &self,
-        store: &SqlStore<DurableDatabase>,
+        store: &Records,
         with: &Loaded,
         news: (&str, Request),
     ) -> Result<Response> {
@@ -595,23 +572,14 @@ impl CompanyStore {
     }
 
     /// Comes back when a job or an effect is due, whichever is first.
-    pub(crate) async fn wake_for_next(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        with: &Loaded,
-    ) -> Result<Response> {
+    pub(crate) async fn wake_for_next(&self, store: &Records, with: &Loaded) -> Result<Response> {
         let next = effects::due(self.outside(store, with));
         let own = jobs::next(store, &JobName::ALL, WorkerClock.now());
         self.wake_at(next.and_then(|next| Ok(own?.min(next)))).await
     }
 
     /// After a request that may have changed something.
-    async fn changed(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        with: &Loaded,
-        path: &str,
-    ) -> Result<()> {
+    async fn changed(&self, store: &Records, with: &Loaded, path: &str) -> Result<()> {
         if path.starts_with(variables::FOLDER) && path != variables::FOR_TEST {
             self.in_use.changed();
         }
@@ -619,12 +587,7 @@ impl CompanyStore {
         self.wake_for_next(store, with).await.map(|_| ())
     }
 
-    async fn answer(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        with: &Loaded,
-        request: Request,
-    ) -> Result<Response> {
+    async fn answer(&self, store: &Records, with: &Loaded, request: Request) -> Result<Response> {
         let origin = request.url()?.origin().ascii_serialization();
         let now = WorkerClock.now();
         if let Some(by) = routes::by_form(&request.path()) {
@@ -681,11 +644,7 @@ impl CompanyStore {
         Ok(response)
     }
 
-    fn outside<'a>(
-        &'a self,
-        store: &'a SqlStore<DurableDatabase>,
-        with: &'a Loaded,
-    ) -> Outside<'a> {
+    fn outside<'a>(&'a self, store: &'a Records, with: &'a Loaded) -> Outside<'a> {
         Outside {
             store,
             clock: &WorkerClock,
@@ -715,7 +674,7 @@ impl CompanyStore {
         needs_fresh: bool,
         other_side_is_gone: bool,
     ) -> std::result::Result<RestoreAnswer, RestoreFault> {
-        let store = SqlStore(DurableDatabase::of(&self.state));
+        let store = SqlStore(Db::of(&self.state));
         let moment = openmind_app::moving::old::restore_moment(&store).map_err(RestoreFault::Db)?;
         let other_answers = match &moment.place {
             openmind_app::moving::old::RestorePlace::OtherSide { own, other }
@@ -787,11 +746,7 @@ impl CompanyStore {
     }
 
     /// The alarm of a stopping instance comes back for a backup or for the hour.
-    pub(crate) async fn wake_for_stop(
-        &self,
-        store: &SqlStore<DurableDatabase>,
-        until: Timestamp,
-    ) -> Result<()> {
+    pub(crate) async fn wake_for_stop(&self, store: &Records, until: Timestamp) -> Result<()> {
         let now = WorkerClock.now();
         let next = jobs::next(store, &JobName::BACKUPS, now);
         self.wake_at(next.map(|at| at.min(until))).await.map(drop)
@@ -817,7 +772,7 @@ impl CompanyStore {
 }
 
 /// Whether the studio is stopping or has moved, for long work to leave off.
-fn stopped(store: &SqlStore<DurableDatabase>) -> bool {
+fn stopped(store: &Records) -> bool {
     match openmind_app::moving::old::is_shut_store(store) {
         Ok(stopped) => stopped,
         Err(fault) => {
@@ -828,7 +783,7 @@ fn stopped(store: &SqlStore<DurableDatabase>) -> bool {
 }
 
 /// When the stop of a move ends by itself, if there is one now.
-fn stop_ends(store: &SqlStore<DurableDatabase>) -> Option<Timestamp> {
+fn stop_ends(store: &Records) -> Option<Timestamp> {
     openmind_app::moving::old::stop_ends(store).unwrap_or_else(|fault| {
         worker::console_error!("moving: {fault}");
         // Soon, because nobody knows better.
@@ -876,7 +831,7 @@ async fn import(kept: (&dyn Store, &dyn Files), systems: &dyn OldSystems, with: 
 
 /// Who sent this, and from which page.
 fn who_asks(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     request: &Request,
     (now, origin): (Timestamp, &str),
     secrets: &Secrets,
@@ -924,9 +879,15 @@ fn who_asks(
         }
     };
     let connection = connection::of(request, &who.actor, (&secrets.root, now))?;
+    // A website's own server names the visitor it asks for, or all of them would count as one.
+    let network = match caller::visitor(request)?.filter(|_| key.is_some()) {
+        Some(visitor) => visitor.to_string(),
+        None => caller::network(request, Some(&secrets.root), now)?,
+    };
     Ok(Ok(Caller {
         at_box,
         connection,
+        network: Some(network),
         ..who
     }))
 }

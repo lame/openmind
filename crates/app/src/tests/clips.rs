@@ -25,8 +25,8 @@ impl Office {
     /// In parts of 1,000 bytes, so that the index lies across two of them.
     fn start(&self, length: usize) -> String {
         let start = StartClip {
-            title: "Stretching".to_owned(),
-            bytes: u32::try_from(length).unwrap(),
+            title: "Stretching".into(),
+            bytes: u32::try_from(length).unwrap().into(),
         };
         let started: ClipStarted = read(self.act(BO, &start));
         assert_eq!(started.parts, 1);
@@ -216,9 +216,12 @@ fn only_marketing_sends_clips_and_none_is_too_long() {
         bytes,
         ..StartClip::example()
     };
-    assert_eq!(code(office.act(CY, &start(1))), ProblemCode::NotAllowed);
+    assert_eq!(
+        code(office.act(CY, &start(1.into()))),
+        ProblemCode::NotAllowed
+    );
     for bytes in [0, 500_000_001] {
-        let refused = wrong(office.act(BO, &start(bytes)));
+        let refused = wrong(office.act(BO, &start(bytes.into())));
         assert_eq!(refused.first().unwrap().0, "bytes");
     }
     let upload = office.start(CLIP.len());

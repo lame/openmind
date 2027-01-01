@@ -8,9 +8,11 @@ use openmind_contract::payment_box::{
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
+use openmind_contract::typed::Held;
 use openmind_core::access::Need;
 use openmind_core::books::SoldAs;
 use openmind_core::box_ticket::{read_ticket, ticket};
+use openmind_core::contact::Email;
 use openmind_core::id::{Id, Order, Person};
 use openmind_core::membership::Rhythm;
 use openmind_core::order::{Fulfilment, OrderEvent, OrderState};
@@ -384,16 +386,19 @@ impl Query for ShowBox {
 
 /// No script of the website can type into our frame. So this shows that the person means to pay
 /// into this account, before a card is kept there.
-fn check_email(typed: Option<&str>, buyer: &Id<Person>, repos: &dyn Repos) -> Result<(), Stop> {
-    let typed = typed.map(str::trim).unwrap_or_default();
+fn check_email(
+    typed: &impl Held<Value = Option<Email>>,
+    buyer: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<(), Stop> {
     let mut form = Form::default();
-    if typed.is_empty() {
-        form.refuse("with.email", FieldCode::Missing);
-    } else {
+    if let Some(typed) = form.take("with.email", typed)? {
         let mailbox = repos.people().mailbox(buyer)?;
-        let is_theirs =
-            mailbox.is_some_and(|mailbox| mailbox.email.as_str().eq_ignore_ascii_case(typed));
+        let is_theirs = mailbox
+            .is_some_and(|mailbox| mailbox.email.as_str().eq_ignore_ascii_case(typed.as_str()));
         form.check("with.email", is_theirs);
+    } else {
+        form.refuse("with.email", FieldCode::Missing);
     }
     Ok(form.finish()?)
 }
@@ -443,7 +448,7 @@ impl Command for PayInBox {
             } => {
                 let keeps_card = keeps_card(&order.id, repos)?;
                 if keeps_card {
-                    check_email(email.as_deref(), buyer, repos)?;
+                    check_email(email, buyer, repos)?;
                 }
                 (BoxCard::Typed(typed(confirmation_token)?), keeps_card)
             }

@@ -60,10 +60,10 @@ impl Site {
             Environment::Test => flag.test,
         };
         SetFlag {
-            key: key.to_owned(),
+            key: key.to_owned().into(),
             environment,
             steps: steps(changes),
-            note: String::new(),
+            note: String::new().into(),
             version: now.version,
             flag_version: flag.version,
         }
@@ -256,7 +256,7 @@ fn a_segment_in_use_stays_and_changes_only_with_approval() {
         Some(ProblemCode::NotAllowed)
     );
     let remove = RemoveFlagSegment {
-        key: "from-the-us".to_owned(),
+        key: "from-the-us".into(),
         version: 2,
     };
     assert_eq!(code(site.0.act(ANA, &remove)), Some(ProblemCode::InUse));
@@ -387,7 +387,7 @@ fn values_changed_after_someone_looked_are_not_set() {
 fn a_flag_for_sites_is_made_only_with_approval() {
     let site = Site::new();
     let flag = |for_sites| CreateFlag {
-        key: "new-footer".to_owned(),
+        key: "new-footer".into(),
         for_sites,
         ..CreateFlag::example()
     };
@@ -421,7 +421,7 @@ fn asking_for_one_flag_reads_the_ones_it_needs() {
 fn with_footer() -> Site {
     let site = Site::new();
     let other = CreateFlag {
-        key: "new-footer".to_owned(),
+        key: "new-footer".into(),
         ..CreateFlag::example()
     };
     assert!(site.0.act(ANA, &other).is_ok());
@@ -452,7 +452,7 @@ fn a_flag_that_another_needs_is_not_archived() {
     let site = with_footer();
     let archive = |key: &str| {
         let command = SetFlagState {
-            key: key.to_owned(),
+            key: key.to_owned().into(),
             version: site.flag(key).version,
             ..SetFlagState::example()
         };
@@ -464,7 +464,7 @@ fn a_flag_that_another_needs_is_not_archived() {
     assert!(site.given(CY, None, &json!({})).is_empty());
     let back = |key: &str| {
         let command = SetFlagState {
-            key: key.to_owned(),
+            key: key.to_owned().into(),
             state: FlagState::Active,
             for_sites: true,
             version: site.flag(key).version,
@@ -528,7 +528,7 @@ fn a_flag_that_did_its_work_can_go() {
     assert!(!can_go_after(7 * 24));
     assert!(can_go_after(1));
     let other = CreateFlag {
-        key: "new-footer".to_owned(),
+        key: "new-footer".into(),
         ..CreateFlag::example()
     };
     assert!(site.0.act(ANA, &other).is_ok());
@@ -542,21 +542,26 @@ fn a_new_flag_must_make_sense() {
     let site = Site::new();
     let again = wrong(site.0.act(ANA, &CreateFlag::example()));
     assert_eq!(again, [("key".to_owned(), FieldCode::Taken)]);
+    let odd = CreateFlag {
+        key: "Not A Key".into(),
+        ..CreateFlag::example()
+    };
+    assert_eq!(wrong(site.0.act(ANA, &odd))[0].0, "key");
     let of_text = CreateFlag {
-        key: "Not A Key".to_owned(),
+        key: "of-text".into(),
         value_kind: openmind_core::flag::ValueKind::Text,
         ..CreateFlag::example()
     };
     let fields = wrong(site.0.act(ANA, &of_text)).into_iter();
     let fields: Vec<_> = fields.map(|(field, _)| field).collect();
-    assert_eq!(fields, ["key", "variations"]);
+    assert_eq!(fields, ["variations"]);
 }
 
 #[test]
 fn a_websites_server_gets_the_rules_and_nobody_else_does() {
     let site = with_footer();
     let hidden = CreateFlag {
-        key: "new-prices".to_owned(),
+        key: "new-prices".into(),
         for_sites: false,
         ..CreateFlag::example()
     };

@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../api/client.ts';
+import { cents } from '../domain/cents.ts';
 import type { BoxFormAsk, BoxStripe, Typed } from '../platform/box-form.ts';
 import type { OpenRobotCheck, RobotAsk, RobotWidget } from '../platform/robot-check.ts';
 import { alertText, press, refused, type } from '../testing/screen.tsx';
@@ -23,35 +24,35 @@ const shown: Schemas['BoxShown'] = {
       {
         order_line_id: 'l1',
         product_id: 'prd_1',
-        refunded: 0,
+        refunded: cents(0),
         name: { en: 'Five visits' },
         gives: { type: 'pass' },
         quantity: 1,
-        unit: 9_000,
-        discount: 0,
-        tax: 630,
-        total: 9_630,
+        unit: cents(9_000),
+        discount: cents(0),
+        tax: cents(630),
+        total: cents(9_630),
       },
     ],
-    subtotal: 9_000,
-    discount: 0,
-    tip: 0,
-    tax: 630,
-    total: 9_630,
+    subtotal: cents(9_000),
+    discount: cents(0),
+    tip: cents(0),
+    tax: cents(630),
+    total: cents(9_630),
     state: 'awaiting_payment',
     at_desk: false,
     created_at: '2027-01-05T14:00:00Z',
     payments: [],
     studio_id: 'stu_1',
     time_zone: 'America/New_York',
-    tip_refunded: 0,
+    tip_refunded: cents(0),
     still_booked: 0,
     refunds: [],
   },
   studio: 'Harbour Yoga',
   page: WEBSITE,
   buyer: { name: 'Bea', email: 'b•••@example.com' },
-  by_card: 9_630,
+  by_card: cents(9_630),
   keeps_card: false,
   repeats: null,
   has_saved_card: false,
@@ -387,6 +388,26 @@ it('says what a membership takes later', async () => {
       'After that, $120.00 every month, from February 5, 2027, until you end it.',
     ),
   ).toBeTruthy();
+});
+
+it('does not call a mended email address wrong again when the card is what is missing', async () => {
+  const card = stripe();
+  open(
+    {
+      [SHOW]: [{ ...shown, keeps_card: true }],
+      [PAY]: [refused('wrong_fields', [{ field: 'with.email', code: 'wrong_form' }])],
+    },
+    card.stripe,
+  );
+  says(hello);
+  await type('Your email address', 'be@example.com');
+  await press('Pay $96.30');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  await type('Your email address', 'bea@example.com');
+  card.read.mockResolvedValue({ wrong: 'Your card number is incomplete.' });
+  await press('Pay $96.30');
+  expect(await screen.findByText('Your card number is incomplete.')).toBeTruthy();
+  expect(screen.queryByText('This does not fit here.')).toBeNull();
 });
 
 it('does not pay with a card that is not filled in', async () => {

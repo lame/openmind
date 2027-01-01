@@ -7,6 +7,8 @@ use openmind_core::id::{Id, Person, Project, Studio, Task, TaskKind, TaskLane};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines, Typed, Within};
+
 /// Everything that is still to do in a studio, also what is in the backlog, and what was finished or
 /// given up in the last two weeks.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -72,16 +74,15 @@ pub struct ProjectInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectPlan {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// Who leads it.
     #[serde(default)]
     pub led_by: Option<Id<Person>>,
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub starts_on: Option<Date>,
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub due_on: Option<Date>,
     pub state: ProjectState,
 }
@@ -114,11 +115,9 @@ pub struct TaskInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TaskPlan {
-    #[schemars(length(min = 1, max = 200))]
-    pub title: String,
+    pub title: Line<1, 200>,
     #[serde(default)]
-    #[schemars(length(max = 5000))]
-    pub notes: String,
+    pub notes: Lines<0, 5000>,
     /// In which row of the board. A task may be in none.
     #[serde(default)]
     pub task_lane_id: Option<Id<TaskLane>>,
@@ -134,15 +133,14 @@ pub struct TaskPlan {
     pub review: Review,
     /// A task in the backlog has no days.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub starts_on: Option<Date>,
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub due_on: Option<Date>,
     /// What it is planned to take. Nothing means what its kind usually takes.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 12000))]
-    pub minutes: Option<u16>,
+    pub minutes: Option<Within<u16, 1, 12000>>,
 }
 
 /// One task, with all that was said and changed.
@@ -255,8 +253,7 @@ pub struct MoveTask {
     pub priority: Option<Priority>,
     /// Said about the task with the move. Needed when one that waits for a look goes back.
     #[serde(default)]
-    #[schemars(length(max = 2000))]
-    pub comment: String,
+    pub comment: Lines<0, 2000>,
     pub version: u32,
 }
 
@@ -264,10 +261,10 @@ pub struct MoveTask {
 #[serde(deny_unknown_fields)]
 pub struct TaskDays {
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub starts_on: Option<Date>,
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub due_on: Option<Date>,
 }
 
@@ -279,8 +276,7 @@ pub struct PostponeTask {
     pub to: PostponeTo,
     /// Why. It is kept as a comment.
     #[serde(default)]
-    #[schemars(length(max = 2000))]
-    pub reason: String,
+    pub reason: Lines<0, 2000>,
     pub version: u32,
 }
 
@@ -288,8 +284,7 @@ pub struct PostponeTask {
 #[serde(deny_unknown_fields)]
 pub struct CommentOnTask {
     pub task_id: Id<Task>,
-    #[schemars(length(min = 1, max = 2000))]
-    pub text: String,
+    pub text: Lines<1, 2000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -331,7 +326,7 @@ pub struct LanePlan {
     /// Missing for a new one.
     #[serde(default)]
     pub task_lane_id: Option<Id<TaskLane>>,
-    pub name: String,
+    pub name: Line<1, 80>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -340,10 +335,9 @@ pub struct KindPlan {
     /// Missing for a new one.
     #[serde(default)]
     pub task_kind_id: Option<Id<TaskKind>>,
-    pub name: String,
+    pub name: Line<1, 80>,
     /// What one usually takes.
-    #[schemars(range(min = 1, max = 12000))]
-    pub minutes: u16,
+    pub minutes: Within<u16, 1, 12000>,
 }
 
 /// Whether the tasks of someone fit their next weeks.

@@ -56,7 +56,7 @@ impl Ours {
         let mut all: BTreeMap<_, Vec<_>> = BTreeMap::new();
         let services = repos.services().all()?.into_iter();
         let services = services.filter(|one| one.kind.is_planned()).map(|one| {
-            let names = one.copy.into_values().map(|copy| copy.name);
+            let names = one.copy.into_values().map(|copy| copy.name.into_typed());
             (one.id.to_string(), names.collect())
         });
         all.insert(NameKind::Service, services.collect());
@@ -79,7 +79,10 @@ impl Ours {
                 | ProductKind::Rental => continue,
             };
             if product.merchant == import.merchant {
-                let names = product.copy.into_values().map(|copy| copy.name);
+                let names = product
+                    .copy
+                    .into_values()
+                    .map(|copy| copy.name.into_typed());
                 let one = (product.id.to_string(), names.collect());
                 all.entry(kind).or_default().push(one);
             }
@@ -131,9 +134,9 @@ fn options(repos: &dyn Repos) -> Result<Vec<Known>, DbFault> {
         let mut names = Vec::new();
         for (language, copy) in option.copy {
             let of_service = service.and_then(|service| service.copy.get(&language));
-            let of_service = of_service.map_or("", |copy| copy.name.as_str());
+            let of_service = of_service.map_or("", |copy| copy.name.as_typed());
             names.push(format!("{of_service} {}", copy.name));
-            names.push(copy.name);
+            names.push(copy.name.as_typed().to_owned());
         }
         (option.id.to_string(), names)
     });
@@ -181,9 +184,9 @@ pub(super) fn service(record: &Record, round: &Round<'_>) -> Result<Id<Service>,
             .parse()
             .map_err(|_| DbFault::Corrupt { column: "slug" })?;
         let copy = ServiceCopy {
-            name: short(name),
-            summary: String::new(),
-            description: String::new(),
+            name: short(name).into(),
+            summary: String::new().into(),
+            description: String::new().into(),
         };
         let new = ServiceRow {
             id: round.ask.new_id()?,
@@ -215,8 +218,8 @@ pub(super) fn product(
         return super::round::ours(known(kind, name, round)?.as_deref());
     };
     let copy = ProductCopy {
-        name: short(name),
-        summary: String::new(),
+        name: short(name).into(),
+        summary: String::new().into(),
     };
     let new = ProductRow {
         id: round.ask.new_id()?,

@@ -8,6 +8,7 @@ use openmind_contract::experiments::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::typed::{Line, Typed};
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::experiment::{
     Chance, ExperimentRules, ExperimentState, ExperimentStep, Verdict, VersionCounts,
@@ -25,12 +26,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{kept, makes};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 
-const LONGEST_HEADING: usize = 200;
-const LONGEST_TEXT: usize = 2_000;
-const LONGEST_BUTTON: usize = 60;
-const MOST_GOAL_DAYS: u8 = 60;
 /// How long the marks of its visitors are kept after a test.
 const KEPT_AFTER: SignedDuration = SignedDuration::from_hours(24 * 30);
 
@@ -151,9 +148,8 @@ impl Query for ListExperiments {
 
 /// What a person says about a test.
 struct Said<'a> {
-    name: &'a str,
-    slot: &'a str,
-    goal_days: u8,
+    name: &'a Line<1, 80>,
+    slot: &'a Typed<Slug>,
     versions: &'a [VersionDraft],
 }
 
@@ -165,9 +161,8 @@ struct Described {
 
 fn checked(said: &Said<'_>, ask: &Ask<'_>) -> Result<Described, Stop> {
     let mut form = Form::default();
-    let name = form.text("name", said.name, LONGEST_NAME);
-    let slot = form.read::<Slug>("slot", said.slot);
-    form.check("goal_days", (1..=MOST_GOAL_DAYS).contains(&said.goal_days));
+    let name = form.words("name", said.name);
+    let slot = form.take("slot", said.slot);
     let shares: Vec<_> = said
         .versions
         .iter()
@@ -181,7 +176,7 @@ fn checked(said: &Said<'_>, ask: &Ask<'_>) -> Result<Described, Stop> {
     for (draft, (is_present, share)) in said.versions.iter().zip(shares) {
         versions.push(VersionRow {
             id: ask.new_id()?,
-            name: form.text("versions.name", &draft.name, LONGEST_NAME),
+            name: form.words("versions.name", &draft.name),
             is_present,
             share,
             content: read_content(&mut form, &draft.content),
@@ -199,20 +194,20 @@ fn checked(said: &Said<'_>, ask: &Ask<'_>) -> Result<Described, Stop> {
 
 fn read_content(form: &mut Form, typed: &VersionContent) -> VersionContent {
     VersionContent {
-        heading: form.maybe_text("versions.heading", &typed.heading, LONGEST_HEADING),
-        text: form.lines("versions.text", &typed.text, LONGEST_TEXT),
-        button: form.maybe_text("versions.button", &typed.button, LONGEST_BUTTON),
-        link: form.web_address("versions.link", typed.link.as_deref()),
+        heading: form.words("versions.heading", &typed.heading).into(),
+        text: form.words("versions.text", &typed.text).into(),
+        button: form.words("versions.button", &typed.button).into(),
+        link: form.link("versions.link", &typed.link).map(Typed::from),
     }
 }
 
 fn example_versions() -> Vec<VersionDraft> {
     let version = |name: &str, is_present, heading: &str| VersionDraft {
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         is_present,
         share_bps: 5_000,
         content: VersionContent {
-            heading: heading.to_owned(),
+            heading: heading.to_owned().into(),
             ..VersionContent::default()
         },
     };
@@ -236,10 +231,10 @@ impl Command for CreateExperiment {
 
     fn example() -> Self {
         Self {
-            name: "Heading of the home page".to_owned(),
-            slot: "home-heading".to_owned(),
+            name: "Heading of the home page".into(),
+            slot: "home-heading".into(),
             goal: ExperimentGoal::Clicked,
-            goal_days: 7,
+            goal_days: 7.into(),
             versions: example_versions(),
             moves: false,
         }
@@ -253,7 +248,6 @@ impl Command for CreateExperiment {
         let said = Said {
             name: &self.name,
             slot: &self.slot,
-            goal_days: self.goal_days,
             versions: &self.versions,
         };
         let described = checked(&said, ask)?;
@@ -262,7 +256,7 @@ impl Command for CreateExperiment {
             name: described.name,
             slot: described.slot,
             goal: self.goal,
-            goal_days: self.goal_days,
+            goal_days: self.goal_days.get(),
             state: ExperimentState::Draft,
             moves: self.moves,
             winner: None,
@@ -315,10 +309,10 @@ impl Command for ChangeExperiment {
     fn example() -> Self {
         Self {
             experiment_id: Id::example(1),
-            name: "Heading of the home page".to_owned(),
-            slot: "home-heading".to_owned(),
+            name: "Heading of the home page".into(),
+            slot: "home-heading".into(),
             goal: ExperimentGoal::Clicked,
-            goal_days: 14,
+            goal_days: 14.into(),
             versions: example_versions(),
             moves: false,
             version: 1,
@@ -337,7 +331,6 @@ impl Command for ChangeExperiment {
         let said = Said {
             name: &self.name,
             slot: &self.slot,
-            goal_days: self.goal_days,
             versions: &self.versions,
         };
         let described = checked(&said, ask)?;
@@ -348,7 +341,7 @@ impl Command for ChangeExperiment {
             name: described.name,
             slot: described.slot,
             goal: self.goal,
-            goal_days: self.goal_days,
+            goal_days: self.goal_days.get(),
             moves: self.moves,
             ..row
         };

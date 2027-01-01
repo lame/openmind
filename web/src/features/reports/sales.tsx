@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, ZERO } from '../../domain/cents.ts';
 import { amountText, moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
@@ -45,7 +46,7 @@ export function SalesReport({ around }: { around: Around }) {
 
 const useMoney = (currency: string) => {
   const language = useLanguage();
-  return (amount: number): string => moneyText(amount, currency, language);
+  return (amount: Cents): string => moneyText(amount, currency, language);
 };
 
 /** Those that a studio may never have are left out then. */
@@ -56,7 +57,7 @@ function Sums({ report, around }: { report: Sales; around: Around }) {
   const money = useMoney(report.currency);
   const { total: now, before } = report;
   const then = before.sum;
-  const amount = (name: keyof SalesSum, orders?: SalesBehind): OneNumber[] =>
+  const amount = (name: Exclude<keyof SalesSum, 'orders'>, orders?: SalesBehind): OneNumber[] =>
     IF_ANY.includes(name) && now[name] === 0 && then[name] === 0
       ? []
       : [
@@ -95,7 +96,7 @@ function Products({ report, around }: { report: Sales; around: Around }) {
       rows={report.by_product.map((line) => {
         const amount = (orders: 'sold' | 'refunded') =>
           line[orders] === 0 ? (
-            money(0)
+            money(ZERO)
           ) : (
             <Link
               key={orders}
@@ -166,7 +167,7 @@ const IN_FILE = [
 function fileOf(report: Sales, texts: Messages['reportsPage']) {
   const { names } = texts;
   const { currency } = report;
-  const plain = (amount: number): string => amountText(amount, currency);
+  const plain = (amount: Cents): string => amountText(amount, currency);
   const all = (part: string, sum: SalesSum) => [
     part,
     '',

@@ -31,7 +31,7 @@ impl Rig {
         let plan = TaskPlan {
             person_id: Some(id(person)),
             due_on: Some(due_on.parse().unwrap()),
-            minutes: Some(minutes),
+            minutes: Some(minutes.into()),
             ..called(title)
         };
         let made = self.classes.office.adds(person, TaskState::Todo, plan);

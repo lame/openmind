@@ -829,7 +829,7 @@ fn service_name(repos: &dyn Repos, id: &Id<Service>, language: &str) -> Result<S
         let named = one.copy.get(language).or_else(|| one.copy.values().next());
         named.map(|copy| copy.name.clone())
     });
-    Ok(copy.unwrap_or_default())
+    Ok(copy.unwrap_or_default().as_typed().to_owned())
 }
 
 fn about(

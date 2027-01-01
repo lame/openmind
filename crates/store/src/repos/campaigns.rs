@@ -3,6 +3,7 @@
 use jiff::civil::Date;
 use jiff::{SignedDuration, Span, Timestamp};
 use openmind_contract::campaigns::{Audience, AudienceCounts, AudienceOf, CampaignCounts};
+use openmind_contract::typed::Within;
 use openmind_core::campaign::DeliveryState;
 use openmind_core::id::{Campaign, Id, Person, Studio};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
@@ -144,8 +145,8 @@ fn ago(days: Option<u16>, now: Timestamp) -> SqlValue {
 /// Whoever asks for a time or a class asks for one visit at least, unless they ask for none.
 fn fewest(audience: &Audience) -> Option<i64> {
     let asks = audience.visited_within_days.is_some() || !audience.service_ids.is_empty();
-    let asks = asks && audience.max_visits != Some(0);
-    let fewest = audience.min_visits.map(i64::from);
+    let asks = asks && audience.max_visits != Some(0.into());
+    let fewest = audience.min_visits.map(|n| i64::from(n.get()));
     fewest.or_else(|| asks.then_some(1))
 }
 
@@ -163,17 +164,20 @@ fn asked(campaign: &CampaignRow, moment: Moment) -> Result<Vec<SqlValue>, DbFaul
         campaign.studio.as_str().into(),
         i64::from(audience.of == AudienceOf::Company).into(),
         as_json(&audience.tag_ids)?,
-        ago(audience.visited_within_days, now),
-        ago(audience.away_for_days, now),
+        ago(audience.visited_within_days.map(Within::get), now),
+        ago(audience.away_for_days.map(Within::get), now),
         at(now),
         as_json(&audience.without_tag_ids)?,
         as_json(&audience.service_ids)?,
         fewest(audience).into(),
-        audience.max_visits.map(i64::from).into(),
-        ago(audience.first_visit_within_days, now),
-        until.map(|days| last_day(days, today)).as_deref().into(),
+        audience.max_visits.map(|n| i64::from(n.get())).into(),
+        ago(audience.first_visit_within_days.map(Within::get), now),
+        until
+            .map(|days| last_day(days.get(), today))
+            .as_deref()
+            .into(),
         today.to_string().as_str().into(),
-        audience.max_visits_left.map(i64::from).into(),
+        audience.max_visits_left.map(|n| i64::from(n.get())).into(),
         holds.unwrap_or(SqlValue::Null),
     ])
 }

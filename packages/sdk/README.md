@@ -63,9 +63,11 @@ const form = (fields, submit, send) => {
 const link = (label, url) =>
   Object.assign(document.createElement('a'), { textContent: label, href: url });
 
-/** Amounts are whole cents. */
+/** Amounts are whole cents. This only moves the point, so nothing is rounded. */
 const money = (cents, currency) =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).format(cents / 100);
+  new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: 2 }).format(
+    `${cents}e-2`,
+  );
 
 /** Name and price, and for a membership what the visitor agrees to. */
 const describe = ({ copy, price, new_client_price: first, currency, tax_mode, terms }) => {
@@ -278,4 +280,4 @@ const classes = await studio.read('/api/v1/schedule', {
 
 - **Never believe the box that something was paid.** It says "look now", and `look()` asks the server.
 - **Never put a key of the studio into a page.** Nothing here needs one.
-- Money is whole cents. Times are in UTC, with the studio's time zone beside them.
+- Money is whole cents, in TypeScript as the type `Cents`: `cents(2500)` makes one, and refuses a part of a cent. Never calculate with `cents / 100`. Times are in UTC, with the studio's time zone beside them.

@@ -18,7 +18,7 @@ const THERE: u8 = 33;
 
 pub(super) fn called(title: &str) -> TaskPlan {
     TaskPlan {
-        title: title.to_owned(),
+        title: title.to_owned().into(),
         minutes: None,
         ..CreateTask::example().plan
     }
@@ -27,7 +27,7 @@ pub(super) fn called(title: &str) -> TaskPlan {
 fn lanes(names: &[&str]) -> Vec<LanePlan> {
     let new = |name: &&str| LanePlan {
         task_lane_id: None,
-        name: (*name).to_owned(),
+        name: (*name).to_owned().into(),
     };
     names.iter().map(new).collect()
 }
@@ -84,7 +84,7 @@ impl Office {
             state,
             task_lane_id: now.plan.task_lane_id,
             before: before.cloned(),
-            comment: String::new(),
+            comment: String::new().into(),
             version: now.version,
             ..MoveTask::example()
         };
@@ -104,7 +104,7 @@ impl Office {
         let tasks = self.board(BO).tasks.into_iter();
         tasks
             .filter(|task| task.state == state)
-            .map(|task| task.plan.title)
+            .map(|task| task.plan.title.to_string())
             .collect()
     }
 
@@ -122,7 +122,7 @@ impl Office {
         let new = CreateProject {
             studio_id: id(HERE),
             plan: ProjectPlan {
-                name: name.to_owned(),
+                name: name.to_owned().into(),
                 ..CreateProject::example().plan
             },
         };
@@ -192,8 +192,8 @@ fn everything_that_happens_to_a_task_stays_in_its_log() {
     let office = Office::with_staff();
     let task = office.has(TaskState::Todo, "Order mats");
     let plan = TaskPlan {
-        title: "Order ten mats".to_owned(),
-        notes: "Blue ones".to_owned(),
+        title: "Order ten mats".into(),
+        notes: "Blue ones".into(),
         person_id: Some(id(CY)),
         due_on: Some("2027-01-08".parse().unwrap()),
         ..called("")
@@ -202,7 +202,7 @@ fn everything_that_happens_to_a_task_stays_in_its_log() {
     assert!(office.changes(BO, &task, plan).is_ok());
     let comment = CommentOnTask {
         task_id: task.clone(),
-        text: " Sent today. ".to_owned(),
+        text: " Sent today. ".into(),
     };
     assert!(office.act(CY, &comment).is_ok());
     assert!(office.moves(CY, &task, TaskState::Done, None).is_ok());
@@ -233,8 +233,16 @@ fn everything_that_happens_to_a_task_stays_in_its_log() {
 #[test]
 fn a_task_that_does_not_fit_the_studio_is_refused() {
     let office = Office::with_staff();
+    let odd = TaskPlan {
+        minutes: Some(0.into()),
+        ..called("")
+    };
+    let named = |plan| -> Vec<String> {
+        let fields = wrong(office.adds(BO, TaskState::Todo, plan)).into_iter();
+        fields.map(|(field, _)| field).collect()
+    };
+    assert_eq!(named(odd), ["plan.title", "plan.minutes"]);
     let plan = TaskPlan {
-        title: String::new(),
         task_lane_id: Some(id(9)),
         task_kind_id: Some(id(9)),
         project_id: Some(id(9)),
@@ -242,21 +250,16 @@ fn a_task_that_does_not_fit_the_studio_is_refused() {
         person_id: Some(id(4)),
         starts_on: Some("2027-01-09".parse().unwrap()),
         due_on: Some("2027-01-08".parse().unwrap()),
-        minutes: Some(0),
-        ..called("")
+        ..called("Order mats")
     };
-    let fields = wrong(office.adds(BO, TaskState::Todo, plan));
-    let fields: Vec<_> = fields.iter().map(|(field, _)| field.as_str()).collect();
     assert_eq!(
-        fields,
+        named(plan),
         [
-            "title",
-            "task_lane_id",
-            "task_kind_id",
-            "project_id",
-            "person_id",
-            "due_on",
-            "minutes"
+            "plan.task_lane_id",
+            "plan.task_kind_id",
+            "plan.project_id",
+            "plan.person_id",
+            "plan.due_on",
         ]
     );
 }
@@ -273,7 +276,7 @@ fn a_task_stays_with_someone_who_left_until_it_is_given_away() {
         .studio
         .script("UPDATE role_grants SET revoked_at = 1 WHERE person_id LIKE '%3000%'");
     let renamed = TaskPlan {
-        title: "Order ten mats".to_owned(),
+        title: "Order ten mats".into(),
         ..given.clone()
     };
     assert!(office.changes(BO, &task, renamed).is_ok());
@@ -281,7 +284,7 @@ fn a_task_stays_with_someone_who_left_until_it_is_given_away() {
     let shown = office.board(BO).tasks.remove(0);
     assert_eq!(shown.person.as_deref(), Some("Cy Fox"));
     let again = office.adds(BO, TaskState::Todo, given);
-    assert_eq!(wrong(again)[0].0, "person_id");
+    assert_eq!(wrong(again)[0].0, "plan.person_id");
 }
 
 #[test]
@@ -307,8 +310,8 @@ fn with_lists() -> Office {
     let office = Office::with_staff();
     let kinds = vec![KindPlan {
         task_kind_id: None,
-        name: "Newsletter".to_owned(),
-        minutes: 90,
+        name: "Newsletter".into(),
+        minutes: 90.into(),
     }];
     let set_up = office.sets_up(ANA, lanes(&["Marketing", "Desk"]), kinds);
     assert!(set_up.is_ok());
@@ -354,7 +357,7 @@ fn a_lane_that_goes_lets_its_open_tasks_go() {
     assert_eq!(office.task(&open).task.planned_minutes, Some(90));
     let kept = vec![LanePlan {
         task_lane_id: Some(board.lanes[1].task_lane_id.clone()),
-        name: "Front desk".to_owned(),
+        name: "Front desk".into(),
     }];
     assert!(office.sets_up(ANA, kept, Vec::new()).is_ok());
     let names: Vec<_> = office
@@ -366,7 +369,7 @@ fn a_lane_that_goes_lets_its_open_tasks_go() {
     assert_eq!(names, ["Front desk"]);
     let TaskInfo { plan: now, .. } = office.task(&open).task;
     assert_eq!((now.task_lane_id, now.task_kind_id), (None, None));
-    assert_eq!(now.minutes, Some(90));
+    assert_eq!(now.minutes, Some(90.into()));
     the_change_is_in_the_log(&office.task(&open));
     // What is over stays as it was.
     let after = office.task(&done).task;
@@ -393,10 +396,10 @@ fn lanes_have_names_of_their_own_and_nobody_undoes_a_change_they_did_not_see() {
     let desk = &office.board(BO).lanes[0];
     let same = LanePlan {
         task_lane_id: Some(desk.task_lane_id.clone()),
-        name: "One".to_owned(),
+        name: "One".into(),
     };
     let other = LanePlan {
-        name: "Two".to_owned(),
+        name: "Two".into(),
         ..same.clone()
     };
     let twice = office.sets_up(ANA, vec![same, other], Vec::new());
@@ -431,7 +434,7 @@ fn a_project_shows_how_far_it_is() {
     assert!(office.act(BO, &done).is_ok());
     // One that is over takes no more tasks, but keeps those it has.
     let late = office.adds(BO, TaskState::Todo, part("Lamps"));
-    assert_eq!(wrong(late)[0].0, "project_id");
+    assert_eq!(wrong(late)[0].0, "plan.project_id");
     let paint = office.board(BO).tasks.remove(0);
     assert!(
         office
@@ -460,13 +463,13 @@ fn finished_tasks_leave_the_board_and_can_be_looked_up() {
     assert_eq!(office.board(BO).tasks.len(), 0);
     let here = format!("studio_id={}", id::<StudioKind>(HERE));
     let first: ClosedTasks = read(office.asked::<ListClosedTasks>(BO, &here));
-    assert_eq!(first.items[0].plan.title, "Task 51");
+    assert_eq!(first.items[0].plan.title, "Task 51".into());
     let next = format!("{here}&after={}", first.next.unwrap());
     let rest: ClosedTasks = read(office.asked::<ListClosedTasks>(BO, &next));
     let titles: Vec<_> = rest
         .items
         .iter()
-        .map(|one| one.plan.title.as_str())
+        .map(|one| one.plan.title.as_typed())
         .collect();
     assert_eq!((titles, rest.next), (vec!["Task 1", "Task 0"], None));
 }
@@ -503,7 +506,7 @@ fn nothing_of_another_studio_is_seen_or_used() {
         ..called("In their project")
     };
     let joined = office.adds(BO, TaskState::Todo, plan);
-    assert_eq!(wrong(joined)[0].0, "project_id");
+    assert_eq!(wrong(joined)[0].0, "plan.project_id");
     let change = ChangeProject {
         project_id: project,
         ..ChangeProject::example()
@@ -585,7 +588,7 @@ fn a_page_begins_anew_when_the_task_it_came_after_was_opened_again() {
     assert!(office.moves(BO, &last, TaskState::Todo, None).is_ok());
     let address = format!("studio_id={}&after={last}", id::<StudioKind>(HERE));
     let page: ClosedTasks = read(office.asked::<ListClosedTasks>(BO, &address));
-    assert_eq!(page.items[0].plan.title, "Clean the floor");
+    assert_eq!(page.items[0].plan.title, "Clean the floor".into());
 }
 
 #[test]
@@ -606,7 +609,7 @@ fn the_log_says_when_a_program_did_it() {
     };
     let comment = CommentOnTask {
         task_id: task.clone(),
-        text: "Ordered.".to_owned(),
+        text: "Ordered.".into(),
     };
     let sent = Sent {
         input: Input::Json(&serde_json::to_string(&comment).unwrap()),
@@ -650,7 +653,7 @@ impl Office {
         let postpone = PostponeTask {
             task_id: task.clone(),
             to,
-            reason: reason.to_owned(),
+            reason: reason.to_owned().into(),
             version: self.task(task).task.version,
         };
         self.act(BO, &postpone)
@@ -673,7 +676,7 @@ fn what_waits_for_a_look_goes_back_only_with_a_reason() {
     let silent = office.brings(&task, TaskState::InProgress, MoveTask::example());
     assert_eq!(wrong(silent), [("comment".to_owned(), FieldCode::Missing)]);
     let said = MoveTask {
-        comment: " The date is wrong. ".to_owned(),
+        comment: " The date is wrong. ".into(),
         ..MoveTask::example()
     };
     assert!(office.brings(&task, TaskState::InProgress, said).is_ok());
@@ -691,7 +694,7 @@ fn a_task_in_the_backlog_has_no_days_until_it_is_planned() {
     let office = Office::with_staff();
     let fields = wrong(office.adds(BO, TaskState::Backlog, due("Order mats", "2027-01-08")));
     let fields: Vec<_> = fields.iter().map(|(field, _)| field.as_str()).collect();
-    assert_eq!(fields, ["starts_on", "due_on"]);
+    assert_eq!(fields, ["plan.starts_on", "plan.due_on"]);
     let new = office.adds(BO, TaskState::Todo, due("Order mats", "2027-01-08"));
     let task = read::<TaskCreated>(new).task_id;
     assert!(office.moves(BO, &task, TaskState::Backlog, None).is_ok());

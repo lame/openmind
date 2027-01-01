@@ -23,7 +23,7 @@ impl Office {
             studio_id: id(1),
             person_id: id(person),
             amount: cents(amount),
-            note: "A cold day".to_owned(),
+            note: "A cold day".into(),
         };
         self.act(ANA, &wanted)
     }
@@ -100,7 +100,7 @@ fn refund(order: &OrderInfo, (payment, amount): (usize, i64), to: BackTo) -> Ref
         amount: cents(amount),
         back_to: to,
         after: AfterRefund::Keeps,
-        reason: "Was ill".to_owned(),
+        reason: "Was ill".into(),
     }
 }
 
@@ -193,7 +193,7 @@ fn a_manager_gives_credit_to_others_and_not_to_themselves() {
         studio_id: id(1),
         person_id: id(to),
         amount: cents(amount),
-        note: "A cold day".to_owned(),
+        note: "A cold day".into(),
     };
     assert!(office.give(ANA, CY, Role::Manager, Some(1)).is_ok());
     assert!(office.act(CY, &give(BO, 500)).is_ok());

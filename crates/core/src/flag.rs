@@ -8,6 +8,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::looks::As;
+use crate::slug::Slug;
 use crate::split::Bps;
 
 mod check;
@@ -77,9 +79,11 @@ pub enum Environment {
 #[serde(deny_unknown_fields)]
 pub struct Variation {
     /// Its name in rules, such as `new-heading`. Small letters, digits and dashes.
+    #[schemars(with = "As<Slug>")]
     pub key: String,
     /// For staff.
     #[serde(default)]
+    #[schemars(length(max = 80))]
     pub name: String,
     pub value: Value,
 }
@@ -202,6 +206,7 @@ pub struct Rule {
     pub id: String,
     /// For staff.
     #[serde(default)]
+    #[schemars(length(max = 80))]
     pub name: String,
     /// All of them must be true.
     pub all: Vec<Clause>,

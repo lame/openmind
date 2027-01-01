@@ -1,5 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, ZERO } from '../../domain/cents.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -103,7 +104,7 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
 function Told({ rules, currency }: { rules: Rules; currency: string }) {
   const texts = useMessages().rulesPage;
   const language = useLanguage();
-  const lost = (rule: Rules['no_show'], fee: number) =>
+  const lost = (rule: Rules['no_show'], fee: Cents) =>
     rule === 'fee' ? texts.feeOf(moneyText(fee, currency, language)) : usedTexts(texts)[rule];
   const spanText = useSpanText();
   const told = [
@@ -144,8 +145,8 @@ const readRules = (typed: Typed, before: Rules, currency: string): Rules => ({
   cancel_minutes: readSpan(typed, 'rules.cancel_minutes'),
   late_cancel: LATE.find((one) => one === typed.text('rules.late_cancel')) ?? before.late_cancel,
   no_show: MISSED.find((one) => one === typed.text('rules.no_show')) ?? before.no_show,
-  late_fee: amountOf(typed.text('rules.late_fee'), currency) ?? 0,
-  no_show_fee: amountOf(typed.text('rules.no_show_fee'), currency) ?? 0,
+  late_fee: amountOf(typed.text('rules.late_fee'), currency) ?? ZERO,
+  no_show_fee: amountOf(typed.text('rules.no_show_fee'), currency) ?? ZERO,
   fee_for: PAYERS.find((one) => one === typed.text('rules.fee_for')) ?? before.fee_for,
   waitlist: LINES.find((one) => one === typed.text('rules.waitlist')) ?? before.waitlist,
   waitlist_most: typed.number('rules.waitlist_most'),
@@ -202,7 +203,7 @@ function WhenFields({ rules }: { rules: Rules }) {
 
 function FeeFields({ rules, currency }: { rules: Rules; currency: string }) {
   const texts = useMessages().rulesPage;
-  const typed = (fee: number) => (fee === 0 ? '' : amountText(fee, currency));
+  const typed = (fee: Cents) => (fee === 0 ? '' : amountText(fee, currency));
   return (
     <>
       <TextField

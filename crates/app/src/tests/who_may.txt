@@ -811,7 +811,6 @@ agents: never
   make_my_main_email *
   remove_my_email *
   remove_my_service *
-  allow_agent
 
 people: anyone signed in
 sign-in: again, with all factors
@@ -819,6 +818,7 @@ agents: never
   remove_passkey *
   renew_recovery_codes *
   remove_authenticator *
+  allow_agent
 
 people: anyone signed in
 sign-in: usual

@@ -28,7 +28,7 @@ impl Private {
         RequestAppointment {
             appointment_option_id: self.option.clone(),
             times: times.iter().map(|time| time.parse().unwrap()).collect(),
-            message: message.to_owned(),
+            message: message.to_owned().into(),
             ..RequestAppointment::example()
         }
     }
@@ -49,7 +49,7 @@ impl Private {
             studio_id: id(1),
             request_id: request.clone(),
             answer,
-            note: "See you then".to_owned(),
+            note: "See you then".into(),
         };
         self.desk.act(who, &answer)
     }
@@ -85,11 +85,11 @@ impl Private {
         CreateSeries {
             repeats: Repeats {
                 days: vec![Day::Wednesday],
-                every_weeks: 1,
+                every_weeks: 1.into(),
                 until: None,
             },
             plan: classes.plan("10:00"),
-            from: "2027-01-06".to_owned(),
+            from: "2027-01-06".into(),
             studio_id: id(1),
             service_id: classes.service.clone(),
         }
@@ -362,7 +362,7 @@ fn an_offer_keeps_its_length_and_one_that_cannot_be_kept_says_so() {
     let request = private.request(EVE);
     assert!(private.answer(CY, &request, at(NINE)).is_ok());
     let longer = OptionPlan {
-        minutes: 90,
+        minutes: 90.into(),
         ..private.plan.clone()
     };
     assert!(private.change(longer).is_ok());

@@ -21,7 +21,6 @@ use crate::run::require;
 use crate::sales::lists::{info, sees_sales};
 
 const MOST: u32 = 50;
-const LONGEST_REASON: usize = 300;
 /// A try so close may be under way by the time this is written.
 const ABOUT_TO_GO: SignedDuration = SignedDuration::from_mins(1);
 
@@ -85,7 +84,7 @@ impl Command for NoteMoneyReturned {
     fn example() -> Self {
         Self {
             payment_id: Id::example(1),
-            reason: "Refunded in the Stripe dashboard".to_owned(),
+            reason: "Refunded in the Stripe dashboard".into(),
         }
     }
 
@@ -109,7 +108,7 @@ impl Command for NoteMoneyReturned {
         let there = Scope::Studio(order.studio);
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
         let mut form = Form::default();
-        let reason = form.text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         let mut tries = repos.card_refunds().of_payment(&payment.id)?;
         let mut last = tries.pop().ok_or(ProblemCode::NotFound)?;

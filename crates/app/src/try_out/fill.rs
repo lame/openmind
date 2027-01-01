@@ -305,7 +305,7 @@ impl Filling<'_> {
         let person = NewPerson {
             id: info.person_id.clone(),
             name: PersonName {
-                given: name.unwrap_or_default(),
+                given: name.unwrap_or_default().as_typed().to_owned(),
                 family: String::new(),
             },
             locale: None,

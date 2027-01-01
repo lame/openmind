@@ -8,15 +8,16 @@ use openmind_core::contact::Email;
 use openmind_core::id::{Id, Person};
 use openmind_core::keys::Purpose;
 use openmind_core::locale::Locale;
+use openmind_core::network::range_of;
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{
-    CODE_LASTS, CODES_WITHIN, Client, CodeCheck, MOST_CODES, Proof, TRIES, after, check_code, code,
+    CODE_LASTS, CODES_WITHIN, Client, CodeCheck, CodesSent, Proof, TRIES, after, check_code, code,
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::people::PersonName;
-use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, NewChallenge};
+use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, CodeAsked, NewChallenge};
 
 use super::{add_person, first_step_done, started_by};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
@@ -48,8 +49,12 @@ impl Command for StartEmailSignIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CodeSent, Stop> {
         let (email, language) = read_address(self, repos)?;
-        let subject = address_hash(&email, ask);
-        limit_codes((ChallengeKind::EmailCode, &subject), repos, ask)?;
+        let (subject, from) = (address_hash(&email, ask), from_hash(&email, ask));
+        let asked = CodeAsked {
+            subject: &subject,
+            from: &from,
+        };
+        limit_codes(ChallengeKind::EmailCode, asked, repos, ask)?;
 
         let id = ask.new_id()?;
         let plain = Secret::new(email.as_str().to_owned());
@@ -62,6 +67,7 @@ impl Command for StartEmailSignIn {
             id: Id::clone(&id),
             kind: ChallengeKind::EmailCode,
             subject_hash: subject,
+            from_hash: Some(from),
             data: ChallengeData {
                 sealed: Some(sealed),
                 language: Some(language.as_str().to_owned()),
@@ -109,9 +115,18 @@ pub fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
     root.mark_text(Purpose::AddressHash, email.as_str())
 }
 
-/// Nobody can fill a stranger's mailbox, or guess at one address for long.
+/// The address together with the network that asks. It tells nothing of the network by itself, not
+/// even that two addresses were tried from the same one.
+pub(super) fn from_hash(email: &Email, ask: &Ask<'_>) -> String {
+    let about = format!("{} {}", range_of(ask.network), email.as_str());
+    ask.secrets.root.mark_text(Purpose::NetworkHash, &about)
+}
+
+/// Nobody can fill a stranger's mailbox, guess at one address for long, or use up the codes of
+/// someone who asks from elsewhere.
 pub(super) fn limit_codes(
-    (kind, subject): (ChallengeKind, &str),
+    kind: ChallengeKind,
+    asked: CodeAsked<'_>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
@@ -120,14 +135,16 @@ pub(super) fn limit_codes(
     repos.sign_in().forget_challenges(since)?;
     // A code ends a fixed time after it was sent, so its end tells when that was.
     let ending_after = after(since, CODE_LASTS);
-    if repos
-        .sign_in()
-        .count_challenges(kind, subject, ending_after)?
-        < MOST_CODES
-    {
-        return Ok(());
+    let sent = repos.sign_in().codes_sent(kind, asked, ending_after)?;
+    check_sent(sent)
+}
+
+pub(super) fn check_sent(sent: CodesSent) -> Result<(), Stop> {
+    if sent.allow_another() {
+        Ok(())
+    } else {
+        Err(too_many(CODES_WITHIN))
     }
-    Err(too_many(CODES_WITHIN))
 }
 
 impl Command for FinishEmailSignIn {

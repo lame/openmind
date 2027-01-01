@@ -101,7 +101,7 @@ pub struct Identity {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Vouched {
     pub email: Email,
-    /// Enough to open what already belongs to this address, and not only something new.
+    /// Whether it is theirs today. If not, it opens nothing here.
     pub surely_theirs: bool,
 }
 

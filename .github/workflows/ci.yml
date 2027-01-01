@@ -110,7 +110,7 @@ jobs:
     name: hook-tests
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -123,14 +123,9 @@ jobs:
         with:
           path: |
             ~/.cargo/registry
-            ~/.cargo/bin/worker-build
-            ~/.cargo/bin/worker-codegen
-            ~/.cargo/.crates.toml
-            ~/.cargo/.crates2.json
             target
-          key: hook-tests-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: hook-tests-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: npm ci
-      - run: cargo install -q worker-build@$WORKER_BUILD --locked
       - run: npm run test:hooks
 
   worker-bundle:

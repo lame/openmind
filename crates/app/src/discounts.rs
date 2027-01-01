@@ -1,5 +1,6 @@
 //! Codes that make a sale cheaper: making them, and using one.
 
+use openmind_contract::typed::Within;
 use std::num::NonZeroU32;
 
 use openmind_contract::discounts::{
@@ -8,7 +9,7 @@ use openmind_contract::discounts::{
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need};
-use openmind_core::discount::{DiscountCode, DiscountProblem, check_discount};
+use openmind_core::discount::{DiscountProblem, check_discount};
 use openmind_core::id::{Discount as DiscountKind, Id, Merchant, Person};
 use openmind_core::money::Cents;
 use openmind_core::order::Discount;
@@ -30,7 +31,9 @@ pub struct ListDiscounts {}
 
 pub fn shown(off: Discount) -> CodeOff {
     match off {
-        Discount::Percent(bps) => CodeOff::Percent { bps: bps.get() },
+        Discount::Percent(bps) => CodeOff::Percent {
+            bps: bps.get().into(),
+        },
         Discount::Amount(amount) => CodeOff::Amount { amount },
     }
 }
@@ -67,12 +70,12 @@ impl Query for ListDiscounts {
             discount_id: row.id,
             merchant_id: row.merchant,
             plan: DiscountPlan {
-                code: row.code.as_str().to_owned(),
+                code: row.code.as_str().into(),
                 off: shown(row.off),
                 from: Some(row.from),
                 until: row.until,
-                most_uses: row.most.map(NonZeroU32::get),
-                most_each: row.most_each.map(NonZeroU32::get),
+                most_uses: row.most.map(|most| most.get().into()),
+                most_each: row.most_each.map(|most| most.get().into()),
             },
             used,
             version: row.version,
@@ -86,9 +89,9 @@ impl Query for ListDiscounts {
 /// `None` for what is no discount.
 pub fn read_off(off: CodeOff) -> Option<Discount> {
     match off {
-        CodeOff::Percent { bps } if bps > 0 => Bps::new(bps).ok().map(Discount::Percent),
+        CodeOff::Percent { bps } => Bps::new(bps.get()).ok().map(Discount::Percent),
         CodeOff::Amount { amount } if amount > Cents::ZERO => Some(Discount::Amount(amount)),
-        CodeOff::Percent { .. } | CodeOff::Amount { .. } => None,
+        CodeOff::Amount { .. } => None,
     }
 }
 
@@ -101,17 +104,16 @@ fn read_plan(
     ask: &Ask<'_>,
 ) -> Result<DiscountRow, Stop> {
     let mut form = Form::default();
-    let code = form.read::<DiscountCode>("code", &plan.code);
-    let off = read_off(plan.off).ok_or_else(|| Refusal::wrong("off"));
-    form.check("off", off.is_ok());
+    let code = form.take("plan.code", &plan.code);
+    let off = read_off(plan.off).ok_or_else(|| Refusal::wrong("plan.off"));
+    form.check("plan.off", off.is_ok());
     let from = plan.from.unwrap_or(ask.now);
     // One that is planned is called off by an end at its beginning.
     let is_over = |until| until < from || (until == from && before.is_none());
-    form.check("until", !plan.until.is_some_and(is_over));
-    let limit = |most: Option<u32>| most.and_then(NonZeroU32::new);
-    let (most, most_each) = (limit(plan.most_uses), limit(plan.most_each));
-    form.check("most_uses", most.is_some() == plan.most_uses.is_some());
-    form.check("most_each", most_each.is_some() == plan.most_each.is_some());
+    form.check("plan.until", !plan.until.is_some_and(is_over));
+    let limit = |most: Option<Within<u32, 1, { u32::MAX }>>| {
+        most.map(Within::get).and_then(NonZeroU32::new)
+    };
     form.finish()?;
     let row = DiscountRow {
         id: before.map_or_else(|| ask.new_id(), |row| Ok(row.id.clone()))?,
@@ -120,13 +122,13 @@ fn read_plan(
         off: off?,
         from,
         until: plan.until,
-        most,
-        most_each,
+        most: limit(plan.most_uses),
+        most_each: limit(plan.most_each),
         version: before.map_or(1, |row| row.version),
     };
     let same = repos.discounts().by_code(&row.merchant, &row.code)?;
     if same.is_some_and(|same| same.id != row.id) {
-        return Err(Refusal::fields(&[("code", FieldCode::Taken)]).into());
+        return Err(Refusal::fields(&[("plan.code", FieldCode::Taken)]).into());
     }
     Ok(row)
 }
@@ -138,12 +140,12 @@ fn note(discount: Id<DiscountKind>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<
 
 fn plan_example() -> DiscountPlan {
     DiscountPlan {
-        code: "SUMMER-10".to_owned(),
-        off: CodeOff::Percent { bps: 1_000 },
+        code: "SUMMER-10".into(),
+        off: CodeOff::Percent { bps: 1_000.into() },
         from: None,
         until: None,
-        most_uses: Some(100),
-        most_each: Some(1),
+        most_uses: Some(100.into()),
+        most_each: Some(1.into()),
     }
 }
 

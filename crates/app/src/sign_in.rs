@@ -147,6 +147,7 @@ pub(crate) fn begin_challenge(
         id: id.clone(),
         kind,
         subject_hash: String::new(),
+        from_hash: None,
         data: ChallengeData {
             session: ask.session.cloned(),
             ..data
@@ -294,6 +295,7 @@ pub struct Caller {
     pub page: Option<Page>,
     pub at_box: Option<AtBox>,
     pub connection: Connection,
+    pub network: Option<String>,
 }
 
 impl Caller {
@@ -303,6 +305,7 @@ impl Caller {
         page: None,
         at_box: None,
         connection: Connection::Unknown,
+        network: None,
     };
     /// Another service, at an address that turns a flag on or off.
     pub const TRIGGER: Self = Self {
@@ -311,6 +314,7 @@ impl Caller {
         page: None,
         at_box: None,
         connection: Connection::Unknown,
+        network: None,
     };
     /// An email service, with news of the emails it took.
     pub const MAIL: Self = Self {
@@ -319,6 +323,7 @@ impl Caller {
         page: None,
         at_box: None,
         connection: Connection::Unknown,
+        network: None,
     };
     /// Our own timed work.
     pub const JOB: Self = Self {
@@ -327,6 +332,7 @@ impl Caller {
         page: None,
         at_box: None,
         connection: Connection::Unknown,
+        network: None,
     };
 }
 
@@ -382,5 +388,6 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
         at_box: None,
         page: None,
         connection: Connection::Unknown,
+        network: None,
     })
 }

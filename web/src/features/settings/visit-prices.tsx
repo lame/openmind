@@ -1,4 +1,5 @@
 import type { Schemas } from '../../api/client.ts';
+import { smaller } from '../../domain/cents.ts';
 import { inLanguage } from '../../domain/copy.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -48,7 +49,9 @@ export function usePriceText(): (product: Product) => string {
       )
       .map(({ amount }) => amount);
     const name = inLanguage(copy, language, own)?.name ?? '…';
-    const amount = amounts.length > 0 && moneyText(Math.min(...amounts), currency, language);
+    const [first] = amounts;
+    const amount =
+      first !== undefined && moneyText(amounts.reduce(smaller, first), currency, language);
     const limit = !coverage.some(isPlain) && limited;
     return [name, amount, limit].filter(Boolean).join(' · ');
   };
