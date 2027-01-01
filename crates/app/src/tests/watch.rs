@@ -188,7 +188,7 @@ fn a_missed_night_is_trouble_and_the_numbers_say_so_too() {
 fn sends_changes(studio: &Studio, what: &'static str) -> Vec<Trouble> {
     let long_ago = after(now(), SignedDuration::from_hours(-1));
     let generation = "gen_00000000010000000000000000".parse().unwrap();
-    studio.store.begin(&generation, long_ago).unwrap();
+    studio.store.begin(&generation, "here", long_ago).unwrap();
     studio.script(what);
     health(studio).troubles
 }

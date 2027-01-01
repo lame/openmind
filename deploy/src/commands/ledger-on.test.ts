@@ -31,15 +31,12 @@ function instance(csv = CSV, root = ROOT, is_set_up = true): FakeCloudflare {
   fake.addInstance('openmind', { release: '1.2.0', secrets, is_set_up });
   fake.setFile('key.csv', csv);
   fake.setHttp(`${DOOR}/ledger/try`, holds());
-  fake.setHttp(`${DOOR}/ledger/anew`, json({ has_begun: true }));
   return fake;
 }
 
 const said = (fake: FakeCloudflare) => fake.lines.join('\n');
 const put = (fake: FakeCloudflare) =>
   fake.wranglerCalls.filter(({ args }) => args[0] === 'secret' && args[1] === 'bulk');
-const began = (fake: FakeCloudflare) =>
-  fake.askCalls.filter(({ address }) => address.endsWith('/ledger/anew')).length;
 
 describe('ledger-on', () => {
   it('compares the sheet, gives the Worker the settings and tries each rule', async () => {
@@ -57,35 +54,17 @@ describe('ledger-on', () => {
     expect(said(fake)).toContain('Delete the file key.csv');
     expect(said(fake)).not.toContain(KEY);
     expect(said(fake)).not.toContain(ROOT);
-    expect(began(fake)).toBe(0);
     expect(said(fake)).toContain('From now on each change is copied there');
-    // A new key for the same bucket goes on where it was. Another bucket has nothing of it.
-    fake.type(ROOT);
-    expect(await run(ON, fake)).toBe(0);
-    expect(began(fake)).toBe(0);
-    fake.type(ROOT);
-    expect(await run(to('copy-2'), fake)).toBe(0);
-    expect(began(fake)).toBe(1);
   });
 
-  it('begins anew also when a wrong name came between two buckets', async () => {
+  it('gives it another bucket, also after a wrong name, and leaves the rest to the instance', async () => {
     const fake = instance();
     fake.type(ROOT, ROOT, ROOT);
     expect(await run(ON, fake)).toBe(0);
     expect(await run(to('Copy 2'), fake)).toBe(1);
     expect(said(fake)).toContain('they can’t be right');
     expect(await run(to('copy-2'), fake)).toBe(0);
-    expect(began(fake)).toBe(1);
-  });
-
-  it('says what is left to do when it could not begin anew with another bucket', async () => {
-    const fake = instance();
-    fake.type(ROOT, ROOT, ROOT);
-    fake.setHttp(`${DOOR}/ledger/anew`, null);
-    expect(await run(ON, fake)).toBe(0);
-    expect(said(fake)).not.toContain('ledger-anew');
-    expect(await run(to('copy-2'), fake)).toBe(1);
-    expect(said(fake)).toContain('ledger-anew --yes');
+    expect(put(fake).at(-1)?.stdin).toContain('copy-2');
   });
 
   it('can be run again before a new installation has its data back', async () => {
@@ -93,7 +72,6 @@ describe('ledger-on', () => {
     fake.type(ROOT, ROOT);
     expect(await run(ON, fake)).toBe(0);
     expect(await run(to('copy-2'), fake)).toBe(0);
-    expect(began(fake)).toBe(0);
     expect(said(fake)).toContain('run npx openmind-host rebuild now');
     expect(said(fake)).not.toContain('From now on');
   });
