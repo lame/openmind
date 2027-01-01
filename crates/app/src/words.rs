@@ -135,7 +135,11 @@ fn is_by_staff(change: Change) -> bool {
         | Change::OwnEmailAdded
         | Change::OwnEmailRemoved
         | Change::OwnMainEmailChanged
-        | Change::ServiceRemoved => false,
+        | Change::ServiceAdded
+        | Change::ServiceRemoved
+        | Change::RecoveryCodesRenewed
+        | Change::RecoveryCodeUsed
+        | Change::ProgramAllowed => false,
     }
 }
 
@@ -164,7 +168,11 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::OwnEmailAdded => ways_changed(locale, company, Change::OwnEmailAdded),
         Notice::OwnEmailRemoved => ways_changed(locale, company, Change::OwnEmailRemoved),
         Notice::OwnMainEmailChanged => ways_changed(locale, company, Change::OwnMainEmailChanged),
+        Notice::ServiceAdded => ways_changed(locale, company, Change::ServiceAdded),
         Notice::ServiceRemoved => ways_changed(locale, company, Change::ServiceRemoved),
+        Notice::RecoveryCodesRenewed => ways_changed(locale, company, Change::RecoveryCodesRenewed),
+        Notice::RecoveryCodeUsed => ways_changed(locale, company, Change::RecoveryCodeUsed),
+        Notice::ProgramAllowed => ways_changed(locale, company, Change::ProgramAllowed),
     }
 }
 
@@ -354,7 +362,11 @@ enum Change {
     OwnEmailAdded,
     OwnEmailRemoved,
     OwnMainEmailChanged,
+    ServiceAdded,
     ServiceRemoved,
+    RecoveryCodesRenewed,
+    RecoveryCodeUsed,
+    ProgramAllowed,
 }
 
 fn what_changed(change: Change) -> &'static str {
@@ -382,7 +394,13 @@ fn what_changed(change: Change) -> &'static str {
         Change::OwnEmailAdded => "Another email address was added to your account",
         Change::OwnEmailRemoved => "This email address was removed from your account",
         Change::OwnMainEmailChanged => "Messages for you now go to another email address",
+        Change::ServiceAdded => "Another service, such as Google, now signs you in",
         Change::ServiceRemoved => "Another service no longer signs you in",
+        Change::RecoveryCodesRenewed => {
+            "You have new recovery codes, and the old ones no longer work"
+        }
+        Change::RecoveryCodeUsed => "One of your recovery codes was used",
+        Change::ProgramAllowed => "A program can now act for you",
     }
 }
 
@@ -415,7 +433,13 @@ fn what_changed_in_spanish(change: Change) -> &'static str {
         Change::OwnEmailAdded => "Se añadió otra dirección de correo a tu cuenta",
         Change::OwnEmailRemoved => "Se quitó esta dirección de correo de tu cuenta",
         Change::OwnMainEmailChanged => "Tus mensajes ahora llegan a otra dirección de correo",
+        Change::ServiceAdded => "Ya puedes entrar con otro servicio, como Google",
         Change::ServiceRemoved => "Ya no puedes entrar con otro servicio",
+        Change::RecoveryCodesRenewed => {
+            "Tienes códigos de recuperación nuevos, y los anteriores ya no sirven"
+        }
+        Change::RecoveryCodeUsed => "Se usó uno de tus códigos de recuperación",
+        Change::ProgramAllowed => "Un programa ya puede actuar por ti",
     }
 }
 

@@ -257,8 +257,10 @@ fn a_refund_whose_answer_is_lost_is_paid_back_once() {
 #[test]
 fn a_card_is_saved_seen_and_removed() {
     let Scene { fake, stripe, .. } = scene(&[]);
-    let customer = done(block_on(stripe.customer(&Id::example(1))));
-    assert_eq!(done(block_on(stripe.customer(&Id::example(1)))), customer);
+    let customer = done(block_on(stripe.customer(&Id::example(1), "one")));
+    let again = |once| done(block_on(stripe.customer(&Id::example(1), once)));
+    assert_eq!(again("one"), customer);
+    assert_ne!(again("two"), customer, "someone who was forgotten");
     let secret = done(block_on(stripe.save_method(&customer)));
     assert_eq!(secret.reveal(), "seti_cus_000_secret");
     fake.saves_card(customer.as_str());
@@ -281,7 +283,7 @@ fn a_card_is_saved_seen_and_removed() {
 #[test]
 fn a_first_payment_can_keep_the_card() {
     let stripe = scene(&[]).stripe;
-    let customer = done(block_on(stripe.customer(&Id::example(1))));
+    let customer = done(block_on(stripe.customer(&Id::example(1), "one")));
     let ask = ask(PayHow::FormAndKeep { customer });
     assert_eq!(done(block_on(stripe.start(&ask))).shown, Shown::NeedsClient);
 }
@@ -576,7 +578,7 @@ fn a_page_takes_the_four_made_up_cards_to_save_a_card() {
         (CAREFUL_BANK, false, TypedIn::BankAsks),
     ] {
         let scene = scene(&[]);
-        let customer = done(block_on(scene.stripe.customer(&Id::example(1))));
+        let customer = done(block_on(scene.stripe.customer(&Id::example(1), "one")));
         let secret = done(block_on(scene.stripe.save_method(&customer)));
         assert_eq!(secret.reveal(), "seti_cus_000_secret");
         assert_eq!(scene.fake.types_in(secret.reveal(), card), wanted, "{card}");
@@ -628,7 +630,7 @@ fn the_late_card_is_on_its_way_and_lands_after_a_quarter_of_a_minute() {
 #[test]
 fn the_late_card_lands_also_after_what_it_knows_is_kept() {
     let before = scene(&[]);
-    let customer = done(block_on(before.stripe.customer(&Id::example(1))));
+    let customer = done(block_on(before.stripe.customer(&Id::example(1), "one")));
     let keep = ask(PayHow::FormAndKeep { customer });
     let started = done(block_on(before.stripe.start(&keep)));
     let secret = started.client_secret.clone().unwrap();
@@ -699,7 +701,7 @@ fn the_made_up_bank_pays_a_page() {
 #[test]
 fn the_made_up_bank_saves_a_card() {
     let scene = scene(&[]);
-    let customer = done(block_on(scene.stripe.customer(&Id::example(1))));
+    let customer = done(block_on(scene.stripe.customer(&Id::example(1), "one")));
     let save = done(block_on(scene.stripe.save_method(&customer)));
     let careful = scene.fake.types_in(save.reveal(), CAREFUL_BANK);
     assert_eq!(careful, TypedIn::BankAsks);

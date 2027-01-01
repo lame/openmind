@@ -395,6 +395,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0200 to 0204 | What stays of today after a restore | 0200 |
 | 0205 to 0209 | Who gets in to a client's account, and guardians who work here | 0205 |
 | 0210 to 0214 | Disputed payments | 0210 |
-| **From 0215** | **The next work. Write your range here** | |
+| 0215 to 0219 | Counting tries to sign in by network | 0215 |
+| **From 0220** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

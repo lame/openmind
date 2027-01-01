@@ -18,6 +18,7 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::agents::stop_all;
 use crate::form::Form;
 use crate::me::sessions;
 use crate::people::{address, check_reach, known, reached};
@@ -182,7 +183,7 @@ impl Command for SignOutPerson {
         name: "sign_out_person",
         path: "/api/v1/accounts/sign-out",
         title: "Sign someone out everywhere",
-        description: "Ends every sign-in of someone, here and on the studio's websites. They can sign in again. For someone who works here, only who gives roles can do it.",
+        description: "Ends every sign-in of someone, here and on the studio's websites, and stops the programs that act for them. They can sign in again. For someone who works here, only who gives roles can do it.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -207,6 +208,7 @@ impl Command for SignOutPerson {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = changeable(&self.person_id, repos, ask)?;
         end_all(&person, repos, ask)?;
+        stop_all(Some(&person), repos, ask)?;
         Ok(Done {})
     }
 }
@@ -308,7 +310,7 @@ impl Command for ResetSecondFactor {
         name: "reset_second_factor",
         path: "/api/v1/accounts/reset-second-factor",
         title: "Take away someone's second factors",
-        description: "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        description: "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -341,6 +343,7 @@ impl Command for ResetSecondFactor {
         }
         recovery::take_all(&person, repos)?;
         end_all(&person, repos, ask)?;
+        stop_all(Some(&person), repos, ask)?;
         let notice = Notice::SecondFactorReset;
         let event = DomainEvent::SignInWaysChanged {
             person: person.clone(),

@@ -32,10 +32,10 @@ export const accounts = both(
       'This person works here. Only someone who gives roles can see and change how they sign in, and only an owner for an owner. It also takes a second factor.',
     signOut: 'Sign out everywhere',
     signsOut:
-      'They are signed out here and on your websites, and can sign in again. Programs that act for them go on.',
+      'They are signed out here and on your websites, and can sign in again. Programs that act for them are stopped.',
     reset: 'They lost their phone',
     resets:
-      'This takes away their passkeys, their authenticator app and their recovery codes, and signs them out. Then a password or a code by email is enough to get in. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
+      'This takes away their passkeys, their authenticator app and their recovery codes, signs them out, and stops the programs that act for them. Then a password or a code by email is enough to get in. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
     resetNow: 'Take them away',
     block: 'Keep them out',
     blocks:
@@ -77,10 +77,10 @@ export const accounts = both(
       'Esta persona trabaja aquí. Solo alguien que da los roles puede ver y cambiar cómo entra, y para un dueño solo otro dueño. También hace falta un segundo paso.',
     signOut: 'Cerrar todas sus sesiones',
     signsOut:
-      'Se cierran sus sesiones aquí y en tus sitios web, y puede entrar de nuevo. Los programas que actúan por esa persona siguen.',
+      'Se cierran sus sesiones aquí y en tus sitios web, y puede entrar de nuevo. Los programas que actúan por esa persona se detienen.',
     reset: 'Perdió su teléfono',
     resets:
-      'Esto quita sus llaves de acceso, su aplicación de autenticación y sus códigos de recuperación, y cierra sus sesiones. Después basta una contraseña o un código por correo para entrar. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
+      'Esto quita sus llaves de acceso, su aplicación de autenticación y sus códigos de recuperación, cierra sus sesiones y detiene los programas que actúan por esa persona. Después basta una contraseña o un código por correo para entrar. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
     resetNow: 'Quitarlos',
     block: 'No dejar entrar',
     blocks:

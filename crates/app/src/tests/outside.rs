@@ -204,18 +204,32 @@ fn an_address_opens_what_is_here_only_if_it_is_surely_theirs() {
     let session = cookie(desk.sign_in_as("77", "bea@example.com"));
     assert_eq!(desk.me(&session).unwrap().person_id, bea.person_id);
 
+    desk.deliver();
+    let told = desk.mail.sent.borrow().last().unwrap().subject.clone();
+    assert!(told.starts_with("Another service, such as Google, now signs you in"));
+}
+
+/// It may have a new owner, who would share an account that the one before began.
+#[test]
+fn an_old_address_at_google_opens_nothing_and_begins_nothing() {
+    let desk = Desk::with_google();
     desk.sign_in("cleo@example.com");
-    for (email, expected) in [
-        ("cleo@example.com", Some(ProblemCode::UseEmailCode)),
-        // Nothing is here yet that could belong to someone else.
-        ("dora@example.com", None),
-    ] {
+    let try_with = |email: &str| {
         let started = desk.go();
-        let mut said = desk.says(&started, email, email);
+        let mut said = desk.says(&started, "99", email);
         said["hd"] = Value::Null;
-        let outcome = desk.come_back(&answers(said), &finish(&started));
-        assert_eq!(code(outcome), expected);
-    }
+        code(desk.come_back(&answers(said), &finish(&started)))
+    };
+    let use_code = Some(ProblemCode::UseEmailCode);
+    assert_eq!(try_with("cleo@example.com"), use_code);
+    assert_eq!(try_with("dora@example.com"), use_code);
+    let known =
+        "SELECT (SELECT count(*) FROM people) + (SELECT count(*) FROM outside_identities) AS n";
+    let before = desk.studio.count(known);
+    // Whoever reads the mailbox now begins the account, and Google still does not open it.
+    desk.sign_in("dora@example.com");
+    assert_eq!(desk.studio.count(known), before.saturating_add(1));
+    assert_eq!(try_with("dora@example.com"), use_code);
 }
 
 #[test]

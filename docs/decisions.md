@@ -97,6 +97,10 @@ to change **before** the first studio.
 - Only owners and administrators name themselves a guardian. A link made while the guardian works here ends with their last role; one from before stays.
 - A first role, and that of an owner, goes with the email that opens the account, typed by whoever gives the role. All else that opened the account ends, also for a client who becomes staff and has to set a password or a passkey again. That is a small burden on one day, and it is then clear which one address opens the account. Other later roles need no email.
 - Only an owner changes how an owner is reached, joins a record into theirs or lets them in.
+- From one network an address gets 5 emailed codes and 10 wrong passwords an hour, from all networks together 20 and 50.
+- A Google address that Google does not run itself begins no account and opens none. The person takes the emailed code.
+- Programs that act for a person stop with the first second factor, when staff sign the person out, and when staff take the second factor away.
+  Signing out the other devices oneself leaves them running.
 
 ### Team
 

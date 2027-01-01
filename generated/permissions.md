@@ -521,7 +521,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `apply_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `refuse_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `get_access_asked` | Reads | `SignedIn` | only a person | OwnPages |
-| `allow_agent` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
+| `allow_agent` | Access | `Strong(SignedIn)` | only a person | OwnPages |
 | `list_grants` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_grant` | Access | `SignedIn` | only a person | OwnPages |
 | `stop_agents` | Access | `SignedIn` | only a person | OwnPages |

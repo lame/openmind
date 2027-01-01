@@ -111,7 +111,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take away someone's second factors
-         * @description For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.
+         * @description For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.
          */
         readonly post: operations["reset_second_factor"];
         readonly delete?: never;
@@ -131,7 +131,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Sign someone out everywhere
-         * @description Ends every sign-in of someone, here and on the studio's websites. They can sign in again. For someone who works here, only who gives roles can do it.
+         * @description Ends every sign-in of someone, here and on the studio's websites, and stops the programs that act for them. They can sign in again. For someone who works here, only who gives roles can do it.
          */
         readonly post: operations["sign_out_person"];
         readonly delete?: never;
@@ -151,7 +151,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let a program act for me
-         * @description Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.
+         * @description Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves. Someone who works here shows a second factor first. The person is told by email.
          */
         readonly post: operations["allow_agent"];
         readonly delete?: never;
@@ -771,7 +771,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Confirm my authenticator app
-         * @description Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, and every other browser and phone is signed out.
+         * @description Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.
          */
         readonly post: operations["confirm_authenticator"];
         readonly delete?: never;
@@ -971,7 +971,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Sign in with another service
-         * @description Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.
+         * @description Signs in the person the other service names. Someone new becomes a client. An address that the service does not run itself may have a new owner, so it needs a code by email. Someone with a second factor has to show it next.
          */
         readonly post: operations["finish_outside_sign_in"];
         readonly delete?: never;
@@ -1071,7 +1071,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Add a passkey
-         * @description Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, and every other browser and phone is signed out.
+         * @description Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.
          */
         readonly post: operations["finish_passkey"];
         readonly delete?: never;

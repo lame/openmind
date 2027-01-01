@@ -312,10 +312,11 @@ fn is_final(fault: &ServiceFault) -> bool {
 
 /// How the provider is to take the money.
 async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFault> {
+    let once = facts.row.id.as_str();
     let how = match &facts.from {
         From::Form | From::Gone => PayHow::Form { customer: None },
         From::Reader(_) => PayHow::Reader,
-        From::FormToKeep(payer) => match customer(&*facts.account, store, payer).await? {
+        From::FormToKeep(payer) => match customer(&*facts.account, store, (payer, once)).await? {
             Written::Done(customer) => PayHow::FormAndKeep { customer },
             Written::Maybe(fault) => return Ok(Written::Maybe(fault)),
             Written::Not(fault) => return Ok(Written::Not(fault)),
@@ -329,7 +330,7 @@ async fn way(facts: &Facts, store: &dyn Store) -> Result<Written<PayHow>, DbFaul
             keeps: false,
         },
         From::Here(_, Whose::Keeps(payer)) => {
-            match customer(&*facts.account, store, payer).await? {
+            match customer(&*facts.account, store, (payer, once)).await? {
                 Written::Done(customer) => PayHow::Here {
                     customer: Some(customer),
                     keeps: true,
@@ -607,6 +608,7 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
         actor: &Actor::Job(OwnWork::FollowPayments),
         page: None,
         connection: Connection::Unknown,
+        network: "",
         at_box: None,
         session: None,
         now: outside.clock.now(),

@@ -39,6 +39,7 @@ impl Loaded {
             actor: &who.actor,
             page: who.page.as_ref(),
             connection: who.connection,
+            network: who.network.as_deref().unwrap_or_default(),
             at_box: who.at_box.as_ref(),
             session: who.session.as_ref(),
             now,

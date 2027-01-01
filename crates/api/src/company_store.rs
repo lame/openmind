@@ -924,9 +924,15 @@ fn who_asks(
         }
     };
     let connection = connection::of(request, &who.actor, (&secrets.root, now))?;
+    // A website's own server names the visitor it asks for, or all of them would count as one.
+    let network = match caller::visitor(request)?.filter(|_| key.is_some()) {
+        Some(visitor) => visitor.to_string(),
+        None => caller::network(request, Some(&secrets.root), now)?,
+    };
     Ok(Ok(Caller {
         at_box,
         connection,
+        network: Some(network),
         ..who
     }))
 }

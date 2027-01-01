@@ -19,6 +19,7 @@ use openmind_core::secret::Secret;
 use openmind_core::sign_in::{SEEN_EVERY, after};
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
+use openmind_ports::effects::Notice;
 use openmind_ports::repos::agents::{AccessToken, AuthCode, GrantRow, NewGrant, ProgramKind};
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use schemars::JsonSchema;
@@ -27,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME};
-use crate::sign_in::Caller;
+use crate::sign_in::{Caller, tell};
 
 mod asked;
 pub mod oauth;
@@ -89,6 +90,7 @@ pub(crate) fn caller(
         at_box: None,
         page: None,
         connection: Connection::Unknown,
+        network: None,
     })
 }
 
@@ -152,6 +154,7 @@ fn allow(
         grant: grant.id.clone(),
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    tell(ask.person()?, Notice::ProgramAllowed, repos, ask)?;
     Ok((grant.id, grant.expires_at))
 }
 
@@ -209,7 +212,7 @@ impl Command for AllowAgent {
         name: "allow_agent",
         path: "/api/v1/agents/allow",
         title: "Let a program act for me",
-        description: "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.",
+        description: "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves. Someone who works here shows a second factor first. The person is told by email.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -225,7 +228,8 @@ impl Command for AllowAgent {
     }
 
     fn needs(&self) -> Need {
-        Need::Fresh(Box::new(Need::SignedIn))
+        // It may act for months, so a colleague's open mailbox must not be enough.
+        Need::Strong(Box::new(Need::SignedIn))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AgentAllowed, Stop> {

@@ -236,6 +236,7 @@ impl Studio {
             actor,
             page: None,
             connection: Connection::Unknown,
+            network: "",
             at_box: None,
             now: Timestamp::UNIX_EPOCH,
             origin: "https://studio.example",

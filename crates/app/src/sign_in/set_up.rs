@@ -111,6 +111,7 @@ fn check_set_up_code(typed: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
             id: ask.new_id()?,
             kind,
             subject_hash: subject.clone(),
+            from_hash: None,
             data: ChallengeData::default(),
             tries_left: TRIES,
             expires_at: Timestamp::MAX,

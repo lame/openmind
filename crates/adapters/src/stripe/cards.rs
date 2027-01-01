@@ -93,11 +93,15 @@ pub fn take<T, U>(
 
 impl Stripe {
     /// No name and no address: Stripe gets those from the card form, if it needs them.
-    pub(super) async fn make_customer(&self, person: &Id<Person>) -> Written<ProviderCustomer> {
+    pub(super) async fn make_customer(
+        &self,
+        person: &Id<Person>,
+        once: &str,
+    ) -> Written<ProviderCustomer> {
         let url = self.address.clone().step("customers");
         let form = [(OUR_PERSON, person.as_str())];
         let request = self.request(Method::Post, url).form(&form);
-        let key = IdempotencyKey(person.as_str().to_owned());
+        let key = IdempotencyKey(format!("{once}-customer"));
         let made = self
             .client
             .write(CUSTOMER, request, Resend::WithKey(key))

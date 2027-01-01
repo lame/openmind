@@ -347,7 +347,13 @@ pub enum Notice {
     OwnEmailAdded,
     OwnEmailRemoved,
     OwnMainEmailChanged,
+    /// They came from another service, and it opens their account from now on.
+    ServiceAdded,
     ServiceRemoved,
+    RecoveryCodesRenewed,
+    RecoveryCodeUsed,
+    /// A program or an API key acts for them from now on.
+    ProgramAllowed,
     Card(CardNews),
     /// An owner made a ticket to move the studio.
     MoveTicketMade,

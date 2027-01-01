@@ -358,8 +358,10 @@ pub trait Payments {
     /// All refunds of a payment, also those that someone made at the provider itself.
     async fn refunds_of(&self, payment: &ProviderPayment) -> Result<Vec<RefundSeen>, ServiceFault>;
     async fn look_refund(&self, refund: &ProviderRefund) -> Result<RefundSeen, ServiceFault>;
-    /// Makes the person known, by our number only. A second one for the same person does no harm.
-    async fn customer(&self, person: &Id<Person>) -> Written<ProviderCustomer>;
+    /// Makes the person known, by our number only. The same `once` gives the same customer again for
+    /// a day, with the cards they kept. So whoever was forgotten here needs another one. A second
+    /// customer for the same person does no harm.
+    async fn customer(&self, person: &Id<Person>, once: &str) -> Written<ProviderCustomer>;
     /// Opens the provider's form to save a card without paying.
     async fn save_method(&self, customer: &ProviderCustomer) -> Written<Secret>;
     async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault>;

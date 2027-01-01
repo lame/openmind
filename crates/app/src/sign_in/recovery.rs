@@ -15,6 +15,7 @@ use openmind_ports::repos::Repos;
 use super::authenticator::confirmed;
 use super::{end_all, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::agents::stop_all;
 
 const RECOVERY_CODES: usize = 10;
 /// Sixteen letters: too many to guess, so they need no slow hash.
@@ -42,8 +43,9 @@ pub fn added(
     if repos.factors().recovery_codes_left(person)? > 0 {
         return Ok(RecoveryCodes { codes: Vec::new() });
     }
-    // The first one. Sign-ins from before it needed only one factor.
+    // The first one. Sign-ins from before it needed only one factor, and so did letting a program in.
     end_all(person, repos, ask)?;
+    stop_all(Some(person), repos, ask)?;
     Ok(new_recovery_codes(person, repos, ask)?)
 }
 
@@ -157,6 +159,7 @@ impl Command for RenewRecoveryCodes {
         if !has_any(person, repos)? {
             return Err(ProblemCode::NotFound.into());
         }
+        ways_changed(repos, ask, person, Notice::RecoveryCodesRenewed)?;
         Ok(new_recovery_codes(person, repos, ask)?)
     }
 }
