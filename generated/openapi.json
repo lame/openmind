@@ -14530,6 +14530,13 @@
             },
             "type": "array"
           },
+          "unsent": {
+            "description": "What of this has trouble, by its kind, and what matters most first. Empty when all goes out.",
+            "items": {
+              "$ref": "#/components/schemas/UnsentHealth"
+            },
+            "type": "array"
+          },
           "work": {
             "description": "Timed work that is not well, by the names in the logs.",
             "items": {
@@ -14544,6 +14551,7 @@
           "sending_waits",
           "sending_late_minutes",
           "sending_failed",
+          "unsent",
           "database_bytes",
           "database_percent"
         ],
@@ -21545,6 +21553,47 @@
           "items"
         ],
         "type": "object"
+      },
+      "Outgoing": {
+        "description": "What kind of thing goes out to another service. What matters most comes first.",
+        "oneOf": [
+          {
+            "enum": [
+              "texts"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Payments, refunds and saved cards.",
+            "type": "string"
+          },
+          {
+            "const": "mail",
+            "description": "Emails that people asked for or wait for.",
+            "type": "string"
+          },
+          {
+            "const": "marketing",
+            "description": "News and offers.",
+            "type": "string"
+          },
+          {
+            "const": "apps",
+            "description": "Changes in connected apps.",
+            "type": "string"
+          },
+          {
+            "const": "websites",
+            "description": "News for a website of the studio's own.",
+            "type": "string"
+          },
+          {
+            "const": "others",
+            "description": "Files, videos, live rooms and the rest.",
+            "type": "string"
+          }
+        ]
       },
       "Outlook": {
         "description": "What booking would do now.",
@@ -35401,6 +35450,39 @@
         },
         "required": [
           "pass_id"
+        ],
+        "type": "object"
+      },
+      "UnsentHealth": {
+        "description": "What of one kind did not go out.",
+        "properties": {
+          "given_up": {
+            "description": "Given up within a day, or in need of a person.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "given_up_at": {
+            "description": "When the newest of those was last to go out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waits": {
+            "description": "Late, and still tried.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Outgoing"
+          }
+        },
+        "required": [
+          "what",
+          "waits",
+          "given_up"
         ],
         "type": "object"
       },

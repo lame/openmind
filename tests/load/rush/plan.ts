@@ -79,7 +79,7 @@ export async function play(rush: Rush, place: Place): Promise<Outcome> {
   const clients = crowd.next(rush.people);
   const walkIns = crowd.next(Math.floor(seconds / 2));
   const late = crowd.next(Math.floor(seconds / 2));
-  // Who can't sign in here can't pay online either.
+  // Who can't sign in can't pay online either.
   const buyers = crowd.next(Math.floor(seconds / 2)).filter(({ hasBrowser }) => hasBrowser);
   if (rush.withBackup === true) {
     await proves(owner);

@@ -15791,6 +15791,8 @@ export interface components {
             readonly sending_waits: number;
             /** @description What needs a person. Empty when all is well. */
             readonly troubles: readonly components["schemas"]["HealthTrouble"][];
+            /** @description What of this has trouble, by its kind, and what matters most first. Empty when all goes out. */
+            readonly unsent: readonly components["schemas"]["UnsentHealth"][];
             /** @description Timed work that is not well, by the names in the logs. */
             readonly work: readonly components["schemas"]["WorkHealth"][];
         };
@@ -17763,6 +17765,8 @@ export interface components {
             /** @description Empty when all is well. */
             readonly items: readonly components["schemas"]["Outage"][];
         };
+        /** @description What kind of thing goes out to another service. What matters most comes first. */
+        readonly Outgoing: "texts" | "cards" | "mail" | "marketing" | "apps" | "websites" | "others";
         /** @description What booking would do now. */
         readonly Outlook: ("uses_pass" | "pay_at_desk" | "pay_now") | "can_wait" | "booked" | "not_possible";
         readonly OutsideService: {
@@ -21867,6 +21871,22 @@ export interface components {
         /** @description It can be used again, and lasts longer by the days it was frozen. */
         readonly UnfreezePass: {
             readonly pass_id: string;
+        };
+        /** @description What of one kind did not go out. */
+        readonly UnsentHealth: {
+            /**
+             * Format: uint64
+             * @description Given up within a day, or in need of a person.
+             */
+            readonly given_up: number;
+            /** @description When the newest of those was last to go out. */
+            readonly given_up_at?: string | null;
+            /**
+             * Format: uint64
+             * @description Late, and still tried.
+             */
+            readonly waits: number;
+            readonly what: components["schemas"]["Outgoing"];
         };
         /** @description What has to be settled first, before a record can be erased. */
         readonly Unsettled: "works_here" | "membership" | "coming" | "standing_time" | "request" | "unpaid" | "payment_under_way" | "pass" | "credit" | "only_guardian" | "import";

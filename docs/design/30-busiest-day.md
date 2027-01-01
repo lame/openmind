@@ -49,7 +49,7 @@ With that, a large studio on one computer, each line one run. Nothing was wrong 
 | 1,000, another run | 509 ms | 2,151 ms | 2,365 ms |
 | 1,000, without what was added | 55 ms | 388 ms | 460 ms |
 
-So **600 is quick with room to spare, and 1,000 is now the edge itself,** where a little more work makes a line. What asks the limits on requests first is slowest there, as before: starting to pay online took up to 18 seconds, and turning a gift card into credit up to 14. Whether that is so at Cloudflare is open ([#259](https://github.com/lame/openmind/issues/259)).
+So **600 is quick with room to spare, and 1,000 is now the edge itself,** where a little more work makes a line. What asks the limits on requests first is slowest there, as before: starting to pay online took up to 18 seconds, and turning a gift card into credit up to 14. At Cloudflare gift cards were [as quick as the rest](#at-cloudflare). Whether paying online is, too, is open ([#259](https://github.com/lame/openmind/issues/259)).
 
 ## How long a booking takes
 
@@ -148,12 +148,22 @@ Milliseconds, for everyone who comes within a minute:
 
 - **No class was oversold, and no request broke.** In each run the desk also took cash 30 times, each payment sent twice at once, and nobody paid twice.
 - **With 1,000 people a booking is as quick as with 200.** Where that ends was not looked for.
-- **It is less than the rush above.** Elsewhere nobody can sign in as a made-up client, so the desk booked for everyone with one sign-in. Nobody paid
+- **It is less than the rush above.** In these runs nobody could sign in as a made-up client, so the desk booked for everyone with one sign-in. Nobody paid
   online, opened a class, looked at their own bookings or was checked in. So whether starting to pay is slow there too is **still open**
   ([#259](https://github.com/lame/openmind/issues/259)).
 - A request took 2 to 3 ms of computing by Cloudflare's count, which did not show all requests. How many rows were written is not known.
 - **Where the database is matters more than the crowd.** Before `--near`, it was made on another continent, and half of the simplest requests took
   more than 853 ms. Then it was 80. In the same region Cloudflare chose one city for two of these runs and another for a different installation.
+
+**With changes, late cancels and five ways to pay** at the desk beside it, on the same day with release 0.1.3, all three rushes in one studio and nothing wrong or broken:
+
+| People | Half of the bookings | 95 of 100 | The last | Gift card at the desk, the last | Most answers in a second | Places taken | On the waitlist |
+|---|---|---|---|---|---|---|---|
+| 200 | 47 | 129 | 269 | 251 | 50 | 148 | 27 |
+| 600 | 46 | 167 | 337 | 198 | 101 | 236 | 109 |
+| 1,000 | 42 | 120 | 375 | 261 | 153 | 240 | 184 |
+
+That was 18,810 requests. The database computed for 63 seconds of about 16 minutes. So the line that forms at 1,000 people [on one computer](#who-is-made-up) was not seen there, and gift cards, which ask the limits on requests first, were as quick as the rest.
 
 ## What these numbers do not show
 
@@ -187,4 +197,4 @@ It ends with a fault when a class is oversold, when someone is told something th
 
 **When:** by hand, before a release that changes booking, the database, reports or backups, and at Cloudflare with a studio that has a past, which was not done yet. **Not in CI:** it would hold a machine for 12 minutes, and its times there would say little. That nothing is oversold is also tested in small on every commit, in `tests/worker/booking.test.ts`.
 
-**Elsewhere** it refuses everything but a try-out studio, so it can never load a real one. It fills the studio through the API, so the studio has no past, and the desk books for everyone, because nobody can sign in there as a made-up client. To try one with a past, restore a backup of a made-up one first. That part was not tried. After the filling, the test speaks only HTTP. So it will run unchanged against an installation with a PostgreSQL ([#193](https://github.com/lame/openmind/issues/193)).
+**Elsewhere** it refuses everything but a try-out studio, so it can never load a real one. It fills the studio through the API, so the studio has no past, and the desk books for nearly everyone. In each rush that lasts a minute, 20 clients who book and 10 who buy sign in with a code from the emails that the studio keeps, and do it themselves. More would have to wait, because all ask from one network, and one network may try to sign in, to pay or to use a gift card only 30 times a minute. To try one with a past, restore a backup of a made-up one first. That part was not tried. After the filling, the test speaks only HTTP. So it will run unchanged against an installation with a PostgreSQL ([#193](https://github.com/lame/openmind/issues/193)).

@@ -119,7 +119,7 @@ mod courses;
 mod credit;
 mod directory;
 mod discounts;
-mod effects;
+pub(crate) mod effects;
 mod erasing;
 mod events;
 mod expenses;

@@ -41,7 +41,7 @@ replace::drop_messages | a00d6457e5d4 | operator does not exist: text ->> unknow
 replace::held | 1a49e4cec8ac | operator does not exist: text ->> unknown
 replace::hold_bills | a95f10cc0ea9 | syntax error at or near "'staff'"
 replace::hold_messages | 52d3bdb5f5d1 | operator does not exist: text ->> unknown
-replace::hold_messages | 8d37763cadfd | function pg_catalog.json_object(unknown, integer, unknown, unknown) does not exist
+replace::hold_messages | 8c871abfebf8 | function pg_catalog.json_object(unknown, integer, unknown, unknown) does not exist
 replace::hold_messages | ff5bae5ea75a | operator does not exist: text ->> unknown
 replace::let_go | 2dd5b26449bf | operator does not exist: text ->> unknown
 replace::pass_over_numbers | 0a730ab0da8e | function date(integer, unknown) does not exist
@@ -58,7 +58,7 @@ replace::today::BLOCKS | 607a1e70114a | ON CONFLICT DO UPDATE requires inference
 replace::today::DISCONNECTED | e94d3d38a754 | function iif(unknown, text, unknown) does not exist
 replace::today::GUESTS | 24131b7baeb9 | function iif(boolean, unknown, bigint) does not exist
 replace::today::MEMBERSHIPS | f67880001f91 | syntax error at or near "'staff'"
-replace::today::MESSAGES | 76cd5abb8ef8 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::MESSAGES | 5e807575b892 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 replace::today::MESSAGES | d32fe4bf6576 | syntax error at or near "GLOB"
 replace::today::NUMBERS | ad40a5aac0a5 | function max(text, unknown) does not exist
 replace::today::OLDER_BROWSERS | 715aab0be661 | ON CONFLICT DO UPDATE requires inference specification or constraint name

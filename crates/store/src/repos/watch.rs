@@ -2,10 +2,14 @@
 
 use jiff::Timestamp;
 use openmind_ports::database::{DbFault, Sql};
-use openmind_ports::repos::watch::{JobFault, JobLook, LedgerLook, SendingLook, WatchRepo};
+use openmind_ports::repos::watch::{JobFault, JobLook, LedgerLook, SendingLook, Unsent, WatchRepo};
 
+use super::effects::lanes_of;
 use super::{STANDS_STILL, SqlRepos};
-use crate::columns::{at, chosen, first, maybe_json, maybe_time, number, time};
+use crate::columns::{at, chosen, first, json, maybe_json, maybe_time, number, time};
+
+/// The next try of anything is sooner.
+const A_DAY_MS: i64 = 86_400_000;
 
 impl<S: Sql> WatchRepo for SqlRepos<'_, S> {
     fn ledger(&self) -> Result<Option<LedgerLook>, DbFault> {
@@ -70,6 +74,50 @@ impl<S: Sql> WatchRepo for SqlRepos<'_, S> {
             needs_person,
             ..first(waiting).unwrap_or_default()
         })
+    }
+
+    fn unsent(
+        &self,
+        late_since: Timestamp,
+        many_tries: u32,
+        failed_since: Timestamp,
+    ) -> Result<Vec<Unsent>, DbFault> {
+        self.0.rows(
+            concat!(
+                "SELECT CASE WHEN kind IN ('TellServer', 'RebuildSite') THEN '\"websites\"'
+                 ELSE '\"' || lanes || '\"' END AS what, sum(is_gone) AS gone, sum(1 - is_gone) AS waits,
+               max(CASE WHEN is_gone = 1 THEN run_after END) AS gone_at
+             FROM (
+               SELECT kind, ",
+                lanes_of!(),
+                " AS lanes, 1 AS is_gone, run_after
+               FROM effects
+               WHERE state IN ('failed', 'needs_person', 'uncertain') AND run_after > ?3
+               UNION ALL
+               SELECT kind, ",
+                lanes_of!(),
+                " AS lanes, 0 AS is_gone, run_after
+               FROM effects
+               WHERE state = 'waiting' AND run_after < ?4 AND (run_after < ?1 OR attempt >= ?2)
+                 AND (merchant_id IS NULL OR merchant_id IN (
+                   SELECT merchant_id FROM merchants WHERE state = 'live')))
+             GROUP BY 1"
+            ),
+            &[
+                at(late_since),
+                i64::from(many_tries).into(),
+                at(failed_since),
+                late_since.as_millisecond().saturating_add(A_DAY_MS).into(),
+            ],
+            |row| {
+                Ok(Unsent {
+                    what: json(row, "what")?,
+                    waits: number(row, "waits")?,
+                    given_up: number(row, "gone")?,
+                    given_up_at: maybe_time(row, "gone_at")?,
+                })
+            },
+        )
     }
 
     fn set_up_at(&self) -> Result<Option<Timestamp>, DbFault> {

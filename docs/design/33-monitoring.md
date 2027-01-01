@@ -88,10 +88,11 @@ The first four are told at once and again every two hours, the others twice a da
 
 Then the installation writes to its owners by email when something needs a person, and once more when all is well again ([#227](https://github.com/lame/openmind/issues/227)). `Vigil` in `crates/core/src/watch.rs` decides, `crates/app/src/watch/telling.rs` writes.
 
-- **What:** the troubles of the health page, each with what to do. Nothing about a client is in it.
+- **What:** the troubles of the health page, each with what to do. Of what was not sent it says the kind, how many, when last, and which page to open, with a link once the installation knows its address. Nothing about a client is in it.
 - **When:** something has been wrong for an hour, and the same for its end. It looks each hour, and each quarter of an hour while something is on. So the email comes one to two hours after the fault.
 - **How often:** each trouble once, however long it lasts, and never more than one email a day. An end, or another trouble, waits until the day is over. One that was gone for an hour and comes back is told again. An email that reached no owner counts for nothing, and comes again after a day.
 - **An end** is told when nothing is wrong any more. Of what was given up or waits for a person it says only that nothing more went wrong, because that counts for a day.
+- **Emails that found no sender ready,** as before the address for them is set up, raise no alarm once there is one. The look lets them go again after it has counted, and each email that goes out lets the others go ([#279](https://github.com/lame/openmind/issues/279)). A code that is over by then is forgotten. Anything else that is too late to help counts as given up, which needs nobody until it is five in a day. The email to the owners is not sent if what it is about was mended before it could go out. After a restore such emails wait with the others, because they may have gone out since the backup.
 - **To whom:** everyone with the role of an owner who may sign in, in their own language.
 - **Not** where `OTEL_EXPORTER_OTLP_ENDPOINT` is set, because then the monitoring tells someone. Nor in a try-out or a test deployment, nor without an address to send from.
 - **After a restore** it goes on while other messages and timed work wait, and begins anew. That they wait is a trouble too, until someone runs `held`.

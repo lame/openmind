@@ -93,6 +93,9 @@ pub fn note(
     }
     let before = repos.effects().trouble(lanes)?;
     if says == Says::Works {
+        if lanes == Lanes::Mail {
+            repos.effects().mail_works(now)?;
+        }
         let Some(before) = before else {
             return Ok(());
         };
