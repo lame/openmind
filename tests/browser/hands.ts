@@ -40,14 +40,26 @@ const isInView = (control: Locator) =>
     return one.contains(document.elementFromPoint(x + width / 2, y + height / 2));
   });
 
-/** Nothing but Tab, letters, Enter and the space bar. */
+/**
+ * The way from where the keyboard is now, as a person goes it. Past the end of a page, Firefox goes on
+ * to its own buttons, so only going back leads to what stands before.
+ */
+const wayTo = (control: Locator): Promise<'Tab' | 'Shift+Tab'> =>
+  control.evaluate((one) => {
+    const at = document.activeElement ?? document.body;
+    const isBefore = one.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return isBefore === 0 ? 'Tab' : 'Shift+Tab';
+  });
+
+/** Nothing but Tab, there and back, letters and Enter. */
 export function keyboard(page: Page): Hands {
   const goTo = async (control: Locator): Promise<void> => {
     await control.waitFor();
     const isThere = () => control.evaluate((one) => one === document.activeElement);
     const before = (await isThere()) ? '' : await markOf(control);
+    const way = await wayTo(control);
     for (let stops = 0; stops < MOST_STOPS && !(await isThere()); stops += 1) {
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(way);
     }
     await expect(control, 'Tab leads there').toBeFocused();
     const mark = await markOf(control);

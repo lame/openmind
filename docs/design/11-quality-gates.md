@@ -39,7 +39,7 @@ The standard is the accessibility guide of `modern-web-guidance`, as Ryan asked.
 | What | How | Where |
 |---|---|---|
 | Names, labels, contrast, headings, landmarks, language, size of what one clicks (24 pixels) | `axe-core`, its rules for A, AA and best practice, with light and with dark colours | everywhere |
-| The keyboard alone | One journey with nothing but Tab, letters and Enter: each control it uses is reached by Tab, gets a mark that was not there before, and is on the screen with nothing over it. Escape closes a dialog, and the focus goes back | computer |
+| The keyboard alone | One journey with nothing but Tab (there and back), letters and Enter: each control it uses is reached by Tab, gets a mark that was not there before, and is on the screen with nothing over it. Escape closes a dialog, and the focus goes back | computer |
 | What a finger touches is 44 pixels high and wide, but for a link within a sentence | Measured | phone |
 | Neither the page nor a dialog is wider than 320 pixels | Measured | phone |
 
