@@ -7,7 +7,7 @@ import { discounts } from './texts/discounts.ts';
 import { emailsPage } from './texts/emails.ts';
 import { general } from './texts/general.ts';
 import { held } from './texts/held.ts';
-import { problems, wrongFields } from './texts/problems.ts';
+import { fitting, problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
 import { referralsPage } from './texts/referrals.ts';
 import { schedule } from './texts/schedule.ts';
@@ -26,6 +26,7 @@ export const client = (language: AppLanguage) => ({
   ...general[language],
   problems: problems[language],
   wrongFields: wrongFields[language],
+  fitting: fitting[language],
   signInPage: signIn[language],
   accountPage: account[language],
   programsPage: programs[language],

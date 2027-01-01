@@ -347,7 +347,7 @@ it('does not take a day that the browser could not read for no day', async () =>
   // Such as a day without its year. The browser says so, and gives it as empty.
   Object.defineProperty(until, 'validity', { value: { badInput: true } });
   await press('Add a price');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(await screen.findByText('This day is not complete, or does not exist.')).toBeTruthy();
   expect(sent).toEqual([]);
 });
 
@@ -397,7 +397,7 @@ it('makes a gift card of amounts to choose from, and changes it', async () => {
   await type('Name', 'Gift card');
   expect(screen.queryByLabelText('Price, in USD')).toBeNull();
   await press('Save');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
   await type('Amounts to choose from, in USD', '25 50');
   await type('Or any amount from, in USD', '20');
   await type('up to, in USD', '10');

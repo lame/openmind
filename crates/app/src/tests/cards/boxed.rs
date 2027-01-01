@@ -134,7 +134,7 @@ impl Frame {
         self.sends(&PayInBox {
             with: PayWith::NewCard {
                 confirmation_token: token.to_owned(),
-                email: email.map(str::to_owned),
+                email: email.map(Into::into),
             },
             robot_answer: None,
         })

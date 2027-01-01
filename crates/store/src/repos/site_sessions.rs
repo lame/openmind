@@ -2,15 +2,17 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Challenge, Id, Person, Site, SiteSession};
-use openmind_core::sign_in::{ChallengeFacts, Used};
+use openmind_core::sign_in::{ChallengeFacts, CodesSent, Used};
 use openmind_core::site::Origin;
 use openmind_ports::database::{DbFault, Row, Sql};
+use openmind_ports::repos::sign_in::CodeAsked;
 use openmind_ports::repos::site_sessions::{
     NewSiteCode, NewSiteGrant, SiteCodeRow, SiteGrantRow, SitePlace, SiteSessionRepo,
     SiteSessionRow,
 };
 
 use super::SqlRepos;
+use super::sign_in::counted;
 use crate::columns::{as_json, at, chosen, first, maybe_at, maybe_time, number, parsed, time};
 
 /// It was read when the website was written down, and is taken as it is.
@@ -74,13 +76,14 @@ impl<S: Sql> SiteSessionRepo for SqlRepos<'_, S> {
     fn add_code(&self, new: &NewSiteCode, now: Timestamp) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO site_challenges (challenge_id, site_id, origin, kind, subject_hash,
-               address_sealed, language, created_at, attempts_left, expires_at)
-             VALUES (?, ?, ?, 'email_code', ?, ?, ?, ?, ?, ?)",
+               from_hash, address_sealed, language, created_at, attempts_left, expires_at)
+             VALUES (?, ?, ?, 'email_code', ?, ?, ?, ?, ?, ?, ?)",
             &[
                 new.id.as_str().into(),
                 new.place.site.as_str().into(),
                 new.place.origin.as_str().into(),
                 new.subject_hash.as_str().into(),
+                new.from_hash.as_str().into(),
                 new.address_sealed.as_str().into(),
                 new.language.as_str().into(),
                 at(now),
@@ -100,14 +103,18 @@ impl<S: Sql> SiteSessionRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
-    fn count_codes(&self, subject_hash: &str, since: Timestamp) -> Result<u32, DbFault> {
+    fn site_codes_sent(
+        &self,
+        asked: CodeAsked<'_>,
+        since: Timestamp,
+    ) -> Result<CodesSent, DbFault> {
         let found = self.0.rows(
-            "SELECT count(*) AS n FROM site_challenges
-             WHERE kind = 'email_code' AND subject_hash = ? AND created_at > ?",
-            &[subject_hash.into(), at(since)],
-            |row| number(row, "n"),
+            "SELECT count(*) AS in_all, count(CASE WHEN from_hash = ? THEN 1 END) AS from_here
+             FROM site_challenges WHERE kind = 'email_code' AND subject_hash = ? AND created_at > ?",
+            &[asked.from.into(), asked.subject.into(), at(since)],
+            counted,
         )?;
-        Ok(first(found).unwrap_or_default())
+        first(found).ok_or(DbFault::Corrupt { column: "in_all" })
     }
 
     fn add_grant(&self, new: &NewSiteGrant, now: Timestamp) -> Result<(), DbFault> {

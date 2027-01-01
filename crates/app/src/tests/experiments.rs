@@ -249,7 +249,7 @@ fn a_test_that_was_started_keeps_its_versions() {
     let site = Site::new();
     let change = |version| ChangeExperiment {
         experiment_id: site.test.clone(),
-        name: "Another name".to_owned(),
+        name: "Another name".into(),
         version,
         ..ChangeExperiment::example()
     };
@@ -438,7 +438,7 @@ fn three_versions() -> ChangeExperiment {
         ..ChangeExperiment::example()
     };
     let mut third = change.versions.last().cloned().unwrap();
-    third.name = "Breathe".to_owned();
+    third.name = "Breathe".into();
     change.versions.push(third);
     for version in &mut change.versions {
         version.share_bps = 2_000;

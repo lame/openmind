@@ -1,6 +1,6 @@
 //! When each person can be booked, and how they want it. Everyone can set their own.
 
-use jiff::civil::{Date, Time};
+use jiff::civil::Time;
 use openmind_contract::appointments::{
     BookableHours, GetBookableHours, OnDays, OpenHours, SetBookableHours, SetTimeRules,
 };
@@ -48,11 +48,11 @@ fn told(line: &OpenLine) -> OpenHours {
         on: match line.on {
             OpenOn::Every(weekday) => OnDays::Every { weekday },
             OpenOn::Only(day) => OnDays::Only {
-                day: day.to_string(),
+                day: day.to_string().into(),
             },
         },
-        from: clock(line.hours.from()),
-        until: clock(line.hours.until()),
+        from: clock(line.hours.from()).into(),
+        until: clock(line.hours.until()).into(),
         open: line.opening == Opening::Open,
     }
 }
@@ -113,10 +113,10 @@ fn read_line(form: &mut Form, said: &OpenHours) -> Option<OpenLine> {
             form.check("hours.open", said.open);
             Ok(OpenOn::Every(*weekday))
         }
-        OnDays::Only { day } => form.read::<Date>("hours.on", day).map(OpenOn::Only),
+        OnDays::Only { day } => form.take("hours.on", day).map(OpenOn::Only),
     };
-    let from: Result<Time, _> = form.read("hours.from", &said.from);
-    let until: Result<Time, _> = form.read("hours.until", &said.until);
+    let from: Result<Time, _> = form.take("hours.from", &said.from);
+    let until: Result<Time, _> = form.take("hours.until", &said.until);
     let hours = Hours::new(from.ok()?, until.ok()?);
     form.check("hours.until", hours.is_ok());
     Some(OpenLine {
@@ -154,8 +154,8 @@ impl Command for SetBookableHours {
             on: OnDays::Every {
                 weekday: Day::Tuesday,
             },
-            from: "09:00".to_owned(),
-            until: "17:00".to_owned(),
+            from: "09:00".into(),
+            until: "17:00".into(),
             open: true,
         };
         Self {

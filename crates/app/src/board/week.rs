@@ -98,7 +98,9 @@ pub(crate) fn plan(
         title: titles
             .get(&one.task)
             .map(|title| (*title).clone())
-            .unwrap_or_default(),
+            .unwrap_or_default()
+            .as_typed()
+            .to_owned(),
         task_id: one.task,
         due_on: one.from,
         to: one.to,

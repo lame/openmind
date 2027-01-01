@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
+import type { Typed } from '../../domain/typed.ts';
 import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
@@ -8,6 +9,7 @@ import { Failed, Form, TextField } from '../../parts/form.tsx';
 import type { Me } from '../../parts/me.ts';
 import { GrantList } from '../../parts/grants.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { Cards } from './cards.tsx';
 import { OwnCredit, OwnGiftCards } from './credit.tsx';
@@ -57,17 +59,17 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
 function Name({ me }: { me: Me }) {
   const messages = useMessages();
   const acting = useAct('/api/v1/me/update');
+  const read = (typed: Typed) => ({
+    given_name: typed.text('given_name'),
+    family_name: typed.text('family_name'),
+  });
   return (
     <Section title={messages.accountPage.name}>
       <Form
         acting={acting}
         submit={messages.save}
-        onSend={(typed) =>
-          void acting.act({
-            given_name: typed.text('given_name'),
-            family_name: typed.text('family_name'),
-          })
-        }
+        check={useRules('/api/v1/me/update', read)}
+        onSend={(typed) => void acting.act(read(typed))}
       >
         <TextField
           name="given_name"
@@ -105,6 +107,9 @@ function Password({ me }: { me: Me }) {
         key={saved}
         acting={acting}
         submit={me.has_password ? texts.changePassword : texts.setPassword}
+        check={useRules('/api/v1/auth/password/set', (typed) => ({
+          password: typed.exact('password'),
+        }))}
         onSend={(typed) => void save(typed.exact('password'))}
       >
         <TextField

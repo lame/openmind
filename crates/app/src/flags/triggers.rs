@@ -83,7 +83,7 @@ impl Command for CreateFlagTrigger {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             environment: Environment::Live,
             turns_on: false,
         }
@@ -94,7 +94,7 @@ impl Command for CreateFlagTrigger {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagTriggerMade, Stop> {
-        let flag = repos.flags().flag(&self.key)?;
+        let flag = repos.flags().flag(self.key.as_typed())?;
         let flag = flag.ok_or(ProblemCode::NotFound)?;
         if self.turns_on {
             check_alone(&flag, self.environment)?;

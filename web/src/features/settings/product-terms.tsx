@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, ZERO } from '../../domain/cents.ts';
 import { dateText } from '../../domain/days.ts';
 import { amountsOf } from '../../domain/gift.ts';
 import { amountOf, amountText } from '../../domain/money.ts';
@@ -51,7 +52,7 @@ function readMembership(typed: Typed, currency: string): Of<'membership'> {
       count: typed.number('every'),
     },
     uses: uses === undefined ? { type: 'unlimited' } : { type: 'count', count: uses },
-    sign_up_fee: amountOf(typed.text('sign_up_fee'), currency) ?? 0,
+    sign_up_fee: amountOf(typed.text('sign_up_fee'), currency) ?? ZERO,
     commitment: count(typed, 'commitment') ?? null,
     freeze: freeze === undefined ? { type: 'never' } : { type: 'days_in_a_year', count: freeze },
     // Without an end to the visits, none is left over.
@@ -67,7 +68,7 @@ function readGift(typed: Typed, currency: string): Of<'gift_card'> {
     custom:
       least === '' && most === ''
         ? null
-        : { least: amountOf(least, currency) ?? 0, most: amountOf(most, currency) ?? 0 },
+        : { least: amountOf(least, currency) ?? ZERO, most: amountOf(most, currency) ?? ZERO },
     lasts: readLasts(typed),
   };
 }
@@ -195,7 +196,7 @@ function GiftFields({ now, currency }: { now: Terms | undefined; currency: strin
     now?.type === 'gift_card'
       ? now
       : { choices: [], custom: null, lasts: { type: 'forever' } as const };
-  const typed = (amount: number | undefined) =>
+  const typed = (amount: Cents | undefined) =>
     amount === undefined ? '' : amountText(amount, currency);
   return (
     <>
@@ -258,7 +259,7 @@ const NEW: Of<'membership'> = {
   type: 'membership',
   every: { type: 'months', count: 1 },
   uses: { type: 'unlimited' },
-  sign_up_fee: 0,
+  sign_up_fee: ZERO,
   commitment: null,
   freeze: { type: 'never' },
   rollover: null,

@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::sign_in::Token;
 
+use crate::typed::{Line, Within};
+
 /// What a program sent the person here with, as it stands in the address (OAuth 2.1).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -121,11 +123,9 @@ pub struct StopAgents {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateApiKey {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub scopes: Vec<ApiScope>,
-    #[schemars(range(min = 1, max = 365))]
-    pub days: u16,
+    pub days: Within<u16, 1, 365>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -152,10 +152,9 @@ pub struct ProgramInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AddProgram {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[schemars(length(min = 1, max = 10))]
-    pub redirect_uris: Vec<String>,
+    pub redirect_uris: Vec<Line<1, 500>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

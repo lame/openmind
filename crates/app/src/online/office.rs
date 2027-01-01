@@ -11,15 +11,14 @@ use openmind_contract::online::{
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
+use openmind_contract::typed::{Typed, Within};
 use openmind_contract::videos::NamedPerson;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::cloud::CloudAccess;
 use openmind_core::id::{Id, LiveEvent, Person, Studio};
 use openmind_core::locale::Locale;
 use openmind_core::merchant::MerchantState;
-use openmind_core::online::{
-    Door, LONGEST, LinkOf, LiveKind, LiveLetter, LiveRole, LiveTimes, MOST_SEATS, NOW_LASTS,
-};
+use openmind_core::online::{Door, LinkOf, LiveKind, LiveLetter, LiveRole, LiveTimes, NOW_LASTS};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
@@ -37,9 +36,6 @@ use crate::passes::right_of;
 use crate::plan::slot_on;
 use crate::sign_in::may_sign_in;
 
-const LONGEST_TITLE: usize = 120;
-const LONGEST_DESCRIPTION: usize = 2_000;
-const SHORTEST: u32 = 5;
 const MOST_LISTED: u32 = 100;
 /// Nobody plans further ahead, so a wrong year is noticed.
 const FURTHEST: SignedDuration = SignedDuration::from_hours(400 * 24);
@@ -67,12 +63,16 @@ fn checked_copy(
     typed: &BTreeMap<String, LiveCopy>,
     own: &Locale,
 ) -> BTreeMap<String, LiveCopy> {
-    form.languages("copy", typed, own);
+    form.languages("plan.copy", typed, own);
     let words = typed.iter().map(|(language, words)| {
         let words = LiveCopy {
-            title: form.text("copy.title", &words.title, LONGEST_TITLE),
-            description: form.lines("copy.description", &words.description, LONGEST_DESCRIPTION),
-            handout: form.web_address("copy.handout", words.handout.as_deref()),
+            title: form.words("plan.copy.title", &words.title).into(),
+            description: form
+                .words("plan.copy.description", &words.description)
+                .into(),
+            handout: form
+                .link("plan.copy.handout", &words.handout)
+                .map(Typed::from),
         };
         (language.clone(), words)
     });
@@ -94,7 +94,7 @@ fn checked_host(
             .filter(|_| is_needed));
     };
     let works_here = may_sign_in(host, repos)? && !repos.people().roles(host)?.is_empty();
-    form.check("host_id", works_here);
+    form.check("plan.host_id", works_here);
     Ok(Some(host.clone()))
 }
 
@@ -108,10 +108,10 @@ fn check_gift(
     let Some(gift) = &plan.gift else {
         return Ok(());
     };
-    form.check("gift", setting.kind == LiveKind::Webinar);
+    form.check("plan.gift", setting.kind == LiveKind::Webinar);
     form.check(
-        "gift.stays_for",
-        (1..=minutes).contains(&i64::from(gift.stays_for)),
+        "plan.gift.stays_for",
+        (1..=minutes).contains(&i64::from(gift.stays_for.get())),
     );
     let mut products = repos.products().all()?.into_iter();
     let product = products.find(|row| row.id == gift.product_id);
@@ -124,7 +124,7 @@ fn check_gift(
                 && matches!(one.state, MerchantState::Setup | MerchantState::Live)
         })
     });
-    form.check("gift.product_id", can_give);
+    form.check("plan.gift.product_id", can_give);
     Ok(())
 }
 
@@ -132,9 +132,9 @@ fn check_gift(
 fn times(plan: &LivePlan, setting: &Setting<'_>, ask: &Ask<'_>) -> Result<LiveTimes, Stop> {
     let LiveWhen::At { day, time, minutes } = &plan.when else {
         let mut form = Form::default();
-        form.check("when", setting.kind == LiveKind::Meeting);
+        form.check("plan.when", setting.kind == LiveKind::Meeting);
         if let Some(before) = setting.before {
-            form.check("when", before.times.is_at_once);
+            form.check("plan.when", before.times.is_at_once);
             form.finish()?;
             return Ok(before.times);
         }
@@ -146,13 +146,12 @@ fn times(plan: &LivePlan, setting: &Setting<'_>, ask: &Ask<'_>) -> Result<LiveTi
         });
     };
     let mut form = Form::default();
-    let day: Result<Date, _> = form.read("when.day", day);
-    let time: Result<Time, _> = form.read("when.time", time);
-    form.check("when.minutes", (SHORTEST..=LONGEST).contains(minutes));
+    let day: Result<Date, _> = form.take("plan.when.day", day);
+    let time: Result<Time, _> = form.take("plan.when.time", time);
     let was_at_once = setting.before.is_some_and(|before| before.times.is_at_once);
-    form.check("when", !was_at_once);
+    form.check("plan.when", !was_at_once);
     form.finish()?;
-    let slot = slot_on(&setting.zone, day?, time?, *minutes)?;
+    let slot = slot_on(&setting.zone, day?, time?, minutes.get())?;
     let times = LiveTimes {
         starts_at: slot.starts_at,
         ends_at: slot.ends_at,
@@ -161,7 +160,7 @@ fn times(plan: &LivePlan, setting: &Setting<'_>, ask: &Ask<'_>) -> Result<LiveTi
     let is_as_before = setting.before.is_some_and(|before| before.times == times);
     let is_ahead = slot.starts_at > ask.now && slot.starts_at < after(ask.now, FURTHEST);
     let mut form = Form::default();
-    form.check("when.day", is_as_before || is_ahead);
+    form.check("plan.when.day", is_as_before || is_ahead);
     form.finish()?;
     Ok(times)
 }
@@ -176,15 +175,15 @@ fn checked(
     let times = times(plan, setting, ask)?;
     let mut form = Form::default();
     let copy = checked_copy(&mut form, &plan.copy, &company.default_locale);
-    let language: Result<Locale, _> = form.read("language", &plan.language);
+    let language: Result<Locale, _> = form.take("plan.language", &plan.language);
     let is_webinar = setting.kind == LiveKind::Webinar;
     match plan.seats {
-        Some(seats) => form.check("seats", is_webinar && (1..=MOST_SEATS).contains(&seats)),
-        None if is_webinar => form.refuse("seats", FieldCode::Missing),
+        Some(_) => form.check("plan.seats", is_webinar),
+        None if is_webinar => form.refuse("plan.seats", FieldCode::Missing),
         None => {}
     }
     let host = checked_host(&mut form, plan, setting, (repos, ask))?;
-    let elsewhere = form.web_address("elsewhere", plan.elsewhere.as_deref());
+    let elsewhere = form.link("plan.elsewhere", &plan.elsewhere);
     let minutes = times.ends_at.duration_since(times.starts_at).as_mins();
     check_gift(&mut form, plan, setting, minutes, repos)?;
     form.finish()?;
@@ -195,7 +194,7 @@ fn checked(
         copy,
         language: language?,
         times,
-        seats: plan.seats,
+        seats: plan.seats.map(Within::get),
         host,
         elsewhere,
         gift: plan.gift.clone(),
@@ -241,19 +240,19 @@ fn is_done(event: &LiveEventRow, now: Timestamp) -> bool {
 
 fn example_plan() -> LivePlan {
     let copy = LiveCopy {
-        title: "Sleep, and how to get more of it".to_owned(),
-        description: "An hour with time for questions.".to_owned(),
+        title: "Sleep, and how to get more of it".into(),
+        description: "An hour with time for questions.".into(),
         handout: None,
     };
     LivePlan {
         copy: BTreeMap::from([("en".to_owned(), copy)]),
-        language: "en".to_owned(),
+        language: "en".into(),
         when: LiveWhen::At {
-            day: "2027-01-28".to_owned(),
-            time: "19:30".to_owned(),
-            minutes: 60,
+            day: "2027-01-28".into(),
+            time: "19:30".into(),
+            minutes: 60.into(),
         },
-        seats: Some(100),
+        seats: Some(100.into()),
         host_id: None,
         elsewhere: None,
         gift: None,

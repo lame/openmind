@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import type { Cents } from '../../domain/cents.ts';
 import { dateText, dayIn } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -118,7 +119,7 @@ function CodeResult({ code: { discount_id, currency } }: { code: Code }) {
     return <Note>{texts.unused}</Note>;
   }
   const { sales, new_clients, income, given } = found;
-  const money = (amount: number) => moneyText(amount, currency, language);
+  const money = (amount: Cents) => moneyText(amount, currency, language);
   return (
     <Note>
       {[

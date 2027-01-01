@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import {
   bo,
   candles,
@@ -126,24 +127,30 @@ it('shows a share, a salary, what was paid before, and what is gone', async () =
           type: 'share',
           share: 6000,
           fees: 300,
-          costs: 500,
-          member_visit: 1200,
-          least: 3000,
+          costs: cents(500),
+          member_visit: cents(1200),
+          least: cents(3000),
         },
         people: 8,
         minutes: 60,
-        income: { brought_in: 9000, member_visits: 2 },
+        income: { brought_in: cents(9000), member_visits: 2 },
       },
-      paid_before: 1000,
+      paid_before: cents(1000),
     },
     {
       ...hours,
       about: { type: 'salary', of: '2027-01-04' },
-      basis: { type: 'salary', parts: [{ yearly: 5_200_000, days: 7 }] },
+      basis: { type: 'salary', parts: [{ yearly: cents(5_200_000), days: 7 }] },
     },
-    { ...candles, basis: { type: 'gone' }, worth: 0, paid_before: 500, amount: -500 },
+    {
+      ...candles,
+      basis: { type: 'gone' },
+      worth: cents(0),
+      paid_before: cents(500),
+      amount: cents(-500),
+    },
   ];
-  open(ONE, withSum({ total: -500, carried: -200, to_pay: 0 }, { lines }));
+  open(ONE, withSum({ total: cents(-500), carried: cents(-200), to_pay: cents(0) }, { lines }));
   await screen.findByText(/Flow · Monday/);
   const text = screen.getByRole('main').textContent;
   expect(text).toContain(
@@ -249,9 +256,9 @@ it('shows people their own statements, and the older ones', async () => {
     studio: 'Bay',
     ...DAYS,
     currency: 'USD',
-    total: 11_500,
-    carried: 0,
-    to_pay: 11_500,
+    total: cents(11_500),
+    carried: cents(0),
+    to_pay: cents(11_500),
     paid: null,
     lines: [flow],
   };

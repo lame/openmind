@@ -11,7 +11,6 @@ use openmind_core::moving::{NewSide, NewState, No, is_good_origin};
 use openmind_core::secret::Secret;
 use openmind_core::variable::{Values, Variable};
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::{Clock, Entropy};
 use openmind_ports::backups::Replacer;
 use openmind_ports::database::DbFault;
@@ -19,10 +18,10 @@ use openmind_ports::messages::{MessageSender, OutgoingMessage};
 use openmind_ports::moving::{OldFault, OldInstances};
 use openmind_ports::repos::Store;
 use openmind_ports::service::Written;
-use openmind_store::repos::SqlStore;
 use worker::{Method, Request, Response, Result};
 
 use crate::company_store::CompanyStore;
+use crate::records::Records;
 use crate::routes;
 use crate::settings;
 use crate::variables::Loaded;
@@ -50,7 +49,7 @@ fn claim_of(root: &RootKey, side: &NewSide) -> Option<Secret> {
     root.open(Purpose::MoveClaim, "", &side.claim_sealed).ok()
 }
 
-fn find(store: &SqlStore<DurableDatabase>) -> Result<std::result::Result<NewSide, Response>> {
+fn find(store: &Records) -> Result<std::result::Result<NewSide, Response>> {
     match door::current(store) {
         Ok(Some(side)) => Ok(Ok(side)),
         Ok(None) => Ok(Err(routes::problem(ProblemCode::NotFound)?)),
@@ -58,7 +57,7 @@ fn find(store: &SqlStore<DurableDatabase>) -> Result<std::result::Result<NewSide
     }
 }
 
-fn has_company(store: &SqlStore<DurableDatabase>) -> Result<std::result::Result<bool, Response>> {
+fn has_company(store: &Records) -> Result<std::result::Result<bool, Response>> {
     let mut has = false;
     let looked = store.look(&mut |repos| {
         has = repos.company().get()?.is_some();
@@ -112,7 +111,7 @@ fn is_same_begin(root: &RootKey, side: &NewSide, asked: &MoveBegin) -> bool {
 }
 
 fn handle_old_refusal(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     refusal: &openmind_ports::moving::OldRefusal,
 ) -> Result<Response> {
     if let Err(fault) = door::forget(store) {
@@ -123,7 +122,7 @@ fn handle_old_refusal(
 
 async fn same_begin(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     root: &RootKey,
     side: NewSide,
 ) -> Result<Response> {
@@ -155,7 +154,7 @@ fn addresses_fit(asked: &MoveBegin, origin: &str) -> bool {
 
 async fn tell_begun(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     fresh: &NewSide,
     asked: &MoveBegin,
 ) -> Result<Response> {
@@ -169,7 +168,7 @@ async fn tell_begun(
 
 async fn begin_existing(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     root: &RootKey,
     asked: &MoveBegin,
 ) -> Result<Option<Response>, worker::Error> {
@@ -188,7 +187,7 @@ async fn begin_existing(
     Ok(None)
 }
 
-fn not_empty(store: &SqlStore<DurableDatabase>) -> Result<Option<Response>, worker::Error> {
+fn not_empty(store: &Records) -> Result<Option<Response>, worker::Error> {
     match has_company(store)? {
         Ok(true) => Ok(Some(refused_word("not_empty")?)),
         Ok(false) => Ok(None),
@@ -236,7 +235,7 @@ async fn begin(company: &CompanyStore, request: &mut Request) -> Result<Response
 
 async fn send_test_mail(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     root: &RootKey,
     (side, address): (NewSide, String),
     now: Timestamp,
@@ -324,7 +323,7 @@ async fn rehearse(company: &CompanyStore, request: &mut Request) -> Result<Respo
 }
 
 fn confirm(
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     root: &RootKey,
     side: NewSide,
     code: Option<&str>,
@@ -429,11 +428,7 @@ async fn call_off(company: &CompanyStore) -> Result<Response> {
     }
 }
 
-fn throw_away_called_off(
-    store: &SqlStore<DurableDatabase>,
-    side: &NewSide,
-    now: Timestamp,
-) -> Result<Response> {
+fn throw_away_called_off(store: &Records, side: &NewSide, now: Timestamp) -> Result<Response> {
     let next = match door::failed(side, openmind_core::moving::MoveFault::CalledOff, now) {
         Ok(next) => next,
         Err(fault) => return trouble(&fault),
@@ -452,7 +447,7 @@ async fn old_still_works(company: &CompanyStore, root: &RootKey, side: &NewSide)
 
 async fn call_off_arrived(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     side: NewSide,
     now: Timestamp,
 ) -> Result<Response> {
@@ -506,7 +501,7 @@ fn forget(company: &CompanyStore) -> Result<Response> {
 /// What the engine of the new side works with.
 pub(crate) fn world<'a>(
     company: &'a CompanyStore,
-    store: &'a SqlStore<DurableDatabase>,
+    store: &'a Records,
     with: &'a Loaded,
 ) -> World<'a> {
     World {
@@ -526,7 +521,7 @@ pub(crate) fn world<'a>(
 
 pub(crate) async fn run_engine(
     company: &CompanyStore,
-    store: &SqlStore<DurableDatabase>,
+    store: &Records,
     with: &Loaded,
     now: Timestamp,
 ) -> std::result::Result<Option<Timestamp>, DbFault> {
@@ -534,7 +529,7 @@ pub(crate) async fn run_engine(
     openmind_app::moving::new::run(&world, now).await
 }
 
-pub(crate) fn has_move(store: &SqlStore<DurableDatabase>) -> std::result::Result<bool, DbFault> {
+pub(crate) fn has_move(store: &Records) -> std::result::Result<bool, DbFault> {
     let mut has = false;
     store.look(&mut |repos| {
         has = repos.moves().current()?.is_some();

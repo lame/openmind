@@ -19,9 +19,7 @@ use openmind_ports::repos::board::{TaskMove, TaskRow};
 use openmind_ports::repos::time_cards::{LineRow, WeekKey, WeekRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::{
-    LONGEST_NOTE, check_card, classes, key, leads, some_card, step, taught, week, works_there,
-};
+use super::{check_card, classes, key, leads, some_card, step, taught, week, works_there};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::board::{changes, emails, works, zone};
 use crate::form::Form;
@@ -91,10 +89,10 @@ impl Writing<'_> {
     fn fits_day(&self, plan: &TimeLinePlan, repos: &dyn Repos) -> Result<bool, Stop> {
         let written = repos.time_cards().minutes_on(self.person, plan.day)?;
         let gone = self.before.filter(|line| line.plan.day == plan.day);
-        let gone = gone.map_or(0, |line| u32::from(line.plan.minutes));
+        let gone = gone.map_or(0, |line| u32::from(line.plan.minutes.get()));
         let then = written
             .saturating_sub(gone)
-            .saturating_add(u32::from(plan.minutes));
+            .saturating_add(u32::from(plan.minutes.get()));
         Ok(then <= u32::from(DAY))
     }
 
@@ -109,27 +107,27 @@ impl Writing<'_> {
         let task = plan.task_id.as_ref();
         let task = task.map(|task| repos.board().task(task)).transpose()?;
         let mut form = Form::default();
-        let note = form.lines("note", &plan.note, LONGEST_NOTE);
+        let note = form.words("plan.note", &plan.note);
         if plan.task_id.is_none() {
-            form.must_be_there("note", &note);
+            form.must_be_there("plan.note", &note);
         }
         let stays = |line: &LineRow| Week::of(line.plan.day).has(plan.day);
         let today = zone.day(ask.now);
         // A year that was typed wrong would hide the line in a week where nobody looks.
         let is_near = plan.day <= today && plan.day >= after(today, FURTHEST_BACK);
         form.check(
-            "day",
+            "plan.day",
             self.before.map_or(is_near, |line| is_near && stays(line)),
         );
-        let fits = is_length(plan.minutes) && self.fits_day(plan, repos)?;
-        form.check("minutes", fits);
+        let fits = is_length(plan.minutes.get()) && self.fits_day(plan, repos)?;
+        form.check("plan.minutes", fits);
         let task = task.flatten();
         let is_there = |task: &TaskRow| fits_task(task, self.before, self.studio, &zone, ask);
         let fits = task.as_ref().map_or(plan.task_id.is_none(), is_there);
-        form.check("task_id", fits);
+        form.check("plan.task_id", fits);
         form.finish()?;
         let plan = TimeLinePlan {
-            note,
+            note: note.into(),
             ..plan.clone()
         };
         Ok((plan, task))
@@ -238,8 +236,8 @@ fn warn_of_length(
     let limits = repos.time_cards().limits(&key.studio, &key.person)?;
     let (_, is_now) = length(&key, repos)?;
     let was = is_now
-        .saturating_sub(u32::from(new.plan.minutes))
-        .saturating_add(before.map_or(0, |line| u32::from(line.plan.minutes)));
+        .saturating_sub(u32::from(new.plan.minutes.get()))
+        .saturating_add(before.map_or(0, |line| u32::from(line.plan.minutes.get())));
     if limits.is_over(is_now) && !limits.is_over(was) {
         emails::tell_long_week(&key, repos, ask)?;
     }
@@ -268,8 +266,8 @@ impl Command for SaveTimeLine {
             plan: TimeLinePlan {
                 day: Date::constant(2027, 1, 4),
                 task_id: None,
-                minutes: 45,
-                note: "Called the printer about the posters".to_owned(),
+                minutes: 45.into(),
+                note: "Called the printer about the posters".into(),
             },
         }
     }
@@ -367,7 +365,7 @@ impl Command for RemoveTimeLine {
 /// How long the week is, with the classes.
 fn length(key: &WeekKey, repos: &dyn Repos) -> Result<(usize, u32), Stop> {
     let lines = repos.time_cards().lines(key)?;
-    let written = lines.iter().map(|line| u32::from(line.plan.minutes));
+    let written = lines.iter().map(|line| u32::from(line.plan.minutes.get()));
     let written = written.fold(0, u32::saturating_add);
     let given = classes(&key.studio, Week::of(key.monday), repos)?;
     let all = taught(&key.person, &given).saturating_add(written);
@@ -393,7 +391,7 @@ impl Command for SendWeek {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             monday: Date::constant(2027, 1, 4),
-            reason: String::new(),
+            reason: String::new().into(),
             version: 1,
         }
     }
@@ -419,7 +417,7 @@ impl Command for SendWeek {
         }
         let limits = repos.time_cards().limits(&self.studio_id, person)?;
         let mut form = Form::default();
-        let reason = form.lines("reason", &self.reason, LONGEST_NOTE);
+        let reason = form.words("reason", &self.reason);
         if limits.is_over(minutes) {
             form.must_be_there("reason", &reason);
         }

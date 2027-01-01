@@ -35,7 +35,6 @@ use crate::passes::worth::bring_up_to_date;
 use crate::run::require;
 use crate::telling::receipts;
 
-pub const LONGEST_REASON: usize = 300;
 pub const CANCELLED: &str = "The session was cancelled";
 
 /// At most this much can go back.
@@ -415,7 +414,7 @@ pub fn all_back(
                 BackTo::Credit
             },
             after: AfterRefund::Ends,
-            reason: reason.to_owned(),
+            reason: reason.into(),
         };
         let order = repos
             .orders()
@@ -448,7 +447,7 @@ impl Command for RefundOrder {
             amount: Cents::ZERO,
             back_to: BackTo::Original,
             after: AfterRefund::Ends,
-            reason: "Moved away".to_owned(),
+            reason: "Moved away".into(),
         }
     }
 
@@ -468,7 +467,7 @@ impl Command for RefundOrder {
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
         not_for_oneself(&order, repos, ask)?;
         let mut form = Form::default();
-        let reason = form.text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         carry_out(self, order, reason, repos, ask)
     }

@@ -35,7 +35,6 @@ use crate::sales::{source, till_of};
 
 /// Of one merchant.
 const MOST: u32 = 50;
-const LONGEST_NOTE: usize = 300;
 
 /// More than there is cannot go.
 fn too_much(field: &str, left: Cents) -> Stop {
@@ -291,7 +290,7 @@ impl Command for ChangeCredit {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             amount: Cents::ZERO,
-            note: "The heating did not work".to_owned(),
+            note: "The heating did not work".into(),
         }
     }
 
@@ -312,7 +311,7 @@ impl Command for ChangeCredit {
         let (merchant, _) = till_of(&self.studio_id, repos)?;
         let (merchant, live) = seller_in(Business::Classes, &merchant.id, repos)?;
         let mut form = Form::default();
-        let note = form.text("note", &self.note, LONGEST_NOTE);
+        let note = form.words("note", &self.note);
         form.check("amount", self.amount != Cents::ZERO);
         form.finish()?;
         if !is_here(&self.person_id, repos)? {

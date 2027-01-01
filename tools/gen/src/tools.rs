@@ -2,12 +2,18 @@
 
 use openmind_app::action::{Command, Facts, Query, Risk};
 use openmind_app::actions::Visit;
-use schemars::JsonSchema;
 use schemars::generate::SchemaSettings;
+use schemars::transform::RecursiveTransform;
+use schemars::{JsonSchema, Schema};
 use serde_json::{Value, json};
 
 #[derive(Default)]
 pub struct Tools(Vec<Value>);
+
+/// An agent reads the pattern and the limits. The name of the form is for the web app's words.
+fn without_forms(schema: &mut Schema) {
+    schema.remove("x-typed");
+}
 
 /// Complete in itself, because a tool has no shared part to point to.
 fn schema<T: JsonSchema>() -> Value {
@@ -15,6 +21,7 @@ fn schema<T: JsonSchema>() -> Value {
         settings.inline_subschemas = true;
         settings.meta_schema = None;
     });
+    let settings = settings.with_transform(RecursiveTransform(without_forms));
     settings.into_generator().into_root_schema_for::<T>().into()
 }
 

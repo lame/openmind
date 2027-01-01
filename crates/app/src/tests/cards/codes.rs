@@ -12,7 +12,7 @@ use super::*;
 
 fn with_code(shop: &Shop, code: &str) -> Outcome {
     let wanted = StartCheckout {
-        code: Some(code.to_owned()),
+        code: Some(code.to_owned().into()),
         ..shop.wants()
     };
     shop.till.act(BO, &wanted)
@@ -38,8 +38,8 @@ fn a_client_pays_what_is_left_after_the_code() {
 fn a_code_for_everything_needs_no_card() {
     let shop = Shop::open(&[]);
     let plan = DiscountPlan {
-        off: CodeOff::Percent { bps: 10_000 },
-        most_each: Some(1),
+        off: CodeOff::Percent { bps: 10_000.into() },
+        most_each: Some(1.into()),
         ..ten_percent()
     };
     let _ = shop.till.office.makes(plan).unwrap();
@@ -58,13 +58,13 @@ fn a_code_for_everything_gives_one_thing_and_no_membership() {
         off: CodeOff::Amount {
             amount: cents(1_000_000),
         },
-        most_each: Some(1),
+        most_each: Some(1.into()),
         ..ten_percent()
     };
     let _ = shop.till.office.makes(plan).unwrap();
     let wants = |change: &dyn Fn(&mut StartCheckout)| {
         let mut wanted = StartCheckout {
-            code: Some("SUMMER-10".to_owned()),
+            code: Some("SUMMER-10".into()),
             ..shop.wants()
         };
         change(&mut wanted);

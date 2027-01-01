@@ -1,5 +1,6 @@
 import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
+import type { Cents } from '../domain/cents.ts';
 import { inLanguage } from '../domain/copy.ts';
 import type { GiftAmounts } from '../domain/gift.ts';
 import { moneyText } from '../domain/money.ts';
@@ -20,7 +21,7 @@ const lasting = (lasts: Schemas['Lasts'], texts: Texts): string =>
 
 function membershipFacts(
   terms: Extract<Terms, { type: 'membership' }>,
-  money: (amount: number) => string,
+  money: (amount: Cents) => string,
   texts: Texts,
 ): string[] {
   const { uses, sign_up_fee, commitment } = terms;
@@ -32,14 +33,14 @@ function membershipFacts(
 }
 
 /** Such as "$25.00, $50.00, $10.00 – $200.00". */
-const amountsIn = ({ choices, custom }: GiftAmounts, money: (amount: number) => string): string =>
+const amountsIn = ({ choices, custom }: GiftAmounts, money: (amount: Cents) => string): string =>
   [
     ...choices.map(money),
     ...(custom == null ? [] : [`${money(custom.least)} – ${money(custom.most)}`]),
   ].join(', ');
 
 /** What someone gets, and what they agree to. */
-function factsOf(terms: Terms, money: (amount: number) => string, texts: Texts): string[] {
+function factsOf(terms: Terms, money: (amount: Cents) => string, texts: Texts): string[] {
   switch (terms.type) {
     case 'membership':
       return membershipFacts(terms, money, texts);
@@ -58,7 +59,7 @@ function factsOf(terms: Terms, money: (amount: number) => string, texts: Texts):
 }
 
 /** What someone new pays, and what comes on top. */
-function moreOf(offer: Offer, money: (amount: number) => string, texts: Texts): string[] {
+function moreOf(offer: Offer, money: (amount: Cents) => string, texts: Texts): string[] {
   const { price, new_client_price, tax_mode, tax_rate_millionths, terms } = offer;
   const tax = tax_mode === 'exclusive' && tax_rate_millionths > 0 ? [texts.plusTax] : [];
   if (new_client_price == null) {
@@ -76,7 +77,7 @@ function usePrice(offer: Offer) {
   const texts = useMessages().shopPage;
   const language = useLanguage();
   const { currency, terms } = offer;
-  const money = (amount: number) => moneyText(amount, currency, language);
+  const money = (amount: Cents) => moneyText(amount, currency, language);
   const now = offer.price ?? offer.new_client_price;
   const every = terms.type === 'membership' ? texts.every(terms.every.type, terms.every.count) : '';
   return {

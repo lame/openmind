@@ -1,5 +1,6 @@
 //! Emails that send themselves: what a studio wants to say, and whether each is on.
 
+use openmind_contract::typed::Line;
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::{SignedDuration, Timestamp};
@@ -23,7 +24,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::auto_sending::{Asking, near};
-use super::campaigns::{LONGEST_SUBJECT, LONGEST_TEXT, MOST_LANGUAGES};
+use super::campaigns::MOST_LANGUAGES;
 use super::{about_studio, email_pictures, kept, makes, own_studios, scope, sending};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
@@ -32,13 +33,11 @@ use crate::passes::right_of;
 
 mod usual;
 
-const LONGEST_BUTTON: usize = 60;
 /// How far back the screen looks.
 const A_MONTH: i32 = 30;
 /// And for answers, because there are fewer.
 const A_SEASON: i32 = 90;
 const MOST_ANSWERS: usize = 8;
-const LONGEST_ANSWER: usize = 80;
 
 /// The rules of a studio where the caller may do this, by its merchant.
 pub(super) fn open(
@@ -143,7 +142,10 @@ fn gifts(studio: &Id<Studio>, repos: &dyn Repos) -> Result<Vec<AutoGift>, DbFaul
     let all = repos.products().all()?.into_iter();
     let own = all.filter(|row| row.merchant == rules.merchant && right_of(&row.terms).is_some());
     let gift = |row: ProductRow| {
-        let names = row.copy.into_iter().map(|(name, copy)| (name, copy.name));
+        let names = row
+            .copy
+            .into_iter()
+            .map(|(name, copy)| (name, copy.name.into_typed()));
         AutoGift {
             studio_id: studio.clone(),
             product_id: row.id,
@@ -275,18 +277,16 @@ struct Written {
 }
 
 /// The answers of one language, each once.
-fn answers(letter: &AutoLetter, occasion: Occasion, form: &mut Form) -> Vec<String> {
+fn answers(letter: &AutoLetter, occasion: Occasion, form: &mut Form) -> Vec<Line<1, 80>> {
     let field = "letters.answers";
     let given = &letter.answers;
     let most = if occasion.asks() { MOST_ANSWERS } else { 0 };
     form.check(field, given.len() <= most);
-    let kept = given
-        .iter()
-        .map(|answer| form.text(field, answer, LONGEST_ANSWER));
+    let kept = given.iter().map(|answer| form.words(field, answer));
     let kept: Vec<_> = kept.collect();
     let once: BTreeSet<_> = kept.iter().collect();
     form.check(field, once.len() == kept.len());
-    kept
+    kept.into_iter().map(Line::from).collect()
 }
 
 /// Whether this studio can give what the email is to offer.
@@ -311,7 +311,7 @@ fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop>
     form.check("number", occasion.numbers().contains(&change.number));
     let has_link = occasion == Occasion::Review;
     form.check("link", has_link == change.link.is_some());
-    let link = form.web_address("link", change.link.as_deref());
+    let link = form.link("link", &change.link);
     form.languages("letters", &change.letters, &company.default_locale);
     form.check("letters", change.letters.len() <= MOST_LANGUAGES);
     let mut counts = change.letters.values().map(|letter| letter.answers.len());
@@ -320,16 +320,15 @@ fn written(change: &ChangeAutoEmail, repos: &dyn Repos) -> Result<Written, Stop>
     form.check("offer", can_give(change, repos)?);
     let mut kept = BTreeMap::new();
     for (language, letter) in &change.letters {
-        let subject = form.text("letters.subject", &letter.subject, LONGEST_SUBJECT);
-        let text = form.lines("letters.text", &letter.text, LONGEST_TEXT);
-        form.must_be_there("letters.text", &text);
-        let button = form.text("letters.button", &letter.button, LONGEST_BUTTON);
+        let subject = form.words("letters.subject", &letter.subject);
+        let text = form.words("letters.text", &letter.text);
+        let button = form.words("letters.button", &letter.button);
         form.check("letters.subject", can_fill(occasion, &subject));
         form.check("letters.text", can_fill(occasion, &text));
         let letter = AutoLetter {
-            subject,
-            text,
-            button,
+            subject: subject.into(),
+            text: text.into(),
+            button: button.into(),
             answers: answers(letter, occasion, &mut form),
         };
         kept.insert(language.clone(), letter);
@@ -358,10 +357,10 @@ impl Command for ChangeAutoEmail {
 
     fn example() -> Self {
         let letter = AutoLetter {
-            subject: "Thank you for coming".to_owned(),
-            text: "Hi {name},\n\nIt was good to meet you.".to_owned(),
-            button: "See the next classes".to_owned(),
-            answers: vec!["Time for myself".to_owned()],
+            subject: "Thank you for coming".into(),
+            text: "Hi {name},\n\nIt was good to meet you.".into(),
+            button: "See the next classes".into(),
+            answers: vec!["Time for myself".into()],
         };
         Self {
             studio_id: Id::example(1),

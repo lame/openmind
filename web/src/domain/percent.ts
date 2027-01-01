@@ -1,3 +1,5 @@
+import { wholeOf } from './exact.ts';
+
 /** Hundredths of a percent, as the server has them, from what someone typed as percent. */
 export function toBps(typed: string): number {
   const bps = Math.round(Number(typed) * 100);
@@ -14,9 +16,15 @@ export const equalParts = (count: number): readonly number[] =>
     return place === 0 ? 100 - part * (count - 1) : part;
   });
 
+/** Such as 1250 for "12.5", where a share of money hangs on it. `null` for what is no percentage, or a
+ * finer one. */
+export function bpsOf(typed: string): number | null {
+  const bps = wholeOf(typed, 2, 3);
+  return bps === null || bps > 10_000 ? null : bps;
+}
+
 /** Such as 88750 for "8.875", as taxes need it. `null` for what is no percentage, or a finer one. */
 export function millionthsOf(typed: string): number | null {
-  const [, whole, part = ''] = /^(\d{1,3})(?:[.,](\d{1,4}))?$/.exec(typed.trim()) ?? [];
-  const millionths = whole === undefined ? null : Number(whole + part.padEnd(4, '0'));
+  const millionths = wholeOf(typed, 4, 3);
   return millionths === null || millionths > 1_000_000 ? null : millionths;
 }

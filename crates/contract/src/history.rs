@@ -3,6 +3,7 @@
 use jiff::Timestamp;
 use openmind_core::history::HistoryKind;
 use openmind_core::id::{Id, Person, Service};
+use openmind_core::looks::As;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +14,7 @@ pub struct GetClientHistory {
     pub person_id: Id<Person>,
     /// What the answer before gave as `next`.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub before: Option<Timestamp>,
 }
 

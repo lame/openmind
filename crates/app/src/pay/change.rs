@@ -17,9 +17,6 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
 use crate::board::zone;
 use crate::form::Form;
 
-const LONGEST_LABEL: usize = 200;
-const LONGEST_REASON: usize = 500;
-
 fn done_by<'a>(ask: &'a Ask<'_>) -> Result<DoneBy<'a>, Stop> {
     Ok(DoneBy {
         by: ask.person()?,
@@ -46,7 +43,7 @@ impl Command for AddPayExtra {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             day: Date::constant(2027, 1, 4),
-            label: "Candles for the studio".to_owned(),
+            label: "Candles for the studio".into(),
             amount: Cents::from(1_850),
         }
     }
@@ -68,7 +65,7 @@ impl Command for AddPayExtra {
         check_may_change(studio, person, ask)?;
         check_is_paid_there(studio, person, repos, ask)?;
         let mut form = Form::default();
-        let label = form.text("label", &self.label, LONGEST_LABEL);
+        let label = form.words("label", &self.label);
         form.must_be_there("label", &label);
         form.check("day", is_near(self.day, today));
         let size = self.amount.max(self.amount.negated());
@@ -169,7 +166,7 @@ impl Command for HoldPay {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             day: Date::constant(2027, 1, 4),
-            because: Some("We are still talking about Tuesday's class.".to_owned()),
+            because: Some("We are still talking about Tuesday's class.".into()),
         }
     }
 
@@ -200,7 +197,7 @@ impl Command for HoldPay {
         };
         if let Some(because) = &self.because {
             let mut form = Form::default();
-            let because = form.lines("because", because, LONGEST_REASON);
+            let because = form.words("because", because);
             form.must_be_there("because", &because);
             form.finish()?;
             repos.pay().hold(&key, &because, done_by(ask)?)?;

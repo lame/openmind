@@ -191,7 +191,7 @@ fn refuses_what_cannot_be() {
             ..good.clone()
         },
         AddExpense {
-            payee: " ".to_owned(),
+            payee: " ".into(),
             ..good.clone()
         },
         AddExpense {

@@ -11,6 +11,7 @@ use openmind_contract::forms::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Within;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::form::{
     FormBody, FormCopy, FormKind, LONGEST_VALID_DAYS, Question, QuestionKind,
@@ -227,9 +228,9 @@ impl Command for CreateForm {
     fn example() -> Self {
         Self {
             kind: FormKind::Intake,
-            name: "Health questions".to_owned(),
+            name: "Health questions".into(),
             content: example_body(),
-            valid_days: Some(365),
+            valid_days: Some(365.into()),
         }
     }
 
@@ -244,9 +245,9 @@ impl Command for CreateForm {
         let said = Said {
             form: ask.new_id()?,
             kind: self.kind,
-            name: &self.name,
+            name: self.name.as_typed(),
             body: &self.content,
-            valid_days: self.valid_days,
+            valid_days: self.valid_days.map(Within::get),
         };
         let (name, draft) = said.read(1, repos)?;
         let row = FormRow {
@@ -279,9 +280,9 @@ impl Command for ChangeForm {
     fn example() -> Self {
         Self {
             form_id: Id::example(1),
-            name: "Health questions".to_owned(),
+            name: "Health questions".into(),
             content: example_body(),
-            valid_days: Some(365),
+            valid_days: Some(365.into()),
             version: 1,
         }
     }
@@ -298,9 +299,9 @@ impl Command for ChangeForm {
         let said = Said {
             form: row.id.clone(),
             kind: row.kind,
-            name: &self.name,
+            name: self.name.as_typed(),
             body: &self.content,
-            valid_days: self.valid_days,
+            valid_days: self.valid_days.map(Within::get),
         };
         let edition = latest.saturating_add(u32::from(is_published));
         let (name, draft) = said.read(edition, repos)?;
@@ -331,7 +332,7 @@ impl Command for PublishForm {
         Self {
             form_id: Id::example(1),
             content: example_body(),
-            valid_days: Some(365),
+            valid_days: Some(365.into()),
             sign_again: SignAgain::Everyone,
             version: 1,
         }
@@ -354,7 +355,7 @@ impl Command for PublishForm {
             kind: row.kind,
             name: &row.name,
             body: &self.content,
-            valid_days: self.valid_days,
+            valid_days: self.valid_days.map(Within::get),
         };
         if said.read(edition, repos)?.1 != latest {
             return Err(ProblemCode::ChangedMeanwhile.into());

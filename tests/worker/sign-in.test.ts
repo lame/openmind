@@ -187,6 +187,20 @@ it('sends a person who comes back with a form on to our own page', async () => {
   expect(back.headers.get('Location')).toBe(`${origin}/sign-in/return#state=cha_1&code=a%2Fb`);
 });
 
+it('counts the codes for an address by network, so that one network does not stop another', async () => {
+  const ask = (network: string) =>
+    post(
+      '/auth/email/start',
+      { email: 'cleo@example.com', language: 'en' },
+      { 'CF-Connecting-IP': network },
+    );
+  for (let asked = 0; asked < 5; asked += 1) {
+    expect((await ask('192.0.2.31')).status).toBe(200);
+  }
+  expect((await ask('192.0.2.31')).status).toBe(429);
+  expect((await ask('192.0.2.32')).status).toBe(200);
+});
+
 it('stops a network that tries too often', async () => {
   const from = { 'CF-Connecting-IP': '192.0.2.7' };
   // More than twice the limit, because a new minute can begin in the middle.

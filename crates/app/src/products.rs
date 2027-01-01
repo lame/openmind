@@ -30,7 +30,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::books::merchant;
-use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
+use crate::form::Form;
 use crate::prices::{sets_tax, versions};
 use crate::sales::sells_at;
 
@@ -399,8 +399,8 @@ fn can_name(
 
 fn read_copy(form: &mut Form, copy: &ProductCopy) -> ProductCopy {
     ProductCopy {
-        name: form.text("copy.name", &copy.name, LONGEST_NAME),
-        summary: form.maybe_text("copy.summary", &copy.summary, LONGEST_SUMMARY),
+        name: form.words("copy.name", &copy.name).into(),
+        summary: form.words("copy.summary", &copy.summary).into(),
     }
 }
 
@@ -460,8 +460,8 @@ fn example_terms() -> ProductTerms {
 
 fn example_copy() -> BTreeMap<String, ProductCopy> {
     let copy = ProductCopy {
-        name: "10 classes".to_owned(),
-        summary: "Good for half a year from your first class.".to_owned(),
+        name: "10 classes".into(),
+        summary: "Good for half a year from your first class.".into(),
     };
     BTreeMap::from([("en".to_owned(), copy)])
 }

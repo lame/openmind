@@ -7,6 +7,7 @@ mod permissions;
 mod policy;
 mod problems;
 mod tools;
+mod typed_cases;
 
 use openmind_app::action::RuledBy;
 use openmind_app::actions::{visit, with_files};
@@ -39,6 +40,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "generated/mcp-tools.json": lines(&tools.finish())?,
         "generated/problems.json": pretty(&problems::list()?)?,
         "generated/flag-cases.json": cases::cases()?,
+        "generated/typed-cases.json": serde_json::to_string(&typed_cases::cases())?,
         "generated/permissions.md": permissions.finish(),
         "crates/policy/rules/generated/actions.txt": groups.actions()?,
         "crates/policy/rules/generated/permissions.cedar": groups.rules(),

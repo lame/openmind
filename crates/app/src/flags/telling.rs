@@ -125,7 +125,7 @@ pub fn letter(
     let language = mailbox.language.as_ref().unwrap_or(&company.default_locale);
     let news = news(&test, repos)?;
     let letter = news.map(|news| {
-        let names = (flag.name.as_str(), test.plan.name.as_str());
+        let names = (flag.name.as_str(), test.plan.name.as_typed());
         words::news_of_flag(language, names, test.environment, &news)
     });
     Ok(letter.map(|letter| (mailbox, letter)))

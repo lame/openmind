@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client.ts';
+import { type Cents, minus, sumOf, times } from '../domain/cents.ts';
 import { inLanguage } from '../domain/copy.ts';
 import { moneyText } from '../domain/money.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
@@ -32,9 +33,9 @@ export function OrderLines({
   const texts = useMessages().payPage;
   const language = useLanguage();
   const nameOf = useLineName();
-  const money = (amount: number) => moneyText(amount, order.currency, language);
+  const money = (amount: Cents) => moneyText(amount, order.currency, language);
   const { subtotal, discount, tip, tax, total } = order;
-  const isOnTop = total !== subtotal - discount + tip;
+  const isOnTop = total !== minus(sumOf([subtotal, tip]), discount);
   return (
     <List>
       {order.lines.map((line) => {
@@ -42,8 +43,10 @@ export function OrderLines({
         return (
           <Item key={line.order_line_id}>
             {line.quantity > 1 ? `${said} × ${line.quantity}` : said}
-            {` · ${money(line.unit * line.quantity - line.discount)}`}
-            {line.discount > 0 && <Note>{texts.lessThan(money(line.unit * line.quantity))}</Note>}
+            {` · ${money(minus(times(line.unit, line.quantity), line.discount))}`}
+            {line.discount > 0 && (
+              <Note>{texts.lessThan(money(times(line.unit, line.quantity)))}</Note>
+            )}
             {line.gift_card != null && <BoughtCard card={line.gift_card} showsCode={showsCodes} />}
           </Item>
         );

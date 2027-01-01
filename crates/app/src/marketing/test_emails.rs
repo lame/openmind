@@ -76,7 +76,7 @@ impl Command for TestCampaign {
     fn example() -> Self {
         Self {
             campaign_id: Id::example(1),
-            language: "en".to_owned(),
+            language: "en".into(),
         }
     }
 
@@ -94,8 +94,8 @@ impl Command for TestCampaign {
             email: TestedEmail::Campaign(row.id.clone()),
             studio: &row.studio,
             pictures: &row.pictures,
-            language: &self.language,
-            has_language: row.letters.contains_key(&self.language),
+            language: self.language.as_typed(),
+            has_language: row.letters.contains_key(self.language.as_typed()),
             lacks_link: false,
         };
         wants_test(want, repos, ask)
@@ -120,7 +120,7 @@ impl Command for TestAutoEmail {
         Self {
             studio_id: Id::example(1),
             occasion: Occasion::FirstVisit,
-            language: "en".to_owned(),
+            language: "en".into(),
         }
     }
 
@@ -143,8 +143,8 @@ impl Command for TestAutoEmail {
             },
             studio: &row.studio,
             pictures: &row.pictures,
-            language: &self.language,
-            has_language: row.letters.contains_key(&self.language),
+            language: self.language.as_typed(),
+            has_language: row.letters.contains_key(self.language.as_typed()),
             lacks_link: row.occasion == Occasion::Review && row.link.is_none(),
         };
         wants_test(want, repos, ask)

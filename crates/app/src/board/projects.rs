@@ -39,31 +39,33 @@ fn read_plan(
         .filter(|one| Some(&one.project_id) != own && one.plan.state == ProjectState::Open);
     // Two that are over may have the same name, such as those of two years.
     let name = match plan.state {
-        ProjectState::Open => {
-            form.new_name("name", &plan.name, others.map(|one| one.plan.name.as_str()))
-        }
+        ProjectState::Open => form.new_name(
+            "plan.name",
+            plan.name.as_typed(),
+            others.map(|one| one.plan.name.as_typed()),
+        ),
         ProjectState::Done | ProjectState::Dropped => {
-            form.new_name("name", &plan.name, std::iter::empty())
+            form.new_name("plan.name", plan.name.as_typed(), std::iter::empty())
         }
     };
     let was = before.and_then(|one| one.plan.led_by.as_ref());
     let works_here = fits_person(plan.led_by.as_ref(), was, studio, repos)?;
-    form.check("led_by", works_here);
+    form.check("plan.led_by", works_here);
     let is_in_order = plan
         .starts_on
         .zip(plan.due_on)
         .is_none_or(|(start, due)| start <= due);
-    form.check("due_on", is_in_order);
+    form.check("plan.due_on", is_in_order);
     form.finish()?;
     Ok(ProjectPlan {
-        name,
+        name: name.into(),
         ..plan.clone()
     })
 }
 
 fn plan_example() -> ProjectPlan {
     ProjectPlan {
-        name: "Open the second room".to_owned(),
+        name: "Open the second room".into(),
         led_by: None,
         starts_on: None,
         due_on: None,

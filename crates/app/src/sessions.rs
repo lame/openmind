@@ -90,7 +90,7 @@ impl Command for CreateSession {
         Self {
             studio_id: Id::example(1),
             service_id: Id::example(1),
-            day: "2027-01-05".to_owned(),
+            day: "2027-01-05".into(),
             plan: example_plan(),
             draft: false,
         }
@@ -103,7 +103,7 @@ impl Command for CreateSession {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SessionCreated, Stop> {
         let setting = setting(&self.studio_id, repos, ask)?;
         let said = Said {
-            day: &self.day,
+            day: self.day.as_typed(),
             plan: &self.plan,
             service: &self.service_id,
         };
@@ -164,7 +164,7 @@ impl Command for ChangeSession {
         Self {
             studio_id: Id::example(1),
             session_id: Id::example(1),
-            day: "2027-01-05".to_owned(),
+            day: "2027-01-05".into(),
             plan: example_plan(),
             version: 1,
         }
@@ -178,7 +178,7 @@ impl Command for ChangeSession {
         let setting = setting(&self.studio_id, repos, ask)?;
         let was = coming(&self.session_id, &self.studio_id, repos)?;
         let said = Said {
-            day: &self.day,
+            day: self.day.as_typed(),
             plan: &self.plan,
             service: &was.service,
         };
@@ -309,7 +309,7 @@ impl Command for CancelSession {
         Self {
             studio_id: Id::example(1),
             session_id: Id::example(1),
-            reason: String::new(),
+            reason: String::new().into(),
         }
     }
 
@@ -319,7 +319,7 @@ impl Command for CancelSession {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let reason = form.maybe_text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         let row = SessionRow {
             cancelled_reason: Some(reason).filter(|reason| !reason.is_empty()),

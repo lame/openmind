@@ -30,17 +30,14 @@ use super::standing::{check_none, keep_to_rooms};
 use super::{offered, option};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
 use crate::card_accounts::takes_cards;
-use crate::form::{Form, LONGEST_NAME, LONGEST_SUMMARY};
+use crate::form::Form;
 use crate::instructors::shown_instructors;
 use crate::products::{price_for_everyone, product, runs_offer};
 use crate::sales::billing::tax_today;
-use crate::services::{LONGEST_MINUTES, SHORTEST_MINUTES};
 use crate::version::{check_unchanged, version_of};
 
-const MOST_PEOPLE: u16 = 50;
 const MOST_ROOMS: usize = 50;
 const MOST_STAFF: usize = 100;
-const LONGEST_AROUND: u16 = 240;
 const MOST_PAY_DAYS: u16 = 90;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -143,11 +140,11 @@ fn plan(row: OptionRow) -> OptionPlan {
         service_id: row.service,
         product_id: row.product,
         copy: row.copy,
-        minutes: row.minutes,
-        people_max: row.people_max,
+        minutes: row.minutes.into(),
+        people_max: row.people_max.into(),
         held_at: row.held_at,
-        before_minutes: row.around.before,
-        after_minutes: row.around.after,
+        before_minutes: row.around.before.into(),
+        after_minutes: row.around.after.into(),
         way: row.way,
         paid: row.paid,
         pay_days: row.pay_days,
@@ -197,8 +194,8 @@ impl Query for ListOfficeOptions {
 
 fn read_copy(form: &mut Form, copy: &OptionCopy) -> OptionCopy {
     OptionCopy {
-        name: form.text("option.copy.name", &copy.name, LONGEST_NAME),
-        summary: form.maybe_text("option.copy.summary", &copy.summary, LONGEST_SUMMARY),
+        name: form.words("option.copy.name", &copy.name).into(),
+        summary: form.words("option.copy.summary", &copy.summary).into(),
     }
 }
 
@@ -225,12 +222,12 @@ fn read(
         copy,
         service: plan.service_id.clone(),
         product: plan.product_id.clone(),
-        minutes: plan.minutes,
-        people_max: plan.people_max,
+        minutes: plan.minutes.get(),
+        people_max: plan.people_max.get(),
         held_at: plan.held_at,
         around: Around {
-            before: plan.before_minutes,
-            after: plan.after_minutes,
+            before: plan.before_minutes.get(),
+            after: plan.after_minutes.get(),
         },
         way: plan.way,
         paid: plan.paid,
@@ -244,15 +241,6 @@ fn read(
 }
 
 fn check_numbers(form: &mut Form, plan: &OptionPlan) {
-    let fits = (SHORTEST_MINUTES..=LONGEST_MINUTES).contains(&plan.minutes);
-    form.check("option.minutes", fits);
-    let fits = (1..=MOST_PEOPLE).contains(&plan.people_max);
-    form.check("option.people_max", fits);
-    form.check(
-        "option.before_minutes",
-        plan.before_minutes <= LONGEST_AROUND,
-    );
-    form.check("option.after_minutes", plan.after_minutes <= LONGEST_AROUND);
     let fits = match plan.paid {
         PaidWhen::Invoice => plan
             .pay_days
@@ -330,18 +318,18 @@ fn note(id: Id<AppointmentOption>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<D
 
 fn example_plan() -> OptionPlan {
     let copy = OptionCopy {
-        name: "60 minutes".to_owned(),
-        summary: "One hour, just for you.".to_owned(),
+        name: "60 minutes".into(),
+        summary: "One hour, just for you.".into(),
     };
     OptionPlan {
         service_id: Id::example(1),
         product_id: Id::example(1),
         copy: BTreeMap::from([("en".to_owned(), copy)]),
-        minutes: 60,
-        people_max: 1,
+        minutes: 60.into(),
+        people_max: 1.into(),
         held_at: HeldAt::Studio,
-        before_minutes: 0,
-        after_minutes: 15,
+        before_minutes: 0.into(),
+        after_minutes: 15.into(),
         way: Way::AtOnce,
         paid: PaidWhen::AtBooking,
         pay_days: None,

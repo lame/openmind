@@ -142,8 +142,8 @@ impl Moving {
     fn sends(&self, text: &str) -> Id<StoredFile> {
         let start = StartImportFile {
             import_id: self.import.clone(),
-            name: "made-up.csv".to_owned(),
-            bytes: u32::try_from(text.len()).unwrap(),
+            name: "made-up.csv".into(),
+            bytes: u32::try_from(text.len()).unwrap().into(),
         };
         let started: ImportFileStarted = read(self.office.act(ANA, &start));
         assert_eq!(started.parts, 1);
@@ -408,7 +408,7 @@ impl Moving {
         let cut_over = CutOver {
             import_id: self.import.clone(),
             autopay_off_on: off.map(|day| day.parse().unwrap()),
-            note: note.map(str::to_owned),
+            note: note.map(Into::into),
             lines: None,
         };
         self.office.act(ANA, &cut_over)
@@ -559,8 +559,8 @@ fn a_file_comes_in_parts_in_their_order() {
     let moving = Moving::begin();
     let start = StartImportFile {
         import_id: moving.import.clone(),
-        name: "people.csv".to_owned(),
-        bytes: 1_048_576 + 5,
+        name: "people.csv".into(),
+        bytes: (1_048_576 + 5).into(),
     };
     let refused = moving.office.act(BO, &start);
     assert_eq!(code(refused), Some(ProblemCode::NotAllowed));

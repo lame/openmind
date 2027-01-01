@@ -333,11 +333,16 @@
         "description": "The same for a client, by the desk.",
         "properties": {
           "address": {
-            "type": "string"
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "lines"
           },
           "label": {
             "maxLength": 60,
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -350,10 +355,10 @@
           "travel_minutes": {
             "default": 0,
             "description": "How long the way there takes. It is also added for the way back.",
-            "format": "uint16",
             "maximum": 240,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -391,7 +396,10 @@
           },
           "day": {
             "description": "Such as `2027-01-05`.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -415,13 +423,17 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "day": {
             "description": "When it was paid, at the earliest when the books began here. If that month is closed, it\ncounts today.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "from": {
             "$ref": "#/components/schemas/PaidFrom"
@@ -440,14 +452,19 @@
           },
           "note": {
             "default": null,
+            "maxLength": 300,
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           },
           "payee": {
             "description": "Who got the money.",
-            "type": "string"
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "studio_id": {
             "default": null,
@@ -474,12 +491,17 @@
         "properties": {
           "address": {
             "description": "With all that is needed to find the door. At most 500 characters.",
-            "type": "string"
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "lines"
           },
           "label": {
             "description": "What they call it, such as \"Home\". Staff see it.",
             "maxLength": 60,
-            "type": "string"
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "person_id": {
             "default": null,
@@ -501,18 +523,23 @@
         "properties": {
           "amount": {
             "description": "Below zero, it is taken off.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "day": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "label": {
             "description": "What it is for. The person reads it too.",
             "maxLength": 200,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -539,11 +566,15 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "redirect_uris": {
             "items": {
-              "type": "string"
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 10,
             "minItems": 1,
@@ -561,7 +592,10 @@
         "description": "A name that is there already gets a new version from that day on. Products that name the old one\nfollow by themselves.",
         "properties": {
           "from": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "merchant_id": {
             "default": null,
@@ -575,13 +609,14 @@
             "description": "Such as \"City sales tax\".",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "rate_millionths": {
-            "format": "uint32",
             "maximum": 1000000,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -597,7 +632,9 @@
           "address": {
             "description": "Whole, with `https`, on the open net, without a `?`.",
             "maxLength": 500,
-            "type": "string"
+            "pattern": "^https://[^\\s/?#\\\\@]+(/[^\\s?#\\\\@]*)?$",
+            "type": "string",
+            "x-typed": "web_address"
           },
           "kinds": {
             "items": {
@@ -618,16 +655,24 @@
         "additionalProperties": false,
         "properties": {
           "city": {
-            "type": "string"
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "country": {
             "description": "Two letters, such as `US`.",
-            "type": "string"
+            "maxLength": 2,
+            "pattern": "^[A-Z]{2}$",
+            "type": "string",
+            "x-typed": "country"
           },
           "lines": {
             "description": "The street and number, and what else stands above the city.",
             "items": {
-              "type": "string"
+              "maxLength": 120,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 3,
             "minItems": 1,
@@ -635,12 +680,16 @@
           },
           "postal_code": {
             "default": "",
-            "type": "string"
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
           },
           "region": {
             "default": "",
             "description": "A state or province, where addresses have one.",
-            "type": "string"
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -683,7 +732,10 @@
         "properties": {
           "from": {
             "description": "Also a day before today. What was released since is then put right on the next statement.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -721,6 +773,7 @@
           "late_cancel": {
             "default": null,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -731,6 +784,7 @@
           "no_show": {
             "default": null,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -1007,7 +1061,8 @@
             "default": "",
             "description": "Whatever they want to add.",
             "maxLength": 1000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "token": {
             "type": "string"
@@ -1030,7 +1085,8 @@
             "default": "",
             "description": "The client reads it with the answer.",
             "maxLength": 1000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "request_id": {
             "pattern": "^req_[0-9a-z]{26}$",
@@ -1311,6 +1367,7 @@
           },
           "price": {
             "description": "What everyone pays now for the whole session.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -1435,7 +1492,10 @@
         "additionalProperties": false,
         "properties": {
           "monday": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -1687,7 +1747,8 @@
             "default": "",
             "description": "Everyone who is asked can read it.",
             "maxLength": 500,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "session_id": {
             "pattern": "^ses_[0-9a-z]{26}$",
@@ -2082,24 +2143,24 @@
           "away_for_days": {
             "default": null,
             "description": "Who came before, but not for so many days, and has nothing booked.",
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "first_visit_within_days": {
             "default": null,
             "description": "Whose first visit to anything, at the studios of `of`, was in so many days.",
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "holds": {
             "anyOf": [
@@ -2115,35 +2176,35 @@
           "max_visits": {
             "default": null,
             "description": "Who came no more than so many times, by the same rule. 0 is for who did not come in those\ndays, or not to those `service_ids`, or never. With a larger number, someone who never came\nfits only if neither days nor services are said.",
-            "format": "uint16",
             "maximum": 10000,
             "minimum": 0,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "max_visits_left": {
             "default": null,
             "description": "Who has at least one visit left on passes, and no more than so many. Who has a membership,\nor a pass without a limit, does not fit.",
-            "format": "uint16",
             "maximum": 10000,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "min_visits": {
             "default": null,
             "description": "Who came at least so many times, in `visited_within_days` if that is said, or ever.",
-            "format": "uint16",
             "maximum": 10000,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "of": {
             "$ref": "#/components/schemas/AudienceOf",
@@ -2152,13 +2213,13 @@
           "pass_ends_within_days": {
             "default": null,
             "description": "Whose last pass that still has visits ends in so many days. Who has a membership, or a pass\nwhose end is not known, does not fit: one without an end, one that is frozen, and one that\nbegins with its first visit and was not used yet.",
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 0,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "service_ids": {
             "default": [],
@@ -2181,13 +2242,13 @@
           "visited_within_days": {
             "default": null,
             "description": "Who came at least once in so many days.",
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "without_tag_ids": {
             "default": [],
@@ -2455,7 +2516,10 @@
             "default": [],
             "description": "What its reader can answer with one tap, such as \"I have been busy\". Only for an email after a\nfirst visit or after a while, with as many in each language, in the same order.",
             "items": {
-              "type": "string"
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 8,
             "type": "array"
@@ -2464,17 +2528,20 @@
             "description": "What stands before the link, such as \"Book a class\".",
             "maxLength": 60,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "subject": {
             "maxLength": 150,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "text": {
             "maxLength": 10000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           }
         },
         "required": [
@@ -2853,7 +2920,8 @@
             "description": "For colleagues. The person is not told it.",
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -2952,6 +3020,7 @@
           },
           "each": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -3020,7 +3089,10 @@
             ]
           },
           "starts_at": {
-            "type": "string"
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
+            "type": "string",
+            "x-typed": "moment"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -3074,7 +3146,10 @@
             "type": "string"
           },
           "starts_at": {
-            "type": "string"
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
+            "type": "string",
+            "x-typed": "moment"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -3272,6 +3347,7 @@
         "properties": {
           "fee": {
             "description": "What they will be asked to pay for it, before tax that is added, unless the desk lets it\npass.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -3638,6 +3714,7 @@
           },
           "by_card": {
             "description": "What is paid here. Credit pays the rest of the order, once this is paid.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -3741,12 +3818,15 @@
         "description": "How the company looks. Everything may be missing: the app has its own look.",
         "properties": {
           "color": {
+            "default": null,
             "description": "The main colour, such as `#336699`.",
-            "pattern": "^#[0-9a-fA-F]{6}$",
+            "maxLength": 7,
+            "pattern": "^#[0-9A-Fa-f]{6}$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "color"
           }
         },
         "type": "object"
@@ -3768,6 +3848,7 @@
           },
           "reward": {
             "description": "The credit that they were promised.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4077,12 +4158,14 @@
           "subject": {
             "maxLength": 150,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "text": {
             "maxLength": 10000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           }
         },
         "required": [
@@ -4173,7 +4256,9 @@
           "reason": {
             "default": "",
             "description": "Shown to those who joined.",
-            "type": "string"
+            "maxLength": 300,
+            "type": "string",
+            "x-typed": "line"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -4268,7 +4353,8 @@
             "default": "",
             "description": "For staff.",
             "maxLength": 300,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "session_id": {
             "pattern": "^ses_[0-9a-z]{26}$",
@@ -4341,6 +4427,7 @@
         "properties": {
           "by_card": {
             "description": "What is paid by card. Credit pays the rest of the order, once this is paid.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4550,6 +4637,7 @@
           },
           "banked": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4563,12 +4651,14 @@
           },
           "counted": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "expected": {
             "description": "What should have been in it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4597,6 +4687,7 @@
           },
           "expected": {
             "description": "What should be in it now.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4654,10 +4745,13 @@
           "link": {
             "default": null,
             "description": "Only for a review, and needed there.",
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "number": {
             "format": "uint16",
@@ -4743,7 +4837,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "pictures": {
             "default": [],
@@ -4786,15 +4881,19 @@
           },
           "link": {
             "default": null,
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "version": {
             "format": "uint32",
@@ -4818,13 +4917,17 @@
           },
           "default_language": {
             "description": "Used when nobody has chosen a language, such as `en` or `es-US`.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "name": {
             "description": "Shown to clients on every page and message.",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "version": {
             "description": "The version that was seen before the change. A stale one is refused.",
@@ -4849,13 +4952,17 @@
             "type": "string"
           },
           "join_until": {
-            "type": "string"
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
+            "type": "string",
+            "x-typed": "moment"
           },
           "places": {
             "description": "Never fewer than have joined.",
-            "format": "uint32",
+            "maximum": 4294967295,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "single_visits": {
             "type": "boolean"
@@ -4887,6 +4994,7 @@
         "properties": {
           "amount": {
             "description": "Below zero to take some back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -4895,7 +5003,8 @@
             "description": "Why, for staff.",
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -4950,10 +5059,10 @@
             "$ref": "#/components/schemas/ExperimentGoal"
           },
           "goal_days": {
-            "format": "uint8",
             "maximum": 60,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "moves": {
             "default": false,
@@ -4962,10 +5071,14 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "slot": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "version": {
             "format": "uint32",
@@ -4999,24 +5112,28 @@
           },
           "hashtag": {
             "default": null,
+            "maxLength": 101,
+            "pattern": "^#?[\\p{Alphabetic}\\p{N}_]{1,100}$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "hashtag"
           },
           "layout": {
             "$ref": "#/components/schemas/FeedLayout"
           },
           "most": {
-            "format": "uint8",
             "maximum": 24,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "version": {
             "format": "uint32",
@@ -5039,7 +5156,9 @@
         "properties": {
           "description": {
             "default": "",
-            "type": "string"
+            "maxLength": 5000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "keeper_id": {
             "default": null,
@@ -5051,12 +5170,16 @@
             ]
           },
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "purpose": {
             "$ref": "#/components/schemas/Purpose"
@@ -5064,7 +5187,10 @@
           "tags": {
             "default": [],
             "items": {
-              "type": "string"
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "type": "array"
           },
@@ -5136,17 +5262,18 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "valid_days": {
             "default": null,
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "version": {
             "format": "uint32",
@@ -5172,7 +5299,8 @@
           "note": {
             "default": "",
             "maxLength": 5000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "plan_id": {
             "default": null,
@@ -5185,7 +5313,8 @@
           "title": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "version": {
             "format": "uint32",
@@ -5242,7 +5371,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -5267,7 +5397,10 @@
         "additionalProperties": false,
         "properties": {
           "first_day": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "goal": {
             "anyOf": [
@@ -5281,12 +5414,16 @@
             "default": null
           },
           "last_day": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "plan_id": {
             "pattern": "^mpl_[0-9a-z]{26}$",
@@ -5313,12 +5450,14 @@
           "alt_text": {
             "default": "",
             "maxLength": 1000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "credit": {
             "default": "",
             "maxLength": 80,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "media_id": {
             "pattern": "^med_[0-9a-z]{26}$",
@@ -5331,7 +5470,10 @@
             "default": [],
             "description": "Words to find it by, without commas and up to 40 letters each. They become small letters.\nSend those it has as well: leaving them out takes them away.",
             "items": {
-              "type": "string"
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 20,
             "type": "array"
@@ -5339,7 +5481,8 @@
           "title": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "version": {
             "format": "uint32",
@@ -5360,19 +5503,25 @@
         "properties": {
           "description": {
             "default": "",
-            "type": "string"
+            "maxLength": 5000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "is_archived": {
             "description": "Not to be used for new tests any more. Those that run go on with it.",
             "type": "boolean"
           },
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "version": {
             "format": "uint32",
@@ -5615,7 +5764,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "permissions": {
             "items": {
@@ -5643,15 +5793,16 @@
         "additionalProperties": false,
         "properties": {
           "capacity": {
-            "format": "uint32",
             "maximum": 10000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "room_id": {
             "pattern": "^roo_[0-9a-z]{26}$",
@@ -5682,7 +5833,10 @@
         "properties": {
           "from": {
             "description": "A day after today.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -5725,19 +5879,19 @@
             "type": "object"
           },
           "default_capacity": {
-            "format": "uint32",
             "maximum": 10000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "delivery": {
             "$ref": "#/components/schemas/Delivery"
           },
           "minutes": {
-            "format": "uint32",
             "maximum": 1440,
             "minimum": 5,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "service_id": {
             "pattern": "^svc_[0-9a-z]{26}$",
@@ -5764,7 +5918,10 @@
         "description": "Changes one time. If it belongs to a series, the series leaves alone what was changed here.",
         "properties": {
           "day": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -5966,7 +6123,10 @@
           },
           "target": {
             "description": "The new page. What is already printed or posted leads there too.",
-            "type": "string"
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
+            "type": "string",
+            "x-typed": "web_address"
           }
         },
         "required": [
@@ -5985,11 +6145,14 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "origins": {
             "items": {
-              "type": "string"
+              "maxLength": 500,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 10,
             "type": "array"
@@ -5997,7 +6160,10 @@
           "returns": {
             "default": [],
             "items": {
-              "type": "string"
+              "maxLength": 500,
+              "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
+              "type": "string",
+              "x-typed": "web_address"
             },
             "maxItems": 20,
             "type": "array"
@@ -6026,12 +6192,16 @@
         "description": "Replaces what is said about a studio. Its address on the web stays.",
         "properties": {
           "language": {
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -6041,7 +6211,10 @@
             "$ref": "#/components/schemas/StudioStyle"
           },
           "time_zone": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[A-Za-z0-9_+\\-]+(/[A-Za-z0-9_+\\-]+)*$",
+            "type": "string",
+            "x-typed": "time_zone"
           },
           "version": {
             "format": "uint32",
@@ -6063,12 +6236,16 @@
         "additionalProperties": false,
         "properties": {
           "color": {
-            "type": "string"
+            "maxLength": 7,
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string",
+            "x-typed": "color"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "tag_id": {
             "pattern": "^tag_[0-9a-z]{26}$",
@@ -6511,10 +6688,13 @@
           "news_words": {
             "default": null,
             "description": "The very words they agreed to, if they ticked the box to get news by email.",
+            "maxLength": 1000,
+            "minLength": 1,
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           }
         },
         "required": [
@@ -6576,6 +6756,7 @@
         "properties": {
           "brought_in": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -6812,7 +6993,10 @@
           },
           "through": {
             "description": "The last day of a month that is over, such as `2026-11-30`.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -6864,10 +7048,10 @@
             "description": "In hundredths of a percent: 1000 is 10%.",
             "properties": {
               "bps": {
-                "format": "uint16",
                 "maximum": 10000,
                 "minimum": 1,
-                "type": "integer"
+                "type": "integer",
+                "x-typed": "whole"
               },
               "type": {
                 "const": "percent",
@@ -6885,6 +7069,7 @@
             "properties": {
               "amount": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -6915,12 +7100,14 @@
           },
           "given": {
             "description": "What the code took off.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "income": {
             "description": "What came in and stayed, without tax and tips. What went back as credit stayed. What was paid\nfrom a gift card or with credit came in before, so it does not count again.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -7035,7 +7222,8 @@
           "text": {
             "maxLength": 2000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           }
         },
         "required": [
@@ -7098,18 +7286,21 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "before": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "year_before": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -7192,7 +7383,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           },
           "import_id": {
             "pattern": "^imp_[0-9a-z]{26}$",
@@ -7205,13 +7397,15 @@
             "description": "The studio's number there.",
             "maxLength": 20,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "user": {
             "description": "The sign-in of someone on the staff there.",
             "maxLength": 200,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -7228,11 +7422,17 @@
         "properties": {
           "account": {
             "description": "Begins with `AC`.",
-            "type": "string"
+            "maxLength": 34,
+            "pattern": "^AC[0-9A-Fa-f]{32}$",
+            "type": "string",
+            "x-typed": "text_account"
           },
           "key": {
             "description": "The name of an API key, which begins with `SK`.",
-            "type": "string"
+            "maxLength": 34,
+            "pattern": "^SK[0-9A-Fa-f]{32}$",
+            "type": "string",
+            "x-typed": "text_key"
           },
           "merchant_id": {
             "pattern": "^mer_[0-9a-z]{26}$",
@@ -7244,7 +7444,10 @@
           },
           "service": {
             "description": "The messaging service that holds the studio's numbers. It begins with `MG`.",
-            "type": "string"
+            "maxLength": 34,
+            "pattern": "^MG[0-9A-Fa-f]{32}$",
+            "type": "string",
+            "x-typed": "text_service"
           }
         },
         "required": [
@@ -7595,28 +7798,33 @@
           "banked": {
             "default": 0,
             "description": "What was then taken out for the bank.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "counted": {
             "description": "All the money that was in it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "expected": {
             "description": "What should have been in it when it was counted, as `get_cash_drawer` said. If something was\nsold since, the count is refused.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "note": {
             "default": null,
+            "maxLength": 300,
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -7908,15 +8116,16 @@
         "additionalProperties": false,
         "properties": {
           "days": {
-            "format": "uint16",
             "maximum": 365,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "scopes": {
             "items": {
@@ -7975,7 +8184,8 @@
             "description": "Only staff see it.",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "pictures": {
             "default": [],
@@ -8014,15 +8224,19 @@
           "link": {
             "default": null,
             "description": "Its public page, beginning with `https://`.",
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "network": {
             "$ref": "#/components/schemas/Network"
@@ -8050,7 +8264,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -8065,7 +8280,10 @@
           "days": {
             "description": "Such as `2027-01-05`, each once, at most 60.",
             "items": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             },
             "maxItems": 60,
             "minItems": 1,
@@ -8079,16 +8297,20 @@
           "join_until": {
             "default": null,
             "description": "From then on nobody joins any more. Without it, until the first session begins. Whoever\njoins later has the sessions that are left.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           },
           "places": {
             "description": "How many people can join. Never more than have a place in each session.",
-            "format": "uint32",
+            "maximum": 4294967295,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan",
@@ -8147,10 +8369,10 @@
           },
           "goal_days": {
             "description": "How long after seeing it the goal still counts.",
-            "format": "uint8",
             "maximum": 60,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "moves": {
             "default": false,
@@ -8160,11 +8382,15 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "slot": {
             "description": "The name of the tested part of the site, such as `home-heading`. Small letters and dashes.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "versions": {
             "description": "Two to four.",
@@ -8193,26 +8419,30 @@
           "hashtag": {
             "default": null,
             "description": "Only posts with this hashtag.",
+            "maxLength": 101,
+            "pattern": "^#?[\\p{Alphabetic}\\p{N}_]{1,100}$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "hashtag"
           },
           "layout": {
             "$ref": "#/components/schemas/FeedLayout"
           },
           "most": {
             "description": "How many posts it shows, the newest first.",
-            "format": "uint8",
             "maximum": 24,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
             "description": "For staff. Visitors do not see it.",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -8228,7 +8458,9 @@
         "properties": {
           "description": {
             "default": "",
-            "type": "string"
+            "maxLength": 5000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "for_sites": {
             "description": "Whether a web page may ask for it. Then anyone can see its values.",
@@ -8236,12 +8468,16 @@
           },
           "key": {
             "description": "Its name in code, such as `new-heading`. Small letters, digits and dashes. It never changes.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "purpose": {
             "$ref": "#/components/schemas/Purpose"
@@ -8249,7 +8485,10 @@
           "tags": {
             "default": [],
             "items": {
-              "type": "string"
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "type": "array"
           },
@@ -8283,7 +8522,10 @@
           },
           "key": {
             "description": "Of the flag.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "plan": {
             "$ref": "#/components/schemas/FlagTestPlan"
@@ -8312,7 +8554,10 @@
             "$ref": "#/components/schemas/Environment"
           },
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "turns_on": {
             "type": "boolean"
@@ -8339,18 +8584,19 @@
             "description": "What staff call it.",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "valid_days": {
             "default": null,
             "description": "After so many days it has to be filled in again. Without it, never.",
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -8366,7 +8612,8 @@
           "note": {
             "default": "",
             "maxLength": 5000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "plan_id": {
             "default": null,
@@ -8379,7 +8626,8 @@
           "title": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -8396,7 +8644,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -8416,7 +8665,10 @@
         "properties": {
           "first_day": {
             "description": "Such as `2027-01-04`.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "goal": {
             "anyOf": [
@@ -8430,12 +8682,16 @@
             "default": null
           },
           "last_day": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -8451,11 +8707,16 @@
         "properties": {
           "description": {
             "default": "",
-            "type": "string"
+            "maxLength": 5000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "key": {
             "description": "Such as `trial-booked`. Small letters, digits and dashes. It never changes.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "measure": {
             "$ref": "#/components/schemas/MetricMeasure"
@@ -8463,7 +8724,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -8591,6 +8853,7 @@
           "price": {
             "default": null,
             "description": "What everyone pays from now on. A gift card has none.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -8642,7 +8905,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "permissions": {
             "items": {
@@ -8663,10 +8927,10 @@
         "properties": {
           "capacity": {
             "description": "How many people fit.",
-            "format": "uint32",
             "maximum": 10000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "location_id": {
             "pattern": "^loc_[0-9a-z]{26}$",
@@ -8675,7 +8939,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -8695,7 +8960,10 @@
         "description": "Plans something for certain days of the week, from a day on.",
         "properties": {
           "from": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "plan": {
             "$ref": "#/components/schemas/Plan"
@@ -8733,10 +9001,10 @@
           },
           "default_capacity": {
             "description": "How many people can join, unless a time says otherwise.",
-            "format": "uint32",
             "maximum": 10000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "delivery": {
             "$ref": "#/components/schemas/Delivery"
@@ -8746,10 +9014,10 @@
           },
           "minutes": {
             "description": "How long it takes.",
-            "format": "uint32",
             "maximum": 1440,
             "minimum": 5,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -8766,7 +9034,10 @@
         "description": "Plans one time.",
         "properties": {
           "day": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "draft": {
             "default": false,
@@ -8807,7 +9078,10 @@
           },
           "medium": {
             "description": "What kind of place that is, such as `social`, `email` or `print`.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "plan_id": {
             "default": null,
@@ -8819,11 +9093,17 @@
           },
           "source": {
             "description": "Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "target": {
             "description": "The page it leads to, beginning with `https://`.",
-            "type": "string"
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
+            "type": "string",
+            "x-typed": "web_address"
           }
         },
         "required": [
@@ -8842,12 +9122,15 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "origins": {
             "description": "Where its pages are, each a whole `https` address without a path, such as\n`https://www.example.com`. No address that many people share, and none that another website\nhere has. `www.` and the name without it are two.",
             "items": {
-              "type": "string"
+              "maxLength": 500,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 10,
             "type": "array"
@@ -8856,7 +9139,10 @@
             "default": [],
             "description": "Whole addresses that our pages may send someone back to. They give no power to call us.",
             "items": {
-              "type": "string"
+              "maxLength": 500,
+              "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
+              "type": "string",
+              "x-typed": "web_address"
             },
             "maxItems": 20,
             "type": "array"
@@ -8883,16 +9169,17 @@
         "description": "For the website's own server, if it has one.",
         "properties": {
           "days": {
-            "format": "uint16",
             "maximum": 400,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
             "description": "Where it is used, such as \"Our server\".",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "site_id": {
             "pattern": "^sit_[0-9a-z]{26}$",
@@ -8911,18 +9198,25 @@
         "description": "Adds a studio. Only staff see it until it is opened.",
         "properties": {
           "language": {
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "style": {
             "$ref": "#/components/schemas/StudioStyle"
           },
           "time_zone": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[A-Za-z0-9_+\\-]+(/[A-Za-z0-9_+\\-]+)*$",
+            "type": "string",
+            "x-typed": "time_zone"
           }
         },
         "required": [
@@ -8937,12 +9231,16 @@
         "additionalProperties": false,
         "properties": {
           "color": {
-            "type": "string"
+            "maxLength": 7,
+            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "type": "string",
+            "x-typed": "color"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -8985,6 +9283,7 @@
           },
           "left": {
             "description": "What they can spend.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9005,6 +9304,7 @@
           },
           "stopped": {
             "description": "What stands still besides, because a bank took back the money that it came from.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9039,6 +9339,7 @@
         "properties": {
           "amount": {
             "description": "Below zero when it was spent or taken back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9108,12 +9409,14 @@
         "properties": {
           "least": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "most": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9162,10 +9465,13 @@
           "autopay_off_on": {
             "default": null,
             "description": "Since when the old system charges nobody. Needed when there are memberships.",
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "import_id": {
             "pattern": "^imp_[0-9a-z]{26}$",
@@ -9190,7 +9496,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "lines"
           }
         },
         "required": [
@@ -9227,6 +9534,7 @@
           },
           "yearly": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9394,6 +9702,7 @@
         "properties": {
           "amount": {
             "description": "If the session costs less, that is all there is to pay.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9429,6 +9738,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -9674,36 +9984,42 @@
           "code": {
             "description": "Letters, digits and dashes, with at least one letter. Small and large letters are the same.",
             "maxLength": 20,
-            "minLength": 3,
-            "type": "string"
+            "pattern": "^(?=.*[A-Za-z])[A-Za-z0-9\\-]{3,20}$",
+            "type": "string",
+            "x-typed": "discount_code"
           },
           "from": {
             "default": null,
             "description": "Nothing means from now on.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           },
           "most_each": {
             "default": null,
             "description": "How many sales of one client it works for.",
-            "format": "uint32",
+            "maximum": 4294967295,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "most_uses": {
             "default": null,
             "description": "How many sales it works for.",
-            "format": "uint32",
+            "maximum": 4294967295,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "off": {
             "$ref": "#/components/schemas/CodeOff"
@@ -9711,10 +10027,13 @@
           "until": {
             "default": null,
             "description": "The first moment it no longer works.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           }
         },
         "required": [
@@ -9930,7 +10249,10 @@
           },
           "until": {
             "description": "The last day. The day before the first one takes it back.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -9960,7 +10282,10 @@
         "properties": {
           "last_day": {
             "description": "The last day it can be held. Today or later.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "series_id": {
             "pattern": "^ser_[0-9a-z]{26}$",
@@ -10022,7 +10347,10 @@
         "properties": {
           "last_day": {
             "description": "Today at the earliest.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "standing_id": {
             "pattern": "^std_[0-9a-z]{26}$",
@@ -10055,7 +10383,10 @@
             "type": "string"
           },
           "until": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -10182,6 +10513,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, one of a closed month was taken back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -10592,11 +10924,13 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "lines"
           },
           "outside_id": {
             "maxLength": 500,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "part": {
             "$ref": "#/components/schemas/ImportPart"
@@ -10768,6 +11102,7 @@
           },
           "late_cancel": {
             "description": "With its tax. Nothing if there is no such fee.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -10777,6 +11112,7 @@
           },
           "no_show": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -12391,10 +12727,10 @@
         "properties": {
           "days": {
             "description": "How long it must run before `chances` and `fixed` say anything. Two full weeks are usual.",
-            "format": "uint16",
             "maximum": 92,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "groups_by": {
             "default": [],
@@ -12408,7 +12744,9 @@
           "hypothesis": {
             "default": "",
             "description": "What we expect, and why. Write it down before the start.",
-            "type": "string"
+            "maxLength": 5000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "judging": {
             "$ref": "#/components/schemas/Judging"
@@ -12423,7 +12761,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "present": {
             "description": "The variation that is there today, which the others are compared with.",
@@ -12431,10 +12770,10 @@
           },
           "visitors": {
             "description": "How many visitors each variation needs before anything is said.",
-            "format": "uint32",
             "maximum": 1000000,
             "minimum": 20,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "when_worse": {
             "anyOf": [
@@ -12875,12 +13214,14 @@
             "default": "",
             "description": "What is agreed to, or why it is asked.",
             "maxLength": 20000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "title": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -13188,7 +13529,10 @@
         "properties": {
           "from": {
             "description": "Today, or a later day that is paid for already.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "membership_id": {
             "pattern": "^mbr_[0-9a-z]{26}$",
@@ -13196,7 +13540,10 @@
           },
           "until": {
             "description": "The first day it goes on.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -13211,14 +13558,20 @@
         "description": "The same, by the member.",
         "properties": {
           "from": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "membership_id": {
             "pattern": "^mbr_[0-9a-z]{26}$",
             "type": "string"
           },
           "until": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -13598,6 +13951,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -13646,10 +14000,14 @@
           "because": {
             "maxLength": 500,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "monday": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -13685,10 +14043,13 @@
           "last_day": {
             "default": null,
             "description": "The last day it counts, such as `2027-06-30`. Without one, it counts until someone ends it.",
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -13726,10 +14087,13 @@
           "email": {
             "default": null,
             "description": "Needed with the first role and with that of an owner, and only then: the email with which they\nsign in, as they told it. It is added if they do not have it yet, and every other way into\ntheir account ends.",
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "email"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -14240,11 +14604,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "lines"
           },
           "day": {
             "description": "Any day of the pay period.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -14320,6 +14688,7 @@
           },
           "rate": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -14997,6 +15366,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -15067,18 +15437,21 @@
           "description": {
             "default": "",
             "maxLength": 5000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "name": {
             "description": "As clients know them.",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "summary": {
             "default": "",
             "maxLength": 300,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -15131,7 +15504,10 @@
         "properties": {
           "email": {
             "description": "It goes into this one email, and nowhere else.",
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "link": {
             "type": "string"
@@ -15254,6 +15630,7 @@
           },
           "amount": {
             "description": "Above zero it is a debit, and below zero a credit.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -15378,13 +15755,16 @@
         "properties": {
           "minutes": {
             "description": "What one usually takes.",
-            "format": "uint16",
             "maximum": 12000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
-            "type": "string"
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "task_kind_id": {
             "default": null,
@@ -15457,7 +15837,10 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "type": "string"
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "task_lane_id": {
             "default": null,
@@ -15994,10 +16377,13 @@
           "until": {
             "default": null,
             "description": "From then on only the rules count for them again.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           }
         },
         "required": [
@@ -16014,18 +16400,26 @@
           "description": {
             "default": "",
             "description": "Several lines, or empty.",
-            "type": "string"
+            "maxLength": 2000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "handout": {
             "default": null,
             "description": "An `https` address of something to read, which the guests of a webinar get afterwards.",
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "title": {
-            "type": "string"
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -16219,10 +16613,10 @@
           },
           "stays_for": {
             "description": "Minutes, counted from the planned start.",
-            "format": "uint32",
             "maximum": 240,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -16424,10 +16818,13 @@
           "elsewhere": {
             "default": null,
             "description": "If our own room can't be used: the `https` address of another. Every link then leads there.",
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "gift": {
             "anyOf": [
@@ -16452,17 +16849,21 @@
           },
           "language": {
             "description": "The one that is spoken. The live captions are in it.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "seats": {
             "default": null,
             "description": "For a webinar, and only for one.",
-            "format": "uint32",
-            "minimum": 0,
+            "maximum": 500,
+            "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "when": {
             "$ref": "#/components/schemas/LiveWhen"
@@ -16618,17 +17019,23 @@
             "properties": {
               "day": {
                 "description": "Such as `2027-01-28`.",
-                "type": "string"
+                "maxLength": 10,
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string",
+                "x-typed": "day"
               },
               "minutes": {
-                "format": "uint32",
                 "maximum": 240,
                 "minimum": 5,
-                "type": "integer"
+                "type": "integer",
+                "x-typed": "whole"
               },
               "time": {
                 "description": "Such as `19:30`.",
-                "type": "string"
+                "maxLength": 8,
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+                "type": "string",
+                "x-typed": "time"
               },
               "type": {
                 "const": "at",
@@ -16828,10 +17235,13 @@
           "link": {
             "default": null,
             "description": "Where it stands, beginning with `https://`.",
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "post_id": {
             "pattern": "^pst_[0-9a-z]{26}$",
@@ -17337,6 +17747,7 @@
           },
           "price": {
             "description": "For each period, before tax that is added. Missing for who may not see it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -17733,6 +18144,7 @@
         "properties": {
           "over": {
             "description": "How much more the books say. A debt counts as below zero.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17836,6 +18248,7 @@
           },
           "costs": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17853,6 +18266,7 @@
           },
           "income": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -17873,6 +18287,7 @@
           },
           "result": {
             "description": "Income less costs.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18051,7 +18466,10 @@
             ]
           },
           "starts_at": {
-            "type": "string"
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
+            "type": "string",
+            "x-typed": "moment"
           }
         },
         "required": [
@@ -18077,7 +18495,10 @@
             ]
           },
           "starts_at": {
-            "type": "string"
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
+            "type": "string",
+            "x-typed": "moment"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -18299,7 +18720,8 @@
             "default": "",
             "description": "Said about the task with the move. Needed when one that waits for a look goes back.",
             "maxLength": 2000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "days": {
             "anyOf": [
@@ -18467,6 +18889,7 @@
         "properties": {
           "carried": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18502,12 +18925,14 @@
           },
           "to_pay": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -18532,7 +18957,10 @@
       "MyPlace": {
         "properties": {
           "address": {
-            "type": "string"
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "lines"
           },
           "client_place_id": {
             "pattern": "^plc_[0-9a-z]{26}$",
@@ -18595,6 +19023,7 @@
           },
           "rewards": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -19103,7 +19532,8 @@
           "reason": {
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -19298,6 +19728,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, it left the account.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -19358,6 +19789,7 @@
           },
           "new_client_price": {
             "description": "What someone new pays, where that is less.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -19367,6 +19799,7 @@
           },
           "price": {
             "description": "What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing\nfor what only new clients can buy, or only people with some tag.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -19865,7 +20298,10 @@
             "properties": {
               "day": {
                 "description": "Such as `2027-01-05`.",
-                "type": "string"
+                "maxLength": 10,
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "type": "string",
+                "x-typed": "day"
               },
               "type": {
                 "const": "only",
@@ -19905,7 +20341,10 @@
         "properties": {
           "from": {
             "description": "Such as `09:30`.",
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           },
           "on": {
             "$ref": "#/components/schemas/OnDays"
@@ -19916,7 +20355,10 @@
           },
           "until": {
             "description": "`00:00` is the end of the day.",
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           }
         },
         "required": [
@@ -20096,7 +20538,9 @@
           "code": {
             "description": "Eight digits. Spaces and dashes do not matter.",
             "maxLength": 20,
-            "type": "string"
+            "pattern": "^[\\p{White_Space}\\-]*([0-9][\\p{White_Space}\\-]*){8}$",
+            "type": "string",
+            "x-typed": "emailed_code"
           }
         },
         "required": [
@@ -20144,13 +20588,15 @@
             "description": "Such as \"60 minutes\".",
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "summary": {
             "default": "",
             "description": "One or two sentences for a list.",
             "maxLength": 300,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -20166,6 +20612,7 @@
           },
           "own_price": {
             "description": "What it costs with them, where that differs.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -20185,18 +20632,18 @@
         "properties": {
           "after_minutes": {
             "default": 0,
-            "format": "uint16",
             "maximum": 240,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "before_minutes": {
             "default": 0,
             "description": "Minutes to set up. They block the calendar, and clients do not see them.",
-            "format": "uint16",
             "maximum": 240,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "copy": {
             "additionalProperties": {
@@ -20221,10 +20668,10 @@
             "$ref": "#/components/schemas/HeldAt"
           },
           "minutes": {
-            "format": "uint32",
             "maximum": 1440,
             "minimum": 5,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "paid": {
             "$ref": "#/components/schemas/PaidWhen"
@@ -20242,10 +20689,10 @@
           },
           "people_max": {
             "description": "How many the client can bring, and the client too.",
-            "format": "uint16",
             "maximum": 50,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "position": {
             "default": 0,
@@ -20387,6 +20834,7 @@
           },
           "discount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20464,12 +20912,14 @@
           },
           "subtotal": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tax": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20480,18 +20930,21 @@
           },
           "tip": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tip_refunded": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20523,6 +20976,7 @@
         "properties": {
           "discount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20579,24 +21033,28 @@
           },
           "refunded": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tax": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "With tax.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "unit": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20692,6 +21150,7 @@
           },
           "to_pay": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20784,6 +21243,7 @@
           },
           "amount": {
             "description": "What this statement pays. Below zero, it was paid too much before.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20800,12 +21260,14 @@
           },
           "paid_before": {
             "description": "What an earlier statement paid for it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "worth": {
             "description": "What it is worth altogether.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -20856,6 +21318,7 @@
           },
           "total": {
             "description": "With tax.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22007,7 +22470,10 @@
             "$ref": "#/components/schemas/PaidHow"
           },
           "on": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -22022,7 +22488,10 @@
         "properties": {
           "first_monday": {
             "description": "The first day of any one of them.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "weeks": {
             "format": "uint8",
@@ -22100,6 +22569,7 @@
         "properties": {
           "carried": {
             "description": "Paid too much before. Below zero, or nothing.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22159,12 +22629,14 @@
           },
           "to_pay": {
             "description": "Never below zero: what is left of that goes to the next statement.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "The sum of its lines. Until it is released it can change.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22191,6 +22663,7 @@
             "properties": {
               "base": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22227,12 +22700,14 @@
             "properties": {
               "each": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
               },
               "least": {
                 "description": "At least this much, also when nobody came.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22240,6 +22715,7 @@
               "most": {
                 "default": null,
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": [
@@ -22269,6 +22745,7 @@
             "properties": {
               "rate": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22294,6 +22771,7 @@
             "properties": {
               "costs": {
                 "description": "Taken off after that, such as for materials.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22307,12 +22785,14 @@
               },
               "least": {
                 "description": "At least this much.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
               },
               "member_visit": {
                 "description": "What a visit counts as that somebody made with a membership or another pass without a\nlimit, because no single visit has a price there.",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22345,6 +22825,7 @@
             "properties": {
               "rate": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22370,6 +22851,7 @@
               },
               "yearly": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -22406,12 +22888,14 @@
           },
           "to_pay": {
             "description": "The same for what it pays, which also follows from the statements before it.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "total": {
             "description": "The sum of the lines as it was shown, so that nobody releases what they did not see.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22440,10 +22924,12 @@
                 "default": null,
                 "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
                 "maxLength": 254,
+                "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "x-typed": "email"
               },
               "type": {
                 "const": "new_card",
@@ -22562,6 +23048,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22572,6 +23059,7 @@
           },
           "refunded": {
             "description": "Also what is still on its way back.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22582,6 +23070,7 @@
           },
           "taken_back": {
             "description": "What the bank of the client took back. It cannot be paid back once more.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22629,6 +23118,7 @@
         "properties": {
           "amount": {
             "description": "Below zero, Stripe took it from the bank.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22638,6 +23128,7 @@
           },
           "elsewhere": {
             "description": "The part of it that was not paid here.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -22712,12 +23203,14 @@
           },
           "waiting": {
             "description": "What was in the account then, and is on the way to the bank next.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "waiting_elsewhere": {
             "description": "The part of it that was not paid here.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -23188,10 +23681,10 @@
         "properties": {
           "capacity": {
             "description": "How many people can come. Never more than fit in the room.",
-            "format": "uint32",
             "maximum": 10000,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "instructor_id": {
             "default": null,
@@ -23202,18 +23695,18 @@
             ]
           },
           "minutes": {
-            "format": "uint32",
             "maximum": 1440,
             "minimum": 5,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "online_capacity": {
             "default": 0,
             "description": "How many people can join from elsewhere.",
-            "format": "uint32",
             "maximum": 10000,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "room_id": {
             "default": null,
@@ -23225,7 +23718,10 @@
           },
           "time": {
             "description": "On the studio's clock, such as `09:30`.",
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           }
         },
         "required": [
@@ -23242,21 +23738,29 @@
           "at": {
             "default": null,
             "description": "Without it, as soon as it is approved.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           },
           "environment": {
             "$ref": "#/components/schemas/Environment"
           },
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "note": {
             "default": "",
             "description": "Why.",
-            "type": "string"
+            "maxLength": 300,
+            "type": "string",
+            "x-typed": "line"
           },
           "steps": {
             "description": "All of them are made, or none.",
@@ -23280,10 +23784,10 @@
             "$ref": "#/components/schemas/PlanMeasure"
           },
           "target": {
-            "format": "uint32",
             "maximum": 1000000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -23405,7 +23909,9 @@
           "first_comment": {
             "default": "",
             "description": "The studio's own first comment, where the network allows it.",
-            "type": "string"
+            "maxLength": 70000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "media": {
             "default": [],
@@ -23419,12 +23925,16 @@
           },
           "text": {
             "default": "",
-            "type": "string"
+            "maxLength": 70000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "title": {
             "default": "",
             "description": "Only some networks show one.",
-            "type": "string"
+            "maxLength": 300,
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "type": "object"
@@ -23947,7 +24457,10 @@
           {
             "properties": {
               "at": {
-                "type": "string"
+                "maxLength": 40,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
+                "type": "string",
+                "x-typed": "moment"
               },
               "type": {
                 "const": "at",
@@ -23979,7 +24492,10 @@
         "properties": {
           "time": {
             "description": "On the channel's clock, such as `09:30`.",
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           },
           "weekday": {
             "$ref": "#/components/schemas/PostingDay"
@@ -23999,7 +24515,8 @@
             "default": "",
             "description": "Why. It is kept as a comment.",
             "maxLength": 2000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "task_id": {
             "pattern": "^tsk_[0-9a-z]{26}$",
@@ -24216,6 +24733,7 @@
             "properties": {
               "amount": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -24393,6 +24911,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -24868,13 +25387,15 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "summary": {
             "default": "",
             "description": "One or two sentences for a list.",
             "maxLength": 300,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -25049,6 +25570,7 @@
               },
               "sign_up_fee": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -25096,6 +25618,7 @@
                 "description": "Amounts to choose from.",
                 "items": {
                   "description": "Whole cents: 1999 is 19.99",
+                  "format": "cents",
                   "maximum": 9007199254740991,
                   "minimum": -9007199254740991,
                   "type": "integer"
@@ -25298,10 +25821,13 @@
         "properties": {
           "due_on": {
             "default": null,
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "led_by": {
             "default": null,
@@ -25315,14 +25841,18 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "starts_on": {
             "default": null,
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "state": {
             "$ref": "#/components/schemas/ProjectState"
@@ -25386,7 +25916,8 @@
             "description": "What they are for, in the words of the person, such as `Classes for January`.",
             "maxLength": 120,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -25690,13 +26221,13 @@
           },
           "valid_days": {
             "default": null,
-            "format": "uint16",
             "maximum": 3650,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "version": {
             "format": "uint32",
@@ -25748,7 +26279,10 @@
         "properties": {
           "ask": {
             "additionalProperties": {
-              "type": "string"
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "description": "By language, the same ones as the form.",
             "type": "object"
@@ -25814,7 +26348,10 @@
                 "description": "Each by language.",
                 "items": {
                   "additionalProperties": {
-                    "type": "string"
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-typed": "line"
                   },
                   "type": "object"
                 },
@@ -26099,6 +26636,7 @@
           },
           "reward": {
             "description": "The credit that the client gets, once the friend has come.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26126,6 +26664,7 @@
           },
           "reward": {
             "description": "The credit that the caller gets, once the friend has come.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26152,12 +26691,14 @@
           },
           "given": {
             "description": "What the friends got off.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "income": {
             "description": "What came in and stayed of the first sales, without tax and tips.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26188,6 +26729,7 @@
           },
           "rewards": {
             "description": "The credit that clients got.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26244,6 +26786,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26295,6 +26838,7 @@
           },
           "amount": {
             "description": "With tax.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26323,7 +26867,8 @@
           "reason": {
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -26400,7 +26945,10 @@
         "properties": {
           "day": {
             "description": "Any day of the pay period.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "people": {
             "items": {
@@ -26522,7 +27070,10 @@
         "additionalProperties": false,
         "properties": {
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "version": {
             "format": "uint32",
@@ -26790,7 +27341,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -26821,18 +27373,21 @@
           },
           "every_weeks": {
             "description": "1 is every week, 2 is every second week.",
-            "format": "uint8",
             "maximum": 8,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "until": {
             "default": null,
             "description": "The last day it can be held. Without one, it goes on until someone ends it.",
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           }
         },
         "required": [
@@ -26852,6 +27407,7 @@
           },
           "price": {
             "description": "With tax, as it is today.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -26974,6 +27530,7 @@
         "properties": {
           "amount": {
             "description": "What of this order is in the number.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -27100,7 +27657,8 @@
             "default": "",
             "description": "Such as \"Tuesday mornings are best\".",
             "maxLength": 1000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "person_id": {
             "default": null,
@@ -27796,6 +28354,7 @@
           "name": {
             "default": "",
             "description": "For staff.",
+            "maxLength": 80,
             "type": "string"
           },
           "serve": {
@@ -27815,22 +28374,24 @@
         "properties": {
           "cancel_minutes": {
             "description": "How many minutes before the start one can still cancel for free.",
-            "format": "uint32",
+            "maximum": 20160,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "closes_minutes": {
             "description": "How many minutes before the start booking closes.",
-            "format": "uint32",
+            "maximum": 10080,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "extra_days": {
             "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
-            "format": "uint16",
-            "maximum": 65535,
+            "maximum": 366,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "fee_for": {
             "$ref": "#/components/schemas/FeeFor",
@@ -27842,6 +28403,7 @@
           "late_fee": {
             "default": 0,
             "description": "Where `late_cancel` is `fee`: how much, before tax that is added.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -27852,46 +28414,49 @@
           "no_show_fee": {
             "default": 0,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "offer_minutes": {
             "description": "How long an offered place is kept.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
+            "maximum": 2880,
+            "minimum": 5,
+            "type": "integer",
+            "x-typed": "whole"
           },
           "opens_days": {
             "description": "How many days before the start booking opens.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
+            "maximum": 366,
+            "minimum": 1,
+            "type": "integer",
+            "x-typed": "whole"
           },
           "quiet_minutes": {
             "description": "In these last minutes nobody is moved up from the waitlist.",
-            "format": "uint32",
+            "maximum": 2880,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "remind_hours": {
             "default": 24,
             "description": "How many hours before the start clients are reminded by email, unless they chose for\nthemselves. 0 is never.",
-            "format": "uint16",
-            "maximum": 65535,
+            "maximum": 168,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "waitlist": {
             "$ref": "#/components/schemas/WaitlistRule"
           },
           "waitlist_most": {
             "description": "How many can wait for one session.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer",
+            "x-typed": "whole"
           },
           "without_pass": {
             "$ref": "#/components/schemas/WithoutPass"
@@ -28196,10 +28761,10 @@
             "description": "In hundredths of a percent: 1000 is 10%.",
             "properties": {
               "bps": {
-                "format": "uint16",
                 "maximum": 10000,
                 "minimum": 1,
-                "type": "integer"
+                "type": "integer",
+                "x-typed": "whole"
               },
               "type": {
                 "const": "percent",
@@ -28217,6 +28782,7 @@
             "properties": {
               "amount": {
                 "description": "Whole cents: 1999 is 19.99",
+                "format": "cents",
                 "maximum": 9007199254740991,
                 "minimum": -9007199254740991,
                 "type": "integer"
@@ -28238,7 +28804,8 @@
             "properties": {
               "code": {
                 "maxLength": 40,
-                "type": "string"
+                "type": "string",
+                "x-typed": "line"
               },
               "type": {
                 "const": "code",
@@ -28259,6 +28826,7 @@
           "amount": {
             "default": null,
             "description": "Of a gift card, whose buyer chooses it. Anything else has its price.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": [
@@ -28381,12 +28949,14 @@
         "properties": {
           "discounts": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "gift_cards": {
             "description": "Gift cards sold.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -28399,30 +28969,35 @@
           },
           "refunded": {
             "description": "Given back in these days, also of what was sold before them. Not of gift cards or tips.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "sold": {
             "description": "After discounts. Gift cards are left out, because what is bought with them counts.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tax": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "tips": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "visits_worth": {
             "description": "What the visits in these days were worth.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -28467,16 +29042,22 @@
         "properties": {
           "description": {
             "default": "",
-            "type": "string"
+            "maxLength": 5000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "key": {
             "description": "Small letters, digits and dashes. It never changes.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "rules": {
             "default": [],
@@ -28772,10 +29353,13 @@
           "send_at": {
             "default": null,
             "description": "Within a year. If it is left out, it goes out at once.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           },
           "version": {
             "format": "uint32",
@@ -29042,7 +29626,8 @@
             "description": "What should change.",
             "maxLength": 1000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "post_id": {
             "pattern": "^pst_[0-9a-z]{26}$",
@@ -29066,7 +29651,10 @@
         "description": "Says that a week is complete.",
         "properties": {
           "monday": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "person_id": {
             "description": "Someone else, such as one who has left, only by those who look after the team.",
@@ -29077,7 +29665,8 @@
             "default": "",
             "description": "Needed when the week is longer than the longest one should be.",
             "maxLength": 500,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -29273,18 +29862,21 @@
           "description": {
             "default": "",
             "maxLength": 5000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "summary": {
             "default": "",
             "description": "One or two sentences for a list.",
             "maxLength": 300,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -29646,12 +30238,17 @@
             "type": "integer"
           },
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "note": {
             "default": "",
             "description": "Why. It stays in the history.",
-            "type": "string"
+            "maxLength": 300,
+            "type": "string",
+            "x-typed": "line"
           },
           "steps": {
             "description": "All of them are made, or none.",
@@ -29684,7 +30281,10 @@
             "type": "boolean"
           },
           "key": {
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "state": {
             "$ref": "#/components/schemas/FlagState"
@@ -29887,13 +30487,13 @@
           "hours_before": {
             "default": null,
             "description": "0 is never. If it is left out, the studio decides. A week at the most.",
-            "format": "uint16",
             "maximum": 168,
             "minimum": 0,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "person_id": {
             "default": null,
@@ -29940,10 +30540,13 @@
           "phone": {
             "default": null,
             "description": "The number with its country, such as `+13055550123`. It becomes the main one.",
+            "maxLength": 60,
+            "pattern": "^\\+[ .()\\-]*[1-9](?:[ .()\\-]*[0-9]){7,14}[ .()\\-]*$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "phone"
           },
           "wanted": {
             "description": "Whether the studio may send texts about what the person booked or gives.",
@@ -29989,7 +30592,10 @@
             "type": "string"
           },
           "until": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -30104,6 +30710,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -30114,16 +30721,20 @@
           "from": {
             "default": null,
             "description": "Nothing means now.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           },
           "label": {
             "default": "",
             "description": "Such as \"Opening week\".",
             "maxLength": 80,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "product_id": {
             "pattern": "^prd_[0-9a-z]{26}$",
@@ -30132,10 +30743,13 @@
           "until": {
             "default": null,
             "description": "The first moment it no longer holds.",
+            "maxLength": 40,
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "moment"
           }
         },
         "required": [
@@ -30160,6 +30774,7 @@
           },
           "reward": {
             "description": "More than zero.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -30277,9 +30892,10 @@
           },
           "monthly_parts": {
             "description": "The most parts of texts in a month. A long text has several. Above it, only emails go out.",
-            "format": "uint32",
+            "maximum": 50000,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -30331,10 +30947,10 @@
             "type": "string"
           },
           "travel_minutes": {
-            "format": "uint16",
             "maximum": 240,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           }
         },
         "required": [
@@ -30559,7 +31175,8 @@
             "description": "How it was settled, for staff.",
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -30698,7 +31315,8 @@
             "default": "",
             "description": "The full name of whoever signs. A waiver needs it.",
             "maxLength": 80,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -30794,18 +31412,29 @@
         "description": "Signs a guest up. The link comes by email, and never in the answer: anyone can type an address.",
         "properties": {
           "email": {
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "family_name": {
             "default": "",
-            "type": "string"
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
           },
           "given_name": {
-            "type": "string"
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "language": {
             "description": "For the emails.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "live_event_id": {
             "pattern": "^liv_[0-9a-z]{26}$",
@@ -30814,10 +31443,13 @@
           "news_words": {
             "default": null,
             "description": "The very words they agreed to, if they ticked a box to get news by email. The box starts empty.",
+            "maxLength": 1000,
+            "minLength": 1,
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           }
         },
         "required": [
@@ -31394,6 +32026,7 @@
           },
           "discounts": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -31407,12 +32040,14 @@
           },
           "refunded": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
           },
           "sold": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -31723,7 +32358,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           },
           "lines": {
             "description": "Empty only for a private session whose time is kept: `booking_id` then says what is due.",
@@ -31762,15 +32398,16 @@
         "properties": {
           "bytes": {
             "description": "How long the whole file is.",
-            "format": "uint32",
             "maximum": 500000000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "title": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -31886,10 +32523,10 @@
         "description": "Begins to take in a CSV file. Its bytes follow in parts, one after the other.",
         "properties": {
           "bytes": {
-            "format": "uint32",
             "maximum": 2000000000,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "import_id": {
             "pattern": "^imp_[0-9a-z]{26}$",
@@ -31898,7 +32535,8 @@
           "name": {
             "maxLength": 200,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -31913,7 +32551,10 @@
         "description": "Sends a code to an address that the person wants to add.",
         "properties": {
           "email": {
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "language": {
             "description": "Of the email with the code. Without one, that of the company.",
@@ -31992,6 +32633,7 @@
           "tip": {
             "default": 0,
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -32048,14 +32690,17 @@
           },
           "every_weeks": {
             "description": "1 is every week.",
-            "format": "uint8",
             "maximum": 8,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "from": {
             "description": "The first day, such as `2027-01-05`. It also says which day of the week it is.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "instructor_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -32071,15 +32716,21 @@
           },
           "time": {
             "description": "On the studio's clock, such as `09:30`.",
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           },
           "until": {
             "default": null,
             "description": "The last day it can be. Nothing means until someone ends it.",
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           }
         },
         "required": [
@@ -32149,6 +32800,7 @@
           },
           "amount": {
             "description": "Income and debts are above zero.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -32875,17 +33527,23 @@
         "properties": {
           "due_on": {
             "default": null,
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "starts_on": {
             "default": null,
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           }
         },
         "type": "object"
@@ -33079,26 +33737,30 @@
         "properties": {
           "due_on": {
             "default": null,
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "minutes": {
             "default": null,
             "description": "What it is planned to take. Nothing means what its kind usually takes.",
-            "format": "uint16",
             "maximum": 12000,
             "minimum": 1,
             "type": [
               "integer",
               "null"
-            ]
+            ],
+            "x-typed": "whole"
           },
           "notes": {
             "default": "",
             "maxLength": 5000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "person_id": {
             "default": null,
@@ -33127,10 +33789,13 @@
           "starts_on": {
             "default": null,
             "description": "A task in the backlog has no days.",
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "task_kind_id": {
             "default": null,
@@ -33152,7 +33817,8 @@
           "title": {
             "maxLength": 200,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -33439,7 +34105,10 @@
         "properties": {
           "language": {
             "description": "One of those the email is written in, such as `en` or `es-US`.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "occasion": {
             "$ref": "#/components/schemas/Occasion"
@@ -33466,7 +34135,10 @@
           },
           "language": {
             "description": "One of those the email is written in, such as `en` or `es-US`.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           }
         },
         "required": [
@@ -33805,18 +34477,22 @@
         "properties": {
           "day": {
             "description": "Not one that is still to come.",
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           },
           "minutes": {
-            "format": "uint16",
             "maximum": 1440,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "note": {
             "default": "",
             "maxLength": 500,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "task_id": {
             "default": null,
@@ -33979,7 +34655,10 @@
           },
           "event": {
             "description": "Such as `trial-form-sent`. Not one of Openmind's own, `order-paid` and `class-booked`.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "event_id": {
             "description": "A random id that the page makes for each event. The same one again counts nothing, so a\nrequest that got no answer can be sent once more.",
@@ -34251,6 +34930,7 @@
         "properties": {
           "amount": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -34285,12 +34965,14 @@
           "family_name": {
             "description": "May be empty.",
             "maxLength": 80,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "given_name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -34305,7 +34987,10 @@
         "properties": {
           "code": {
             "description": "Dashes, spaces and small letters do not matter.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[ \\-]*([0-9A-Za-z][ \\-]*){16}$",
+            "type": "string",
+            "x-typed": "gift_code"
           }
         },
         "required": [
@@ -34699,11 +35384,15 @@
         "properties": {
           "key": {
             "description": "Its name in rules, such as `new-heading`. Small letters, digits and dashes.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string",
+            "x-typed": "slug"
           },
           "name": {
             "default": "",
             "description": "For staff.",
+            "maxLength": 80,
             "type": "string"
           },
           "value": true
@@ -34799,23 +35488,32 @@
         "properties": {
           "button": {
             "default": "",
-            "type": "string"
+            "maxLength": 60,
+            "type": "string",
+            "x-typed": "line"
           },
           "heading": {
             "default": "",
-            "type": "string"
+            "maxLength": 200,
+            "type": "string",
+            "x-typed": "line"
           },
           "link": {
             "default": null,
             "description": "Where the button leads, beginning with `https://`.",
+            "maxLength": 500,
+            "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "web_address"
           },
           "text": {
             "default": "",
-            "type": "string"
+            "maxLength": 2000,
+            "type": "string",
+            "x-typed": "lines"
           }
         },
         "type": "object"
@@ -34839,7 +35537,8 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "share_bps": {
             "description": "The part of the visitors who see it, in hundredths of a percent. At least 1,000.",
@@ -35016,10 +35715,15 @@
           "description": {
             "default": "",
             "description": "Several lines, or empty.",
-            "type": "string"
+            "maxLength": 2000,
+            "type": "string",
+            "x-typed": "lines"
           },
           "title": {
-            "type": "string"
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -35325,7 +36029,10 @@
       "VisitAddress": {
         "properties": {
           "address": {
-            "type": "string"
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "lines"
           },
           "label": {
             "type": "string"
@@ -35341,6 +36048,7 @@
         "properties": {
           "amount": {
             "description": "Before tax that is added.",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -35883,10 +36591,16 @@
             "type": "array"
           },
           "from": {
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           },
           "until": {
-            "type": "string"
+            "maxLength": 8,
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$",
+            "type": "string",
+            "x-typed": "time"
           }
         },
         "required": [
@@ -35907,6 +36621,7 @@
           },
           "worth": {
             "description": "Whole cents: 1999 is 19.99",
+            "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
             "type": "integer"
@@ -36015,13 +36730,13 @@
             "required": false,
             "schema": {
               "description": "50 if it is not said.",
-              "format": "uint32",
               "maximum": 200,
               "minimum": 1,
               "type": [
                 "integer",
                 "null"
-              ]
+              ],
+              "x-typed": "whole"
             }
           },
           {
@@ -36216,7 +36931,7 @@
     },
     "/api/v1/accounts/reset-second-factor": {
       "post": {
-        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
         "operationId": "reset_second_factor",
         "parameters": [
           {
@@ -36272,7 +36987,7 @@
     },
     "/api/v1/accounts/sign-out": {
       "post": {
-        "description": "Ends every sign-in of someone, here and on the studio's websites. They can sign in again. For someone who works here, only who gives roles can do it.",
+        "description": "Ends every sign-in of someone, here and on the studio's websites, and stops the programs that act for them. They can sign in again. For someone who works here, only who gives roles can do it.",
         "operationId": "sign_out_person",
         "parameters": [
           {
@@ -36328,7 +37043,7 @@
     },
     "/api/v1/agents/allow": {
       "post": {
-        "description": "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.",
+        "description": "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves. Someone who works here shows a second factor first. The person is told by email.",
         "operationId": "allow_agent",
         "parameters": [
           {
@@ -38099,7 +38814,10 @@
             "required": true,
             "schema": {
               "description": "Such as `2027-01-04`.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -38159,7 +38877,10 @@
             "required": true,
             "schema": {
               "description": "Included. At most 31 days in all.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -38191,7 +38912,7 @@
     },
     "/api/v1/auth/authenticator/confirm": {
       "post": {
-        "description": "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, and every other browser and phone is signed out.",
+        "description": "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.",
         "operationId": "confirm_authenticator",
         "parameters": [
           {
@@ -38726,7 +39447,7 @@
     },
     "/api/v1/auth/outside/finish": {
       "post": {
-        "description": "Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.",
+        "description": "Signs in the person the other service names. Someone new becomes a client. An address that the service does not run itself may have a new owner, so it needs a code by email. Someone with a second factor has to show it next.",
         "operationId": "finish_outside_sign_in",
         "parameters": [
           {
@@ -38988,7 +39709,7 @@
     },
     "/api/v1/auth/passkeys/finish": {
       "post": {
-        "description": "Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, and every other browser and phone is signed out.",
+        "description": "Keeps the passkey that the browser or phone just made. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.",
         "operationId": "finish_passkey",
         "parameters": [
           {
@@ -44546,7 +45267,10 @@
             "name": "key",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string",
+              "x-typed": "slug"
             }
           }
         ],
@@ -50354,7 +51078,10 @@
             "name": "slot",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string",
+              "x-typed": "slug"
             }
           },
           {
@@ -53327,10 +54054,13 @@
             "schema": {
               "default": null,
               "description": "Only those that ended before this day. Nothing means the newest.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-typed": "day"
             }
           }
         ],
@@ -55838,10 +56568,13 @@
             "schema": {
               "default": null,
               "description": "Nothing means the last period that is over.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-typed": "day"
             }
           },
           {
@@ -56194,7 +56927,10 @@
             "required": true,
             "schema": {
               "description": "Any day of the pay period.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -57808,10 +58544,13 @@
             "schema": {
               "default": null,
               "description": "What the answer before gave as `next`.",
+              "maxLength": 40,
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\\-][0-9:]+)$",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-typed": "moment"
             }
           },
           {
@@ -59650,7 +60389,10 @@
             "required": true,
             "schema": {
               "description": "The first day, such as `2027-01-01`.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -59673,7 +60415,10 @@
             "required": true,
             "schema": {
               "description": "The last day. It counts too, and is at most a year after the first.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -59728,7 +60473,10 @@
             "name": "from",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -59772,7 +60520,10 @@
             "name": "until",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -59814,10 +60565,13 @@
             "schema": {
               "default": null,
               "description": "The day and the person of the last line of the page before. Both, or neither.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-typed": "day"
             }
           },
           {
@@ -59838,7 +60592,10 @@
             "name": "from",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -59896,7 +60653,10 @@
             "name": "until",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -59937,7 +60697,10 @@
             "required": true,
             "schema": {
               "description": "The first day, such as `2027-01-01`.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -59960,7 +60723,10 @@
             "required": true,
             "schema": {
               "description": "The last day. It counts too, and is at most a year after the first.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -60000,7 +60766,10 @@
             "name": "from",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -60022,7 +60791,10 @@
             "name": "until",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -60447,7 +61219,10 @@
             "required": true,
             "schema": {
               "description": "A day, such as `2027-01-05`.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -60491,7 +61266,10 @@
             "required": true,
             "schema": {
               "description": "The last day, included.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -60531,7 +61309,10 @@
             "name": "from",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {
@@ -60548,7 +61329,10 @@
             "name": "to",
             "required": true,
             "schema": {
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           }
         ],
@@ -64720,10 +65504,13 @@
             "schema": {
               "default": null,
               "description": "Any day of the week. Nothing means today.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-typed": "day"
             }
           },
           {
@@ -65074,10 +65861,13 @@
             "schema": {
               "default": null,
               "description": "Any day of the week. Nothing means today.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
               "type": [
                 "string",
                 "null"
-              ]
+              ],
+              "x-typed": "day"
             }
           },
           {
@@ -65141,7 +65931,10 @@
             "required": true,
             "schema": {
               "description": "Any day of the period.",
-              "type": "string"
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
             }
           },
           {

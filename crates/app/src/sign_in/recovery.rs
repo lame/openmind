@@ -15,6 +15,7 @@ use openmind_ports::repos::Repos;
 use super::authenticator::confirmed;
 use super::{end_all, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
+use crate::agents::stop_all;
 
 const RECOVERY_CODES: usize = 10;
 /// Sixteen letters: too many to guess, so they need no slow hash.
@@ -22,8 +23,13 @@ const RECOVERY_BYTES: usize = 10;
 
 /// Whether the person has a second factor of any kind. The codes alone are none.
 pub fn has_any(person: &Id<Person>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    Ok(how_many(person, repos)? > 0)
+}
+
+fn how_many(person: &Id<Person>, repos: &dyn Repos) -> Result<usize, DbFault> {
     let app = repos.factors().authenticator(person)?;
-    Ok(app.as_ref().is_some_and(confirmed) || !repos.factors().passkeys_of(person)?.is_empty())
+    let passkeys = repos.factors().passkeys_of(person)?.len();
+    Ok(passkeys.saturating_add(usize::from(app.as_ref().is_some_and(confirmed))))
 }
 
 /// After a second factor was added. It was shown to work a moment ago, so this sign-in is strong.
@@ -39,11 +45,15 @@ pub fn added(
         repos.sign_in().strengthen(session, proof, until)?;
     }
     ways_changed(repos, ask, person, notice)?;
+    if how_many(person, repos)? == 1 {
+        // The first one. Sign-ins from before it needed only one factor, and so did letting a program in.
+        // Whoever takes the only one away and adds another starts anew in the same way.
+        end_all(person, repos, ask)?;
+        stop_all(Some(person), repos, ask)?;
+    }
     if repos.factors().recovery_codes_left(person)? > 0 {
         return Ok(RecoveryCodes { codes: Vec::new() });
     }
-    // The first one. Sign-ins from before it needed only one factor.
-    end_all(person, repos, ask)?;
     Ok(new_recovery_codes(person, repos, ask)?)
 }
 
@@ -157,6 +167,7 @@ impl Command for RenewRecoveryCodes {
         if !has_any(person, repos)? {
             return Err(ProblemCode::NotFound.into());
         }
+        ways_changed(repos, ask, person, Notice::RecoveryCodesRenewed)?;
         Ok(new_recovery_codes(person, repos, ask)?)
     }
 }

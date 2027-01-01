@@ -42,7 +42,7 @@ impl Friends {
         StartSale {
             buyer_id: buyer.map(id),
             discount: Some(SaleDiscount::Code {
-                code: self.code.to_lowercase(),
+                code: self.code.to_lowercase().into(),
             }),
             ..cart(vec![SaleLine {
                 for_person_id: Some(id(BO)),
@@ -312,7 +312,9 @@ fn an_offer_that_is_off_keeps_what_was_promised() {
 fn an_offer_gives_both_sides_something() {
     let till = Till::open();
     let nothing = SetReferralOffer {
-        off: CodeOff::Percent { bps: 0 },
+        off: CodeOff::Amount {
+            amount: Cents::ZERO,
+        },
         reward: Cents::ZERO,
         ..offer(0)
     };

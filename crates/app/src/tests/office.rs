@@ -178,7 +178,13 @@ impl Office {
             Ok(())
         });
         found.unwrap();
-        let given = self.act(by, &GiveRole { email, ..role });
+        let given = self.act(
+            by,
+            &GiveRole {
+                email: email.map(Into::into),
+                ..role
+            },
+        );
         self.studio.script(
             "DELETE FROM contact_points WHERE value = person_id || '@example.com';
              DELETE FROM effects WHERE effect_json LIKE '%works_here%';",

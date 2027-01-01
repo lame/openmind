@@ -62,7 +62,7 @@ impl Site {
             post_id: draft.post_id,
             kind: PostKind::Image,
             body: PostBody {
-                text: text.to_owned(),
+                text: text.to_owned().into(),
                 media: media.iter().map(|one| one.media_id.clone()).collect(),
                 ..PostBody::default()
             },
@@ -74,7 +74,7 @@ impl Site {
         let post: PostInfo = read(self.office.approve(ANA, &post, Some(at(when))));
         let posted = MarkPosted {
             post_id: post.post_id.clone(),
-            link: link.map(str::to_owned),
+            link: link.map(Into::into),
             version: post.version,
         };
         assert!(self.office.act(BO, &posted).is_ok());
@@ -84,8 +84,8 @@ impl Site {
     fn feed(&self, most: u8, hashtag: Option<&str>) -> Id<SocialFeed> {
         let create = CreateFeed {
             channel_id: self.channel.clone(),
-            most,
-            hashtag: hashtag.map(str::to_owned),
+            most: most.into(),
+            hashtag: hashtag.map(Into::into),
             ..CreateFeed::example()
         };
         read::<FeedCreated>(self.office.act(BO, &create)).feed_id
@@ -439,7 +439,7 @@ fn a_feed_is_changed_by_one_at_a_time_and_ends_with_its_channel() {
     let feed = site.feed(9, None);
     let change = ChangeFeed {
         feed_id: feed.clone(),
-        hashtag: Some(" ".to_owned()),
+        hashtag: Some(" ".into()),
         ..ChangeFeed::example()
     };
     assert!(site.office.act(BO, &change).is_ok());
@@ -478,13 +478,13 @@ fn what_makes_no_feed_is_refused_and_so_is_who_does_no_marketing() {
     let site = Site::open();
     let create = |most, hashtag: &str| CreateFeed {
         channel_id: site.channel.clone(),
-        name: " ".to_owned(),
+        name: " ".into(),
         most,
-        hashtag: Some(hashtag.to_owned()),
+        hashtag: Some(hashtag.into()),
         ..CreateFeed::example()
     };
     for (most, hashtag) in [(0, "two words"), (25, "#")] {
-        let fields = wrong(site.office.act(BO, &create(most, hashtag)));
+        let fields = wrong(site.office.act(BO, &create(most.into(), hashtag)));
         let fields: Vec<_> = fields.iter().map(|(field, _)| field.as_str()).collect();
         assert_eq!(fields, ["name", "hashtag", "most"]);
     }

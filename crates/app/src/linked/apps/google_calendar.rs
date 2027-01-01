@@ -76,7 +76,7 @@ impl Names<'_> {
             return Ok(None);
         };
         let Some(person) = &session.staging.instructor else {
-            return Ok(Some(copy.name.clone()));
+            return Ok(Some(copy.name.as_typed().to_owned()));
         };
         let known = self.people.get(person).cloned();
         let name = if let Some(name) = known {
@@ -92,7 +92,7 @@ impl Names<'_> {
         };
         Ok(Some(match name {
             Some(name) => format!("{} {with} {name}", copy.name),
-            None => copy.name.clone(),
+            None => copy.name.as_typed().to_owned(),
         }))
     }
 

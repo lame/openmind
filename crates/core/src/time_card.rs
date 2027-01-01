@@ -4,6 +4,8 @@ use jiff::civil::{Date, Weekday};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::looks::As;
+
 /// All that a day has.
 pub const DAY: u16 = 24 * 60;
 
@@ -122,7 +124,7 @@ pub fn left(planned: Option<u16>, spent: u32) -> u32 {
 #[serde(deny_unknown_fields)]
 pub struct PayPeriod {
     /// The first day of any one of them.
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Date>")]
     pub first_monday: Date,
     #[schemars(range(min = 1, max = 5))]
     pub weeks: u8,

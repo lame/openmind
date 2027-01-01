@@ -70,7 +70,7 @@ impl Office {
     pub fn describe(&self, media: &MediaInfo, alt_text: &str, people: PeopleShown) -> Outcome {
         let change = ChangeMedia {
             media_id: media.media_id.clone(),
-            alt_text: alt_text.to_owned(),
+            alt_text: alt_text.to_owned().into(),
             people,
             version: media.version,
             ..ChangeMedia::example()
@@ -113,7 +113,7 @@ impl Office {
             post_id: post.post_id.clone(),
             kind: PostKind::Image,
             body: PostBody {
-                text: "Good morning".to_owned(),
+                text: "Good morning".into(),
                 media,
                 ..PostBody::default()
             },
@@ -139,7 +139,7 @@ fn tags_are_kept_and_replaced_with_the_rest() {
     let tag = |tags: &[&str], version| {
         let change = ChangeMedia {
             media_id: one.media_id.clone(),
-            tags: tags.iter().map(|&tag| tag.to_owned()).collect(),
+            tags: tags.iter().map(|&tag| tag.into()).collect(),
             version,
             ..ChangeMedia::example()
         };

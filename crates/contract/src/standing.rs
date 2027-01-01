@@ -1,10 +1,13 @@
 //! Standing times: the same private session every week, for as long as it lasts.
 
 use jiff::civil::Date;
+use jiff::civil::Time;
 use openmind_core::id::{AppointmentOption, ClientPlace, Id, Person, StandingTime, Studio};
 use openmind_core::schedule::Day;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Typed, Within, or_blank};
 
 /// Gives a client the same time every week, or every few weeks. Each session can be moved or
 /// cancelled without touching the others.
@@ -16,15 +19,14 @@ pub struct StartStandingTime {
     pub instructor_id: Id<Person>,
     pub person_id: Id<Person>,
     /// The first day, such as `2027-01-05`. It also says which day of the week it is.
-    pub from: String,
+    pub from: Typed<Date>,
     /// On the studio's clock, such as `09:30`.
-    pub time: String,
+    pub time: Typed<Time>,
     /// 1 is every week.
-    #[schemars(range(min = 1, max = 8))]
-    pub every_weeks: u8,
+    pub every_weeks: Within<u8, 1, 8>,
     /// The last day it can be. Nothing means until someone ends it.
-    #[serde(default)]
-    pub until: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub until: Option<Typed<Date>>,
     /// Where, if the option is held at the client's place. One of the client's own places.
     #[serde(default)]
     pub client_place_id: Option<Id<ClientPlace>>,
@@ -47,7 +49,7 @@ pub struct EndStandingTime {
     pub studio_id: Id<Studio>,
     pub standing_id: Id<StandingTime>,
     /// Today at the earliest.
-    pub last_day: String,
+    pub last_day: Typed<Date>,
     pub version: u32,
 }
 

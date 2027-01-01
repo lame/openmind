@@ -92,7 +92,7 @@ fn wrong_fields(outcome: Outcome) -> Vec<String> {
 fn test_of(campaign: &Id<Campaign>, language: &str) -> TestCampaign {
     TestCampaign {
         campaign_id: campaign.clone(),
-        language: language.to_owned(),
+        language: language.to_owned().into(),
     }
 }
 
@@ -100,7 +100,7 @@ fn test_auto(occasion: Occasion, language: &str) -> TestAutoEmail {
     TestAutoEmail {
         studio_id: id(1),
         occasion,
-        language: language.to_owned(),
+        language: language.to_owned().into(),
     }
 }
 

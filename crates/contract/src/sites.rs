@@ -2,10 +2,12 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Id, Site, SiteKey, Studio};
+use openmind_core::looks::WebAddress;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::sign_in::Token;
+use crate::typed::{Line, Typed, Within};
 
 /// What the studio lets visitors do on the website itself. The rest happens on our pages.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -23,17 +25,16 @@ pub struct CreateSite {
     /// `None`: for the whole company.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// Where its pages are, each a whole `https` address without a path, such as
     /// `https://www.example.com`. No address that many people share, and none that another website
     /// here has. `www.` and the name without it are two.
     #[schemars(length(max = 10))]
-    pub origins: Vec<String>,
+    pub origins: Vec<Line<0, 500>>,
     /// Whole addresses that our pages may send someone back to. They give no power to call us.
     #[serde(default)]
     #[schemars(length(max = 20))]
-    pub returns: Vec<String>,
+    pub returns: Vec<Typed<WebAddress>>,
     pub allows: SiteAllows,
 }
 
@@ -47,13 +48,12 @@ pub struct SiteCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeSite {
     pub site_id: Id<Site>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[schemars(length(max = 10))]
-    pub origins: Vec<String>,
+    pub origins: Vec<Line<0, 500>>,
     #[serde(default)]
     #[schemars(length(max = 20))]
-    pub returns: Vec<String>,
+    pub returns: Vec<Typed<WebAddress>>,
     pub allows: SiteAllows,
     pub version: u32,
 }
@@ -103,10 +103,8 @@ pub struct SiteBuildInfo {
 pub struct CreateSiteKey {
     pub site_id: Id<Site>,
     /// Where it is used, such as "Our server".
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    #[schemars(range(min = 1, max = 400))]
-    pub days: u16,
+    pub name: Line<1, 80>,
+    pub days: Within<u16, 1, 400>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

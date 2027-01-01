@@ -42,7 +42,7 @@ fn a_website_may_call_what_stands_in_the_list_and_nothing_else() {
 
 fn site(origins: &[&str]) -> CreateSite {
     CreateSite {
-        origins: origins.iter().map(|&origin| origin.to_owned()).collect(),
+        origins: origins.iter().map(|&origin| origin.into()).collect(),
         ..CreateSite::example()
     }
 }
@@ -56,12 +56,12 @@ fn add(office: &Office, create: &CreateSite) -> Id<Site> {
 }
 
 fn as_it_is(info: &SiteInfo) -> ChangeSite {
-    let origins = info.origins.iter().map(|one| one.origin.clone());
+    let origins = info.origins.iter().map(|one| one.origin.clone().into());
     ChangeSite {
         site_id: info.site_id.clone(),
-        name: info.name.clone(),
+        name: info.name.clone().into(),
         origins: origins.collect(),
-        returns: info.returns.clone(),
+        returns: info.returns.iter().cloned().map(Into::into).collect(),
         allows: info.allows,
         version: info.version,
     }
@@ -120,7 +120,7 @@ fn an_address_that_could_be_anyones_or_is_taken_is_refused() {
     assert_eq!(refused(&site(&many)), field("origins", FieldCode::TooLong));
     for address in ["javascript:alert(1)", "https://www.example.com/#/back"] {
         let odd = CreateSite {
-            returns: vec![address.to_owned()],
+            returns: vec![address.to_owned().into()],
             ..site(&[])
         };
         assert_eq!(refused(&odd), field("returns", FieldCode::WrongForm));
@@ -147,7 +147,7 @@ fn a_change_needs_the_version_and_keeps_its_own_addresses() {
     add(&office, &site(&["https://www.example.com"]));
     let was = as_it_is(&listed(&office, ANA)[0]);
     let renamed = ChangeSite {
-        name: "The old one".to_owned(),
+        name: "The old one".into(),
         ..was.clone()
     };
     assert!(office.act(ANA, &renamed).is_ok());

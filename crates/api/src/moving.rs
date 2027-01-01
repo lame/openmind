@@ -11,14 +11,13 @@ use openmind_contract::moving::{
 use openmind_contract::problem::{Problem, ProblemCode};
 use openmind_core::variable::Variable;
 use openmind_platform::ambient::{IDS, WorkerClock};
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::{Clock as _, IdSource as _};
 use openmind_ports::backups::BucketObject;
-use openmind_store::repos::SqlStore;
 use serde::de::DeserializeOwned;
 use worker::{Env, Headers, Method, Request, Response, Result};
 
 use crate::company_store::CompanyStore;
+use crate::records::Records;
 use crate::routes;
 use crate::settings;
 use crate::variables::Loaded;
@@ -29,7 +28,7 @@ pub const OTHER: &str = "/api/move/other";
 
 struct Ctx<'a> {
     company: &'a CompanyStore,
-    store: &'a SqlStore<DurableDatabase>,
+    store: &'a Records,
     with: &'a Loaded,
     ask: &'a Ask<'a>,
     now: Timestamp,
