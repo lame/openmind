@@ -22,7 +22,8 @@ use crate::columns::{
     at, chosen, first, maybe_at, maybe_parsed, maybe_time, number, parsed, saved, time, word,
 };
 
-/// With names of their own, because a session has a state and a version too.
+/// With names of their own, because a session has a state and a version too. What was bought for a
+/// booking as a pass pays for it only while a visit is taken from a pass. A bill is for that one visit.
 macro_rules! booking_columns {
     () => {
         "b.booking_id, b.session_id, b.person_id, b.booked_by, b.attendance_mode,
@@ -36,8 +37,11 @@ macro_rules! booking_columns {
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')
                AND o.part NOT IN ('deposit', 'fee')
-               AND NOT EXISTS (SELECT 1 FROM order_lines AS l WHERE l.order_id = o.order_id
-                 AND l.fulfil_json IN ('\"pass\"', '\"membership\"')))
+               AND (orders.channel = 'billing'
+                 OR (SELECT sum(uses) FROM entitlement_uses AS u
+                     WHERE u.booking_id = b.booking_id) > 0
+                 OR NOT EXISTS (SELECT 1 FROM order_lines AS l WHERE l.order_id = o.order_id
+                   AND l.fulfil_json IN ('{\"type\":\"pass\"}', '{\"type\":\"membership\"}'))))
              THEN 'order'
            WHEN EXISTS (SELECT 1 FROM booking_orders AS o JOIN orders USING (order_id)
              WHERE o.booking_id = b.booking_id AND orders.state IN ('paid', 'part_refunded')

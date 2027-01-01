@@ -11,6 +11,7 @@ use openmind_contract::sales::{
 };
 use openmind_core::booking::policy::{BookingPolicy, MissedRule, UnpaidClass, WithoutPass};
 use openmind_core::id::{Booking, Person, Session, Studio as StudioKind};
+use openmind_core::order::Fulfilment;
 use openmind_core::product::{Lasts, ProductTerms, StartsOn, Validity};
 use openmind_ports::messages::OutgoingMessage;
 
@@ -109,6 +110,35 @@ impl Studio {
         let bookings = self.desk.bookings(person);
         let mut all = bookings.coming.into_iter().chain(bookings.past);
         all.next().unwrap().payment
+    }
+
+    /// An order is tied to the one booking there is. Its visit went back before they came
+    /// after all.
+    fn had_paid(&self, person: u8, channel: &'static str, state: &'static str) {
+        let gives = serde_json::to_string(&Fulfilment::Pass).unwrap();
+        let tied = self.desk.classes.office.studio.store.0.transact(|tx| {
+            tx.run(
+                "INSERT INTO orders (order_id, number, merchant_id, studio_id, buyer_id, channel, state,
+                   currency, subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents,
+                   created_at, paid_at, version)
+                 SELECT 'ord_00000000090000000000000000', 900, merchant_id, studio_id, ?, ?, ?,
+                   'USD', 2500, 0, 0, 0, 2500, 1, 1, 1 FROM studios WHERE slug = 'x'",
+                &[id::<Person>(person).as_str().into(), channel.into(), state.into()],
+            )?;
+            tx.run(
+                "INSERT INTO order_lines (order_line_id, order_id, product_id, quantity, unit_cents,
+                   discount_cents, tax_cents, total_cents, fulfil_json)
+                 VALUES ('lin_00000000090000000000000000', 'ord_00000000090000000000000000',
+                   'prd_00000000020000000000000000', 1, 2500, 0, 0, 2500, ?)",
+                &[gives.as_str().into()],
+            )?;
+            tx.run(
+                "INSERT INTO booking_orders (booking_id, order_id, part)
+                 SELECT booking_id, 'ord_00000000090000000000000000', 'whole' FROM bookings",
+                &[],
+            )
+        });
+        assert_eq!(tied, Ok(1));
     }
 
     /// What is owed, what is still to be given, and what is earned.
@@ -402,26 +432,37 @@ fn an_order_that_no_longer_pays_for_the_class_holds_up_no_bill() {
     for state in ["refunded", "paid"] {
         let mut studio = Studio::open();
         studio.comes(FLO);
-        // They had paid on the web, and the visit went back before they came after all.
-        let tied = studio.desk.classes.office.studio.store.0.transact(|tx| {
-            tx.run(
-                "INSERT INTO orders (order_id, number, merchant_id, studio_id, buyer_id, channel, state,
-                   currency, subtotal_cents, discount_cents, tax_cents, tip_cents, total_cents,
-                   created_at, paid_at, version)
-                 SELECT 'ord_00000000090000000000000000', 900, merchant_id, studio_id, ?, 'web', ?,
-                   'USD', 2500, 0, 0, 0, 2500, 1, 1, 1 FROM studios WHERE slug = 'x'",
-                &[id::<Person>(FLO).as_str().into(), state.into()],
-            )?;
-            tx.run(
-                "INSERT INTO booking_orders (booking_id, order_id, part)
-                 SELECT booking_id, 'ord_00000000090000000000000000', 'whole' FROM bookings",
-                &[],
-            )
-        });
-        assert_eq!(tied, Ok(1));
+        studio.had_paid(FLO, "web", state);
         assert_eq!(studio.mail_by(NEXT_DAY).len(), 1, "{state}");
         assert_eq!(studio.payment(FLO), Payment::Bill);
     }
+}
+
+#[test]
+fn a_visit_that_went_back_is_still_to_be_paid_and_another_pass_can_pay() {
+    let mut studio = Studio::open();
+    let booking_id = studio.comes(FLO);
+    studio.had_paid(FLO, "web", "paid");
+    assert_eq!(studio.payment(FLO), Payment::Open);
+    studio.desk.give_pass(FLO, 10);
+    let used = UsePass {
+        studio_id: id(1),
+        booking_id,
+        pass_id: None,
+    };
+    assert!(studio.desk.act(CY, &used).is_ok());
+    assert_eq!(studio.desk.left(FLO), Some(9));
+    // A visit is taken again, so the booking is paid, whichever pass it came from.
+    assert_eq!(studio.payment(FLO), Payment::Order);
+    assert_eq!(code(studio.desk.act(CY, &used)), Some(ProblemCode::NotOpen));
+}
+
+#[test]
+fn a_bill_that_was_paid_stays_paid_when_its_visit_went_back() {
+    let mut studio = Studio::open();
+    studio.comes(FLO);
+    studio.had_paid(FLO, "billing", "paid");
+    assert_eq!(studio.payment(FLO), Payment::Order);
 }
 
 #[test]

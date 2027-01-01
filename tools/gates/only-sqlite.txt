@@ -129,9 +129,9 @@ repos::auto_emails::set_auto_email_pictures | 4c9e8daf1fb3 | json_each takes no 
 repos::auto_emails::settings | 292b08d3aa47 | function json_group_array(text) does not exist
 repos::board::change_task | 9364dfbde276 | syntax error at or near "$10"
 repos::board::closed_tasks | d60cb76e8703 | could not determine data type of parameter $2
-repos::bookings::late | 304bf9378777 | could not determine data type of parameter $2
-repos::bookings::roster | 77a0bc6e76c2 | collation "nocase" for encoding "UTF8" does not exist
-repos::bookings::run_out | 368cd61f8573 | could not determine data type of parameter $2
+repos::bookings::late | e5c4952e99d4 | could not determine data type of parameter $2
+repos::bookings::roster | b91b2edc9830 | collation "nocase" for encoding "UTF8" does not exist
+repos::bookings::run_out | 678a1a5edd14 | could not determine data type of parameter $2
 repos::bookings::set_wish | 919ddb101e0a | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::books::COUNTED | 3a53725d9733 | function iif(boolean, integer, bigint) does not exist
 repos::books::COUNTED | 7053a183a5bb | function iif(boolean, bigint, integer) does not exist
