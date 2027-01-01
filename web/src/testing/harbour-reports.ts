@@ -16,7 +16,11 @@ const counts: Schemas['AttendanceCounts'] = {
   not_marked: 0,
   called_off: 0,
 };
-const days = { from: '2026-12-07', until: '2027-01-05' };
+const days = {
+  from: '2026-12-07',
+  until: '2027-01-05',
+  counted_until: '2027-01-05T13:59:40Z',
+};
 const before = { from: '2026-11-07', until: '2026-12-06' };
 
 export const attendance: Schemas['AttendanceReport'] = {
@@ -126,7 +130,12 @@ export const reporting = (
   '/api/v1/reports/attendance': attendance,
   '/api/v1/reports/retention': retention,
   '/api/v1/reports/sales': sales,
-  '/api/v1/reports/orders': { currency: 'USD', items: [sale], has_more: false },
+  '/api/v1/reports/orders': {
+    currency: 'USD',
+    items: [sale],
+    has_more: false,
+    counted_until: days.counted_until,
+  },
   '/api/v1/me/report-email': { every: null, studio_id: null },
-  '/api/v1/reports/people': { items: [eve], has_more: false },
+  '/api/v1/reports/people': { items: [eve], has_more: false, counted_until: days.counted_until },
 });

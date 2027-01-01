@@ -1,5 +1,6 @@
 //! How many came, who comes back, and who is behind each number.
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::id::{Id, Order, Person, Product, Service, Studio};
 use openmind_core::money::Cents;
@@ -26,6 +27,9 @@ pub struct GetAttendance {
 /// Only sessions that are over count.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AttendanceReport {
+    /// Everything that happened until then is counted. What changed later may be missing.
+    #[schemars(with = "String")]
+    pub counted_until: Timestamp,
     #[schemars(with = "String")]
     pub from: Date,
     /// Not after today, on the clock of the studio.
@@ -111,6 +115,9 @@ pub struct GetRetention {
 /// Which clients stay.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RetentionReport {
+    /// Everything that happened until then is counted. What changed later may be missing.
+    #[schemars(with = "String")]
+    pub counted_until: Timestamp,
     #[schemars(with = "String")]
     pub from: Date,
     /// Not after today, on the clock of the studio.
@@ -195,6 +202,9 @@ pub struct ListReportPeople {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReportPeople {
+    /// Everything that happened until then is counted. What changed later may be missing.
+    #[schemars(with = "String")]
+    pub counted_until: Timestamp,
     pub items: Vec<ReportPerson>,
     /// Whether there are more after the last line.
     pub has_more: bool,
@@ -227,6 +237,9 @@ pub struct GetSalesReport {
 /// What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SalesReport {
+    /// Everything that happened until then is counted. What changed later may be missing.
+    #[schemars(with = "String")]
+    pub counted_until: Timestamp,
     #[schemars(with = "String")]
     pub from: Date,
     /// Not after today, on the clock of the studio.
@@ -313,6 +326,9 @@ pub struct ListReportSales {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ReportSales {
+    /// Everything that happened until then is counted. What changed later may be missing.
+    #[schemars(with = "String")]
+    pub counted_until: Timestamp,
     pub currency: String,
     pub items: Vec<ReportSale>,
     /// Whether there are more after the last line.

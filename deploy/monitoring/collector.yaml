@@ -20,7 +20,7 @@ receivers:
       httpcheck.tls.cert_remaining: { enabled: true }
 
 processors:
-  memory_limiter: { check_interval: 1s, limit_mib: 400 }
+  memory_limiter: { check_interval: 1s, limit_percentage: 75, spike_limit_percentage: 15 }
   batch: {}
 
 connectors:

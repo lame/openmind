@@ -1,5 +1,6 @@
 import { isFields, isList, parseJson, type Fields, type Json } from './json.ts';
 import type { Manifest } from './manifest.ts';
+import { NEAR } from './near.ts';
 import { Stopped } from './stopped.ts';
 
 /** The name of the plain variable that holds this instance's settings. */
@@ -125,10 +126,20 @@ function baseConfig(
 /** The wrangler.json of one release in one installation. */
 export function configFor(
   manifest: Manifest,
-  options: { readonly name: string; readonly hosted: Hosted; readonly release: string },
+  options: {
+    readonly name: string;
+    readonly hosted: Hosted;
+    readonly release: string;
+    /** Only for a new instance. Later ones keep the variable that is there. */
+    readonly near?: string | undefined;
+  },
 ): Fields {
   const config = baseConfig(manifest, { name: options.name, bucket: options.hosted.bucket });
-  config['vars'] = { RELEASE: options.release, [HOSTED]: JSON.stringify(options.hosted) };
+  config['vars'] = {
+    RELEASE: options.release,
+    [HOSTED]: JSON.stringify(options.hosted),
+    ...(options.near === undefined ? {} : { [NEAR]: options.near }),
+  };
   if (options.hosted.domain === null) {
     config['workers_dev'] = true;
   } else {
@@ -142,7 +153,8 @@ export function configFor(
 export function repositoryConfig(manifest: Manifest, release: string): Fields {
   const config = baseConfig(manifest, { name: 'openmind', bucket: 'openmind-files' });
   config['workers_dev'] = true;
-  config['vars'] = { RELEASE: release };
+  // Cloudflare asks for it when somebody presses the button, because it is listed here.
+  config['vars'] = { RELEASE: release, [NEAR]: '' };
   return config;
 }
 

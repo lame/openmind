@@ -7,6 +7,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
+use futures_util::FutureExt;
 use openmind_core::access::OwnWork;
 use openmind_ports::database::SqlValue;
 use openmind_ports::repos::jobs::JobName;
@@ -15,9 +16,10 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::apart::Asking;
 use super::*;
 use crate::actions::{Visit, visit};
-use crate::jobs::run_at_once;
+use crate::jobs::run_due;
 use crate::pieces::{AT_ONCE, Pieces};
 
 mod special;
@@ -34,12 +36,7 @@ const SMALLER: u32 = 20;
 const MOST: u64 = 1_000_000;
 /// What takes longer today, and how long it may. The work for it is in issue #229. This list only gets
 /// shorter: what has become quick is taken out.
-const LONGER: [(&str, u64); 4] = [
-    ("CheckBooks", 32_000_000),
-    ("report_people, Visits", 3_100_000),
-    ("erase_person, a client", 4_000_000),
-    ("the numbers by email", 3_200_000),
-];
+const LONGER: [(&str, u64); 1] = [("erase_person, a client", 4_000_000)];
 /// Jobs that do as much at once as a piece of a report.
 const IN_STEPS: [JobName; 2] = [JobName::WriteToClients, JobName::ForgetArrivals];
 /// Actions that answer a page which is as large as a piece of a report.
@@ -344,6 +341,8 @@ fn runs(job: JobName, studio: &Studio) -> Held {
     };
     let actor = Actor::Job(OwnWork::TimedJobs);
     let mut at = now();
+    // It has the books that are counted in another way.
+    Asking::at(studio, at).fill();
     let pieces = Pieces::of(AT_ONCE / SMALLER);
     for _ in 0..200 {
         let ask = Ask {
@@ -352,7 +351,15 @@ fn runs(job: JobName, studio: &Studio) -> Held {
             sends_marketing: true,
             ..studio.ask(&actor)
         };
-        let next = run_at_once(&watched, &ask).unwrap();
+        let asking = Asking::at(studio, at);
+        let next = run_due(
+            &watched,
+            &ask,
+            &JobName::INSIDE,
+            Some(&asking),
+            async |now| now,
+        );
+        let next = next.now_or_never().unwrap().unwrap();
         if next.duration_since(at).as_secs() > 10 {
             break;
         }

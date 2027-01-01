@@ -251,6 +251,7 @@ impl Studio {
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
             old_sides: &openmind_ports::moving::NoOldInstances,
+            copy: None,
         };
         effects::run_due(outside).now_or_never().unwrap().unwrap();
     }

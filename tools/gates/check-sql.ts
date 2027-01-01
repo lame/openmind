@@ -23,7 +23,10 @@ const steps = readdirSync(STEPS)
   .sort()
   .map((name) => ({ name, sql: readFileSync(`${STEPS}/${name}`, 'utf8') }));
 const found = statementsOf('openmind-store');
-const statements = found.filter((one) => !one.is_step);
+// The copy for reports is always SQLite, and its own table has one row. What reports ask of it is asked
+// of the live database too, and is looked at there.
+const isOfCopy = ({ place }: Statement) => place.startsWith('apart::copy::');
+const statements = found.filter((one) => !one.is_step && !isOfCopy(one));
 const inFiles = new Set(steps.map(({ sql }) => sql));
 const withoutFile = found.filter((one) => one.is_step && !inFiles.has(one.sqlite));
 // The store makes two tables itself, before the first step.

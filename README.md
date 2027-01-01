@@ -21,7 +21,7 @@ serve the iPhone and Android apps too.
 | `crates/store` | The database: migrations and SQL |
 | `crates/made-up` | A made-up Stripe, for the tests and for a try-out studio |
 | `crates/testkit` | Fakes for the ports, and the tests each version of a port must pass |
-| `crates/api` | The Cloudflare Worker and the company's one Durable Object. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
+| `crates/api` | The Cloudflare Worker and the company's Durable Object, with the one that has the copy for reports. It serves the web app, the API and `/mcp` for agents, all from the actions of `crates/app` |
 | `crates/cloud` | The managed service: its rules, its database and its use of Cloudflare. Not yet run against a real account |
 | `crates/control` | The Worker for operators: companies, releases, health, use and invoices. [How to run it](docs/managed-service.md) |
 | `crates/front` | The Worker that passes each address to its company |

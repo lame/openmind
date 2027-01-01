@@ -19,6 +19,8 @@ macro_rules! lanes_of {
            WHEN kind IN ('SetUpCardAccount', 'FollowPayment', 'FollowRefund', 'ReadBalance',
              'ReadCards', 'RemoveCard') THEN 'cards'
            WHEN kind = 'SendText' THEN 'texts'
+           -- It counts for long before it has anything to send, and a code to sign in with may not wait.
+           WHEN kind = 'SendNumbers' THEN 'others'
            WHEN kind IN ('SendCampaign', 'SendAutoEmail', 'SendTestEmail') THEN 'marketing'
            WHEN substr(kind, 1, 4) = 'Send' OR substr(kind, 1, 6) = 'TellOf'
              OR substr(kind, 1, 6) = 'Remind' THEN 'mail'
@@ -306,7 +308,6 @@ mod tests {
                 "SendLastNotice",
                 "SendLive",
                 "SendNotice",
-                "SendNumbers",
                 "SendReceipt",
                 "SendSignInCode",
                 "SendSiteCode",
@@ -350,6 +351,7 @@ mod tests {
                 "GiveUpClip",
                 "RebuildSite",
                 "RemoveVideo",
+                "SendNumbers",
                 "TellOldSide",
                 "TellServer",
                 "TendLiveRoom",

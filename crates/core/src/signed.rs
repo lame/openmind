@@ -152,9 +152,14 @@ pub fn sign_in_turn(start: &Secret, texts: &[&str]) -> Option<Vec<u8>> {
     })
 }
 
-/// What stands for some bytes in a text that is signed: SHA-256, in hex.
+/// What stands for some bytes: SHA-256.
+pub fn digest(bytes: &[u8]) -> [u8; 32] {
+    Sha256::digest(bytes).into()
+}
+
+/// The same in hex, for a text that is signed.
 pub fn digest_hex(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
+    hex(&digest(bytes))
 }
 
 fn from_hex(text: &str) -> Option<Vec<u8>> {

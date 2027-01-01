@@ -332,6 +332,16 @@ pub fn upkeep_moving(store: &dyn Store, now: Timestamp) -> Result<Option<MovingI
     Ok(found)
 }
 
+/// As `crates/api/src/settings.rs` reads them. The last is only set for another company than Amazon,
+/// and without it the new installation would ask Amazon with the key of that one.
+const LEDGER_SETTINGS: [&str; 5] = [
+    "LEDGER_BUCKET",
+    "LEDGER_REGION",
+    "LEDGER_KEY_ID",
+    "LEDGER_KEY",
+    "LEDGER_ENDPOINT",
+];
+
 fn cloudflare_names(repos: &dyn Repos, given: &Values) -> Result<Vec<String>, DbFault> {
     let rows = repos.variables().all()?;
     let names = Variable::ALL.into_iter().filter(|variable| {
@@ -341,7 +351,13 @@ fn cloudflare_names(repos: &dyn Repos, given: &Values) -> Result<Vec<String>, Db
             .any(|row| row.name.as_str() == variable.as_str() && row.place == Place::Live);
         is_given && !is_live
     });
-    Ok(names.map(|variable| variable.as_str().to_owned()).collect())
+    let mut names: Vec<_> = names.map(|variable| variable.as_str().to_owned()).collect();
+    // Without them the new installation would copy nothing to the other company, and not say so.
+    let ledger = repos.watch().ledger()?;
+    if ledger.is_some_and(|ledger| ledger.off_at.is_none()) {
+        names.extend(LEDGER_SETTINGS.map(str::to_owned));
+    }
+    Ok(names)
 }
 
 fn newest_backup(repos: &dyn Repos) -> Result<(Option<MoveBackedUp>, bool), DbFault> {

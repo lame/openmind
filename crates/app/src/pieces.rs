@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use openmind_ports::apart::{AsksCopy, Question, Said};
 use openmind_ports::database::DbFault;
 
 /// How much one round reads, in sessions with their bookings. They take about 8 ms, and two to three
@@ -20,6 +21,16 @@ pub const LOOK: u32 = 100;
 /// What a statement costs that finds nothing.
 const ONE: u32 = 10;
 
+/// What the copy for reports was asked for one answer.
+#[derive(Debug, Default)]
+struct Beside {
+    /// Without one, everything is read here.
+    is_there: bool,
+    next: Option<Question>,
+    /// `None`: it could not be asked, so that is read here.
+    said: BTreeMap<Question, Option<Said>>,
+}
+
 /// What was read for one answer.
 #[derive(Debug)]
 pub struct Pieces {
@@ -27,6 +38,7 @@ pub struct Pieces {
     kept: RefCell<BTreeMap<String, Rc<dyn Any>>>,
     read: Cell<u32>,
     waits: Cell<bool>,
+    copy: RefCell<Beside>,
 }
 
 impl Default for Pieces {
@@ -43,7 +55,44 @@ impl Pieces {
             kept: RefCell::default(),
             read: Cell::new(0),
             waits: Cell::new(false),
+            copy: RefCell::default(),
         }
+    }
+
+    /// The same where a copy for reports can be asked.
+    pub fn beside_a_copy(at_once: u32) -> Self {
+        let pieces = Self::of(at_once);
+        pieces.copy.borrow_mut().is_there = true;
+        pieces
+    }
+
+    /// Asks the copy what the last round wanted to know of it. Whether it wanted that.
+    pub async fn ask_copy(&self, copy: Option<&dyn AsksCopy>) -> bool {
+        let next = self.copy.borrow_mut().next.take();
+        let Some(question) = next else {
+            return false;
+        };
+        let said = match copy {
+            Some(copy) => copy.ask(&question).await,
+            None => None,
+        };
+        self.copy.borrow_mut().said.insert(question, said);
+        true
+    }
+
+    /// What the copy said to this. `None`: read it here. A question it has not heard yet ends the
+    /// round.
+    fn said(&self, question: &Question) -> Result<Option<Said>, DbFault> {
+        let mut copy = self.copy.borrow_mut();
+        if !copy.is_there {
+            return Ok(None);
+        }
+        if let Some(said) = copy.said.get(question) {
+            return Ok(said.clone());
+        }
+        copy.next = Some(question.clone());
+        self.waits.set(true);
+        Err(DbFault::Unavailable)
     }
 
     /// Whether the last round left something to read. Then its answer is none, and the same is to be
@@ -118,6 +167,11 @@ enum Walked<S> {
 /// How large a piece may be.
 pub fn at_once(pieces: Option<&Pieces>) -> u32 {
     pieces.map_or(AT_ONCE, |pieces| pieces.at_once)
+}
+
+/// What the copy said to this question. `None`: it is to be read here.
+pub fn from_copy(pieces: Option<&Pieces>, question: &Question) -> Result<Option<Said>, DbFault> {
+    pieces.map_or(Ok(None), |pieces| pieces.said(question))
 }
 
 /// One piece. Its name stands for what it asks, and `size` for how long it takes. Without `pieces`

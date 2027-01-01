@@ -65,12 +65,14 @@ pub enum JobName {
     WatchFlagTests,
     /// Asks of each connected app whether it is behind.
     CompareApps,
+    /// Keeps the copy for reports current.
+    TendReports,
     /// Looks how the installation does, and tells its owners if nobody else would.
     WatchHealth,
 }
 
 impl JobName {
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::WatchHealth,
         Self::MakeSessions,
         Self::FinishSessions,
@@ -100,7 +102,14 @@ impl JobName {
         Self::TryBackup,
         Self::NoteErased,
         Self::BringOver,
+        Self::TendReports,
     ];
+    /// All of `INSIDE` but the one that asks the copy for reports, which can take long.
+    pub fn short() -> Vec<Self> {
+        let all = Self::INSIDE.into_iter();
+        all.filter(|job| *job != Self::CheckBooks).collect()
+    }
+
     /// Those that need nothing but our own database. The watch goes first, because one of the others may
     /// be what never ends.
     pub const INSIDE: [Self; 25] = [
@@ -134,11 +143,12 @@ impl JobName {
     pub const IMPORTS: [Self; 1] = [Self::BringOver];
     pub const BACKUPS: [Self; 3] = [Self::NoteErased, Self::BackUp, Self::TryBackup];
     /// These go on after a restore, when everything else waits for a person. They write to no client.
-    pub const GO_ON: [Self; 4] = [
+    pub const GO_ON: [Self; 5] = [
         Self::NoteErased,
         Self::BackUp,
         Self::TryBackup,
         Self::WatchHealth,
+        Self::TendReports,
     ];
 }
 

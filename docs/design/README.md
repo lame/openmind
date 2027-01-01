@@ -40,7 +40,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | A choice of where the records are kept: SQLite, or a PostgreSQL hosted elsewhere | [29](29-data-store.md), designed and not built |
 | What people see and can still do while Stripe, emails or texts are down | [34](34-outages.md) |
 | How many people may want a class at once, and what slows a large studio down | [30](30-busiest-day.md), measured |
-| No loss of data: a ledger of every change at another company, to rebuild any moment | [31](31-ledger.md). The ledger in the database is built, sending it is not |
+| No loss of data: a ledger of every change at another company, to rebuild any moment | [31](31-ledger.md). The ledger in the database and the sending are built, reading it back is not |
 | Nothing slow holds up a studio, and reports have a copy of their own | [32](32-slow-work.md). Reports in short pieces, pauses between jobs and the check are built, the copy is not |
 
 Also: [security and privacy](10-security-privacy.md).

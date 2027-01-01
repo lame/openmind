@@ -27,6 +27,8 @@ pub enum Service {
     CloudflareEmail,
     Resend,
     AmazonSes,
+    /// The storage that keeps the ledger of every change.
+    AmazonS3,
     Twilio,
     RealtimeKit,
     CloudflareStream,
@@ -40,6 +42,8 @@ pub enum Service {
     Archive,
     /// The empty database that backups are tried in.
     TrialRestore,
+    /// The database that reports are counted in.
+    ReportsCopy,
     PushRelay,
     Broker,
     /// The live deployment, asked by one for tests.

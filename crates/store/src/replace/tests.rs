@@ -123,6 +123,7 @@ fn manifest() -> Manifest {
         schema_version: u32::try_from(ALL.len()).unwrap(),
         parts: 1,
         tables: Vec::new(),
+        until: None,
     }
 }
 

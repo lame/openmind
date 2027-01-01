@@ -17,9 +17,13 @@ import type { World } from '../world.ts';
 import { addressFor, notOpenmind, openmindAt, workerRef } from './common.ts';
 import {
   bucketOf,
+  checkDomain,
+  checkNear,
   checkState,
   FIRST_ANSWER_MS,
   installed,
+  NEVER_THE_OLD_ONE,
+  notYet,
   type InstallContext,
   type Installed,
   printRecoverySheet,
@@ -37,6 +41,8 @@ export interface MoveInOptions {
   readonly name: string;
   readonly account: string | undefined;
   readonly domain: string | undefined;
+  readonly take_address: boolean;
+  readonly near: string | undefined;
   readonly release: string | undefined;
   readonly trust: readonly string[];
   readonly call_off: boolean;
@@ -186,9 +192,7 @@ async function afterInstall(
   const ownBase = httpBase(address);
   const { state } = await door.wait(FIRST_ANSWER_MS, () => true);
   if (state === null) {
-    throw new Stopped(
-      `The instance does not answer at ${ownBase} yet. Run npx openmind-host move-in again in a few minutes.`,
-    );
+    throw new Stopped(notYet(address, 'move-in'));
   }
   checkState(state);
   if (state.moving?.side === 'new') {
@@ -287,6 +291,8 @@ export async function moveIn(world: World, options: MoveInOptions): Promise<numb
       name: options.name,
       account: options.account,
       domain: options.domain,
+      take_address: options.take_address,
+      near: options.near,
       release: options.release,
       trust: options.trust,
     },
@@ -297,6 +303,8 @@ export async function moveIn(world: World, options: MoveInOptions): Promise<numb
   if (now.kind === 'foreign') {
     throw notOpenmind(ref.name);
   }
+  checkNear(ctx, now);
+  await checkDomain(ctx, now, NEVER_THE_OLD_ONE);
   const bucket = bucketOf(ctx, now);
   await ensureBucket(world, ref, bucket);
   const first = await installed(ctx, now);

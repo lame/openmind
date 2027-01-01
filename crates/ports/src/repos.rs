@@ -36,6 +36,7 @@ use openmind_core::variable::Variable;
 use openmind_core::zone::Zone;
 use serde::Serialize;
 
+use crate::apart::Numbers;
 use crate::database::DbFault;
 use openmind_core::outside::Provider;
 
@@ -233,6 +234,8 @@ pub trait Store {
 /// Every repository, for one transaction.
 pub trait Repos {
     fn agents(&self) -> &dyn AgentRepo;
+    /// The same as what the copy for reports counts with.
+    fn numbers(&self) -> &dyn Numbers;
     fn backups(&self) -> &dyn BackupRepo;
     fn change_sets(&self) -> &dyn ChangeSetRepo;
     fn appointments(&self) -> &dyn AppointmentRepo;

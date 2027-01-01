@@ -236,6 +236,14 @@ fn stop_jobs(tx: &impl Sql) -> Result<(), DbFault> {
             )?;
         }
     }
+    // The copy for reports is of another database now. It is filled anew at once, and until then nobody
+    // may say what it still holds.
+    tx.run(
+        "UPDATE jobs SET next_at = 0,
+           cursor_json = CASE WHEN cursor_json IS NULL THEN NULL ELSE '{}' END
+         WHERE job = 'tend_reports'",
+        &[],
+    )?;
     // What its owners were told is from another time.
     tx.run(
         "DELETE FROM jobs WHERE job = ?",

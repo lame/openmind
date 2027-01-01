@@ -107,7 +107,9 @@ async function deployed(ctx: UpgradeContext): Promise<string | null> {
   const { world, ref, old } = ctx;
   const previous = ctx.can_go_back ? { version_id: old.version_id, release: old.release } : null;
   try {
-    await deployRelease(world, ref, ctx.release, { ...old.hosted, previous });
+    await deployRelease(world, ref, ctx.release, {
+      hosted: { ...old.hosted, previous },
+    });
     return null;
   } catch (error) {
     if (!(error instanceof Stopped)) {

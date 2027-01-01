@@ -228,6 +228,7 @@ impl Till {
             entropy: &self.office.studio.bytes,
             websites: &SomeWebsites::default(),
             old_sides: &openmind_ports::moving::NoOldInstances,
+            copy: None,
         };
         run_due(outside).now_or_never().unwrap().unwrap();
     }
@@ -385,6 +386,7 @@ fn a_move_asks_for_news_again_only_when_it_says_so() {
         entropy: &till.office.studio.bytes,
         websites: &websites,
         old_sides: &openmind_ports::moving::NoOldInstances,
+        copy: None,
     };
     let address = format!("https://new.example.com/hooks/{id}");
     let quiet = crate::card_accounts::set_up(outside, (&id, &address), "one", false)

@@ -13,7 +13,7 @@ const LONGEST: i32 = 366;
 const LONGEST_PART: i32 = 31;
 
 /// Some days in a row. Both ends count.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Days {
     from: Date,
     until: Date,

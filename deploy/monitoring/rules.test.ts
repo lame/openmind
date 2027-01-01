@@ -63,3 +63,35 @@ it('knows the addresses at which people book', () => {
     expect(names.filter((name) => !addresses.has(`/api/v1/${name}`))).toEqual([]);
   }
 });
+
+it('can share a server: each program has its limits, 2 GB in all, and its data can lie elsewhere', () => {
+  const files = ['compose.yaml', 'compose.tunnel.yaml'].map((name) => read(`${HERE}/${name}`));
+  const services = files.flatMap((words) => {
+    const named = at(parse(words, { merge: true }), 'services');
+    return named instanceof Object ? Object.values(named).map((each: unknown) => each) : [];
+  });
+  const megabytes = services.map((service) => {
+    expect(text(at(service, 'cpus'))).toBe('${CPUS:-0.5}');
+    expect(at(service, 'restart')).toBe('always');
+    return Number(/^\$\{[A-Z]+_MEMORY:-(\d+)\}m$/.exec(text(at(service, 'mem_limit')))?.[1]);
+  });
+  expect(megabytes).toHaveLength(7);
+  expect(megabytes.reduce((sum, each) => sum + each, 0)).toBeLessThanOrEqual(2048);
+  for (const service of services)
+    expect(at(service, 'memswap_limit')).toBe(at(service, 'mem_limit'));
+  const named = services.flatMap((service) => list(at(service, 'volumes')).map(text));
+  const kept = named.filter((volume) => !volume.startsWith('./'));
+  expect(kept).toHaveLength(5);
+  expect(kept.filter((volume) => !volume.startsWith('${DATA:-}'))).toEqual([]);
+});
+
+it('writes nothing that the compose of Podman 4.9 does not know', () => {
+  for (const name of ['compose.yaml', 'compose.tunnel.yaml', 'compose.repository.yaml']) {
+    const words = read(`${HERE}/${name}`);
+    expect(words).not.toMatch(/profiles:/);
+    // A default inside a default.
+    expect(words).not.toMatch(/\$\{[^}]*\$\{/);
+    // Podman asks where an image without a full name comes from.
+    expect(words).not.toMatch(/image: (?!docker\.io\/)/);
+  }
+});

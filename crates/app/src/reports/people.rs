@@ -1,19 +1,25 @@
 //! The clients behind a number.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::problem::FieldCode;
 use openmind_contract::reports::{ListReportPeople, ReportPeople, ReportPerson};
 use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::id::{Id, Person, Service};
 use openmind_core::report::PeopleBehind;
+use openmind_ports::apart::Numbers;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::reports::{Behind, BehindRow, Holders};
+use serde::{Deserialize, Serialize};
 
-use super::{Reader, Wanted, What, about_report, sees_reports};
+use super::questions::{self, Asked, Counted};
+use super::{Counter, Reader, Wanted, What, about_report, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::pieces::Pieces;
 
 const PAGE: u32 = 100;
 
@@ -76,17 +82,39 @@ fn add_latest(all: &mut Vec<BehindRow>, more: Vec<BehindRow>, most: u32) {
     all.truncate(usize::try_from(most).unwrap_or(usize::MAX));
 }
 
-fn rows(
-    wanted: &Wanted<'_>,
-    behind: Behind<'_>,
-    repos: &dyn Repos,
-) -> Result<Vec<BehindRow>, DbFault> {
-    let reports = repos.reports();
+/// How often each came, and when last.
+type Came = BTreeMap<Id<Person>, BehindRow>;
+
+/// The same person may be in two parts, so nobody is left out before all parts are read.
+fn add_visits(all: &mut Came, more: Vec<BehindRow>) {
+    for row in more {
+        let Some(known) = all.get_mut(&row.person) else {
+            all.insert(row.person.clone(), row);
+            continue;
+        };
+        known.times = known.times.saturating_add(row.times);
+        known.on_day = known.on_day.max(row.on_day);
+    }
+}
+
+/// Those who come after the last one of the page before.
+fn page(all: &Came, behind: Behind<'_>) -> Vec<BehindRow> {
+    let left = all.values().filter(|row| {
+        let is_after = |after| (row.on_day, &row.person) < after;
+        behind.after.is_none_or(is_after)
+    });
+    let mut some = Vec::new();
+    add_latest(&mut some, left.cloned().collect(), behind.most);
+    some
+}
+
+fn rows(counter: Counter<'_>, behind: Behind<'_>) -> Result<Vec<BehindRow>, DbFault> {
+    let reports = counter.numbers.reports();
+    let wanted = counter.wanted;
     match behind.number {
         PeopleBehind::PassEnded => {
-            let all = wanted.by_holders(
+            let all = counter.by_holders(
                 "passes",
-                repos,
                 |asked, holders| reports.people(asked, Behind { holders, ..behind }),
                 |all: &mut Vec<_>, more| add_latest(all, more, behind.most),
             )?;
@@ -96,25 +124,90 @@ fn rows(
         | PeopleBehind::CameBack
         | PeopleBehind::DidNotComeBack
         | PeopleBehind::StillOpen => {
-            let all = wanted.by_parts(
+            let all = counter.by_parts(
                 What::of_first_visits("new", wanted.days),
-                repos,
                 |days| reports.people(wanted.asked(days), behind),
                 |all: &mut Vec<_>, more| {
                     add_latest(all, more, behind.most);
-                    Ok::<_, DbFault>(())
+                    Ok(())
                 },
             )?;
             Ok(all.sum.clone())
         }
-        // Each of these may be there more than once, and is shown once.
         PeopleBehind::Visits
         | PeopleBehind::ClassVisits
         | PeopleBehind::PrivateVisits
         | PeopleBehind::NoShows
-        | PeopleBehind::LateCancels
-        | PeopleBehind::MembersJoined
-        | PeopleBehind::MembersLeft => reports.people(wanted.asked(wanted.days), behind),
+        | PeopleBehind::LateCancels => {
+            let everyone = Behind {
+                after: None,
+                most: u32::MAX,
+                ..behind
+            };
+            let all = counter.by_parts(
+                What::of("came", wanted.days),
+                |days| reports.people(wanted.asked(days), everyone),
+                |all: &mut Came, more| {
+                    add_visits(all, more);
+                    Ok(())
+                },
+            )?;
+            Ok(page(&all.sum, behind))
+        }
+        PeopleBehind::MembersJoined | PeopleBehind::MembersLeft => {
+            reports.people(wanted.asked(wanted.days), behind)
+        }
+    }
+}
+
+/// The people behind a number of these days.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct WhoIs {
+    wanted: Wanted,
+    number: PeopleBehind,
+    service: Option<Id<Service>>,
+    instructor: Option<Id<Person>>,
+    after: Option<(Date, Id<Person>)>,
+}
+
+impl From<WhoIs> for Asked {
+    fn from(asked: WhoIs) -> Self {
+        Self::People(asked)
+    }
+}
+
+impl Counted for WhoIs {
+    type Answer = ReportPeople;
+
+    fn count(
+        &self,
+        numbers: &dyn Numbers,
+        pieces: Option<&Pieces>,
+    ) -> Result<ReportPeople, DbFault> {
+        let behind = Behind {
+            number: self.number,
+            service: self.service.as_ref(),
+            instructor: self.instructor.as_ref(),
+            after: self.after.as_ref().map(|(day, person)| (*day, person)),
+            most: PAGE.saturating_add(1),
+            holders: Holders::default(),
+        };
+        let counter = Counter {
+            wanted: &self.wanted,
+            numbers,
+            pieces,
+        };
+        let rows = rows(counter, behind)?;
+        let page = usize::try_from(PAGE).unwrap_or(usize::MAX);
+        Ok(ReportPeople {
+            counted_until: self.wanted.now,
+            has_more: rows.len() > page,
+            items: rows.into_iter().take(page).map(line).collect(),
+        })
+    }
+
+    fn stood_at(answer: &mut ReportPeople, until: Timestamp) {
+        answer.counted_until = until;
     }
 }
 
@@ -164,19 +257,13 @@ impl Query for ListReportPeople {
             repos,
             Reader::of(ask),
         )?;
-        let behind = Behind {
+        let asked = WhoIs {
+            wanted,
             number: self.number,
-            service: self.service_id.as_ref(),
-            instructor: self.instructor_id.as_ref(),
-            after: self.after_day.zip(self.after_person_id.as_ref()),
-            most: PAGE.saturating_add(1),
-            holders: Holders::default(),
+            service: self.service_id.clone(),
+            instructor: self.instructor_id.clone(),
+            after: self.after_day.zip(self.after_person_id.clone()),
         };
-        let rows = rows(&wanted, behind, repos)?;
-        let page = usize::try_from(PAGE).unwrap_or(usize::MAX);
-        Ok(ReportPeople {
-            has_more: rows.len() > page,
-            items: rows.into_iter().take(page).map(line).collect(),
-        })
+        Ok(questions::ask(&asked, repos, ask.pieces)?)
     }
 }

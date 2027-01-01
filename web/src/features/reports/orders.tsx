@@ -8,7 +8,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, Note } from '../../ui/page.tsx';
 import type { Around } from './facts.ts';
-import { ListHead, OnePage } from './parts.tsx';
+import { CountedUntil, ListHead, OnePage } from './parts.tsx';
 import type { SalesBehind } from './place.ts';
 
 /** The orders behind one number of the sales. */
@@ -50,11 +50,12 @@ function Lines({ asked, isNext = false }: { asked: Asked; isNext?: boolean }) {
   const [isLonger, setIsLonger] = useState(false);
   return (
     <Shown reading={useRead('/api/v1/reports/orders', asked)}>
-      {({ items, has_more, currency }) => {
+      {({ items, has_more, counted_until, currency }) => {
         const last = items.at(-1);
         const next = has_more ? last : undefined;
         return (
           <>
+            {!isNext && <CountedUntil moment={counted_until} />}
             {last === undefined && <Note>{texts.noOrders}</Note>}
             <OnePage isNext={isNext}>
               {items.map((line) => (

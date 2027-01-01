@@ -11,6 +11,7 @@ use openmind_core::money::Cents;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Repos, Store, Work};
 
+use super::apart::Asking;
 use super::office::{ANA, BO, Office};
 use super::products::shop;
 use super::schedule::pairs;
@@ -153,7 +154,7 @@ fn a_job_that_fails_altogether_does_not_stop_the_others_and_is_told() {
         left: Cell::new(2),
     };
     let breaths = Cell::new(0_usize);
-    let done = run_due(&store, &ask, async |now| {
+    let done = run_due(&store, &ask, &JobName::INSIDE, None, async |now| {
         breaths.set(breaths.get().saturating_add(1));
         now
     });
@@ -174,18 +175,24 @@ fn a_restore_between_two_jobs_makes_the_others_stand_still() {
     };
     office.studio.script("DELETE FROM jobs;");
     let breaths = Cell::new(0_usize);
-    let done = run_due(&office.studio.store, &ask, async |now| {
-        breaths.set(breaths.get().saturating_add(1));
-        // As a restore leaves them: nothing runs until a person says so.
-        for job in JobName::INSIDE {
-            let sql = "INSERT INTO jobs (job, next_at) VALUES (?1, 9000000000000)
+    let done = run_due(
+        &office.studio.store,
+        &ask,
+        &JobName::INSIDE,
+        None,
+        async |now| {
+            breaths.set(breaths.get().saturating_add(1));
+            // As a restore leaves them: nothing runs until a person says so.
+            for job in JobName::INSIDE {
+                let sql = "INSERT INTO jobs (job, next_at) VALUES (?1, 9000000000000)
                        ON CONFLICT (job) DO UPDATE SET next_at = excluded.next_at";
-            let job = serde_json::to_value(job).unwrap();
-            let run = |tx: &_| Sql::run(tx, sql, &[job.as_str().into()]);
-            office.studio.store.0.transact(run).unwrap();
-        }
-        now
-    });
+                let job = serde_json::to_value(job).unwrap();
+                let run = |tx: &_| Sql::run(tx, sql, &[job.as_str().into()]);
+                office.studio.store.0.transact(run).unwrap();
+            }
+            now
+        },
+    );
     assert!(done.now_or_never().unwrap().is_ok());
     assert_eq!(breaths.get(), 1);
 }
@@ -217,4 +224,50 @@ fn each_owner_has_a_turn_and_then_the_next_night_comes() {
     let night: jiff::Timestamp = "2027-01-06T08:00:00Z".parse().unwrap();
     let next = "SELECT next_at AS n FROM jobs WHERE job = 'check_books'";
     assert_eq!(office.studio.count(next), night.as_millisecond());
+}
+
+/// The next time that the job is due.
+fn checked_beside(office: &Office) -> i64 {
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
+    };
+    office.studio.script("UPDATE jobs SET next_at = 0;");
+    let asking = Asking::at(&office.studio, office.now);
+    let done = run_due(
+        &office.studio.store,
+        &ask,
+        &JobName::INSIDE,
+        Some(&asking),
+        async |now| now,
+    );
+    assert!(done.now_or_never().unwrap().is_ok());
+    let next = "SELECT next_at AS n FROM jobs WHERE job = 'check_books'";
+    office.studio.count(next)
+}
+
+#[test]
+fn the_copy_for_reports_counts_them_and_while_it_cannot_nobody_does() {
+    let office = shop();
+    assert!(office.gives_credit(BO, 500).is_ok());
+    let ten_minutes = jiff::SignedDuration::from_mins(10);
+    let later = office.now.checked_add(ten_minutes).unwrap();
+    assert_eq!(checked_beside(&office), later.as_millisecond());
+    assert_eq!(checked(&office), None);
+    let faults = "SELECT faults_in_a_row AS n FROM jobs WHERE job = 'check_books'";
+    assert_eq!(
+        office.studio.count(faults),
+        1,
+        "if it goes on, someone hears of it"
+    );
+
+    Asking::at(&office.studio, office.now).fill();
+    office
+        .studio
+        .script("UPDATE credit_moves SET amount_cents = amount_cents + 1;");
+    office.studio.is_spoiled.set(true);
+    assert!(checked_beside(&office) > later.as_millisecond());
+    assert_eq!(office.studio.count(faults), 0);
+    let found = checked(&office).unwrap();
+    assert_eq!((found.at, found.off.len()), (office.now, 1));
 }

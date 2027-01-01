@@ -9,7 +9,8 @@ const sql = (text: string) => inexactMoney([file('crates/store/migrations/9999.s
 
 it('finds nothing in this repository', () => {
   expect(inexactMoney(trackedFiles())).toEqual([]);
-});
+  // It reads every file, next to all the other jobs of a commit.
+}, 30_000);
 
 it.each([
   'let share: f64 = 0.5;',

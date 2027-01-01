@@ -4,6 +4,7 @@ use openmind_contract::reports::{GetMyReportEmail, GetSalesReport, ReportEmail, 
 use openmind_core::report::Every;
 use openmind_ports::messages::OutgoingMessage;
 
+use super::super::apart::Asking;
 use super::super::telling::mail_at;
 use super::*;
 
@@ -49,7 +50,16 @@ fn the_numbers_go_only_to_someone_who_has_a_second_factor() {
 
 #[test]
 fn the_week_comes_once_all_its_visits_are_known() {
+    for has_copy in [false, true] {
+        the_week_comes(has_copy);
+    }
+}
+
+fn the_week_comes(has_copy: bool) {
     let mut desk = Desk::with_an_address();
+    if has_copy {
+        Asking::at(&desk.office().studio, desk.office().now).fill();
+    }
     desk.give_pass(EVE, 1);
     let class = desk.class("2027-01-05", 4);
     let eve = desk.has(EVE, &class);
@@ -62,8 +72,14 @@ fn the_week_comes_once_all_its_visits_are_known() {
     // The week ends on Sunday, the 10th. It comes on Tuesday at seven, in New York.
     assert_eq!(desk.numbers_by("2027-01-11T15:00:00Z").len(), 0);
     assert_eq!(desk.numbers_by("2027-01-12T11:50:00Z").len(), 0);
-    let mail = desk.numbers_by("2027-01-12T12:05:00Z");
-    let [mail] = mail.as_slice() else {
+    says_the_week(&desk.numbers_by("2027-01-12T12:05:00Z"));
+    assert_eq!(desk.numbers_by("2027-01-12T18:00:00Z").len(), 0, "once");
+    let asked = desk.office().studio.beside.asked.get();
+    assert_eq!(asked > 0, has_copy);
+}
+
+fn says_the_week(mail: &[OutgoingMessage]) {
+    let [mail] = mail else {
         panic!("one email, not {}", mail.len());
     };
     assert_eq!(mail.to.as_str(), "ana@example.com");
@@ -77,7 +93,6 @@ fn the_week_comes_once_all_its_visits_are_known() {
         assert!(mail.text.contains(wanted), "{wanted} in {}", mail.text);
     }
     assert!(!mail.text.contains("Eve"), "no client is named");
-    assert_eq!(desk.numbers_by("2027-01-12T18:00:00Z").len(), 0, "once");
 }
 
 #[test]

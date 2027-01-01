@@ -492,6 +492,7 @@ fn erase(
     plan_errands(repos, ask)?;
     repos.jobs().hurry(JobName::ForgetArrivals, ask.now)?;
     repos.jobs().hurry(JobName::NoteErased, ask.now)?;
+    crate::apart::note_erased(repos, ask.now)?;
     let event = DomainEvent::PersonErased { person: row.id };
     repos.events().add(&event, ask.actor, ask.now)?;
     Ok(Done {})

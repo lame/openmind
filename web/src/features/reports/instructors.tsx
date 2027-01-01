@@ -12,7 +12,7 @@ import {
   useNumbers,
   visitsOf,
 } from './facts.ts';
-import { Download, ToPeople, useSpan } from './parts.tsx';
+import { CountedUntil, Download, ToPeople, useSpan } from './parts.tsx';
 import type { Days } from './place.ts';
 import { WorthByInstructor } from './sales.tsx';
 
@@ -30,12 +30,12 @@ export function InstructorsReport({ around }: { around: Around }) {
   const retention = useRead('/api/v1/reports/retention', around.asked);
   return (
     <Shown reading={attendance}>
-      {({ by_instructor: taught, from, until }) => (
+      {({ by_instructor: taught, ...days }) => (
         <Shown reading={retention}>
           {({ by_instructor: first }) => (
             <Lines
               around={around}
-              days={{ from, until }}
+              days={days}
               lines={taught.map(({ id, name, sum }) => ({
                 id,
                 name,
@@ -50,17 +50,20 @@ export function InstructorsReport({ around }: { around: Around }) {
   );
 }
 
+type Counted = Days & { readonly counted_until: string };
+
 interface Facts {
   readonly lines: readonly Line[];
   readonly around: Around;
 }
 
-function Lines({ lines, around, days }: Facts & { days: Days }) {
+function Lines({ lines, around, days }: Facts & { days: Counted }) {
   const texts = useMessages().reportsPage;
   const span = useSpan();
   return (
     <>
       <h2>{span(days)}</h2>
+      <CountedUntil moment={days.counted_until} />
       {lines.length === 0 ? (
         <Note>{texts.noInstructors}</Note>
       ) : (
