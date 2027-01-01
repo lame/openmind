@@ -29,6 +29,7 @@ The visitor chooses, signs in, pays and is booked on the studio's website. You d
 - **Beside the button for a membership** stands what it costs, how often it is charged, and that the card is kept. The box says it too.
 - **Don't copy the studio's rules into the page,** such as until when one can cancel. The API answers for each class.
 - **Don't keep people's data.** Ask for it when a page needs it.
+- **Warn an old browser.** When `connection` in `/api/instance` is `older`, show a line that asks the visitor to update the browser, and let them go on. Once a day from each browser, send `POST /api/v1/browsers/note` with `{}` and an `Idempotency-Key`, and with the sign-in when there is one, so that it counts as a client: the studio then sees how many there are, and nothing about anyone.
 - **Usable by all:** labels on fields, buttons that a keyboard reaches, errors that a screen reader hears.
 
 ## A website that signs people in by OpenID Connect

@@ -118,6 +118,7 @@ pub struct RemoveWebhook {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebhookInfo {
     pub webhook_target_id: Id<WebhookTarget>,
+    /// For an agent only its host.
     pub address: String,
     pub kinds: Vec<PublicEventKind>,
     #[schemars(with = "Option<String>")]

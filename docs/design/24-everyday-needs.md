@@ -30,8 +30,10 @@ Built. How it works in detail is in [section 2](02-domain.md).
 
   How it is built:
   - The one that goes never works here, nor did. So a join gives nobody a role, and what staff did stays under their own name. Into someone who works here, only who may give roles can join.
-  - It also waits while both have a usable card at one merchant, a place in the same session or course, or the same open request, and while one looks after the other.
+  - It also waits while both have a place in the same session or course, or the same open request, and while one looks after the other.
   - An address that both have stands once. The one that signs in keeps its password and second steps, and every open sign-in of the one that goes ends.
+  - A saved card never goes along. The one that stays keeps its own, unless the other one could sign in: then that is forgotten too. If either has a card, credit, a pass, a membership, answers to forms or someone to look after, a manager joins them. Every email address of both is told.
+  - An address that came along signs in once it is proven, or at once if the record keeps neither a card nor answers to forms. An import brings no saved card to a record that another one went into, or that got an address later. The client saves the card again.
   - Old links, and emails that still wait, find the one that stayed. The number of the one that goes is never used again.
   - Pairs share an address and the first name, or the whole name with no different day of birth. A family with one address is not listed. Staff can say that two are different people, and then the list leaves them out.
   - A test fails when a new table names a person and nobody decided what a join does with it.

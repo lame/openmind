@@ -19,6 +19,8 @@ import { keepFocus, pageTaker, toPage } from './focus.ts';
 import { useLiveUpdates } from './live-updates.ts';
 import { useMoved } from './moved.ts';
 import { MovedPage, MovingPage } from './moved-page.tsx';
+import { useCountedBrowser } from './counted-browser.ts';
+import { OlderBrowserLine, OlderBrowserPage } from './older-browser.tsx';
 import { useStandingStill } from './standing.ts';
 import style from './shell.module.css';
 
@@ -239,6 +241,7 @@ function Frame({
         <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
           <AskAgain toAccount={() => void navigate({ to: '/account' })}>
             {instance !== undefined && <Bar instance={instance} />}
+            {instance?.connection === 'older' && <OlderBrowserLine />}
             {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
             <Suspense fallback={<p role="status">{messages.loading}</p>}>
               <Outlet />
@@ -250,12 +253,18 @@ function Frame({
   );
 }
 
+/** Whoever wants no more emails must be able to say so with any browser. */
+const isForAnyBrowser = (path: string): boolean => /^\/(stop|pause)\//.test(path);
+
 /** What is around every screen. */
 export function Shell() {
   useLiveUpdates();
   useArrival();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld, failure, again } = useRead('/api/instance');
+  const isRefused = outcome?.type === 'problem' && outcome.problem.code === 'old_connection';
+  useCountedBrowser(isRefused || outcome?.type === 'ok');
+  const { pathname } = useLocation();
   const moved = useMoved();
   const isStanding = useStandingStill(outcome, again, moved === null);
   const [onPage] = useState(pageTaker);
@@ -265,6 +274,9 @@ export function Shell() {
   }
   if (isStanding) {
     return <MovingPage />;
+  }
+  if (isRefused && !isForAnyBrowser(pathname)) {
+    return <OlderBrowserPage />;
   }
   return <Frame outcome={outcome} isOld={isOld} failure={failure} onPage={onPage} />;
 }

@@ -6,7 +6,7 @@ use openmind_core::import::plan::Compared;
 use super::*;
 
 impl Moving {
-    fn called(&self, name: &str) -> Id<Person> {
+    pub fn called(&self, name: &str) -> Id<Person> {
         let find = "SELECT person_id AS id FROM people WHERE given_name = ?";
         let store = &self.office.studio.store.0;
         let found: Result<Vec<String>, DbFault> =

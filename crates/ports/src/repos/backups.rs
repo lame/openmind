@@ -32,6 +32,10 @@ pub trait BackupRepo {
     ) -> Result<(), DbFault>;
     /// The newest first.
     fn backups(&self) -> Result<Vec<BackupRow>, DbFault>;
+    /// Whether another one has to come back before this one. After a restore, today knows nothing of
+    /// what was paid back for things that are newer than that copy, and a backup from in between would
+    /// allow it once more. The newest one from before that restore knows.
+    fn is_too_early(&self, id: &Id<Backup>) -> Result<bool, DbFault>;
     /// How many rows each table has now.
     fn rows_now(&self) -> Result<Vec<(String, u64)>, DbFault>;
 }

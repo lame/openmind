@@ -69,13 +69,8 @@ impl<S: Sql> SqlRepos<'_, S> {
 
     /// What the books say about a part of them.
     fn written(&self, part: CheckedPart, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
-        let account = match part {
-            CheckedPart::Entries => return self.unequal(merchant),
-            CheckedPart::Receivable => Account::Receivable,
-            CheckedPart::DeferredRevenue => Account::DeferredRevenue,
-            CheckedPart::GiftCardLiability => Account::GiftCardLiability,
-            CheckedPart::ClientCredit => Account::ClientCredit,
-            CheckedPart::InstructorPayable => Account::InstructorPayable,
+        let Some(account) = part.account() else {
+            return self.unequal(merchant);
         };
         self.one_sum(
             "SELECT coalesce(sum(amount_cents), 0) AS n

@@ -7,6 +7,7 @@ use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::joining::{DoubleRow, Holdings, JoiningRepo};
 
 use super::SqlRepos;
+use super::saved_cards::may_have_card;
 use crate::columns::{at, chosen, first, number, parsed, time};
 
 /// Whether `$who` can come in by themselves. A password alone does not count: it goes with an email.
@@ -24,6 +25,27 @@ macro_rules! signs_in {
     };
 }
 
+/// Whether one of these waits for a payment, a refund or a card.
+macro_rules! under_way {
+    ($who:literal) => {
+        concat!(
+            "(EXISTS (SELECT 1 FROM orders JOIN payments AS p USING (order_id)
+       WHERE orders.buyer_id IN (",
+            $who,
+            ") AND (
+         p.state IN ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')
+         OR EXISTS (SELECT 1 FROM refunds AS r WHERE r.payment_id = p.payment_id
+           AND r.state IN ('starting', 'processing', 'uncertain'))))
+       OR EXISTS (SELECT 1 FROM merchants AS m CROSS JOIN people AS p
+         CROSS JOIN effects AS e INDEXED BY effects_lane
+           ON e.lane = 'cards:' || m.merchant_id || ':' || p.person_id
+         WHERE p.person_id IN (",
+            $who,
+            ") AND e.state IN ('waiting', 'running')))"
+        )
+    };
+}
+
 const HOLDINGS: &str = concat!(
     "SELECT p.created_at, ",
     signs_in!("?1"),
@@ -35,7 +57,13 @@ const HOLDINGS: &str = concat!(
          + (SELECT count(*) FROM past_visits WHERE person_id = ?1 AND outcome = 'attended') AS visits,
        (SELECT count(*) FROM entitlements
         WHERE person_id = ?1 AND state IN ('active', 'paused')) AS passes,
-       (SELECT count(*) FROM memberships WHERE person_id = ?1 AND state <> 'ended') AS memberships
+       (SELECT count(*) FROM memberships WHERE person_id = ?1 AND state <> 'ended') AS memberships,
+       EXISTS (SELECT 1 FROM credit_moves WHERE person_id = ?1
+         GROUP BY merchant_id HAVING sum(amount_cents) > 0) AS has_credit, ",
+    may_have_card!("?1"),
+    " AS has_card,
+       EXISTS (SELECT 1 FROM form_answers WHERE person_id = ?1 OR signed_by = ?1) AS has_answers,
+       EXISTS (SELECT 1 FROM guardianships WHERE guardian_id = ?1) AS looks_after
      FROM people AS p WHERE p.person_id = ?1"
 );
 
@@ -61,21 +89,9 @@ const OBSTACLES: &str = concat!(
        WHERE mine.person_id = ?1 AND mine.state <> 'ended'
          AND theirs.person_id = ?2 AND theirs.state <> 'ended')
      UNION ALL
-     SELECT 'payment_under_way' WHERE EXISTS (SELECT 1 FROM orders JOIN payments AS p USING (order_id)
-       WHERE orders.buyer_id IN (?1, ?2) AND (
-         p.state IN ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain')
-         OR EXISTS (SELECT 1 FROM refunds AS r WHERE r.payment_id = p.payment_id
-           AND r.state IN ('starting', 'processing', 'uncertain'))))
-       OR EXISTS (SELECT 1 FROM merchants AS m CROSS JOIN people AS p
-         CROSS JOIN effects AS e INDEXED BY effects_lane
-           ON e.lane = 'cards:' || m.merchant_id || ':' || p.person_id
-         WHERE p.person_id IN (?1, ?2) AND e.state IN ('waiting', 'running'))
-     UNION ALL
-     SELECT 'both_have_cards' WHERE EXISTS (SELECT 1 FROM payment_methods AS mine
-       JOIN payment_methods AS theirs USING (merchant_id)
-       WHERE mine.person_id = ?1 AND mine.state = 'usable'
-         AND theirs.person_id = ?2 AND theirs.state = 'usable')
-     UNION ALL
+     SELECT 'payment_under_way' WHERE ",
+    under_way!("?1, ?2"),
+    " UNION ALL
      SELECT 'same_session' WHERE EXISTS (SELECT 1 FROM bookings AS mine
        JOIN bookings AS theirs USING (session_id)
        WHERE mine.person_id = ?1 AND mine.state NOT IN ('cancelled', 'late_cancelled')
@@ -156,7 +172,7 @@ pub(super) const MOVES: &[&str] = &[
     "DELETE FROM contact_points AS mine WHERE person_id = ?1 AND EXISTS (
        SELECT 1 FROM contact_points AS theirs WHERE theirs.person_id = ?2
          AND mine.kind = theirs.kind AND mine.value = theirs.value)",
-    "UPDATE contact_points SET person_id = ?1 WHERE person_id = ?2",
+    "UPDATE contact_points SET person_id = ?1, added_later = 1 WHERE person_id = ?2",
     // Any no stays a no, and one that they gave themselves stays theirs to take back.
     "INSERT INTO consents (person_id, channel, purpose, state, evidence, at)
      SELECT ?1, channel, purpose, state, evidence, at FROM consents WHERE person_id = ?2
@@ -213,10 +229,7 @@ pub(super) const MOVES: &[&str] = &[
     "UPDATE credit_moves SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE gift_cards SET used_by_person_id = ?1 WHERE used_by_person_id = ?2",
     "UPDATE card_declines SET person_id = ?1 WHERE person_id = ?2",
-    // At a merchant, only one of them has a card that can be used. Their customer stays.
-    "DELETE FROM payment_customers WHERE person_id = ?1 AND merchant_id IN (
-       SELECT merchant_id FROM payment_methods WHERE person_id = ?2 AND state = 'usable')",
-    "UPDATE OR IGNORE payment_customers SET person_id = ?1 WHERE person_id = ?2",
+    // No card goes along, so none of these can be used any more. Payments name them.
     "DELETE FROM payment_customers WHERE person_id = ?2",
     "UPDATE payment_methods SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE past_visits SET person_id = ?1 WHERE person_id = ?2",
@@ -283,6 +296,10 @@ fn holdings(row: &dyn Row) -> Result<Holdings, DbFault> {
         visits: number(row, "visits")?,
         passes: number(row, "passes")?,
         memberships: number(row, "memberships")?,
+        has_credit: row.int("has_credit")? == 1,
+        has_card: row.int("has_card")? == 1,
+        has_answers: row.int("has_answers")? == 1,
+        looks_after: row.int("looks_after")? == 1,
     })
 }
 
@@ -299,6 +316,23 @@ impl<S: Sql> JoiningRepo for SqlRepos<'_, S> {
     fn obstacles(&self, keep: &Id<Person>, other: &Id<Person>) -> Result<Vec<Obstacle>, DbFault> {
         let pair = [keep.as_str().into(), other.as_str().into()];
         self.0.rows(OBSTACLES, &pair, |row| chosen(row, "what"))
+    }
+
+    fn has_joined(&self, person: &Id<Person>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM people WHERE merged_into = ? LIMIT 1",
+            &[person.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
+    fn is_paying(&self, person: &Id<Person>) -> Result<bool, DbFault> {
+        let sql = concat!("SELECT 1 AS n WHERE ", under_way!("?1"));
+        let found = self
+            .0
+            .rows(sql, &[person.as_str().into()], |row| row.int("n"))?;
+        Ok(!found.is_empty())
     }
 
     fn join(&self, keep: &Id<Person>, other: &Id<Person>, now: Timestamp) -> Result<(), DbFault> {
@@ -394,7 +428,7 @@ mod tests {
         pay_statements.released_by people_apart.said_by person_levels.given_by
         person_tags.added_by practice.noted_by projects.led_by refunds.by_person_id report_emails.person_id role_grants.granted_by
         role_grants.person_id series.instructor_id session_staff.person_id session_staff.replaces
-        sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
+        settled_disputes.by_person_id sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
         staff_profiles.person_id standing_appointments.instructor_id
         substitution_noes.person_id substitution_requests.asked_by
         substitution_requests.instructor_id substitution_requests.taken_by task_log.person_id

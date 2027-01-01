@@ -294,9 +294,11 @@ Every failure has the one shape of section 6. A site needs to know what to do ne
 | `correct` | `wrong_fields`, `wrong_code`, `does_not_fit` | Marks the field |
 | `go_to_instance` *new* | `on_our_pages_only` *new*: a home visit, a cancel that costs something, a gift card bought with credit or a saved card. What a website may never call, such as managing saved cards, forms and passwords, is not readable to it at all | Offers the link in `params.url` |
 | `tell_builder` *new* | `origin_not_listed` *new*, `site_key_over`, `turned_off_here` *new*, `needs_idempotency_key`, `unreadable_request` | Shows "something is wrong with this page" and writes the code to the console |
-| `give_up` | Anything unknown | Shows the hosted page's link |
+| `give_up` | `old_connection`: this visitor's browser is refused, because a quantum computer could open its connection later. It comes only once the studio refuses clients too. Anything unknown | Shows the hosted page's link. For `old_connection` that page says how to update |
 
 An unknown code or variant always has a way out: the hosted page.
+
+**An old browser.** `/api/instance` says in `connection` how this browser reached us. When it is `older`, show a line that asks the visitor to update, and let them go on. Send `POST /api/v1/browsers/note` with `{}` once a day from each browser, with the sign-in when there is one, so that the studio sees how many of its visitors that is. Nothing about the visitor is kept.
 
 A page from an origin that is not listed can't read our answer, because the browser hides it. So the builder would see only "CORS error". Therefore `GET /api/v1/public/sites/here` *new* answers every page: which origin we see, whether it is listed, and what is turned on. The SDK asks it when a call fails without an answer, and then reports `origin_not_listed`. The guide tells those without the SDK to do the same.
 

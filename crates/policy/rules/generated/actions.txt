@@ -1,6 +1,9 @@
 # Made by `npm run gen`. Do not edit.
 # Each action, and the groups it is in. The rules speak of groups. It is worked out from its example.
 get_instance: open.anyone scope.read_public
+note_browser: open.anyone people.only
+get_browser_use: at.company.edit pages.ours scope.read_studio
+set_older_clients: at.company.edit step.strong pages.ours people.only risk.serious
 set_up: open.anyone pages.ours people.only risk.serious
 start_email_sign_in: open.anyone pages.ours people.only risk.serious
 finish_email_sign_in: open.anyone pages.ours people.only
@@ -167,9 +170,10 @@ archive_person: any.people.edit pages.ours scope.edit_people risk.serious
 restore_person: any.people.edit pages.ours scope.edit_people
 add_contact: by.about takes.anywhere pages.ours scope.edit_people
 remove_contact: by.about takes.anywhere pages.ours scope.edit_people
+let_client_in: step.fresh by.about takes.anywhere pages.ours people.only
 make_main_contact: by.about takes.anywhere pages.ours scope.edit_people
 set_guardian: by.about takes.anywhere pages.ours scope.edit_people
-remove_guardian: any.people.edit pages.ours scope.edit_people risk.serious
+remove_guardian: by.about takes.anywhere pages.ours scope.edit_people
 list_tags: any.people.view pages.ours scope.read_people
 create_tag: any.people.edit pages.ours scope.edit_people
 change_tag: any.people.edit pages.ours scope.edit_people
@@ -371,6 +375,8 @@ decide_substitute: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 stop_substitute: by.about pages.ours scope.edit_schedule risk.serious
 get_substitute_rules: at.schedule.view pages.ours scope.read_studio
 set_substitute_rules: at.offer.edit pages.ours scope.edit_offer
+get_desk_rules: at.sales.create at.passes.adjust pages.ours scope.read_studio
+set_desk_rules: at.passes.adjust pages.ours people.only risk.serious
 list_teachers: any.schedule.view pages.ours scope.read_studio
 set_service_teachers: at.offer.edit pages.ours scope.edit_offer
 list_courses: open.anyone scope.read_public
@@ -446,7 +452,8 @@ pay_at_reader: at.sales.create by.about pages.ours people.only risk.serious
 check_reader: at.sales.create by.about pages.ours people.only
 stop_reader: at.sales.create by.about pages.ours people.only
 refund_order: at.money.refund step.strong by.about pages.ours people.only risk.serious
-change_credit: at.money.refund step.strong pages.ours people.only risk.serious
+settle_dispute: at.money.refund step.strong by.about pages.ours people.only risk.serious
+change_credit: at.money.refund step.strong by.about pages.ours people.only risk.serious
 get_gift_card_code: by.about hidden pages.ours people.only
 use_gift_card: open.signed_in pages.ours people.only risk.serious
 use_gift_card_for_client: at.sales.create pages.ours people.only risk.serious

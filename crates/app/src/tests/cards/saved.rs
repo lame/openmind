@@ -2,9 +2,11 @@
 
 use openmind_contract::card_accounts::DisconnectCardAccount;
 use openmind_contract::checkout::Checkout;
+use openmind_contract::joining::JoinRecords;
 use openmind_contract::memberships::{
     ListMyMemberships, MembershipInfo, Memberships, OwedPeriod, WaivePeriod,
 };
+use openmind_contract::people::LetClientIn;
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, SaveCardForm, SavedCard, SavedCards,
     UseMyCard,
@@ -16,6 +18,7 @@ use openmind_core::order::{Fulfilment, OrderState};
 use openmind_core::payment::PaymentFailure;
 use openmind_testkit::stripe::{CAREFUL_BANK, EMPTY_CARD, GOOD_CARD, STOLEN_CARD};
 
+use super::super::office::CY;
 use super::super::products::{cents, shop};
 use super::buying::{PAID, Shop, membership, minutes, stands};
 use super::*;
@@ -27,7 +30,7 @@ pub(super) fn club() -> Shop {
     let month = office.sells(&membership());
     office.studio.script(
         "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
-         VALUES ('cpt_00000000090000000000000000', 'per_00000000020000000000000000', 'email',
+         VALUES ('cnt_00000000090000000000000000', 'per_00000000020000000000000000', 'email',
            'bo@example.com', 1)",
     );
     let shop = Shop::of(office, month);
@@ -475,4 +478,55 @@ fn a_bill_that_is_let_go_while_it_is_charged_gives_the_money_back() {
     );
     assert_eq!(shop.checks(&order_id).order.state, OrderState::Void);
     assert_eq!(shop.holds("receivable"), 0);
+}
+
+/// The membership goes along, and the card it was charged to does not, here or at Stripe.
+#[test]
+fn a_join_forgets_the_card_at_stripe_too() {
+    let shop = club();
+    let known = "SELECT count(*) AS n FROM payment_customers";
+    assert_eq!((shop.cards().len(), shop.till.stripe.cards()), (1, 1));
+    let join = JoinRecords {
+        keep_id: id(CY),
+        other_id: id(BO),
+    };
+    assert_eq!(shop.till.act(ANA, &join).map(|_| ()), Ok(()));
+    shop.waits(minutes(1));
+    assert_eq!(shop.till.stripe.cards(), 0);
+    assert_eq!(shop.till.office.studio.count(known), 0);
+    let cards: SavedCards = read(shop.till.asks::<ListMyCards>(CY, ""));
+    assert_eq!(cards.items, []);
+    let members: Memberships = read(shop.till.asks::<ListMyMemberships>(CY, ""));
+    assert_eq!(members.items.len(), 1);
+}
+
+#[test]
+fn nobody_is_let_in_while_something_is_being_paid() {
+    let shop = club();
+    let studio = &shop.till.office.studio;
+    let let_in = LetClientIn {
+        person_id: id(BO),
+        contact_point_id: id(9),
+    };
+    studio.script("UPDATE payments SET state = 'processing'");
+    let refused = shop.till.act(ANA, &let_in);
+    assert_eq!(code(refused), Some(ProblemCode::WrongMoment));
+    studio.script("UPDATE payments SET state = 'succeeded'");
+    assert_eq!(shop.till.act(ANA, &let_in).map(|_| ()), Ok(()));
+    shop.waits(minutes(1));
+    assert_eq!((shop.cards().len(), shop.till.stripe.cards()), (0, 0));
+}
+
+/// Someone opens the form and leaves it. Once we asked, it counts as no card.
+#[test]
+fn a_form_that_was_only_opened_is_no_card() {
+    let shop = club();
+    let unread = "SELECT count(*) AS n FROM payment_customers WHERE read_at IS NULL";
+    let studio = &shop.till.office.studio;
+    assert_eq!(studio.count(unread), 0);
+    let asked = format!("studio_id={}", shop.studio());
+    assert!(shop.till.asks::<GetSaveCardForm>(BO, &asked).is_ok());
+    assert_eq!(studio.count(unread), 1);
+    shop.waits(minutes(16));
+    assert_eq!(studio.count(unread), 0);
 }

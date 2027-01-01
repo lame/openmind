@@ -374,7 +374,7 @@ const PEOPLE: [&str; 3] = [
 const TAGGED: &str = r"INSERT INTO person_tags
   SELECT printf('per_1%025d', p.value ->> 'number'), 'tag_' || printf('%010d', t.value) || '0000000000000000', 'staff', NULL, 0
   FROM json_each(?1) AS p, json_each(p.value -> 'tags') AS t";
-const CHILDREN: &str = r"INSERT INTO guardianships
+const CHILDREN: &str = r"INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay)
   SELECT printf('per_1%025d', value ->> 'number'), printf('per_1%025d', value ->> 'child'), 1, 1
   FROM json_each(?1) WHERE value ->> 'child' IS NOT NULL";
 const MEMBERS: &str = r"INSERT INTO memberships (membership_id, person_id, payer_id, product_id, merchant_id, studio_id,

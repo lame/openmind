@@ -117,9 +117,11 @@ function Owed({ owed, waits }: { owed: Schemas['OwedPeriod']; waits: boolean }) 
 }
 
 export function Passes() {
-  const texts = useMessages().ownedPage;
+  const { ownedPage: texts, bookingPage } = useMessages();
   const language = useLanguage();
   const own = useOwnLanguage();
+  const pausedText = (state: string, stopped: boolean) =>
+    stopped ? bookingPage.stopped : state === 'paused' ? texts.paused : '';
   return (
     <Shown reading={useRead('/api/v1/me/passes')}>
       {({ items }) => {
@@ -127,14 +129,14 @@ export function Passes() {
         return usable.length === 0 ? null : (
           <Section title={texts.passes}>
             <List>
-              {usable.map(({ pass_id, name, state, left, until }) => (
+              {usable.map(({ pass_id, name, state, left, until, stopped }) => (
                 <Item key={pass_id}>
                   {inLanguage(name, language, own)}
                   <Note>
                     {[
                       left == null ? texts.unlimited : texts.left(left),
                       until == null ? '' : texts.usableUntil(dateText(until, language)),
-                      state === 'paused' ? texts.paused : '',
+                      pausedText(state, stopped),
                     ]
                       .filter((fact) => fact !== '')
                       .join(' · ')}

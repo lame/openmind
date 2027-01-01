@@ -23,6 +23,8 @@ pub const NONCE_BYTES: usize = 24;
 pub enum Purpose {
     /// Seals the code of a gift card, so that the buyer can see it again.
     GiftCard,
+    /// Finds a gift card by its code. One of an old system can be short enough to guess.
+    GiftCode,
     /// Finds an address without storing it.
     AddressHash,
     SetUpCode,
@@ -110,6 +112,7 @@ impl Purpose {
     fn text(self) -> &'static str {
         match self {
             Self::GiftCard => "gift card",
+            Self::GiftCode => "gift code",
             Self::AddressHash => "address hash",
             Self::SetUpCode => "set-up code",
             Self::SignInCode => "sign-in code",

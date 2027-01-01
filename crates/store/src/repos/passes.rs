@@ -37,7 +37,13 @@ macro_rules! passes {
                   GROUP BY booking_id HAVING sum(u.uses) > 0)) AS last_used,
                EXISTS (SELECT 1 FROM followed WHERE our_id = iif(e.source = 'membership',
                  substr(e.source_id, 1, instr(e.source_id, '/') - 1), e.entitlement_id)) AS followed,
-               f.from_on AS away_from, f.until_on AS away_until
+               f.from_on AS away_from, f.until_on AS away_until,
+               EXISTS (SELECT 1 FROM stopped_payments JOIN order_lines AS l USING (order_id)
+                 WHERE l.order_line_id IN (SELECT e.source_id WHERE e.source = 'order'
+                   UNION ALL SELECT b.order_line_id FROM billing_periods AS b
+                   WHERE e.source = 'membership' AND b.membership_id || '/' || b.number = e.source_id
+                     AND b.membership_id = substr(e.source_id, 1, instr(e.source_id, '/') - 1)))
+                 AS stopped
              FROM entitlements AS e JOIN products AS p USING (product_id)
              LEFT JOIN membership_freezes AS f ON e.source = 'membership' AND f.state <> 'over'
                AND f.membership_id = substr(e.source_id, 1, instr(e.source_id, '/') - 1) ",
@@ -127,6 +133,7 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
             away: maybe_parsed(row, "away_from")?
                 .zip(maybe_parsed(row, "away_until")?)
                 .map(|(from, until)| Days { from, until }),
+            stopped: row.int("stopped")? == 1,
             created_at: time(row, "created_at")?,
         },
         name: copy

@@ -1,3 +1,4 @@
+import type { KeyExchange } from './key-exchange.ts';
 import type { Files } from './tar.ts';
 
 /** What one call of Wrangler used, said and changed. */
@@ -40,6 +41,9 @@ export interface World {
   wrangler(args: readonly string[], more?: WranglerMore): Promise<Ran>;
   ask(address: string, request: AskRequest): Promise<AskAnswer | null>;
   download(address: string): Promise<Uint8Array | null>;
+  /** Whether connections from here can withstand a quantum computer. */
+  knows_hybrid(): boolean;
+  key_exchange(address: string): Promise<KeyExchange>;
   read(path: string): Uint8Array | null;
   write(path: string, bytes: Uint8Array): void;
   /** Reads every file of a folder, ignoring .git and node_modules. */

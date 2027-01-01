@@ -81,6 +81,7 @@ const started: Schemas['OrderInfo'] = {
   paid_at: null,
   lines: [line],
   payments: [],
+  still_booked: 0,
   refunds: [],
 };
 const paid: Schemas['OrderInfo'] = {
@@ -88,8 +89,22 @@ const paid: Schemas['OrderInfo'] = {
   state: 'paid',
   paid_at: '2027-01-05T14:01:00Z',
   payments: [
-    { payment_id: 'pay_1', with: 'cash', amount: cents(4_000), refunded: cents(0) },
-    { payment_id: 'pay_2', with: 'external', amount: cents(6_100), refunded: cents(0) },
+    {
+      payment_id: 'pay_1',
+      with: 'cash',
+      amount: cents(4_000),
+      refunded: cents(0),
+      taken_back: cents(0),
+      stopped: false,
+    },
+    {
+      payment_id: 'pay_2',
+      with: 'external',
+      amount: cents(6_100),
+      refunded: cents(0),
+      taken_back: cents(0),
+      stopped: false,
+    },
   ],
 };
 const START = '/api/v1/desk/sale/start';
@@ -172,6 +187,22 @@ it('says in words what the server marks on a line', async () => {
   await type('Discount, in USD or percent, or a code', '200');
   await press('Work out the total');
   expect(await screen.findByText(/One of these needs to know who gets it/)).toBeTruthy();
+});
+
+it('says how much the desk takes off by itself, to who may take off no more', async () => {
+  const rules = { '/api/v1/studios/desk-rules': { rules: { discount_most: 1_250 }, version: 1 } };
+  open('/sell', { ...counter, ...rules });
+  await press('Add Mat');
+  expect(await screen.findByText(/up to 12.5%. More takes a manager/)).toBeTruthy();
+  cleanup();
+  const manager = {
+    ...seller,
+    permissions: [...seller.permissions, { permission: 'passes.adjust' }],
+  };
+  open('/sell', { ...counter, ...rules, '/api/v1/me': manager });
+  await press('Add Mat');
+  expect(await screen.findByText(/Leave it empty for none/)).toBeTruthy();
+  expect(screen.queryByText(/More takes a manager/)).toBeNull();
 });
 
 it('asks who buys when a code has a limit for each client', async () => {

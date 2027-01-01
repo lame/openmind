@@ -6,6 +6,7 @@ import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, OpenForm } from '../../parts/act.tsx';
 import { PersonPicker } from '../../parts/person-picker.tsx';
+import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
@@ -77,6 +78,7 @@ export function Compare({
   onJoined: OnJoined;
 }) {
   const texts = useMessages().joiningPage;
+  const mayJoinAll = can(useMe(), 'passes.adjust');
   const [isSwapped, setIsSwapped] = useState(false);
   const [keep_id, other_id] = isSwapped ? [two, one] : [one, two];
   return (
@@ -85,8 +87,10 @@ export function Compare({
         <>
           <BothSides compared={compared} />
           <InTheWay obstacles={compared.obstacles} />
+          <LostCards compared={compared} />
+          {compared.takes_manager && !mayJoinAll && <Note>{texts.forManager}</Note>}
           <Row>
-            {compared.obstacles.length === 0 && (
+            {compared.obstacles.length === 0 && (mayJoinAll || !compared.takes_manager) && (
               <ActButton
                 path="/api/v1/people/join"
                 input={{ keep_id, other_id }}
@@ -111,6 +115,15 @@ export function Compare({
       )}
     </Shown>
   );
+}
+
+/** The one that stays keeps its card only if nobody new gets in to it. */
+function LostCards({ compared: { keep, other } }: { compared: Compared }) {
+  const texts = useMessages().joiningPage;
+  if (keep.has_card && other.signs_in) {
+    return <Note>{texts.cardsGo}</Note>;
+  }
+  return other.has_card ? <Note>{texts.cardGoes}</Note> : null;
 }
 
 function InTheWay({ obstacles }: Pick<Compared, 'obstacles'>) {
@@ -142,6 +155,8 @@ function BothSides({ compared: { keep, other } }: { compared: Compared }) {
     [texts.visits, ({ visits }) => visits],
     [texts.passes, ({ passes }) => passes],
     [texts.memberships, ({ memberships }) => memberships],
+    [texts.credit, ({ has_credit }) => (has_credit ? texts.yes : texts.no)],
+    [texts.card, ({ has_card }) => (has_card ? texts.yes : texts.no)],
   ];
   return (
     <Table

@@ -18,7 +18,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 8 | Integration tests, in the Workers runtime | `vitest run --project worker` | Rust, SQL or the Worker's settings changed |
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
 | 10 | Exceptions to a rule are listed | `check-exceptions` | always |
-| 11 | No usual name of, or package for, a kind of key that a quantum computer can break, outside a short list | `check-cryptography` | always |
+| 11 | No usual name of, or package for, a kind of key that a quantum computer can break, no usual name of an old or short kind (SHA-1, MD5, 128-bit keys), and no setting that weakens a connection, outside a short list | `check-cryptography` | always |
 | 12 | Money stays exact: in Rust no number with parts outside a short list of statistics, and no bare number for an amount; in SQL whole amounts, strict tables, and no calculation with parts. The rule `openmind/exact-money` of ESLint (gate 4) does the same for TypeScript | `check-exact-money` | always |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.

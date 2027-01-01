@@ -3,6 +3,8 @@
 
 use std::mem::swap;
 
+use openmind_contract::people::{AddContact, ContactAddress};
+
 use super::super::cards::Till;
 use super::*;
 
@@ -146,7 +148,7 @@ fn a_studio_without_an_account_has_nowhere_to_keep_cards() {
 }
 
 #[test]
-fn a_card_goes_along_when_two_records_are_joined() {
+fn a_moved_card_is_forgotten_when_two_records_are_joined() {
     let mut both = Both::begin();
     both.till.stripe.saves_card("cus_Flo1");
     both.goes_out();
@@ -158,7 +160,54 @@ fn a_card_goes_along_when_two_records_are_joined() {
     both.moving.office.studio.script(end);
     let joined = both.moving.joins("Gus", "Flo");
     assert!(joined.is_ok(), "{joined:?}");
-    let his = "SELECT count(*) AS n FROM payment_methods JOIN payment_customers USING (person_id)
-        JOIN people USING (person_id) WHERE given_name = 'Gus' AND is_default = 1";
-    assert_eq!(both.moving.counts(his), 1);
+    let usable = "SELECT count(*) AS n FROM payment_methods WHERE state = 'usable'";
+    let known = "SELECT count(*) AS n FROM payment_customers";
+    let left = (both.moving.counts(usable), both.moving.counts(known));
+    assert_eq!(left, (0, 0));
+}
+
+/// The card is the client's. Whoever else may get in by now does not find it there.
+#[test]
+fn a_moved_card_does_not_come_to_an_account_that_others_may_open() {
+    let begins = |changes: &dyn Fn(&Moving)| {
+        let till = Till::connected();
+        let moving = Moving::begin_in(till.office, ImportSource::Mindbody);
+        moving.brings(ImportPart::People, PEOPLE);
+        moving.does(ImportWork::Read);
+        moving.does(ImportWork::Apply);
+        changes(&moving);
+        moving.brings_cards("Client ID,Stripe Customer ID\n101,cus_1\n102,cus_2\n");
+        moving.does(ImportWork::Read);
+        moving.does(ImportWork::Apply);
+        moving.counts(KNOWN)
+    };
+    assert_eq!(begins(&|_| ()), 2);
+    // A phone number signs nobody in.
+    let one_more_phone = |moving: &Moving| {
+        let add = AddContact {
+            person_id: moving.called("Flo"),
+            address: ContactAddress::Phone {
+                phone: "+13055550199".to_owned(),
+            },
+        };
+        assert!(moving.office.act(ANA, &add).is_ok());
+    };
+    assert_eq!(begins(&one_more_phone), 2);
+    let one_more_address = |moving: &Moving| {
+        let add = AddContact {
+            person_id: moving.called("Flo"),
+            address: ContactAddress::Email {
+                email: "new@example.com".to_owned(),
+            },
+        };
+        assert!(moving.office.act(ANA, &add).is_ok());
+    };
+    assert_eq!(begins(&one_more_address), 1);
+    assert_eq!(
+        begins(&|moving| {
+            let joined = moving.joins("Gus", "Flo");
+            assert!(joined.is_ok(), "{joined:?}");
+        }),
+        0
+    );
 }

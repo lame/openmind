@@ -59,6 +59,7 @@ told AS (
       WHEN 'OrderPaid' THEN 'bought'
       WHEN 'OrderRefunded' THEN 'money_back'
       WHEN 'OrderSentBack' THEN 'money_back'
+      WHEN 'DisputeSettled' THEN 'dispute_settled'
       WHEN 'PassExtended' THEN 'pass_changed'
       WHEN 'BookingMoved' THEN CASE event_json ->> '$.to'
         WHEN 'booked' THEN 'booked'
