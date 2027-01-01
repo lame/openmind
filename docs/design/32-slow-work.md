@@ -2,7 +2,7 @@
 
 One object does everything of a company, one thing after the other. So while a long report is counted, nobody can book. This section says how long one piece of work may hold the database, and moves reports and analysis to a copy of their own, apart from the database that takes bookings. Ryan asked for both on 2026-12-31 ([#214](https://github.com/lame/openmind/issues/214)).
 
-> **Status:** the rule and its check are built, reports are read in short pieces, and timed jobs pause. Emails to groups and those that send themselves are planned in steps. What is still too long for a large studio is in [#229](https://github.com/lame/openmind/issues/229). The copy for reports ([#231](https://github.com/lame/openmind/issues/231)) is a design. Everything was measured on one computer, and nothing was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
+> **Status:** the rule and its check are built, reports are read in short pieces, and timed jobs pause. Emails to groups and those that send themselves are planned in steps. What is still too long for a large studio is in [#229](https://github.com/lame/openmind/issues/229). The copy for reports ([#231](https://github.com/lame/openmind/issues/231)) is built, and every report is asked of it. Everything was measured on one computer, and nothing was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
 
 ## In short
 
@@ -10,7 +10,7 @@ One object does everything of a company, one thing after the other. So while a l
 2. **A rule for the live database:** nothing holds it longer than 200 ms at once. A check runs every action and every timed job on a made-up studio, and fails when one breaks it.
 3. **Reports get a copy of their own:** a second Durable Object with the tables that reports need and the same SQL. Changes reach it through the same stream that the [copy off site](https://github.com/lame/openmind/issues/219) uses, so that there is one stream and not two.
 4. **The copy never decides anything.** Places in a class, credit, passes, sign-in and closing a month are always read from the live database.
-5. **The rule belongs in v0.1, and the copy right after it.** Before, the longest time that nobody was served because of a report was 0.26 seconds at a usual studio, 4.3 at a large one and 13.3 in a company of 20 studios. [What it is now](#what-it-is-now) is below.
+5. **Both are in v0.1.** Ryan decided on 2027-01-01 that the copy is not left for later. Before, the longest time that nobody was served because of a report was 0.26 seconds at a usual studio, 4.3 at a large one and 13.3 in a company of 20 studios. [What it is now](#what-it-is-now) is below.
 
 ## What held the database before
 
@@ -119,10 +119,10 @@ In a real instance, each transaction should add up the rows it read and wrote, w
 | Work | How it keeps the rule |
 |---|---|
 | Timed jobs | **Built.** One job, then a pause, then the next. Ending passes does fewer at once. One that fails does not stop the others ([#114](https://github.com/lame/openmind/issues/114)) |
-| Nightly check of the books | That each entry balances is asked only of new entries, because old ones can't change. The sums of the journal are kept and added to. What passes still owe needs one look at all of them at the same moment, so it stays on the list until the copy does it |
-| Clients who stay, sales, attendance, most of the people behind a number | **Built.** Read in pieces. The people behind visits are still read in one go |
+| Nightly check of the books | **Built.** Counted in the copy, where one look at everything holds up nobody. While the copy does not answer, it is put off by ten minutes. An instance without a copy counts live |
+| Clients who stay, sales, attendance, the people behind a number | **Built.** Answered by the copy. Without it, read in pieces from the live database |
 | Income, costs and what is owed | **Built.** Read in pieces. Kept sums would make it quicker too |
-| The report by email, and the monthly table for a connected drive | Still read in one go, when they are sent: 3.0 million steps for the email. The copy is to answer both |
+| The report by email | **Built.** The same as on the page: from the copy, or else in pieces |
 | Deleting answers to commands that are older than 30 days | **Built.** An index by time, and 800 at once |
 | Emails to a group, and how many they reach | **Built.** In steps of 80 clients |
 | The files that a studio takes along | **Built.** 200 rows a page, and bookings to come are found by their day |
@@ -161,26 +161,29 @@ The list of tables and columns is in the code. A test runs each report on a copy
 
 ### How it stays current
 
-1. Each change of the live database writes the changed rows into a list, in the same transaction, with a number that only rises. A line at the end of each transaction carries the time. This is the stream of [#219](https://github.com/lame/openmind/issues/219).
-2. **The copy asks for it.** "Everything after number n, at most so many rows." It does so when somebody opens a report, and every few minutes while there is something new. It puts each row in place, whatever is there, and keeps the new n in the same transaction. So asking twice does no harm.
-3. It only ever shows the state after a whole transaction, never half of one.
-4. Each reader keeps its own place. **When the copy falls too far behind, it is dropped and begins again,** so it can never fill the live database or stop a booking. The reader off site needs a limit too, which its own design sets.
+1. Each change of the live database writes the changed rows into a list, in the same transaction, with a number that only rises. A line at the end of each transaction carries the time and a random mark. This is the stream of [#219](https://github.com/lame/openmind/issues/219).
+2. **The live object hands it on.** It reads the next lines, sends them to the copy, and the copy puts each row in place, whatever is there, and keeps how far it has come in the same transaction. So sending twice does no harm. The first design had the copy ask for them. Then it would have needed a way to reach the live object, and now it can reach nobody.
+3. This happens when somebody opens a report, and every five minutes while there is something new, or else every hour (`TendReports`, a timed job of its own beside the others).
+4. It only ever shows the state after a whole transaction, never half of one.
+5. Each reader of the list keeps its own place. **When the copy is more than 100,000 lines behind, it is given up and begins again,** so it can never fill the live database or stop a booking.
 
-**How old the numbers are.** When a report is opened, the copy first catches up, for at most two seconds. On a usual day that means the numbers are of this moment. Every answer carries the time up to which it counts. The page shows it only when it is more than a minute ago: "Counted up to 14:05. Newer changes follow." The API always gives it.
+**How old the numbers are.** When a report is opened, the copy first catches up, for at most two seconds. On a usual day that means the numbers are of this moment. Every answer carries the time up to which it counts (`counted_until`). The page shows it only when it is more than a minute ago: "Counted up to 14:05. Newer changes follow."
+
+**When the copy can't answer,** because it is being filled, is away or broken, the report is read in pieces from the live database, as before. So a report takes longer then, and never fails because of the copy. The first design said that reports would be away.
 
 ### Who may see what
 
 The live object decides, with the roles of this moment, and sends the copy the finished question: the studios, the days, what may be shown. The copy has no address of its own, knows no roles and can send nothing. If someone loses a role, the next question is refused, however old the copy is.
 
-In the code of today a query can also write, and checks the role and reads the numbers in one go. Both have to be split first: a question for the copy gets a view that can only read, and the check of the role stays in the live object.
+In the code, a question for the copy is a value of its own (`crates/app/src/reports/questions.rs`), with everything settled that needs the live database: who may see what, which studios, which time zone. What counts it gets a view that can only read numbers (`Numbers`). As with every report, this is settled when the question begins.
 
 | Always from the live database | From the copy |
 |---|---|
 | Places left, waitlists, booking, checking in | Attendance, clients who stay, sales, instructors, the people behind a number |
 | A client's passes, memberships, credit and orders | The same numbers by email |
-| Anything at the desk or at checkout | Income and costs over months |
-| Closing a month, pay, refunds, files for the accountant | The nightly check of the books |
-| Who gets an email, at the moment it is sent | Later: sums by day, video minutes, bookings by campaign |
+| Anything at the desk or at checkout | The nightly check of the books |
+| Income, costs and what is owed, in pieces. Closing a month, pay, refunds, files for the accountant | Later: income and costs over months, sums by day, video minutes, bookings by campaign |
+| Who gets an email, at the moment it is sent | |
 | Sign-in, roles, settings, anything that needs an address | |
 
 The files for the accountant stay live because they have to agree with a closed month. They are made in steps.
@@ -189,14 +192,14 @@ The files for the accountant stay live because they have to agree with a closed 
 
 | What | What the copy does |
 |---|---|
-| **A client's data is deleted** | The deletes come through the stream like any change, and the live database asks the copy to catch up at once. The deletion is shown as unfinished, and after a day it raises an alarm, until the copy confirms that it is past that number. Older versions of the client's rows that still wait in the list are taken out in the deletion itself. Cloudflare can take each object back up to 30 days, the copy as well as the live one, and the text about deletion has to say so |
-| **A backup is restored, or the database goes back in time** | The copy wipes itself and fills again. It must notice by itself, because someone can take the database back at Cloudflare, outside the app, and then everything in it goes back, the numbers too. So each batch carries a random mark. Both sides keep the last ones, and when they do not match, the copy begins again. Until it is full it gives no answer, rather than an old one |
-| **A new release changes a table that is copied** | The stream has a mark at that place. The copy wipes itself and fills again with the new schema. Reports are away for some minutes, and nothing else is |
-| **The copy is broken or away** | Reports say that they are not available for the moment. Booking, paying and the desk do not notice |
-| **It is filled for the first time** | In pages, with pauses. The page says how far it is. In a trial with 21 tables, 2.5 million rows took 24 seconds without pauses, and no write of 2,000 rows took longer than 45 ms |
-| **The company moves to another host** | The new place fills its own copy. The old one is wiped, and the move is not finished until it says so |
+| **A client's data is deleted** | The deletes come through the stream like any change, and the deletion asks for the copy to catch up at once. Until it has, the list of deleted clients says "the copy for reports" beside the other places that still have to do it. Older versions of the client's rows that still wait in the list go when the copy has read them, seconds later. If the copy gives no answer for half an hour, the list is cleared without it, and the copy is filled anew later. Cloudflare can take each object back up to 30 days, the copy as well as the live one |
+| **A backup is restored, or the database goes back in time** | The copy is filled anew. This is noticed by itself, because someone can take the database back at Cloudflare, outside the app, and then everything in it goes back, the numbers too. So each transaction has a random mark, and the live database looks for the mark that the copy came to. If it is not there, the copy begins again. The same holds if the copy itself was taken back. Until it is full, reports are read live |
+| **A new release changes the database** | The stream has a mark at that place, and the copy is filled anew. If the tables of the copy itself change, it also notices that by a hash of them |
+| **The copy is broken or away** | Reports are read live, in pieces. Booking, paying and the desk do not notice. No email and no job waits for it. After some failed runs the monitoring says so, as for every job. After half an hour nothing is kept for it any more |
+| **It is filled for the first time** | In pages, with pauses, in the same way as later changes. In a trial with 21 tables, 2.5 million rows took 24 seconds without pauses, and no write of 2,000 rows took longer than 45 ms |
+| **The company moves to another host** | The new place fills its own copy. The old one stays as the old database does, and goes with it when the old side is deleted |
 
-It is never a backup, and is in none: it can always be made again from the live database. Each night the two compare some of their rows, in short ranges and at the same number, so that each range is a small read and all of it is seen over some weeks. If they differ, the copy is filled again and the monitoring says so.
+It is never a backup, and is in none: it can always be made again from the live database. Each night the two compare all their rows, in ranges of 1,000 and at the same number, so that each range is a small read. If they differ, the job fails once, so that the monitoring sees it, and the copy is filled anew.
 
 ### Does it have a thread of its own
 
@@ -207,31 +210,32 @@ On our own machine it can't be found out: there, all of a runtime shares one thr
 So:
 
 - The copy gets a **class of its own**, as the trial of a backup has.
-- **It is tried in a real account before anything is built on it** ([#131](https://github.com/lame/openmind/issues/131) opens one). A long query there, and the time of short ones here, for some hours. That is good evidence and no guarantee, so the monitoring goes on measuring it.
+- **It is to be tried in a real account** ([#131](https://github.com/lame/openmind/issues/131) opens one). A long query there, and the time of short ones here, for some hours. It was built before that, because with the reports in pieces as the way out nothing is lost if the answer is no. That is good evidence and no guarantee, so the monitoring goes on measuring it.
 - If they share a thread, the copy moves into a **Worker of its own**, from the same release. Then the installer uploads two. As the copy can be filled again, this can also be changed later.
-- The copy keeps to short steps where it can (catching up, filling), so that little is lost even on a shared thread.
+- The copy keeps to short steps where it can (catching up, filling, and the reports themselves, which are read in pieces there too), so that little is lost even on a shared thread.
 
 ### What it costs
 
 Each changed row is written once more to the list, and a second time in the copy, and the copy needs more than half of the room again. The list is paid for anyway by the copy off site. A first trial there found about 0.1 ms more for a change, in a test build outside Cloudflare. It is measured again in the busiest-day test, and has to stay within the [speed targets](07-frontend.md#speed-targets).
 
-## What of it belongs in v0.1
+## Both are in v0.1
 
-**The rule does, the copy comes right after.** The proposal:
+The first proposal was to build the copy right after v0.1, because reports in pieces are enough for one studio. On 2027-01-01 Ryan decided to have it in v0.1, so that reports are apart from the first day. What it costs: numbers that can be some minutes old (they say so), a second place to delete from (the list of deleted clients says when it is done), and one more thing that has to be tried in a real account.
 
-| | v0.1 | Right after |
+## What the copy changes, measured
+
+The same test as [above](#what-it-is-now), on the same computer, with each report answered by the copy.
+
+| | A large studio, 295,000 bookings | 20 studios, 1.3 million |
 |---|---|---|
-| The rule, its check, and the list of what breaks it | Yes | |
-| Jobs with pauses, reports and the statement in pieces | Yes, built | |
-| The books checked in parts, emails to groups and the others of [#229](https://github.com/lame/openmind/issues/229) | Yes | |
-| The stream, with room for a second reader | If the copy off site is in v0.1 | Otherwise here |
-| The trial of two objects in a real account | Yes, with the first installation | |
-| The copy, and reports from it | | Yes, first thing |
-| The nightly check from the copy | | Yes |
+| Filling the copy for the first time, with a backup beside it | 64 s | 309 s |
+| Longest wait because of a report | 0.12 s | 0.15 s |
+| Attendance, for who asks | 2.0 s | 6.9 s |
+| Clients who stay | 9.9 s | 37 s |
+| Sales | 1.6 s | 8.3 s |
 
-The reason: v0.1 is one studio. With reports in pieces, even a large studio goes on booking while one is read, and the person who asked waits some seconds. So the copy is no longer needed to keep bookings going. It makes reports quicker and takes their work away from the live database. It brings new ways to be wrong, such as old numbers and a second place to delete from, and whether it helps at all can't be known before the trial. The monitoring is to tell us when a studio comes near the limit.
-
-The other way is to have the copy in v0.1. Then v0.1 waits for the stream, for the trial in a real account, and for building and testing the copy.
+- **Reports are hardly quicker yet, on purpose.** For 20 studios they take about two thirds of the time. All objects share one thread on this computer. When the copy read four times as much at once, "clients who stay" took 4.9 seconds, but everybody else waited up to 0.9 seconds. So the copy keeps to short pieces and pauses like the live database until a real account shows that it has a thread of its own. Then one number is changed (`crates/api/src/reports_copy.rs`).
+- The test also found two faults that no other test had: one change with more than 500 rows was read again and again, and filling the copy waited for a backup.
 
 ## Not proven yet
 
@@ -239,14 +243,11 @@ The other way is to have the copy in v0.1. Then v0.1 waits for the stream, for t
 - How much the list of changes slows a booking.
 - That SQLite's steps follow the time as well in Cloudflare's runtime as they do here.
 - The work that the survey did not reach, listed above.
-- A company with 20 studios. There even the copy needs more than ten seconds for "clients who stay" as it is written now. Nobody waits behind it, but the person who asked does. So it needs sums by day, which the copy can keep for itself.
+- A company with 20 studios. There even the copy needs 37 seconds for "clients who stay" as it is written now. Nobody waits behind it, but the person who asked does. So it needs sums by day, which the copy can keep for itself.
 
 ## Order of work
 
-1. The check with its list, the jobs with pauses, and the reports in pieces. This is built.
-2. What is left on the list ([#229](https://github.com/lame/openmind/issues/229)), beginning with the check of the books.
-3. Backup in pages ([#108](https://github.com/lame/openmind/issues/108)) and the stream ([#219](https://github.com/lame/openmind/issues/219)), which share their reader.
-4. The trial in a real account.
-5. Queries that can only read, and the role checked apart from the numbers.
-6. The copy: fill, catch up, compare, wipe. Then the reports, each tested by asking both and getting the same answer.
-7. Deleting a client, restoring and upgrading, each tested with the copy behind.
+1. The check with its list, the jobs with pauses, the reports in pieces, and the copy with its reports. This is built.
+2. What is left on the list ([#229](https://github.com/lame/openmind/issues/229)): deleting a client. And the actions that find nothing to do in the made-up studio ([#236](https://github.com/lame/openmind/issues/236)).
+3. The trial in a real account ([#131](https://github.com/lame/openmind/issues/131)).
+4. Sums by day for a company with many studios, if the measurements ask for them.

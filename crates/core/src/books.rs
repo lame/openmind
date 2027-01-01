@@ -610,7 +610,7 @@ pub enum CheckedPart {
 
 /// A part of the books next to what it should be by another count. Debits are above zero, so what
 /// is owed to clients is below.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Check {
     pub part: CheckedPart,
     pub books: Cents,

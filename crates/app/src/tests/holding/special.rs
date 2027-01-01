@@ -95,11 +95,16 @@ fn files(all: &Actions<'_>) {
 }
 
 fn numbers_by_email(all: &Actions<'_>) {
+    let pieces = Pieces::of(AT_ONCE / SMALLER);
     all.look_at("the numbers by email", |repos| {
         let owner = "per_0000000001000000000000000a".parse().unwrap();
         let until = "2026-12-31".parse().unwrap();
-        let letter = crate::telling::numbers::letter(repos, &owner, until, now())?;
-        assert!(letter.is_some(), "the owner gets them");
-        Ok(false)
+        let read = (now(), Some(&pieces));
+        let letter = crate::telling::numbers::letter(repos, &owner, until, read);
+        let has_more = pieces.go_on();
+        if !has_more {
+            assert!(letter?.is_some(), "the owner gets them");
+        }
+        Ok(has_more)
     });
 }

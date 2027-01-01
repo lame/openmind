@@ -28,7 +28,7 @@ const family = (number: number): string => name(number * 7 + Math.floor(number /
 
 export const isStudio = (file: string): boolean => {
   const db = new DatabaseSync(file);
-  const found = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'people'").get();
+  const found = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'effects'").get();
   const isIt = found !== undefined && db.prepare('SELECT 1 FROM company').get() !== undefined;
   db.close();
   return isIt;
@@ -38,6 +38,8 @@ export const isStudio = (file: string): boolean => {
 export function seed(file: string, now: number): void {
   const db = new DatabaseSync(file);
   db.exec('BEGIN');
+  // So that nothing of this is written into the list of changes. The copy for reports begins anew.
+  db.exec('DELETE FROM _ledger_readers');
   seedPeople(db, now, PEOPLE);
   seedClasses(db, now);
   seedEvents(db, now);

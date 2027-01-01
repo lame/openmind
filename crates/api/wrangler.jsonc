@@ -42,10 +42,15 @@
     "bindings": [
       { "name": "COMPANY_STORE", "class_name": "CompanyStore" },
       // An empty database in which backups are tried.
-      { "name": "TRIAL_RESTORE", "class_name": "TrialDatabase" }
+      { "name": "TRIAL_RESTORE", "class_name": "TrialDatabase" },
+      // What reports are counted in, so that no booking waits for them.
+      { "name": "REPORTS_COPY", "class_name": "ReportsCopy" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CompanyStore", "TrialDatabase"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CompanyStore", "TrialDatabase"] },
+    { "tag": "v2", "new_sqlite_classes": ["ReportsCopy"] }
+  ],
   // The bytes of pictures, and the backups. Those are sealed with ROOT_SECRET, so keep a copy of that
   // elsewhere. Make it once: npx wrangler r2 bucket create openmind-files
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files" }],
@@ -90,7 +95,8 @@
     "durable_objects": {
       "bindings": [
         { "name": "COMPANY_STORE", "class_name": "CompanyStore" },
-        { "name": "TRIAL_RESTORE", "class_name": "TrialDatabase" }
+        { "name": "TRIAL_RESTORE", "class_name": "TrialDatabase" },
+        { "name": "REPORTS_COPY", "class_name": "ReportsCopy" }
       ]
     },
     "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files-test" }],

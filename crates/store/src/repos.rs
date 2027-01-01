@@ -1,6 +1,7 @@
 //! The SQL behind [`openmind_ports::repos`].
 
 use crate::ledger;
+use openmind_ports::apart::Numbers;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::accounts::AccountRepo;
@@ -225,6 +226,9 @@ impl<D: Database> Store for SqlStore<D> {
 pub(crate) struct SqlRepos<'a, S>(pub(crate) &'a S);
 
 impl<S: Sql> Repos for SqlRepos<'_, S> {
+    fn numbers(&self) -> &dyn Numbers {
+        self
+    }
     fn agents(&self) -> &dyn AgentRepo {
         self
     }

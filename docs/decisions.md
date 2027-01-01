@@ -41,7 +41,9 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | PostgreSQL support is built after v0.1. Only the check of new SQL comes before | Replaces a choice from earlier that day to build all of it first, with a line of its own in the finish line. Instead, backups of large databases and long reports are mended first. [plan.md](plan.md#the-finish-line-for-v01) |
 | 2026-12-31 | We plan nothing against an outage of Cloudflare itself | Most of the internet is down with it |
 | 2026-12-31 | Monitoring with OpenTelemetry, alerts and dashboards is part of v0.1, and no slow task may hold up a studio | [#220](https://github.com/lame/openmind/issues/220), [#214](https://github.com/lame/openmind/issues/214) |
-| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. When the copy is built is not decided yet. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
+| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
+| 2027-01-01 | A copy of every change is kept outside Cloudflare, and built before v0.1. What was replaced goes from it after 90 days. No booking waits for it | No data may ever be lost. About the last second can be missing if someone destroys the database. [31](design/31-ledger.md), [#219](https://github.com/lame/openmind/issues/219) |
+| 2027-01-01 | The copy for reports is built before v0.1 | Reports are fully apart from the first day. Built. Its trial in a real account is still to come. [32](design/32-slow-work.md), [#231](https://github.com/lame/openmind/issues/231) |
 
 ## Chosen while building, open to change
 
@@ -170,7 +172,7 @@ to change **before** the first studio.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - A restore builds the large tables beside the live ones while the studio works, and then only names change. The other ways were a studio that is closed while tables are replaced one by one, and a new object that takes the place of the old one. Both need a way back of their own if they stop in the middle, and this one does not.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
-- Every change also goes to a ledger at another company, at once, and no booking waits for it. What was replaced there goes after 90 days by that company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md), a proposal).
+- What was replaced in the copy of every change outside Cloudflare is deleted by the storage company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md)).
 - A backup is read in pages while the studio works, with the changes from our own ledger between them. The form of a backup is a new one, and the old one is not read any more, because no release ever made it.
 - No step of a release runs before a way back to before it is in the bucket. There is no exception, also not with `--without-backup`:
   that word is about a backup, which a broken database can't give, and a bookmark takes no time.
@@ -215,6 +217,8 @@ to change **before** the first studio.
 - A bank that gives the money for a cancelled private session back makes it go to the client by itself, as at the cancel, but only if
   nothing of that sale was paid back before. Money that was refunded in Stripe's own pages counts on the sale. Only a gift card stands
   still by itself, once all of its payment went back there. The lists to take along have only what is good.
+- While the copy for reports can't answer, a report is read from the live database in short pieces, so it is slower and never
+  missing. The copy is compared with the live database every night, all of it, and made anew when one row differs
 - An email to a group puts its people in line in steps of 80, some seconds apart, so at a large studio it begins to go out some
   minutes after its time. Otherwise nobody could book for seconds.
 - SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in

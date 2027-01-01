@@ -4,6 +4,7 @@
 //! Triggers write the lines, so nothing can forget to. A line says what a row is now, and an end
 //! line closes each change. Without a reader no line is written at all.
 
+pub use openmind_ports::apart::Place;
 use openmind_ports::database::{Change, Database, DbFault, Dropped, Row, Sql};
 use openmind_ports::two_texts;
 
@@ -67,13 +68,6 @@ pub fn change<D: Database, T, E: From<DbFault>>(
 /// What has no end was not written by us, but by someone in the platform's own editor.
 fn close_by_hand(tx: &impl Sql) -> Result<(), DbFault> {
     tx.run(END, &["by_hand".into()]).map(drop)
-}
-
-/// The place where a reader begins, or has come to: the last line of a change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub number: i64,
-    pub mark: String,
 }
 
 /// From here on lines are kept until this reader has read them. It gets an end of its own, because
@@ -147,6 +141,9 @@ pub struct Mark {
     pub is_by_hand: bool,
 }
 
+/// Lines that are thrown away in one step.
+const CLEARED_AT_ONCE: i64 = 5_000;
+
 /// Characters of lines that are read at once, and the line that goes over it.
 const AT_ONCE: i64 = 2_000_000;
 
@@ -217,6 +214,30 @@ pub fn stands_at(tx: &impl Sql, reader: &str, number: i64) -> Result<bool, DbFau
     Ok(first(found) == Some(number))
 }
 
+/// Whether a reader who says that it is at this place can go on from there. It cannot once it was
+/// signed off, or if the database went back in time: then another change has the number, or none.
+pub fn goes_on_from(tx: &impl Sql, reader: &str, place: &Place) -> Result<bool, DbFault> {
+    let found = tx.rows(
+        "SELECT mark FROM _ledger JOIN _ledger_readers ON n >= read_until
+         WHERE n = ?1 AND reader = ?2",
+        &[place.number.into(), reader.into()],
+        |row| row.maybe_text("mark"),
+    )?;
+    Ok(first(found)
+        .flatten()
+        .is_some_and(|mark| mark == place.mark))
+}
+
+/// How many lines wait for this reader, about. `None`: it was signed off, or never began.
+pub fn waiting(tx: &impl Sql, reader: &str) -> Result<Option<i64>, DbFault> {
+    let found = tx.rows(
+        "SELECT (SELECT max(n) FROM _ledger) - read_until AS n FROM _ledger_readers WHERE reader = ?",
+        &[reader.into()],
+        |row| row.int("n"),
+    )?;
+    Ok(first(found))
+}
+
 /// This reader has what comes until there. What nobody waits for any more goes.
 pub fn read_until(tx: &impl Sql, reader: &str, number: i64) -> Result<(), DbFault> {
     tx.run(
@@ -235,11 +256,30 @@ pub fn sign_off(tx: &impl Sql, reader: &str) -> Result<(), DbFault> {
     clear(tx)
 }
 
-/// The newest line always stays, so that no number is ever given twice.
+/// The same, for a reader of whom so much may wait that it has to go in steps: [`clear_some`].
+pub fn leave(tx: &impl Sql, reader: &str) -> Result<(), DbFault> {
+    let sql = "DELETE FROM _ledger_readers WHERE reader = ?";
+    tx.run(sql, &[reader.into()]).map(drop)
+}
+
+/// A step of [`clear`]. Whether there is more.
+pub fn clear_some(tx: &impl Sql) -> Result<bool, DbFault> {
+    let gone = tx.run(
+        "DELETE FROM _ledger WHERE n < (SELECT max(n) FROM _ledger)
+           AND n < coalesce((SELECT min(read_until) FROM _ledger_readers),
+             (SELECT max(n) FROM _ledger))
+           AND n < (SELECT min(n) FROM _ledger) + ?",
+        &[CLEARED_AT_ONCE.into()],
+    )?;
+    Ok(gone > 0)
+}
+
+/// The newest line always stays, so that no number is ever given twice. So does the one that a reader
+/// has come to, because its mark says whether the reader can go on from there.
 fn clear(tx: &impl Sql) -> Result<(), DbFault> {
     tx.run(
         "DELETE FROM _ledger WHERE n < (SELECT max(n) FROM _ledger)
-           AND n <= coalesce((SELECT min(read_until) FROM _ledger_readers),
+           AND n < coalesce((SELECT min(read_until) FROM _ledger_readers),
              (SELECT max(n) FROM _ledger))",
         &[],
     )?;

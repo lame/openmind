@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::pieces::{Pieces, at_once, piece};
+use crate::reports::questions::Compared;
 
 /// Something that happened to money.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -174,26 +175,33 @@ pub fn sums<T>(made: Result<T, BooksError>) -> Result<T, DbFault> {
     made.map_err(|_| DbFault::TooLarge)
 }
 
-/// Counts the books of the next merchant a second time, and keeps what differs for a person to look
-/// at. One at a time, because nobody else is served meanwhile. Answers whose turn it was, or `None`
-/// if nobody comes after them.
-pub fn check_next(
+/// A merchant, and whether others come after them.
+type AndMore = (Id<Merchant>, bool);
+
+/// Whose books are counted a second time now, and whether others come after them.
+pub(crate) fn next_to_check(
     after: Option<&str>,
     repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<Option<Id<Merchant>>, DbFault> {
-    let books = repos.books();
-    let mut all = books.merchants()?.into_iter();
+) -> Result<Option<AndMore>, DbFault> {
+    let mut all = repos.books().merchants()?.into_iter();
     if let Some(after) = after {
         all.by_ref().find(|row| row.id.as_str() == after);
     }
     let mut left = all.filter_map(|row| KeepsBooks::check(row.id, row.zone, row.state));
-    let Some(merchant) = left.next() else {
-        return Ok(None);
-    };
-    let off = mismatches(&books.compare(merchant.id())?).map_err(|_| DbFault::TooLarge)?;
-    books.keep_check(merchant.id(), &Checked { at: ask.now, off })?;
-    Ok(left.next().map(|_| merchant.id().clone()))
+    let next = left.next().map(|merchant| merchant.id().clone());
+    Ok(next.map(|merchant| (merchant, left.next().is_some())))
+}
+
+/// Keeps what differs for a person to look at.
+pub(crate) fn keep_checks(
+    merchant: &Id<Merchant>,
+    compared: &Compared,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<(), DbFault> {
+    let off = mismatches(&compared.checks).map_err(|_| DbFault::TooLarge)?;
+    let at = compared.stood_at.unwrap_or(now);
+    repos.books().keep_check(merchant, &Checked { at, off })
 }
 
 /// The day to write something on: its own, or today when that month is closed.

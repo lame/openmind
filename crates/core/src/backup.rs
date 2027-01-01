@@ -31,7 +31,7 @@ pub const FORM: u8 = 2;
 
 /// What happened to one row. A key is a JSON array. A row is one too, of arrays of its columns in
 /// groups of thirty, and where a text was long it has only the beginning.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Change {
     /// The row as it is now. `was` is its key from before, if that changed.
     Put {
@@ -64,7 +64,7 @@ pub enum Line<'a> {
 }
 
 /// What some rows of a table hold at one moment.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stock {
     pub rows: u32,
     /// From the length and the beginning of every text, and from every number.

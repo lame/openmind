@@ -189,8 +189,10 @@ ORDER BY i.merchant_id, i.source, r.outside_id
 const LIST: &str = "
 SELECT e.person_id, e.erased_at, e.kept_at IS NOT NULL AS is_kept,
   (SELECT json_group_array(service) FROM (
-     SELECT DISTINCT service FROM erasure_errands
-     WHERE person_id = e.person_id ORDER BY service)) AS open_at
+     SELECT DISTINCT service FROM erasure_errands WHERE person_id = e.person_id
+     UNION SELECT 'reports' FROM jobs
+     WHERE job = 'tend_reports' AND cursor_json IS NOT NULL AND coalesce(cursor_json ->> 'current_at', 0) <= e.erased_at
+     ORDER BY service)) AS open_at
 FROM erasures AS e
 ORDER BY e.erased_at DESC, e.person_id
 LIMIT ?

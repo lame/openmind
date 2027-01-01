@@ -10,7 +10,7 @@ license.workspace = true
 [dependencies]
 async-trait.workspace = true
 base64 = "0.23"
-futures-util = { workspace = true, features = ["alloc"] }
+futures-util = { workspace = true, features = ["alloc", "std"] }
 jiff.workspace = true
 openmind-contract.workspace = true
 openmind-core.workspace = true

@@ -24,6 +24,8 @@
 
 ## Why one Durable Object
 
+*Reports are asked of a second one that only copies ([section 32](32-slow-work.md)). It decides nothing.*
+
 A studio's hardest rule is "never sell the last spot twice". A Durable Object runs one request at a time and has a real SQLite database beside the code, so a booking is: read, decide in Rust, write, in one synchronous transaction with no network in the middle. D1 was considered. It has no transaction that runs our code between reading and writing, so each rule would have to be squeezed into SQL conditions.
 
 What it costs, and why that is acceptable:

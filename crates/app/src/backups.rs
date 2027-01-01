@@ -179,6 +179,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::PlanBoardEmails
             | JobName::ReadBalances
             | JobName::CheckBooks
+            | JobName::TendReports
             | JobName::BringOver
             | JobName::ChangeFlags
             | JobName::WatchForSites

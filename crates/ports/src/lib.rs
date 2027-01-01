@@ -2,6 +2,7 @@
 //! each, and one set of tests that the fake and the real one must both pass.
 
 pub mod ambient;
+pub mod apart;
 pub mod backups;
 pub mod database;
 pub mod decide;

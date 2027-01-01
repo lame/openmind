@@ -11966,6 +11966,8 @@ export interface components {
             readonly by_service: readonly components["schemas"]["AttendanceOf"][];
             /** @description Classes only, from Monday on. */
             readonly by_time: readonly components["schemas"]["AttendanceAt"][];
+            /** @description Everything that happened until then is counted. What changed later may be missing. */
+            readonly counted_until: string;
             readonly from: string;
             readonly total: components["schemas"]["AttendanceSum"];
             /** @description Not after today, on the clock of the studio. */
@@ -19482,6 +19484,8 @@ export interface components {
             readonly what: components["schemas"]["LiveTrouble"];
         };
         readonly ReportPeople: {
+            /** @description Everything that happened until then is counted. What changed later may be missing. */
+            readonly counted_until: string;
             /** @description Whether there are more after the last line. */
             readonly has_more: boolean;
             readonly items: readonly components["schemas"]["ReportPerson"][];
@@ -19513,6 +19517,8 @@ export interface components {
             readonly order_id: string;
         };
         readonly ReportSales: {
+            /** @description Everything that happened until then is counted. What changed later may be missing. */
+            readonly counted_until: string;
             readonly currency: string;
             /** @description Whether there are more after the last line. */
             readonly has_more: boolean;
@@ -19651,6 +19657,8 @@ export interface components {
             readonly by_instructor: readonly components["schemas"]["FirstVisitsOf"][];
             /** @description New clients by the service of their first visit. */
             readonly by_service: readonly components["schemas"]["FirstVisitsOf"][];
+            /** @description Everything that happened until then is counted. What changed later may be missing. */
+            readonly counted_until: string;
             readonly from: string;
             /**
              * Format: uint32
@@ -19968,6 +19976,8 @@ export interface components {
              *     memberships are worth nothing by themselves, because a membership is not paid by the visit.
              */
             readonly by_service: readonly components["schemas"]["WorthOf"][];
+            /** @description Everything that happened until then is counted. What changed later may be missing. */
+            readonly counted_until: string;
             /** @description Of all amounts. */
             readonly currency: string;
             readonly from: string;

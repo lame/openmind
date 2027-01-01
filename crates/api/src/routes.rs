@@ -19,7 +19,7 @@ use openmind_app::imports::files;
 use openmind_app::imports::heard;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
-use openmind_app::pieces::Pieces;
+use openmind_app::pieces::{AT_ONCE, Pieces};
 use openmind_app::run::{check_page, failed};
 use openmind_app::sign_in::openid::server;
 use openmind_app::texts::mine::hear_answer;
@@ -33,6 +33,7 @@ use openmind_core::variable::Variable;
 use openmind_made_up::stripe::{LANDS_AFTER, TypedIn};
 use openmind_platform::ambient::{IDS, WorkerClock};
 use openmind_ports::ambient::{Clock, IdSource};
+use openmind_ports::apart::AsksCopy;
 use openmind_ports::database::DbFault;
 use openmind_ports::messages::{MailNews, SignedNews};
 use openmind_ports::old_system::OldSystems;
@@ -57,7 +58,7 @@ pub fn longest_body(path: &str) -> usize {
 pub async fn act(
     store: &dyn Store,
     services: Services<'_>,
-    ask: &Ask<'_>,
+    (ask, copy): (&Ask<'_>, Option<&dyn AsksCopy>),
     mut request: Request,
 ) -> Result<Response> {
     let kind = if request.method() == Method::Post {
@@ -96,7 +97,7 @@ pub async fn act(
         },
         idempotency_key: idempotency_key.as_deref(),
     };
-    let outcome = in_pieces(&ask, |ask| (action.run)(store, ask, sent)).await;
+    let outcome = in_pieces(&ask, copy, |ask| (action.run)(store, ask, sent)).await;
     let may_be_kept = action.facts.path == feeds::ADDRESS && outcome.is_ok();
     let response = respond(outcome)?;
     if may_be_kept {
@@ -109,8 +110,15 @@ pub async fn act(
 }
 
 /// Asks again until everything is read, and lets others in between. A change is made at once.
-async fn in_pieces<T>(ask: &Ask<'_>, work: impl Fn(&Ask<'_>) -> T) -> T {
-    let pieces = Pieces::default();
+async fn in_pieces<T>(
+    ask: &Ask<'_>,
+    copy: Option<&dyn AsksCopy>,
+    work: impl Fn(&Ask<'_>) -> T,
+) -> T {
+    let pieces = match copy {
+        Some(_) => Pieces::beside_a_copy(AT_ONCE),
+        None => Pieces::default(),
+    };
     let ask = Ask {
         pieces: Some(&pieces),
         ..*ask
@@ -121,7 +129,12 @@ async fn in_pieces<T>(ask: &Ask<'_>, work: impl Fn(&Ask<'_>) -> T) -> T {
         if !pieces.go_on() {
             return answer;
         }
-        since = breath::take(since).await;
+        // Others had their turn while the copy counted.
+        since = if pieces.ask_copy(copy).await {
+            WorkerClock.now()
+        } else {
+            breath::take(since).await
+        };
     }
 }
 
@@ -264,7 +277,11 @@ pub fn sign_in_first(origin: &str, brought_one: bool) -> Result<Response> {
 }
 
 /// Answers an agent. A page of another site may not speak to it with the reader's browser.
-pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result<Response> {
+pub async fn agent(
+    store: &dyn Store,
+    (ask, copy): (&Ask<'_>, Option<&dyn AsksCopy>),
+    mut request: Request,
+) -> Result<Response> {
     if request.method() != Method::Post {
         return Response::empty().map(|response| response.with_status(405));
     }
@@ -290,7 +307,7 @@ pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
         name: name.as_deref(),
         body: &body,
     };
-    let reply = in_pieces(ask, |ask| mcp::reply(store, ask, post)).await;
+    let reply = in_pieces(ask, copy, |ask| mcp::reply(store, ask, post)).await;
     if let Some(mcp::Fault { reference, cause }) = reply.fault {
         crate::trouble::log_known(&reference, &cause);
     }

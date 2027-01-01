@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::reports::{
     FirstVisits, FirstVisitsOf, GetRetention, RetentionBefore, RetentionReport, RetentionSum,
@@ -10,12 +11,16 @@ use openmind_contract::reports::{
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Person, Service};
 use openmind_core::report::{Days, FirstVisitCounts};
+use openmind_ports::apart::Numbers;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
+use serde::{Deserialize, Serialize};
 
-use super::{Reader, Sums, Through, Wanted, What, about_report, add, named, sees_reports};
+use super::questions::{self, Asked, Counted};
+use super::{Counter, Reader, Through, Wanted, What, about_report, add, sees_reports};
 use crate::action::{Ask, CalledFrom, Facts, Query, Risk, RuledBy, Stop};
+use crate::pieces::Pieces;
 
 /// What it costs to look at every membership, in sessions.
 const MEMBERS: u32 = 300;
@@ -31,8 +36,11 @@ fn total(counts: impl Iterator<Item = FirstVisitCounts>) -> FirstVisits {
     first_visits(counts.fold(FirstVisitCounts::default(), FirstVisitCounts::plus))
 }
 
-fn of(sums: Sums<FirstVisitCounts>, repos: &dyn Repos) -> Result<Vec<FirstVisitsOf>, DbFault> {
-    let lines = named(sums, repos)?.into_iter();
+fn of(
+    sums: super::Sums<FirstVisitCounts>,
+    counter: Counter<'_>,
+) -> Result<Vec<FirstVisitsOf>, DbFault> {
+    let lines = counter.named(sums)?.into_iter();
     let lines = lines.map(|(id, name, counts)| FirstVisitsOf {
         id,
         name,
@@ -41,14 +49,9 @@ fn of(sums: Sums<FirstVisitCounts>, repos: &dyn Repos) -> Result<Vec<FirstVisits
     Ok(lines.collect())
 }
 
-fn sum(
-    rows: &Rows,
-    days: Days,
-    wanted: &Wanted<'_>,
-    repos: &dyn Repos,
-) -> Result<RetentionSum, DbFault> {
-    let members = wanted.piece("members", days, MEMBERS, |asked| {
-        repos.reports().members(asked)
+fn sum(rows: &Rows, days: Days, counter: Counter<'_>) -> Result<RetentionSum, DbFault> {
+    let members = counter.piece("members", days, MEMBERS, |asked| {
+        counter.numbers.reports().members(asked)
     })?;
     Ok(RetentionSum {
         first_visits: total(rows.0.values().copied()),
@@ -64,15 +67,11 @@ struct Rows(BTreeMap<CameTo, FirstVisitCounts>);
 
 type CameTo = (Option<Id<Service>>, Option<Id<Person>>);
 
-fn first(
-    wanted: &Wanted<'_>,
-    days: Days,
-    repos: &dyn Repos,
-) -> Result<Rc<Through<usize, Rows>>, DbFault> {
-    wanted.by_parts(
+fn first(counter: Counter<'_>, days: Days) -> Result<Rc<Through<usize, Rows>>, DbFault> {
+    let reports = counter.numbers.reports();
+    counter.by_parts(
         What::of_first_visits("first visits", days),
-        repos,
-        |days| repos.reports().first_visits(wanted.asked(days)),
+        |days| reports.first_visits(counter.wanted.asked(days)),
         |all: &mut Rows, rows| {
             for row in rows {
                 let sum = all.0.entry((row.service, row.instructor)).or_default();
@@ -84,23 +83,48 @@ fn first(
 }
 
 /// The sums of these days and of those before, without the passes that ended, which take the longest.
-pub(crate) fn sums(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<[RetentionSum; 2], Stop> {
-    let of = |days| sum(&first(wanted, days, repos)?.sum, days, wanted, repos);
-    Ok([of(wanted.days)?, of(wanted.before()?)?])
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Sums {
+    pub wanted: Wanted,
 }
 
-pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<RetentionReport, Stop> {
-    let before = wanted.before()?;
-    let rows = first(wanted, wanted.days, repos)?;
-    let rows_before = first(wanted, before, repos)?;
-    let ended = wanted.by_holders(
+impl From<Sums> for Asked {
+    fn from(asked: Sums) -> Self {
+        Self::RetentionSums(asked)
+    }
+}
+
+impl Counted for Sums {
+    type Answer = [RetentionSum; 2];
+
+    fn count(
+        &self,
+        numbers: &dyn Numbers,
+        pieces: Option<&Pieces>,
+    ) -> Result<[RetentionSum; 2], DbFault> {
+        let wanted = &self.wanted;
+        let counter = Counter {
+            wanted,
+            numbers,
+            pieces,
+        };
+        let of = |days| sum(&first(counter, days)?.sum, days, counter);
+        Ok([of(wanted.days)?, of(wanted.before)?])
+    }
+}
+
+fn report(counter: Counter<'_>) -> Result<RetentionReport, DbFault> {
+    let wanted = counter.wanted;
+    let before = wanted.before;
+    let rows = first(counter, wanted.days)?;
+    let rows_before = first(counter, before)?;
+    let ended = counter.by_holders(
         "passes ended",
-        repos,
-        |asked, holders| repos.reports().without_a_pass(asked, holders),
+        |asked, holders| counter.numbers.reports().without_a_pass(asked, holders),
         |all: &mut u32, more| *all = all.saturating_add(more),
     )?;
     let rows = &rows.sum;
-    let (mut services, mut instructors) = (Sums::new(), Sums::new());
+    let (mut services, mut instructors) = (super::Sums::new(), super::Sums::new());
     for ((service, instructor), counts) in &rows.0 {
         let plus = FirstVisitCounts::plus;
         if let Some(service) = service {
@@ -114,17 +138,51 @@ pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<Retention
     Ok(RetentionReport {
         from: wanted.days.from(),
         until: wanted.days.until(),
-        total: sum(rows, wanted.days, wanted, repos)?,
+        counted_until: wanted.now,
+        total: sum(rows, wanted.days, counter)?,
         passes_ended: ended.sum,
         before: RetentionBefore {
             from: before.from(),
             until: before.until(),
-            sum: sum(&rows_before.sum, before, wanted, repos)?,
+            sum: sum(&rows_before.sum, before, counter)?,
         },
-        by_service: of(services, repos)?,
-        by_instructor: of(instructors, repos)?,
+        by_service: of(services, counter)?,
+        by_instructor: of(instructors, counter)?,
         brought: total(brought.map(|(_, counts)| *counts)),
     })
+}
+
+/// Which clients stay.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct WhoStays {
+    pub wanted: Wanted,
+}
+
+impl From<WhoStays> for Asked {
+    fn from(asked: WhoStays) -> Self {
+        Self::Retention(asked)
+    }
+}
+
+impl Counted for WhoStays {
+    type Answer = RetentionReport;
+
+    fn count(
+        &self,
+        numbers: &dyn Numbers,
+        pieces: Option<&Pieces>,
+    ) -> Result<RetentionReport, DbFault> {
+        let wanted = &self.wanted;
+        report(Counter {
+            wanted,
+            numbers,
+            pieces,
+        })
+    }
+
+    fn stood_at(answer: &mut RetentionReport, until: Timestamp) {
+        answer.counted_until = until;
+    }
 }
 
 impl Query for GetRetention {
@@ -166,6 +224,6 @@ impl Query for GetRetention {
             repos,
             Reader::of(ask),
         )?;
-        report(&wanted, repos)
+        Ok(questions::ask(&WhoStays { wanted }, repos, ask.pieces)?)
     }
 }

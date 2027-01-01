@@ -8,7 +8,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Item, Note } from '../../ui/page.tsx';
 import type { Around } from './facts.ts';
-import { ListHead, OnePage } from './parts.tsx';
+import { CountedUntil, ListHead, OnePage } from './parts.tsx';
 import type { Behind } from './place.ts';
 
 /** The clients behind one number. */
@@ -63,11 +63,12 @@ function Lines({ asked, isNext = false }: { asked: Asked; isNext?: boolean }) {
   const [isLonger, setIsLonger] = useState(false);
   return (
     <Shown reading={useRead('/api/v1/reports/people', asked)}>
-      {({ items, has_more }) => {
+      {({ items, has_more, counted_until }) => {
         const last = items.at(-1);
         const next = has_more ? last : undefined;
         return (
           <>
+            {!isNext && <CountedUntil moment={counted_until} />}
             {last === undefined && <Note>{texts.nobody}</Note>}
             <OnePage isNext={isNext}>
               {items.map((line) => (

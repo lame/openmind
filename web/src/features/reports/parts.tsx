@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { csvOf } from '../../domain/csv.ts';
-import { dateText } from '../../domain/days.ts';
+import { dateText, momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Below, Figure, Figures } from '../../ui/figures.tsx';
@@ -121,8 +121,26 @@ export function useSpan() {
     texts.span(dateText(from, language), dateText(until, language));
 }
 
-/** Which days these are, and which they are held against. */
-export function Compared({ days, before }: { days: Days; before: Days }) {
+/** Numbers that are older than this say so. */
+const OLD = 60_000;
+
+/** Says so when what is shown is not of this moment. */
+export function CountedUntil({ moment }: { moment: string }) {
+  const texts = useMessages().reportsPage;
+  const language = useLanguage();
+  const { now } = usePlatform();
+  const age = now().getTime() - new Date(moment).getTime();
+  return age > OLD && <Note>{texts.countedUntil(momentText(moment, language))}</Note>;
+}
+
+/** Which days these are, which they are held against, and until when it was counted. */
+export function Compared({
+  days,
+  before,
+}: {
+  days: Days & { readonly counted_until: string };
+  before: Days;
+}) {
   const texts = useMessages().reportsPage;
   const language = useLanguage();
   const span = useSpan();
@@ -132,6 +150,7 @@ export function Compared({ days, before }: { days: Days; before: Days }) {
       <Note>
         {texts.comparedWith(dateText(before.from, language), dateText(before.until, language))}
       </Note>
+      <CountedUntil moment={days.counted_until} />
     </>
   );
 }

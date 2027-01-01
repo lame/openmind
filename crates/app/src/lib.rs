@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod action;
 pub mod actions;
 pub mod agents;
+pub mod apart;
 pub mod appointments;
 pub mod backups;
 pub mod before;

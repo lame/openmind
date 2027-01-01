@@ -2,6 +2,7 @@
 
 use futures_util::future::{Either, join_all, select};
 use futures_util::stream::{FuturesUnordered, StreamExt};
+use jiff::civil::Date;
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::contact::Email;
 use openmind_core::id::{
@@ -11,6 +12,7 @@ use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::locale::Locale;
 use openmind_core::sign_in::{Used, after, code};
 use openmind_ports::ambient::{Clock, Entropy, IdSource};
+use openmind_ports::apart::AsksCopy;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{ClaimedEffect, Effect, EffectResult, Lanes, Notice};
 use openmind_ports::files::{FilePart, Files};
@@ -23,7 +25,7 @@ use openmind_ports::repos::saved_cards::Payer;
 use openmind_ports::repos::sign_in::ChallengeKind;
 use openmind_ports::repos::{Ending, Repos, Store};
 use openmind_ports::rooms::RoomHosts;
-use openmind_ports::service::{FaultKind, ServiceFault, Written};
+use openmind_ports::service::{FaultKind, Service, ServiceFault, Step, Written};
 use openmind_ports::texts::Texting;
 use openmind_ports::videos::VideoHosts;
 use openmind_ports::websites::Websites;
@@ -41,6 +43,7 @@ use crate::marketing::sending::{self as sending_marketing, Batch};
 use crate::marketing::test_emails;
 use crate::online;
 use crate::outages::{self, Says};
+use crate::pieces::{AT_ONCE, Pieces};
 use crate::saved_cards;
 use crate::sites::builds;
 use crate::telling::{self, sending};
@@ -53,6 +56,19 @@ use crate::words;
 
 /// How long one try may take before another copy of the runner may start it again.
 const LEASE: SignedDuration = SignedDuration::from_secs(60);
+/// Numbers that take longer to read are left, because after the lease someone else may send them too.
+const READ_FOR: SignedDuration = SignedDuration::from_secs(40);
+/// Others get their turn meanwhile.
+/// Then it is tried again later, until it would come too late.
+const TOO_LONG: ServiceFault = ServiceFault {
+    service: Service::ReportsCopy,
+    step: Step("reports_copy.numbers"),
+    kind: FaultKind::Down,
+    status: None,
+    code: None,
+    retry_after: None,
+};
+const BETWEEN_PIECES: SignedDuration = SignedDuration::from_millis(20);
 /// Something due may have to wait for another in its lane, so we do not ask again at once.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_hours(1);
@@ -79,6 +95,8 @@ pub struct Outside<'a> {
     pub entropy: &'a dyn Entropy,
     pub websites: &'a dyn Websites,
     pub old_sides: &'a dyn OldInstances,
+    /// The copy for reports, if there is one.
+    pub copy: Option<&'a dyn AsksCopy>,
 }
 
 impl std::fmt::Debug for Outside<'_> {
@@ -399,16 +417,57 @@ async fn carry_out(outside: Outside<'_>, claimed: &ClaimedEffect) -> Result<Effe
         })?;
         return Ok(EffectResult::Done);
     }
-    let mut message = None;
-    outside.store.change(&mut |repos| {
-        message = write(repos, outside, &for_whom(claimed, repos)?)?;
-        Ok(Ending::Keep)
-    })?;
+    let message = if let Effect::SendNumbers { person, until } = &claimed.effect {
+        match write_numbers(outside, person, *until).await? {
+            Ok(message) => message,
+            Err(fault) => {
+                let not_now = Written::Not(fault);
+                return Ok(result(not_now, outside.clock.now(), claimed.attempt));
+            }
+        }
+    } else {
+        let mut message = None;
+        outside.store.change(&mut |repos| {
+            message = write(repos, outside, &for_whom(claimed, repos)?)?;
+            Ok(Ending::Keep)
+        })?;
+        message
+    };
     let Some(message) = message else {
         return Ok(EffectResult::Dropped);
     };
     let written = outside.messages.send(&message).await;
     Ok(result(written, outside.clock.now(), claimed.attempt))
+}
+
+/// Read in rounds like a report, and from the copy if there is one. Every round asks again what they may
+/// see.
+async fn write_numbers(
+    outside: Outside<'_>,
+    person: &Id<Person>,
+    until: Date,
+) -> Result<Result<Option<OutgoingMessage>, ServiceFault>, DbFault> {
+    let pieces = outside
+        .copy
+        .map_or_else(Pieces::default, |_| Pieces::beside_a_copy(AT_ONCE));
+    let now = outside.clock.now();
+    loop {
+        let mut message = None;
+        let read = outside.store.look(&mut |repos| {
+            message = telling::numbers::letter(repos, person, until, (now, Some(&pieces)))?;
+            Ok(())
+        });
+        if !pieces.go_on() {
+            return read.map(|()| Ok(message));
+        }
+        let was_asked = pieces.ask_copy(outside.copy).await;
+        if outside.clock.now().duration_since(now) > READ_FOR {
+            return Ok(Err(TOO_LONG));
+        }
+        if !was_asked {
+            outside.pause.pause(BETWEEN_PIECES).await;
+        }
+    }
 }
 
 /// The same for the record that theirs went into, if it was joined with another meanwhile.
@@ -467,9 +526,6 @@ fn write(
         Effect::SendReceipt { .. } | Effect::TellOfBill { .. } | Effect::RemindOfCard { .. } => {
             letter_about_money(repos, &claimed.effect, now)
         }
-        Effect::SendNumbers { person, until } => {
-            telling::numbers::letter(repos, person, *until, now)
-        }
         Effect::TellOfTrouble { person, at } => watch::telling::letter(repos, person, *at, now),
         Effect::SendTaskDay { .. }
         | Effect::SendTeamWeek { .. }
@@ -477,7 +533,8 @@ fn write(
         | Effect::TellOfLongWeek { .. } => telling::board::letter(repos, &claimed.effect, now),
         Effect::RemindToPost { post, at } => time_to_post(repos, outside, post, *at),
         Effect::TellOfFlag { test, person } => news_of_flag(repos, test, person),
-        Effect::DeleteFile { .. }
+        Effect::SendNumbers { .. }
+        | Effect::DeleteFile { .. }
         | Effect::SendCampaign { .. }
         | Effect::SendAutoEmail(_)
         | Effect::SendTestEmail { .. }

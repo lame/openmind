@@ -6,9 +6,10 @@ import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { at, type Reachable } from '../../worker/studio.ts';
-import { databases, instance, sendTo, start } from '../instance.ts';
+import { databases, instance, send, sendTo, start } from '../instance.ts';
 import { isStudio } from '../seed.ts';
 import type { Client } from './clients.ts';
 import { fill } from './fill.ts';
@@ -88,6 +89,7 @@ async function here(): Promise<Ready> {
     return { person_id: person(number), cookie, ip, hasBrowser: true };
   });
   const stop = await start(folder, { TRY_OUT: 'yes' });
+  say(`The copy for reports was full after ${String(await copyIsFull(folder))} seconds.`);
   const close = async () => {
     await stop();
     say(space());
@@ -98,6 +100,29 @@ async function here(): Promise<Ready> {
   // The first ones teach.
   const crowd = new Crowd(clients.slice(TEACHERS), today);
   return { owner, model, crowd, now, isElsewhere: false, close };
+}
+
+/** Waits until reports are answered by their copy. */
+async function copyIsFull(folder: string): Promise<number> {
+  const began = performance.now();
+  const seconds = () => Math.round((performance.now() - began) / 1_000);
+  await send('/api/v1/session');
+  while (seconds() < 1_200) {
+    const files = databases(folder).filter((name) => name.includes('ReportsCopy'));
+    if (files.some(isFull)) {
+      return seconds();
+    }
+    await setTimeout(500);
+  }
+  throw new Error('the copy for reports did not become full');
+}
+
+function isFull(file: string): boolean {
+  const db = new DatabaseSync(file, { readOnly: true });
+  const has = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = '_copy'").get() !== undefined;
+  const stands = has ? db.prepare('SELECT filling_json FROM _copy').get() : undefined;
+  db.close();
+  return stands?.['filling_json'] === null;
 }
 
 /** What the made-up provider of cards took, in cents. It keeps its own list, apart from our books. */

@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use futures_util::future::{join, join3};
+use futures_util::future::{join, join4};
 use futures_util::lock::Mutex;
 use jiff::{SignedDuration, Timestamp};
 use openmind_adapters::linked::AllApps;
@@ -56,6 +56,7 @@ use openmind_platform::moments::DurableMoments;
 use openmind_platform::recording::recorded;
 use openmind_platform::waking::Waking;
 use openmind_ports::ambient::Clock;
+use openmind_ports::apart::{AsksCopy, Question, Said};
 use openmind_ports::backups::{Archive, Breath};
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
@@ -85,6 +86,7 @@ use crate::one_at_a_time::OneAtATime;
 use crate::pause::Pause;
 use crate::public;
 use crate::records::{Db, Records};
+use crate::reports_copy::Reports;
 use crate::telemetry::{self, Telemetry, handing_over, next_beat, slot};
 use crate::trial_restore::TrialRoom;
 use crate::variables::{InUse, Loaded};
@@ -131,6 +133,7 @@ pub struct CompanyStore {
     archive: BucketArchive,
     pub(crate) old_sides: MoveSide,
     pub(crate) trial: TrialRoom,
+    reports: Reports,
     /// A second restore would throw away what the first one gathers.
     restoring: OneAtATime,
     /// Whoever wants to clear or to restore while someone clears waits for that.
@@ -179,6 +182,7 @@ impl DurableObject for CompanyStore {
             archive: settings::archive(&env),
             old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
+            reports: Reports::of(&env),
             restoring: OneAtATime::default(),
             clearing: Mutex::new(()),
             env,
@@ -225,6 +229,13 @@ impl DurableObject for CompanyStore {
         _was_clean: bool,
     ) -> Result<()> {
         Ok(())
+    }
+}
+
+#[async_trait(?Send)]
+impl AsksCopy for CompanyStore {
+    async fn ask(&self, question: &Question) -> Option<Said> {
+        self.reports.ask(self.store().ok()?, question).await
     }
 }
 
@@ -506,15 +517,12 @@ impl CompanyStore {
         };
         // Backups, imports and connected apps can take long. A code to sign in with must not wait
         // for them, nor a free place.
-        let still = Cell::new(2_u8);
+        let still = Cell::new(3_u8);
         let ends = || still.set(still.get().saturating_sub(1));
         let longer = async {
             let kept: (&dyn Store, &dyn Files) = (store, &*self.files);
-            let went = join(
-                backups::run_due(tools, &ask),
-                import(kept, &self.old_systems, &with),
-            )
-            .await;
+            let import = import(kept, &self.old_systems, &with);
+            let went = join(backups::run_due(tools, &ask), import).await;
             ends();
             went
         };
@@ -527,9 +535,10 @@ impl CompanyStore {
         if let Err(fault) = self.jobs(store, &with, &ask).await {
             crate::trouble::log("jobs", &fault);
         }
-        // With nothing to do, the first two are over before the work looks whether they are.
+        // With nothing to do, the first three are over before the work looks whether they are.
         let work = self.work(store, &with, &still);
-        let ((backups, imports), apps, (jobs, effects)) = join3(longer, apps, work).await;
+        let all = join4(longer, apps, self.tend_reports(store, &with, &still), work).await;
+        let ((backups, imports), apps, reports, (jobs, effects)) = all;
         self.tell(store);
         // Someone may have asked for something meanwhile.
         let jobs = jobs.and_then(|_| jobs::next(store, &JobName::ALL, WorkerClock.now()));
@@ -539,6 +548,7 @@ impl CompanyStore {
             ("effects", effects),
             ("backups", backups),
             ("imports", imports),
+            ("the copy for reports", reports),
             ("connected apps", apps),
         ] {
             if let Err(fault) = &went {
@@ -646,7 +656,25 @@ impl CompanyStore {
             }
             breath::take(since).await
         };
-        jobs::run_due(store, ask, breathe).await
+        jobs::run_due(store, ask, &JobName::short(), None, breathe).await
+    }
+
+    /// Keeps the copy for reports current, and has it count the books. A backup can take minutes, and
+    /// filling the copy does not wait for it. Nor does anything else wait for the copy.
+    async fn tend_reports(&self, store: &Records, with: &Loaded, still: &Cell<u8>) -> Went {
+        loop {
+            let tended = self.reports.tend(store).await;
+            let ask = with.ask(&Caller::JOB, WorkerClock.now(), "");
+            let books = [JobName::CheckBooks];
+            let checked = jobs::run_due(store, &ask, &books, self.copy(), async |now| now).await;
+            let went = tended.and_then(|next| Ok(checked?.min(next)));
+            let is_alone = still.get() <= 1;
+            if is_alone || went.is_err() || stopped(store) {
+                still.set(still.get().saturating_sub(1));
+                return went;
+            }
+            Delay::from(BETWEEN).await;
+        }
     }
 
     /// Does the short jobs and sends what waits, and again until the longer work is over.
@@ -824,7 +852,7 @@ impl CompanyStore {
         let path = request.path();
         let is_public = request.path().starts_with(crate::PUBLIC);
         let response = if request.path() == "/mcp" {
-            routes::agent(store, &ask, request).await
+            routes::agent(store, (&ask, self.copy()), request).await
         } else if files::is_about_bytes(&request.path()) {
             files::answer(store, &self.files, &ask, request).await
         } else {
@@ -839,7 +867,7 @@ impl CompanyStore {
                 rooms: &self.rooms,
                 robots: self.robots.as_ref(),
             };
-            routes::act(store, services, &ask, request).await
+            routes::act(store, services, (&ask, self.copy()), request).await
         };
         if changes {
             self.changed(store, with, &path).await?;
@@ -850,6 +878,11 @@ impl CompanyStore {
             public::let_read(response.headers(), readers, &ask)?;
         }
         Ok(response)
+    }
+
+    /// Whoever asks the copy for reports, where there is one.
+    fn copy(&self) -> Option<&dyn AsksCopy> {
+        self.reports.is_there().then_some(self)
     }
 
     fn outside<'a>(&'a self, store: &'a Records, with: &'a Loaded) -> Outside<'a> {
@@ -869,6 +902,7 @@ impl CompanyStore {
             entropy: &WorkerEntropy,
             websites: &self.websites,
             old_sides: &self.old_sides,
+            copy: self.copy(),
         }
     }
 

@@ -13,6 +13,7 @@ mod one_at_a_time;
 mod pause;
 mod public;
 mod records;
+mod reports_copy;
 mod routes;
 mod settings;
 mod standing;

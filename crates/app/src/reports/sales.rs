@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::reports::{
@@ -12,15 +13,19 @@ use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Person, Product, Service};
 use openmind_core::money::Cents;
 use openmind_core::report::{Days, SalesBehind};
+use openmind_ports::apart::Numbers;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::report_sales::{
     OpenFor, OrderBehindRow, OrdersBehind, OrdersPaid, SoldRow, WorthRow,
 };
+use serde::{Deserialize, Serialize};
 
-use super::{Reader, Sums, Wanted, What, about_report, named};
+use super::questions::{self, Asked, Counted};
+use super::{Counter, Reader, Sums, Wanted, What, about_report};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::pieces::Pieces;
 
 const PAGE: u32 = 100;
 pub(crate) const NEEDED: [Permission; 2] = [Permission::ReportsView, Permission::MoneyView];
@@ -39,24 +44,23 @@ fn all(amounts: impl IntoIterator<Item = Cents>) -> Result<Cents, DbFault> {
 }
 
 /// These days at each of the studios, on its own clock.
-fn spans(wanted: &Wanted<'_>, days: Days) -> Result<Vec<OpenFor>, Stop> {
-    let wrong = |field| move || Refusal::wrong(field);
+fn spans(wanted: &Wanted, days: Days) -> Result<Vec<OpenFor>, DbFault> {
     let studios = wanted.studios.iter().zip(&wanted.zones);
     let spans = studios.map(|(studio, zone)| {
-        let since = zone.start_of(days.from()).ok_or_else(wrong("from"))?;
+        let since = zone.start_of(days.from()).ok_or(DbFault::TooLarge)?;
         let after = days.until().tomorrow().ok();
         let before = after.and_then(|day| zone.start_of(day));
         Ok(OpenFor {
             studio: studio.clone(),
             since,
-            before: before.ok_or_else(wrong("until"))?,
+            before: before.ok_or(DbFault::TooLarge)?,
         })
     });
     spans.collect()
 }
 
 /// Amounts of two currencies have no sum, so such studios are asked about one by one.
-fn currency(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<String, Stop> {
+pub(crate) fn currency(wanted: &Wanted, repos: &dyn Repos) -> Result<String, Stop> {
     let merchants = repos.books().merchants()?;
     let mut currencies = Vec::new();
     for studio in &wanted.studios {
@@ -109,16 +113,15 @@ impl Orders {
     }
 }
 
-fn orders(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Orders, Stop> {
-    let sales = repos.report_sales();
-    let all = wanted.by_parts(
+fn orders(counter: Counter<'_>, days: Days) -> Result<Orders, DbFault> {
+    let sales = counter.numbers.report_sales();
+    let all = counter.by_parts(
         What::of("orders", days),
-        repos,
         |days| {
-            let spans = spans(wanted, days)?;
+            let spans = spans(counter.wanted, days)?;
             Ok((sales.paid(&spans)?, sales.sold(&spans)?))
         },
-        |all: &mut Orders, (paid, sold)| Ok::<_, Stop>(all.add(&paid, &sold)?),
+        |all: &mut Orders, (paid, sold)| all.add(&paid, &sold),
     )?;
     Ok(all.sum.clone())
 }
@@ -129,11 +132,11 @@ struct Worth(BTreeMap<By, Cents>);
 
 type By = (Id<Service>, Option<Id<Person>>);
 
-fn worth(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Vec<WorthRow>, DbFault> {
-    let all = wanted.by_parts(
+fn worth(counter: Counter<'_>, days: Days) -> Result<Vec<WorthRow>, DbFault> {
+    let sales = counter.numbers.report_sales();
+    let all = counter.by_parts(
         What::of("worth", days),
-        repos,
-        |days| repos.report_sales().worth(wanted.asked(days)),
+        |days| sales.worth(counter.wanted.asked(days)),
         |all: &mut Worth, rows| {
             for row in rows {
                 let sum = all.0.entry((row.service, row.instructor)).or_default();
@@ -151,10 +154,10 @@ fn worth(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Vec<Worth
     Ok(rows.collect())
 }
 
-fn took(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Took, Stop> {
-    let Orders { paid, sold } = orders(wanted, days, repos)?;
+fn took(counter: Counter<'_>, days: Days) -> Result<Took, DbFault> {
+    let Orders { paid, sold } = orders(counter, days)?;
     let (gifts, sold): (Vec<_>, Vec<_>) = sold.into_values().partition(|row| row.is_gift_card);
-    let worth = worth(wanted, days, repos)?;
+    let worth = worth(counter, days)?;
     let discounts = sold.iter().chain(&gifts).map(|row| row.discounts);
     let sum = SalesSum {
         orders: paid.orders,
@@ -169,9 +172,9 @@ fn took(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Took, Stop
     Ok(Took { sold, worth, sum })
 }
 
-fn products(rows: Vec<SoldRow>, repos: &dyn Repos) -> Result<Vec<SoldOf>, DbFault> {
+fn products(rows: Vec<SoldRow>, counter: Counter<'_>) -> Result<Vec<SoldOf>, DbFault> {
     let lines = rows.into_iter().map(|row| {
-        let name = repos.change_sets().name_of(row.product.as_str())?;
+        let name = counter.numbers.name_of(row.product.as_str())?;
         Ok(SoldOf {
             name: name.unwrap_or_default().trim().to_owned(),
             product_id: row.product,
@@ -186,17 +189,17 @@ fn products(rows: Vec<SoldRow>, repos: &dyn Repos) -> Result<Vec<SoldOf>, DbFaul
     Ok(lines)
 }
 
-fn worth_of(sums: Sums<Cents>, repos: &dyn Repos) -> Result<Vec<WorthOf>, DbFault> {
-    let lines = named(sums, repos)?.into_iter();
+fn worth_of(sums: Sums<Cents>, counter: Counter<'_>) -> Result<Vec<WorthOf>, DbFault> {
+    let lines = counter.named(sums)?.into_iter();
     let lines = lines.map(|(id, name, worth)| WorthOf { id, name, worth });
     Ok(lines.collect())
 }
 
-pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<SalesReport, Stop> {
-    let currency = currency(wanted, repos)?;
-    let before = wanted.before()?;
-    let now = took(wanted, wanted.days, repos)?;
-    let then = took(wanted, before, repos)?;
+fn report(counter: Counter<'_>, currency: &str) -> Result<SalesReport, DbFault> {
+    let wanted = counter.wanted;
+    let before = wanted.before;
+    let now = took(counter, wanted.days)?;
+    let then = took(counter, before)?;
     let (mut services, mut instructors) = (Sums::new(), Sums::new());
     for row in now.worth {
         add_worth(&mut services, row.service.as_str(), row.worth)?;
@@ -207,16 +210,17 @@ pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<SalesRepo
     Ok(SalesReport {
         from: wanted.days.from(),
         until: wanted.days.until(),
-        currency,
+        counted_until: wanted.now,
+        currency: currency.to_owned(),
         total: now.sum,
         before: SalesBefore {
             from: before.from(),
             until: before.until(),
             sum: then.sum,
         },
-        by_product: products(now.sold, repos)?,
-        by_service: worth_of(services, repos)?,
-        by_instructor: worth_of(instructors, repos)?,
+        by_product: products(now.sold, counter)?,
+        by_service: worth_of(services, counter)?,
+        by_instructor: worth_of(instructors, counter)?,
     })
 }
 
@@ -224,6 +228,86 @@ fn add_worth(sums: &mut Sums<Cents>, id: &str, more: Cents) -> Result<(), DbFaul
     let sum = sums.entry(id.to_owned()).or_default();
     *sum = plus(*sum, more)?;
     Ok(())
+}
+
+/// What these days brought in.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct WhatSold {
+    pub wanted: Wanted,
+    /// That of all these studios: [`currency`].
+    pub currency: String,
+}
+
+impl From<WhatSold> for Asked {
+    fn from(asked: WhatSold) -> Self {
+        Self::Sales(asked)
+    }
+}
+
+impl Counted for WhatSold {
+    type Answer = SalesReport;
+
+    fn count(
+        &self,
+        numbers: &dyn Numbers,
+        pieces: Option<&Pieces>,
+    ) -> Result<SalesReport, DbFault> {
+        let counter = Counter {
+            wanted: &self.wanted,
+            numbers,
+            pieces,
+        };
+        report(counter, &self.currency)
+    }
+
+    fn stood_at(answer: &mut SalesReport, until: Timestamp) {
+        answer.counted_until = until;
+    }
+}
+
+/// The orders behind a number of these days.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct WhichOrders {
+    wanted: Wanted,
+    currency: String,
+    number: SalesBehind,
+    product: Option<Id<Product>>,
+    below: Option<u32>,
+}
+
+impl From<WhichOrders> for Asked {
+    fn from(asked: WhichOrders) -> Self {
+        Self::Orders(asked)
+    }
+}
+
+impl Counted for WhichOrders {
+    type Answer = ReportSales;
+
+    fn count(&self, numbers: &dyn Numbers, _: Option<&Pieces>) -> Result<ReportSales, DbFault> {
+        let behind = OrdersBehind {
+            number: self.number,
+            product: self.product.as_ref(),
+            below: self.below,
+            most: PAGE.saturating_add(1),
+        };
+        let wanted = &self.wanted;
+        let spans = spans(wanted, wanted.days)?;
+        let rows = numbers.report_sales().orders_behind(&spans, behind)?;
+        let page = usize::try_from(PAGE).unwrap_or(usize::MAX);
+        let has_more = rows.len() > page;
+        let items = rows.into_iter().take(page).map(|row| line(row, wanted));
+        Ok(ReportSales {
+            counted_until: wanted.now,
+            currency: self.currency.clone(),
+            has_more,
+            items: items.collect(),
+        })
+    }
+
+    fn stood_at(answer: &mut ReportSales, until: Timestamp) {
+        answer.counted_until = until;
+    }
 }
 
 impl Query for GetSalesReport {
@@ -258,11 +342,13 @@ impl Query for GetSalesReport {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SalesReport, Stop> {
         let (studio, days) = (self.studio_id.as_ref(), (self.from, self.until));
         let wanted = Wanted::read(studio, days, &NEEDED, repos, Reader::of(ask))?;
-        report(&wanted, repos)
+        let currency = currency(&wanted, repos)?;
+        let asked = WhatSold { wanted, currency };
+        Ok(questions::ask(&asked, repos, ask.pieces)?)
     }
 }
 
-fn line(row: OrderBehindRow, wanted: &Wanted<'_>) -> ReportSale {
+fn line(row: OrderBehindRow, wanted: &Wanted) -> ReportSale {
     let mut places = wanted.studios.iter().zip(&wanted.zones);
     let zone = places.find(|(studio, _)| **studio == row.studio);
     let name = row.buyer;
@@ -313,21 +399,13 @@ impl Query for ListReportSales {
         }
         let (studio, days) = (self.studio_id.as_ref(), (self.from, self.until));
         let wanted = Wanted::read(studio, days, &NEEDED, repos, Reader::of(ask))?;
-        let behind = OrdersBehind {
-            number: self.number,
-            product: self.product_id.as_ref(),
-            below: self.below,
-            most: PAGE.saturating_add(1),
-        };
-        let spans = spans(&wanted, wanted.days)?;
-        let rows = repos.report_sales().orders_behind(&spans, behind)?;
-        let page = usize::try_from(PAGE).unwrap_or(usize::MAX);
-        let has_more = rows.len() > page;
-        let items = rows.into_iter().take(page).map(|row| line(row, &wanted));
-        Ok(ReportSales {
+        let asked = WhichOrders {
             currency: currency(&wanted, repos)?,
-            has_more,
-            items: items.collect(),
-        })
+            wanted,
+            number: self.number,
+            product: self.product_id.clone(),
+            below: self.below,
+        };
+        Ok(questions::ask(&asked, repos, ask.pieces)?)
     }
 }

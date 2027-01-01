@@ -124,6 +124,8 @@ Cloudflare also has an export of an object's database, new this month. Its page 
 
 Then the copy is read back from R2: every part must open, and hold exactly the lines that were written. Only then is the manifest written, read back too, and the copy called a backup. Each week one is restored in an empty database: a Durable Object of a class of its own (`TrialDatabase`), which can send nothing and is wiped afterwards. There the foreign keys are checked, and every table must have as many rows, and the same sums of what is in them, as in the studio ([section 31](31-ledger.md#how-it-is-sent)). One trial or restore runs at a time, and a second restore is refused and says why. An answer of the bucket is waited for two minutes at most, so a silent one cannot keep the next out. A person can ask for both on the settings page.
 
+The copy for reports (`ReportsCopy`, [section 32](32-slow-work.md)) is in no backup. After a restore it is filled anew.
+
 An instance without a bucket makes no backups, and the settings page says that the last try failed. It also can't take a release that changes the database, because the way back is kept there: until it has a bucket, or the release before is back, it answers nothing.
 
 ## Restore

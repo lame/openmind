@@ -2025,6 +2025,10 @@
             },
             "type": "array"
           },
+          "counted_until": {
+            "description": "Everything that happened until then is counted. What changed later may be missing.",
+            "type": "string"
+          },
           "from": {
             "type": "string"
           },
@@ -2037,6 +2041,7 @@
           }
         },
         "required": [
+          "counted_until",
           "from",
           "until",
           "total",
@@ -27854,6 +27859,10 @@
       },
       "ReportPeople": {
         "properties": {
+          "counted_until": {
+            "description": "Everything that happened until then is counted. What changed later may be missing.",
+            "type": "string"
+          },
           "has_more": {
             "description": "Whether there are more after the last line.",
             "type": "boolean"
@@ -27866,6 +27875,7 @@
           }
         },
         "required": [
+          "counted_until",
           "items",
           "has_more"
         ],
@@ -27943,6 +27953,10 @@
       },
       "ReportSales": {
         "properties": {
+          "counted_until": {
+            "description": "Everything that happened until then is counted. What changed later may be missing.",
+            "type": "string"
+          },
           "currency": {
             "type": "string"
           },
@@ -27958,6 +27972,7 @@
           }
         },
         "required": [
+          "counted_until",
           "currency",
           "items",
           "has_more"
@@ -28340,6 +28355,10 @@
             },
             "type": "array"
           },
+          "counted_until": {
+            "description": "Everything that happened until then is counted. What changed later may be missing.",
+            "type": "string"
+          },
           "from": {
             "type": "string"
           },
@@ -28358,6 +28377,7 @@
           }
         },
         "required": [
+          "counted_until",
           "from",
           "until",
           "total",
@@ -29295,6 +29315,10 @@
             },
             "type": "array"
           },
+          "counted_until": {
+            "description": "Everything that happened until then is counted. What changed later may be missing.",
+            "type": "string"
+          },
           "currency": {
             "description": "Of all amounts.",
             "type": "string"
@@ -29311,6 +29335,7 @@
           }
         },
         "required": [
+          "counted_until",
           "from",
           "until",
           "currency",

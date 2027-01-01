@@ -102,6 +102,7 @@ impl Desk {
             entropy: &CountedBytes::default(),
             websites: &SomeWebsites::default(),
             old_sides: &openmind_ports::moving::NoOldInstances,
+            copy: None,
         };
         run_due(outside).now_or_never().unwrap().unwrap()
     }

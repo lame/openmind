@@ -26,6 +26,7 @@ use crate::sign_in::EXAMPLE_SET_UP_CODE;
 mod about;
 mod accounts;
 mod agents;
+mod apart;
 mod arrivals;
 mod backups;
 mod bills;
@@ -176,6 +177,8 @@ struct Studio {
     secrets: Secrets,
     /// Its books are wrong on purpose.
     is_spoiled: std::cell::Cell<bool>,
+    /// The copy for reports, once someone asked for one.
+    beside: apart::Beside,
 }
 
 impl Studio {
@@ -201,6 +204,7 @@ impl Studio {
             bytes: CountedBytes::default(),
             secrets: secrets(),
             is_spoiled: std::cell::Cell::default(),
+            beside: apart::Beside::default(),
         }
     }
 

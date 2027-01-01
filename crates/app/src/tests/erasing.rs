@@ -337,6 +337,7 @@ impl Scene {
             entropy: &office.studio.bytes,
             websites: &websites,
             old_sides: &openmind_ports::moving::NoOldInstances,
+            copy: None,
         };
         run_due(outside).now_or_never().unwrap().unwrap();
     }
@@ -403,6 +404,7 @@ fn run_plain(desk: &Desk) {
         entropy: &office.studio.bytes,
         websites: &websites,
         old_sides: &old_sides,
+        copy: None,
     };
     run_due(outside).now_or_never().unwrap().unwrap();
 }
