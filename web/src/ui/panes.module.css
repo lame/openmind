@@ -1,0 +1,32 @@
+.panes {
+  container: panes / inline-size;
+  margin-top: var(--gap);
+}
+
+.inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--gap) * 2);
+}
+
+/* Too narrow for both: what was opened is shown alone, with a way back. */
+.inside[data-open="true"] > .list,
+.inside[data-open="false"] > .open {
+  display: none;
+}
+
+@container panes (width >= 50rem) {
+  .inside {
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+
+  .inside[data-open] > .list,
+  .inside[data-open] > .open {
+    display: block;
+  }
+
+  .back {
+    display: none;
+  }
+}

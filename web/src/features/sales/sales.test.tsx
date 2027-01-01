@@ -144,7 +144,7 @@ it('sells to a client, for someone they look after', async () => {
   await type('Discount, in USD or percent, or a code', '10%');
   await type('Tip, in USD', '2');
   await press('Work out the total');
-  await press('They paid $101.00');
+  await press('Cash');
   expect(inputs(sent, START)).toEqual([
     {
       studio_id: 'stu_1',
@@ -235,13 +235,13 @@ it('takes money in several ways', async () => {
     'Tip · $2.00',
     'Total · $101.00',
   ]);
-  await press('They paid in several ways');
+  await press('Several ways');
   await pressLast('They paid $101.00');
   expect(inputs(sent, PAY)).toEqual([]);
   await type('Cash', '40');
   await type('Card machine, or another way', '61');
   await pressLast('They paid $101.00');
-  await screen.findByRole('button', { name: 'They paid in several ways' });
+  await screen.findByRole('button', { name: 'Several ways' });
   expect(inputs(sent, PAY)).toEqual([
     {
       order_id: 'ord_1',

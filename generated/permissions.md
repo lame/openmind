@@ -415,6 +415,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_my_bookings` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `list_my_passes` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `get_roster` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
+| `find_at_desk` | Reads | `Can(PeopleView, Studio(stu_00000000010000000000000000))` | ReadPeople | OwnPages |
 | `book_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
 | `cancel_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
 | `change_class_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |

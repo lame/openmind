@@ -81,6 +81,23 @@ export interface Api {
 
 Server data lives in TanStack Query only. Filters and open tabs live in the address. Form state is local. There is no global store. A live-update message only marks queries as old. Booking shows its result after the server answers, never before: a seat is not ours to promise.
 
+After each action everything on the screen is read again, and its button is busy until the page shows the result. It does not wait for what stands around the page: such a part, like a count in the menu, reads with `useAside`.
+
+## Where one can go
+
+`parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the tabs of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
+
+`menuFor` makes the menu of the staff from the same list: a page stands in its group, and a page with `under` only on the page above it. Before a new page gets a place of its own there, ask whether it belongs under another one: a group with more than about six pages is a list nobody reads. `startOf` says where each role begins, after signing in and behind the name of the studio. The menu of the staff is `app/staff-bar.tsx`, that of clients is in `app/shell.tsx`.
+
+## The front desk is one page
+
+`/today` has one line to find a person, the day's classes, and beside them what is open: a class, or a person. Nobody leaves it to check in, add someone new, book, sell one thing or take payment. What stands there is in the address (`studio`, `day`, `session`, `person`).
+
+- `parts/find-at-desk.tsx` finds people while one types, from one read of `GET /desk/find`. Enter checks someone in only when one person alone is found and their class begins within three hours. Otherwise it goes to the first who was found.
+- `parts/person-now.tsx` shows one person with what can be done for them, also on the page of a client. `parts/book-at-desk.tsx` books with one press, and `parts/quick-sale.tsx` sells one thing: what, then how they pay. Discounts, tips and gift cards stay on `/sell`.
+- `ui/panes.tsx` puts a list and what is open beside each other, or shows one of them where there is no room for both.
+- No key alone is a shortcut, because that gets in the way of who speaks to the computer (WCAG 2.1.4). The line has the keyboard when the page opens, and gets it back after a check-in.
+
 ## Three areas, one app
 
 | Area | For | Notes |

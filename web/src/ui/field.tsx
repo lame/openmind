@@ -79,6 +79,8 @@ export interface InputFacts extends FieldFacts {
   readonly suggestions?: readonly string[];
   /** For what is not in a form. */
   readonly onType?: (text: string) => void;
+  /** For what a key does here beside typing, such as Enter in a line that finds something. */
+  readonly onKey?: (key: string) => void;
 }
 
 export function Input({
@@ -88,6 +90,7 @@ export function Input({
   inputMode,
   suggestions,
   onType,
+  onKey,
   ...facts
 }: InputFacts) {
   const list = useId();
@@ -116,6 +119,7 @@ export function Input({
               if (type === 'search' && event.key === 'Enter') {
                 event.preventDefault();
               }
+              onKey?.(event.key);
             }}
           />
           {type === 'password' && (

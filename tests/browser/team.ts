@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Locator, type Page } from '@playwright/test';
 import { type Cast, makeCast, type Person } from '../worker/journeys/cast.ts';
 import { serveForBrowsers } from '../worker/server.ts';
 import { checkAccessible, checkSizes } from './accessible.ts';
@@ -21,51 +21,20 @@ const signsIn = async (page: Page, person: Person, url: string): Promise<void> =
   await page.context().addCookies([{ name, value, url, secure: true, httpOnly: true }]);
 };
 
-/** What each role finds in the menu, before what every client has too. It says at once who may do what. */
+/** What each role finds in the menu. It says at once who may do what. */
 const MENUS = {
-  client: [],
-  front_desk: [
-    'Today',
-    'Calendar',
-    'Substitutes',
-    'Sell',
-    'Sales',
-    'Clients',
-    'Tasks',
-    'Hours',
-    'Pay',
-    'Settings',
-  ],
-  instructor: ['Today', 'Calendar', 'Substitutes', 'Tasks', 'Hours', 'Pay'],
-  manager: [
-    'Today',
-    'Calendar',
-    'Substitutes',
-    'Webinars and meetings',
-    'Sell',
-    'Sales',
-    'Books',
-    'Clients',
-    'Tasks',
-    'Hours',
-    'Pay',
-    'Reports',
-    'Marketing',
-    'Settings',
-  ],
-  marketer: ['Today', 'Calendar', 'Substitutes', 'Tasks', 'Hours', 'Pay', 'Marketing'],
+  client: ['Harbour Yoga', 'Your bookings', 'Prices', 'Your account'],
+  front_desk: ['Home', 'Desk', 'Schedule', 'Clients', 'Money', 'Team', 'Settings'],
+  instructor: ['Home', 'My day', 'Schedule', 'Team'],
+  manager: ['Home', 'Desk', 'Schedule', 'Clients', 'Money', 'Team', 'Marketing', 'Settings'],
+  marketer: ['Home', 'My day', 'Schedule', 'Team', 'Marketing'],
 } as const;
 
+const menu = (page: Page, name = 'Main menu'): Locator =>
+  page.getByRole('navigation', { name, exact: true });
+
 export async function expectMenu(page: Page, role: keyof typeof MENUS): Promise<void> {
-  const names = [...MENUS[role], 'Your bookings', 'Prices'];
-  // Whoever sees all that is offered also finds the videos, before there are any.
-  const videos = role === 'manager' ? ['Videos'] : [];
-  await expect(page.getByRole('navigation', { name: 'Main menu' }).locator('a')).toHaveText([
-    'Harbour Yoga',
-    ...names,
-    ...videos,
-    'Your account',
-  ]);
+  await expect(menu(page).locator('a')).toHaveText([...MENUS[role]]);
 }
 
 /** Lets the menu measure itself, which it does when the page is drawn. */
@@ -81,19 +50,25 @@ const drawn = (page: Page): Promise<void> =>
       }),
   );
 
-/** Through a menu, which is behind a button where there is no room for it. */
-export async function goTo({ page, hands }: Desk, name: string, menu = 'Main menu'): Promise<void> {
-  const around = page.getByRole('navigation', { name: menu });
+/** Through a menu, in which some links are behind a button where there is no room for all. */
+async function follow({ page, hands }: Desk, around: Locator, name: string): Promise<void> {
   // Folded, it is there and not seen.
   await around.locator('a').getByText(name, { exact: true }).waitFor({ state: 'attached' });
   await drawn(page);
-  const folded = around.getByRole('button');
-  if (await folded.isVisible()) {
-    await hands.press(folded);
-  }
   const link = around.getByRole('link', { name, exact: true });
+  if (!(await link.isVisible())) {
+    await hands.press(around.getByRole('button'));
+  }
   await hands.press(link);
-  await expect(around.locator('[aria-current="page"]')).toHaveText(name);
+  await expect(around.locator('[aria-current]')).toHaveText(name);
+}
+
+/** To a group of the menu, and then to one of its pages. */
+export async function goTo(desk: Desk, group: string, name?: string): Promise<void> {
+  await follow(desk, menu(desk.page), group);
+  if (name !== undefined) {
+    await follow(desk, menu(desk.page, group), name);
+  }
 }
 
 /** A studio where people with each role work. It is made once for all tests of an engine and size. */

@@ -39,6 +39,7 @@ const reports = (view: string, part: string): Screen => ({
 /** Every screen that only the staff open. `tools/gates/screens.test.ts` fails when one is missing. */
 export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   'of the day': [
+    { path: '/home', title: 'Home' },
     { path: '/today', search: '?day=$day', title: 'Today' },
     { path: '/calendar', search: '?day=$day', title: 'Calendar' },
     { path: '/substitutes', title: 'Substitutes' },

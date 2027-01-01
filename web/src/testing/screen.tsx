@@ -220,7 +220,7 @@ export async function type(label: string, text: string): Promise<void> {
   fireEvent.change(field, { target: { value: text } });
 }
 
-export async function press(name: string): Promise<void> {
+export async function press(name: string | RegExp): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name }));
 }
 

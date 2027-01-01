@@ -64,7 +64,7 @@ test('someone new books a class and pays for it', async ({ page, keys, studio, h
   await check('paid');
   await keys.press(page.getByRole('link', { name: 'My bookings' }));
   await expect(page.getByRole('heading', { name: 'Your bookings' })).toBeVisible();
-  await expect(page.getByText(/Morning flow/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Morning flow: Who comes/ })).toBeVisible();
   await check('the bookings');
 });
 
@@ -136,9 +136,9 @@ test('the owner signs in with a second step', async ({ page, hands, studio, hasT
   await ana.check('the second step');
   await hands.type(second, nextCode());
   await hands.press(button(page, 'Continue'));
-  // Staff who came for nothing in particular see their day.
-  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  // Whoever leads and came for nothing in particular sees what waits for them.
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
   await page.goto(`/today?day=${studio.day}`);
-  await expect(page.getByText(/Morning flow/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Morning flow: Who comes/ })).toBeVisible();
   await ana.check('today');
 });

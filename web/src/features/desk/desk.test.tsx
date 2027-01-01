@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { manager, office, tuesday } from '../../testing/harbour-week.ts';
 import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
@@ -63,8 +64,58 @@ const hour: Schemas['OfficeOption'] = {
     staff: [{ person_id: 'per_2', own_product_id: null }],
   },
 };
+const FIND = '/api/v1/desk/find';
+const visit: Schemas['Visit'] = {
+  booking_id: 'bok_1',
+  session_id: 'ses_1',
+  service_id: 'svc_1',
+  studio_id: 'stu_1',
+  appointment_option_id: null,
+  standing_id: null,
+  instructor_id: null,
+  when: tuesday.when,
+  time_zone: 'America/New_York',
+  attendance: 'in_person',
+  state: 'booked',
+  kept_until: null,
+  payment: 'open',
+  paid_from: null,
+  session_cancelled: false,
+  cancel_until: '2027-01-05T02:30:00Z',
+  can_move: false,
+  can_change: true,
+  late: null,
+  client_place_id: null,
+};
+const ten: Schemas['PassInfo'] = {
+  pass_id: 'pas_1',
+  name: { en: 'Ten classes' },
+  state: 'active',
+  left: 3,
+  granted: 10,
+  from: null,
+  until: null,
+  of_membership: false,
+  followed: false,
+  stopped: false,
+};
+const eveHere: Schemas['PersonAtDesk'] = {
+  person: {
+    person_id: 'per_5',
+    given_name: 'Eve',
+    family_name: 'Hill',
+    email: 'eve@example.com',
+    phone: null,
+    tag_ids: [],
+    archived: false,
+  },
+  passes: [ten],
+  bookings: [{ visit, check_in_open: true }],
+  missing_forms: [],
+};
 const answers = {
   ...office,
+  [FIND]: { items: [eveHere] },
   '/api/v1/me': desk,
   '/api/v1/schedule/office': {
     items: [{ ...tuesday, booked: 2, waiting: 1 }],
@@ -73,20 +124,57 @@ const answers = {
   '/api/v1/appointments/options/office': { items: [hour] },
   '/api/v1/appointments/requests': { items: [] },
   '/api/v1/appointments/standing': { items: [] },
-  '/api/v1/people': {
-    items: [
-      { person_id: 'per_5', given_name: 'Eve', family_name: 'Hill', email: 'eve@example.com' },
-    ],
-    next: null,
-  },
+  '/api/v1/people': { items: [eveHere.person], next: null },
   [ROSTER]: { items: [eve], check_in_open: true },
 };
 const AT = '/today?session=ses_1';
+const single: Schemas['Offer'] = {
+  product_id: 'prd_1',
+  merchant_id: 'mer_1',
+  terms: { type: 'drop_in', valid: { starts: 'purchase', lasts: { type: 'forever' } } },
+  copy: { en: { name: 'One class', summary: '' } },
+  coverage: [],
+  currency: 'USD',
+  price: cents(2_000),
+  new_client_price: null,
+  tax_mode: 'exclusive',
+  tax_rate_millionths: 0,
+};
+const mat: Schemas['Offer'] = {
+  ...single,
+  product_id: 'prd_2',
+  terms: { type: 'retail' },
+  copy: { en: { name: 'Mat', summary: '' } },
+};
+const sale: Schemas['OrderInfo'] = {
+  order_id: 'ord_1',
+  at_desk: true,
+  number: 7,
+  studio_id: 'stu_1',
+  time_zone: 'America/New_York',
+  state: 'open',
+  buyer_id: 'per_5',
+  buyer_name: 'Eve Hill',
+  currency: 'USD',
+  subtotal: cents(2_000),
+  discount: cents(0),
+  tax: cents(0),
+  tip: cents(0),
+  tip_refunded: cents(0),
+  total: cents(2_000),
+  created_at: '2027-01-05T14:00:00Z',
+  paid_at: null,
+  lines: [],
+  payments: [],
+  still_booked: 0,
+  refunds: [],
+};
 const find = async (name: string) => {
   await type('Name, email or phone', name);
   await press('Search');
   await press('Choose');
 };
+const WHO = 'Who is here? Name, email or phone';
 const pick = async (label: string, value: string) => {
   fireEvent.change(await screen.findByLabelText(label), { target: { value } });
 };
@@ -95,7 +183,7 @@ it('shows the day in order, and who comes', async () => {
   open('/today', answers);
   expect(await screen.findByRole('heading', { name: 'Tuesday, January 5' })).toBeTruthy();
   expect(await screen.findByText('Bo Lee · Blue room · 2 of 10 booked · 1 waiting')).toBeTruthy();
-  fireEvent.click(await screen.findByRole('button', { name: /Who comes: 9:30/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^9:30.*: Who comes$/ }));
   expect(
     await screen.findByText('Booked · First visit · A form is missing · Still to pay'),
   ).toBeTruthy();
@@ -216,7 +304,7 @@ it('says when a day has no other class to change to', async () => {
   expect(document.activeElement).toBe(screen.getByRole('group', { name: 'More' }));
 });
 
-it('books someone into a full class', async () => {
+it('books someone into a class with one press, also when it is full', async () => {
   const sent = open(AT, {
     ...answers,
     '/api/v1/desk/book': [
@@ -225,22 +313,136 @@ it('books someone into a full class', async () => {
     ],
   });
   await press('Book someone');
-  await find('Eve');
-  fireEvent.click(await screen.findByLabelText(/They pay here/));
-  const buttons = await screen.findAllByRole('button', { name: 'Book someone' });
-  const [, submit] = buttons;
-  if (submit !== undefined) {
-    fireEvent.click(submit);
-  }
+  await type('Name, email or phone', 'Eve');
+  await press(/^Book: Eve Hill, 9:30.*Slow Flow$/);
   expect(await screen.findByText('Every place is taken.')).toBeTruthy();
-  await pick('If it is full', 'add_place');
-  if (submit !== undefined) {
-    fireEvent.click(submit);
-  }
-  await screen.findByText(/First visit/);
+  await press(/^Add a place: Eve Hill/);
+  await vi.waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
   expect(sent).toMatchObject([
-    { input: { person_id: 'per_5', pays_at_desk: true, when_full: 'refuse' } },
+    { input: { person_id: 'per_5', pays_at_desk: false, when_full: 'refuse' } },
     { input: { when_full: 'add_place' } },
+  ]);
+});
+
+it('checks the only one who fits in with Enter', async () => {
+  const sent = open('/today', { ...answers, '/api/v1/desk/check-in': {} });
+  await type(WHO, 'eve');
+  expect(await screen.findByText(/Ten classes · 3 visits left/)).toBeTruthy();
+  const line = screen.getByLabelText<HTMLInputElement>(WHO);
+  fireEvent.keyDown(line, { key: 'Enter' });
+  expect(await screen.findByText(/^Eve Hill is here: 9:30.*Slow Flow$/)).toBeTruthy();
+  expect(line.value).toBe('');
+  expect(document.activeElement).toBe(line);
+  expect(sent).toMatchObject([
+    { path: '/api/v1/desk/check-in', input: { studio_id: 'stu_1', booking_id: 'bok_1' } },
+  ]);
+});
+
+it('goes to the first of several with Enter, and checks nobody in', async () => {
+  const ivy = { ...eveHere, person: { ...eveHere.person, person_id: 'per_6', given_name: 'Ivy' } };
+  const sent = open('/today', { ...answers, [FIND]: { items: [eveHere, ivy] } });
+  await type(WHO, 'hill');
+  const first = await screen.findByRole('button', { name: /^Check in: Eve Hill/ });
+  fireEvent.keyDown(screen.getByLabelText(WHO), { key: 'Enter' });
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(first);
+  });
+  expect(sent).toEqual([]);
+});
+
+it('checks nobody in with Enter for what is only in the evening', async () => {
+  const when = { ...visit.when, time: '19:00', starts_at: '2027-01-06T00:00:00Z' };
+  const late = { visit: { ...visit, when }, check_in_open: true };
+  const sent = open('/today', {
+    ...answers,
+    [FIND]: { items: [{ ...eveHere, bookings: [late] }] },
+  });
+  await type(WHO, 'eve');
+  const first = await screen.findByRole('button', { name: /^Check in: Eve Hill, 7:00/ });
+  fireEvent.keyDown(screen.getByLabelText(WHO), { key: 'Enter' });
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(first);
+  });
+  expect(sent).toEqual([]);
+});
+
+it('writes down who is new with what was typed, and opens them', async () => {
+  const may = [...desk.permissions, { permission: 'people.edit' as const }];
+  const sent = open('/today', {
+    ...answers,
+    '/api/v1/me': { ...desk, permissions: may },
+    [FIND]: { items: [] },
+    [`${FIND}?studio_id=stu_1&person_id=per_5`]: {
+      items: [{ ...eveHere, passes: [], bookings: [] }],
+    },
+    '/api/v1/people/create': { person_id: 'per_5' },
+    '/api/v1/desk/book': { booking_id: 'bok_2', state: 'booked', kept_until: null },
+    '/api/v1/desk/check-in': {},
+  });
+  await type(WHO, 'eve hill');
+  await press('Add eve hill as a new client');
+  expect(screen.getByLabelText<HTMLInputElement>('First name').value).toBe('Eve');
+  await press('Save');
+  expect(await screen.findByRole('heading', { name: 'Eve Hill' })).toBeTruthy();
+  expect(await screen.findByText('No pass.')).toBeTruthy();
+  await press(/^Book and check in: Eve Hill, 9:30/);
+  expect(await screen.findByText(/^Eve Hill is here: 9:30/)).toBeTruthy();
+  expect(sent.map(({ path }) => path.split('/').at(-1))).toEqual(['create', 'book', 'check-in']);
+  expect(sent[0]?.input).toMatchObject({
+    details: { given_name: 'Eve', family_name: 'Hill' },
+    email: null,
+  });
+  expect(sent[2]?.input).toMatchObject({ booking_id: 'bok_2' });
+});
+
+it('shows one person with what is to do for them', async () => {
+  const waiver = {
+    form_id: 'frm_1',
+    edition: 2,
+    kind: 'waiver',
+    title: { en: 'Waiver' },
+    before: '2027-01-05T14:30:00Z',
+  } as const;
+  const sent = open('/today?person=per_5', {
+    ...answers,
+    [FIND]: { items: [{ ...eveHere, missing_forms: [waiver] }] },
+    '/api/v1/people/forms/on-paper': {},
+    '/api/v1/desk/use-pass': {},
+  });
+  await press('I saw it signed on paper: Waiver');
+  await press(/^Take payment: 9:30.*Slow Flow$/);
+  await press('Use a visit of their pass');
+  expect(sent).toMatchObject([
+    { input: { form_id: 'frm_1', edition: 2, person_id: 'per_5' } },
+    { input: { booking_id: 'bok_1', pass_id: null } },
+  ]);
+});
+
+it('sells one thing for a booking, takes the money, and uses it', async () => {
+  const may = [...desk.permissions, { permission: 'sales.create' as const }];
+  const sent = open(AT, {
+    ...answers,
+    '/api/v1/me': { ...desk, permissions: may },
+    '/api/v1/desk/products': { items: [single, mat] },
+    '/api/v1/desk/readers': { items: [] },
+    '/api/v1/desk/sale/start': sale,
+    '/api/v1/desk/sale/pay': { ...sale, state: 'paid' },
+    '/api/v1/desk/use-pass': {},
+  });
+  await press('Take payment: Eve Hill');
+  expect(await screen.findByRole('button', { name: '$20.00: One class' })).toBeTruthy();
+  expect(screen.queryByText('Mat')).toBeNull();
+  await press('$20.00: One class');
+  await press('Cash');
+  await vi.waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  expect(sent).toMatchObject([
+    { input: { buyer_id: 'per_5', lines: [{ product_id: 'prd_1', quantity: 1 }] } },
+    { input: { order_id: 'ord_1', payments: [{ with: 'cash', amount: 2_000 }] } },
+    { input: { booking_id: 'bok_1', pass_id: null } },
   ]);
 });
 
