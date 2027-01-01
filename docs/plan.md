@@ -139,8 +139,9 @@ its size limit is for ([#191](https://github.com/lame/openmind/issues/191)).
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed
+- [#214](https://github.com/lame/openmind/issues/214) No slow task holds up a studio, and reports get a copy of their own. Designed in [31](design/31-slow-work.md)
 
-**Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md)
+**Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [31](design/31-slow-work.md)
 
 ### 1. The studio's day
 

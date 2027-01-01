@@ -37,6 +37,7 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | What is unsure, and choices to make | [13](13-open-points.md) |
 | Moving a studio between self-hosted and managed | [28](28-moving.md) |
 | A choice of where the records are kept: SQLite, or a PostgreSQL hosted elsewhere | [29](29-data-store.md), designed and not built |
+| Nothing slow holds up a studio, and reports have a copy of their own | [31](31-slow-work.md), designed and not built |
 
 Also: [security and privacy](10-security-privacy.md).
 
