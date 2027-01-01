@@ -192,6 +192,9 @@ SELECT e.person_id, e.erased_at, e.kept_at IS NOT NULL AS is_kept,
      SELECT DISTINCT service FROM erasure_errands WHERE person_id = e.person_id
      UNION SELECT 'reports' FROM jobs
      WHERE job = 'tend_reports' AND cursor_json IS NOT NULL AND coalesce(cursor_json ->> 'current_at', 0) <= e.erased_at
+     UNION SELECT 'ledger' FROM _ledger_readers AS r
+     WHERE r.reader = 'sender' AND (SELECT l.at FROM _ledger AS l
+       WHERE l.n > r.read_until AND l.at IS NOT NULL ORDER BY l.n LIMIT 1) <= e.erased_at
      ORDER BY service)) AS open_at
 FROM erasures AS e
 ORDER BY e.erased_at DESC, e.person_id
@@ -653,6 +656,14 @@ impl<S: Sql> ErasingRepo for SqlRepos<'_, S> {
             "UPDATE erasures SET kept_at = ?3 WHERE person_id = ?1
                AND (SELECT count(*) FROM erased_marks WHERE person_id = ?1) = ?2",
             &[person.as_str().into(), i64::from(marks).into(), at(now)],
+        )?;
+        Ok(())
+    }
+
+    fn lost_note(&self, person: &Id<Person>) -> Result<(), DbFault> {
+        self.0.run(
+            "UPDATE erasures SET kept_at = NULL WHERE person_id = ?",
+            &[person.as_str().into()],
         )?;
         Ok(())
     }

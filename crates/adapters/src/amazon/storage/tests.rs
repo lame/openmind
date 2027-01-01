@@ -156,3 +156,112 @@ fn an_address_is_made_only_of_what_can_be_right() {
         assert_eq!(at(region, bucket, endpoint), None, "{region} {bucket}");
     }
 }
+
+fn signature(request: &Request) -> String {
+    let said = header(request, "authorization");
+    said.rsplit_once('=').unwrap().1.to_owned()
+}
+
+/// The signatures were made by `botocore` too.
+#[test]
+fn every_writing_of_a_name_is_read_the_oldest_first() {
+    let version = |name: u8, version: &str, at: &str| {
+        format!(
+            "<Version><Key>gen_1/changes/{name}</Key><VersionId>{version}</VersionId>\
+             <IsLatest>true</IsLatest><LastModified>2027-01-05T{at}.000Z</LastModified></Version>"
+        )
+    };
+    let mark = "<DeleteMarker><Key>gen_1/changes/1</Key><VersionId>m</VersionId>\
+        <LastModified>2027-01-06T00:00:00.000Z</LastModified></DeleteMarker>";
+    let both = version(1, "b", "15:00:01") + mark + &version(1, "a", "14:00:00");
+    let page = |cut: &str, rest: &str| {
+        let cut = format!("<NextKeyMarker>gen_1/changes/{cut}</NextKeyMarker>");
+        let next = "<NextVersionIdMarker>n</NextVersionIdMarker><IsTruncated>true</IsTruncated>";
+        answer(
+            200,
+            &format!("<ListVersionsResult>{next}{cut}{rest}</ListVersionsResult>"),
+        )
+    };
+    let (there, http) = storage([
+        page("2", &(both + &version(2, "c", "15:00:02"))),
+        // The rule has removed what was marked, and only the marks are left.
+        page("1", mark),
+        page("3", &version(3, "e", "15:00:05")),
+        answer(
+            200,
+            &format!(
+                "<ListVersionsResult>{}</ListVersionsResult>",
+                version(3, "d", "15:00:04")
+            ),
+        ),
+        answer(200, "<ListVersionsResult></ListVersionsResult>"),
+        answer(200, "<html>Hello</html>"),
+    ]);
+    let list = || block_on(there.writings_after("gen_1/changes/", Some(NAME)));
+    let versions = || {
+        let found = list().unwrap().into_iter();
+        found.map(|one| one.version).collect::<Vec<_>>()
+    };
+    // The last name may go on in the next page, so it waits for that.
+    assert_eq!(versions(), ["a", "b"]);
+    assert_eq!(versions(), ["d", "e"]);
+    assert_eq!(list(), Ok(vec![]));
+    assert_eq!(list().unwrap_err().kind, FaultKind::ChangedFormat);
+    let sent = http.sent();
+    let wanted = "25b9c853ab69edd80d4050015e881dc3eb0daedd05f0dbad8d37891de310a919";
+    assert_eq!(signature(&sent[0].0), wanted);
+    assert!(sent[3].0.url.as_str().contains("version-id-marker=n"));
+}
+
+#[test]
+fn one_writing_is_read_by_its_version() {
+    let (there, http) = storage([answer(200, "sealed"), answer(404, "")]);
+    let one = Writing {
+        name: NAME.to_owned(),
+        version: "v1.a_b".to_owned(),
+        at: Timestamp::UNIX_EPOCH,
+    };
+    let read = || block_on(there.read_writing(&one));
+    assert_eq!(read(), Ok(Some(b"sealed".to_vec())));
+    assert_eq!(read(), Ok(None));
+    let wanted = "c8c16dc63fe53fc85c9915e3a8e40f6166b519383f50b4cbd88fefe7e0b3f269";
+    assert_eq!(signature(&http.sent()[0].0), wanted);
+}
+
+#[test]
+fn what_was_replaced_is_only_marked_and_a_longer_lock_is_signed() {
+    let some = [NAME.to_owned()];
+    let until = "2027-04-05T15:00:00Z".parse().unwrap();
+    let done = "<DeleteResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"></DeleteResult>";
+    let (there, http) = storage([answer(200, done), answer(200, "")]);
+    assert_eq!(block_on(there.replaced(&some)), Ok(()));
+    assert_eq!(block_on(there.replaced(&[])), Ok(()));
+    assert_eq!(block_on(there.lock(NAME, until)), Ok(()));
+    let sent = http.sent();
+    let [(mark, _), (lock, _)] = &sent[..] else {
+        panic!("{sent:?}")
+    };
+    assert!(mark.url.as_str().ends_with("amazonaws.com/?delete="));
+    let body = |request: &Request| {
+        String::from_utf8(request.body.as_ref().unwrap().bytes.clone()).unwrap()
+    };
+    // With a version in it, a file would go for good.
+    assert!(!body(mark).contains("Version"));
+    assert!(body(lock).contains("<Mode>COMPLIANCE</Mode><RetainUntilDate>2027-04-05T15:00:00Z<"));
+    let wanted = [
+        "99386d3ce8b82a399e136c3c60687c7517b2748b2c2793e2398b68cb4815daa8",
+        "11b6ca489c55016e88e70767cec9f45645240942ccc5bd239136cc0403d40e78",
+    ];
+    assert_eq!([signature(mark), signature(lock)], wanted);
+}
+
+#[test]
+fn a_file_that_could_not_be_marked_is_a_fault_although_it_says_200() {
+    let some = [NAME.to_owned()];
+    let one =
+        "<DeleteResult><Error><Key>gen_1</Key><Code>AccessDenied</Code></Error></DeleteResult>";
+    for body in [one, "<html>Hello</html>"] {
+        let (there, _) = storage([answer(200, body)]);
+        assert!(block_on(there.replaced(&some)).is_err(), "{body}");
+    }
+}

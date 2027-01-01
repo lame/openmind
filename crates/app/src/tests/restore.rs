@@ -49,6 +49,7 @@ impl Studio {
             parts: 1,
             tables: Vec::new(),
             until: None,
+            is_rebuilt: false,
         };
         let mut staging = self.store.begin_staging().unwrap();
         let gathered = staging.take(&mut |each| {
@@ -894,6 +895,7 @@ fn one_that_is_not_whole_or_not_ours_is_named_and_left_alone() {
         parts: 1,
         tables: Vec::new(),
         until: None,
+        is_rebuilt: false,
     };
     let root = secrets().root;
     let seal = Seal {

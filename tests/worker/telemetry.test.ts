@@ -84,7 +84,7 @@ describe('with a receiver', () => {
 
   it('says how the installation does as soon as it wakes by itself', async () => {
     const gauges = () => receiver.gauges();
-    await expect.poll(() => named(gauges(), 'openmind.trouble'), SOON).toHaveLength(10);
+    await expect.poll(() => named(gauges(), 'openmind.trouble'), SOON).toHaveLength(11);
     const [ready] = named(gauges(), 'openmind.database.ready');
     expect(at(pointOf(ready), ['asInt'])).toBe('1');
     await expect.poll(() => named(receiver.spans(), 'alarm'), SOON).not.toEqual([]);

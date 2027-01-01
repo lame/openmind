@@ -64,6 +64,12 @@ pub(crate) async fn keep(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, S
     Ok(after(ask.now, if left.is_empty() { DAY } else { SOON }))
 }
 
+/// Whether we wrote it about this person.
+pub(crate) fn is_note(root: &RootKey, name: &str, bytes: &[u8]) -> bool {
+    let plain = root.open_bytes(Purpose::Erased, name, bytes);
+    plain.is_ok_and(|plain| serde_json::from_slice::<Note>(&plain).is_ok())
+}
+
 /// Every note in the bucket, but for those who are `known`. One that does not open still says who,
 /// and stands as erased.
 pub(crate) async fn read(

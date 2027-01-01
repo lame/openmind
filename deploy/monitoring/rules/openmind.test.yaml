@@ -205,6 +205,7 @@ tests:
       - { series: 'openmind_trouble{service_name="a", trouble="work_held"}', values: 1+0x30 }
       - { series: 'openmind_trouble{service_name="a", trouble="ledger_late"}', values: 1+0x30 }
       - { series: 'openmind_trouble{service_name="a", trouble="ledger_copy_late"}', values: 1+0x30 }
+      - { series: 'openmind_trouble{service_name="a", trouble="ledger_unproven"}', values: 1+0x30 }
       - { series: 'openmind_trouble{service_name="a", trouble="ledger_off"}', values: 1+0x30 }
     promql_expr_test:
       - eval_time: 65m
@@ -215,6 +216,7 @@ tests:
           - { labels: '{alertname="LedgerCopyLate", service_name="a"}', value: 1 }
           - { labels: '{alertname="LedgerLate", service_name="a"}', value: 1 }
           - { labels: '{alertname="LedgerOff", service_name="a"}', value: 1 }
+          - { labels: '{alertname="LedgerUnproven", service_name="a"}', value: 1 }
           - { labels: '{alertname="SendingStuck", service_name="a"}', value: 2 }
           - { labels: '{alertname="TimedWorkNotRunning", service_name="a"}', value: 3 }
 

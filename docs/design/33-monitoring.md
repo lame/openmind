@@ -29,7 +29,7 @@ A studio can't work while Openmind is down, and the first to notice should not b
 | `openmind.backup.age` | Since the newest good backup |
 | `openmind.job.late`, `openmind.job.faults` | For each timed job: how long overdue, and how often it failed in a row |
 | `openmind.sending.due`, `.late`, `.many_tries`, `.failed`, `.needs_person` | What is to go out to other services, and how it fares |
-| `openmind.ledger.waits`, `.late`, `.copy_late` | Only with a [ledger at another company](31-ledger.md): changes that have not arrived, how long the oldest of them or the sign of life is overdue, and how long a full copy is |
+| `openmind.ledger.waits`, `.late`, `.copy_late`, `.proof_age` | Only with a [ledger at another company](31-ledger.md): changes that have not arrived, how long the oldest of them or the sign of life is overdue, how long a full copy is, and how old the last full copy is that was proven |
 | `openmind.trouble` | 1 for each thing that needs a person, by the limits in `crates/core/src/watch.rs`. The health page shows the same |
 
 **Left out on purpose:** the address as it was asked for, its query, ids in it (an address that we do not know is `other`), headers, bodies, the network address, the browser, who is signed in, which studio of the company, SQL, and the words of any fault that another program wrote. Of those only the part is sent where it happened. The line in the Worker's own log has the rest.
@@ -75,6 +75,7 @@ They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, 
 | The database fills up | 70% | An hour |
 | Changes do not reach the ledger at another company | For more than 5 minutes | 10 minutes |
 | No full copy there | 2 hours after it began without a first one, or 2 days after the week is over | 30 minutes |
+| The ledger is not proven | A weekly proof failed, none came to an end for 15 days, or for 3 days what was replaced could not be marked or a note of a deleted client could not be sent | 30 minutes |
 | The ledger is off | Its settings can't be right, or were taken away within the last 30 days | 10 minutes |
 | The certificate ends | In less than 7 days | 6 hours |
 | The weekly check of packages is red | Only for whoever looks after Openmind itself | An hour |

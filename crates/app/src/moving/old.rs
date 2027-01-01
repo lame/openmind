@@ -27,6 +27,8 @@ use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use super::noes;
 use crate::action::{Ask, Refusal, Stop};
+use crate::backups::REBUILT;
+use crate::rebuild::BETWEEN;
 use crate::sign_in::{may_sign_in, tell};
 
 /// The most names that one page of the bucket looks at.
@@ -365,7 +367,7 @@ fn newest_backup(repos: &dyn Repos) -> Result<(Option<MoveBackedUp>, bool), DbFa
     let is_backing_up = rows.iter().any(|row| row.state == BackupState::Copying);
     let newest = rows
         .into_iter()
-        .find(|row| row.state == BackupState::Checked);
+        .find(openmind_ports::repos::backups::BackupRow::is_of_its_day);
     let newest = newest.map(|row| MoveBackedUp {
         id: row.id,
         began_at: row.started_at,
@@ -725,7 +727,7 @@ fn checked_backup(
     let rows = repos.backups().backups()?;
     let found = rows
         .into_iter()
-        .find(|row| row.id == *id && row.state == BackupState::Checked);
+        .find(|row| row.id == *id && row.is_of_its_day());
     Ok(found.map(|row| row.started_at))
 }
 
@@ -774,9 +776,10 @@ pub async fn names(
 }
 
 /// Not what belongs to one instance alone: who may come in from outside, its backups, and where its
-/// database was before each upgrade, which no other database understands.
+/// database was before each upgrade, which no other database understands. And nothing of what was put
+/// together from the ledger.
 pub fn is_carried(name: &str) -> bool {
-    !["upkeep/", "backups/", "upgrades/"]
+    !["upkeep/", "backups/", "upgrades/", REBUILT, BETWEEN]
         .iter()
         .any(|folder| name.starts_with(folder))
 }

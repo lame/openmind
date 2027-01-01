@@ -31,6 +31,8 @@ npx openmind-host go-back     puts the release before back
 npx openmind-host backup      makes a backup now
 npx openmind-host restore     lists the backups, shows what one would bring back, or restores it
 npx openmind-host held        shows what a restore holds, or lets it go
+npx openmind-host rebuild     makes a backup of any moment from the copy with another company
+npx openmind-host ledger-anew begins that copy again with a new full copy
 ```
 
 The installer is TypeScript in `deploy/`, and strict like the rest. It keeps no secrets on disk and is safe to run again: each step first looks at what exists.
@@ -132,7 +134,7 @@ An instance without a bucket makes no backups, and the settings page says that t
 
 `npx openmind-host restore` lists the backups, shows what one would bring back, and with `--yes` puts it in the place of the data. It goes through the upkeep door, not through the app, because it must also work when the database was refused.
 
-1. **A backup of today first,** not older than 15 minutes at the start. In a large studio the trial and the building then take minutes too. What is written between that backup and the exchange is in no backup, so restore when the studio is closed. Going back to a moment ([section 31](31-ledger.md)) will not have this gap. A person can say that it goes on without one, which is the only way when the database cannot be read.
+1. **A backup of today first,** not older than 15 minutes at the start. In a large studio the trial and the building then take minutes too. What is written between that backup and the exchange is in no backup, so restore when the studio is closed. With a [ledger](31-ledger.md#rebuilding) a state from before the restore can be rebuilt to its last change, so there nothing falls into this gap. A person can say that it goes on without one, which is the only way when the database cannot be read.
 2. **A trial** in the empty database. If the number of rows of any table, or the sums of what is in them, come out different, nothing happens.
 3. **Building beside** (`crates/store/src/exchange.rs`): the rows are gathered beside the live tables. Then every table with 2,000 rows or more, in the backup or today, is made whole beside the live one, with its indexes and rules, and so is every table that it points to. All of this goes in small steps with a pause after each, so the studio works meanwhile. The database needs room for both.
 4. **The exchange:** one transaction in which only names change for the large tables. The small ones are filled, what stays from today is carried over, and the migrations since then run. If anything fails, or the object stops, all is as it was. How long everyone waits depends little on how many bookings there are. It does grow with the number of clients, because how each one signs in and their addresses are written back; with each merchant's books, which are added up before and after; with what was sent in the last 90 days; and with what the newer migrations do when the backup is of an older release. Cloudflare stops an object whose storage works for too long in one go, about 30 seconds in our trial. Two years of a made-up large studio, 295,000 bookings of 30,000 clients in 1.5 GB, came back whole in 131 to 140 seconds on one computer, and this step took 9 to 15 of them. At Cloudflare itself it was not tried yet ([#132](https://github.com/lame/openmind/issues/132)).

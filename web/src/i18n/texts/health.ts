@@ -24,6 +24,8 @@ export const health = both(
         'Changes do not reach the copy that is kept with another company. Nothing is lost: they wait here and are sent as soon as it answers. If this lasts, tell whoever looks after the system.',
       ledger_copy_late:
         'The copy with another company gets every change, but no new full copy. If it never had one, nothing could be brought back from there yet. Look whether the nightly backups go well.',
+      ledger_unproven:
+        'The weekly check of the copy with another company did not end well, has not ended for two weeks, or what it replaced could not be cleared. Bookings go on and the backups here are not touched. “npx openmind-host doctor” says what to do.',
       ledger_off:
         'Changes are no longer copied to another company: the settings for it were taken away or can’t be right. “npx openmind-host doctor” says what is missing.',
     },
@@ -66,6 +68,8 @@ export const health = both(
         'Los cambios no llegan a la copia que se guarda en otra empresa. No se pierde nada: esperan aquí y se envían en cuanto responda. Si dura, avisa a quien cuida el sistema.',
       ledger_copy_late:
         'La copia en otra empresa recibe todos los cambios, pero ninguna copia completa nueva. Si nunca tuvo una, todavía no se podría recuperar nada desde allí. Mira si las copias de seguridad de cada noche van bien.',
+      ledger_unproven:
+        'La comprobación semanal de la copia en otra empresa no terminó bien, lleva dos semanas sin terminar, o no se pudo borrar lo que reemplazó. Las reservas siguen y las copias de seguridad de aquí están intactas. «npx openmind-host doctor» dice qué hacer.',
       ledger_off:
         'Los cambios ya no se copian a otra empresa: los ajustes para ello se quitaron o no pueden ser correctos. «npx openmind-host doctor» dice qué falta.',
     },

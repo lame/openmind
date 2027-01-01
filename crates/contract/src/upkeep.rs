@@ -146,6 +146,15 @@ pub enum LedgerSet {
     On,
 }
 
+/// What the last weekly comparison of the full copies there says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerProof {
+    /// Nothing is wrong. In the first weeks there is nothing to compare yet.
+    Good,
+    Wrong,
+}
+
 /// How the copy of every change with another company stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LedgerFacts {
@@ -155,12 +164,17 @@ pub struct LedgerFacts {
     /// It was on not long ago and is not any more, or its settings can't be right.
     pub is_off: bool,
     pub is_copy_late: bool,
+    /// The weekly proof found a difference, or none came to an end for a long time.
+    pub proof: LedgerProof,
     /// When something last arrived.
     #[schemars(with = "Option<String>")]
     pub arrived_at: Option<Timestamp>,
     /// The moment that the newest full copy there shows.
     #[schemars(with = "Option<String>")]
     pub copied_at: Option<Timestamp>,
+    /// The moment of the last full copy that was proven, or of the first one.
+    #[schemars(with = "Option<String>")]
+    pub proven_at: Option<Timestamp>,
 }
 
 /// Where a database stood just before the steps of a newer release. It is kept outside of it,
@@ -261,6 +275,59 @@ pub enum RestoreAnswer {
     },
     /// Nothing was changed.
     Refused { why: RestoreRefusal },
+}
+
+/// Whether the ledger begins again with a new full copy. It does not where there is none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BegunAnew {
+    pub has_begun: bool,
+}
+
+/// What came of making a backup from the ledger at the other company.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "outcome", rename_all = "snake_case")]
+pub enum RebuildAnswer {
+    /// It is among the backups now, and can be restored like any other.
+    Rebuilt {
+        backup_id: Id<Backup>,
+        /// The end of the last change in it.
+        #[schemars(with = "String")]
+        shows_at: Timestamp,
+        /// The ledger begins anew here, before the moment that was asked for. What changed between
+        /// the two is not in it.
+        #[schemars(with = "Option<String>")]
+        begins_anew_at: Option<Timestamp>,
+        /// Clients who were deleted after that moment. A restore deletes them again.
+        erased_since: u32,
+        /// Someone wrote another file under a name that was taken. The oldest was used.
+        has_doubles: bool,
+        /// Something newer lies there that does not open. It is damaged, or from another installation.
+        is_passed_over: bool,
+    },
+    /// Nothing was made.
+    Refused {
+        why: RebuildRefusal,
+        /// The file that is missing, damaged, or not from this ledger.
+        file: Option<String>,
+        /// Until here the files are good.
+        #[schemars(with = "Option<String>")]
+        good_until: Option<Timestamp>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum RebuildRefusal {
+    /// Another one is running, or a backup is being tried.
+    Running,
+    /// No ledger is set up here.
+    NoLedger,
+    /// There is no full copy from before that moment.
+    NoCopy,
+    /// A file is missing or does not fit.
+    Torn,
+    /// A newer release wrote some of it.
+    NeedsNewerRelease,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

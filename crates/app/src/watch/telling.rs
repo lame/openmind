@@ -210,6 +210,10 @@ fn what_to_do(trouble: Trouble) -> (&'static str, &'static str) {
             "The copy that is kept with another company gets every change, but no new full copy of everything. If it never had one, nothing could be brought back from there yet. Look first whether the nightly backups go well, and then tell whoever looks after Openmind for you.",
             "La copia que se guarda en otra empresa recibe todos los cambios, pero ninguna copia completa nueva. Si nunca tuvo una, todavía no se podría recuperar nada desde allí. Mira primero si las copias de seguridad de cada noche van bien, y luego avisa a quien te cuida Openmind.",
         ),
+        Trouble::LedgerUnproven => (
+            "The weekly check of the copy that is kept with another company did not end well, has not ended for two weeks, or what it replaced could not be cleared. Bookings go on and the backups here are not touched, but don't count on that copy until this is looked at. Nothing is deleted there meanwhile. Tell whoever looks after Openmind for you. `npx openmind-host doctor` says what to do.",
+            "La comprobación semanal de la copia que se guarda en otra empresa no terminó bien, lleva dos semanas sin terminar, o no se pudo borrar lo que reemplazó. Las reservas siguen y las copias de seguridad de aquí están intactas, pero no cuentes con esa copia hasta que alguien lo revise. Mientras tanto allí no se borra nada. Avisa a quien te cuida Openmind. `npx openmind-host doctor` dice qué hacer.",
+        ),
         Trouble::LedgerOff => (
             "Changes are no longer copied to another company, because the settings for it were taken away or can't be right. Until they are, a lost database could only be brought back as it was at the last backup. Tell whoever looks after Openmind for you. `npx openmind-host doctor` says what is missing.",
             "Los cambios ya no se copian a otra empresa, porque los ajustes para ello se quitaron o no pueden ser correctos. Hasta que lo sean, una base de datos perdida solo se podría recuperar como estaba en la última copia de seguridad. Avisa a quien te cuida Openmind. `npx openmind-host doctor` dice qué falta.",

@@ -62,6 +62,9 @@ pub struct ErrandRow {
     pub reference: String,
 }
 
+/// When the note of a person was kept.
+pub type KeptNote = (Timestamp, Id<Person>);
+
 pub trait ErasingRepo {
     fn unsettled(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<Unsettled>, DbFault>;
     /// Where their name still stands, at most `most` places.
@@ -79,6 +82,8 @@ pub trait ErasingRepo {
     fn unkept(&self, most: u32) -> Result<Vec<PersonErasure>, DbFault>;
     /// Writes when the note was kept, unless a mark came meanwhile.
     fn kept(&self, person: &Id<Person>, marks: u32, now: Timestamp) -> Result<(), DbFault>;
+    /// Its note is not in the bucket any more, so it is written again.
+    fn lost_note(&self, person: &Id<Person>) -> Result<(), DbFault>;
     /// Every mark, by the person it stands for.
     fn marks(&self) -> Result<BTreeMap<String, Id<Person>>, DbFault>;
     /// Adds one mark, and writes the note once more if it is new.

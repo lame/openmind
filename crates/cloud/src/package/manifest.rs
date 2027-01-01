@@ -63,11 +63,14 @@ pub struct WorkerSettings {
     pub ratelimits: Option<Vec<RateLimit>>,
 }
 
-/// How long the Worker may compute for one request or one timed task.
+/// How long the Worker may compute, and how often it may ask other services, for one request or one
+/// timed task.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkerLimits {
     pub cpu_ms: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subrequests: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

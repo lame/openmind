@@ -3,6 +3,7 @@
 
 pub mod apart;
 pub mod backup;
+pub mod bench;
 mod columns;
 pub mod exchange;
 pub mod ledger;

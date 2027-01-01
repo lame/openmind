@@ -705,7 +705,7 @@ fn note(
     .map(drop)
 }
 
-fn hash(sql: &str) -> String {
+pub(crate) fn hash(sql: &str) -> String {
     let mut text = String::new();
     for byte in Sha256::digest(sql.as_bytes()) {
         // Writing to a String cannot fail.

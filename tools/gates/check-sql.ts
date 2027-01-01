@@ -11,7 +11,7 @@ import { listOf, notAsListed, Postgres, type Statement } from './sql.ts';
 
 // How many lines the list has. Lower it with each that goes. Never raise it: write the SQL so that
 // both understand it, or give a second text with `two_texts!`.
-const MOST = 404;
+const MOST = 403;
 const LIST = 'tools/gates/only-sqlite.txt';
 // Statements that read all of a large table. Lower it with each that goes, and never raise it.
 const MOST_LONG = 83;

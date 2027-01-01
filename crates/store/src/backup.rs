@@ -4,7 +4,7 @@
 //! the rows are gathered in tables beside the real ones, where a later change goes over an earlier
 //! one, and then all of them take their place at once.
 
-use openmind_core::backup::Line;
+use openmind_core::backup::{Contents, Line};
 use openmind_core::ledger::{Place, Said};
 use openmind_ports::backups::{Copier, Copying, Each, Feed, Staging};
 use openmind_ports::database::{Change, Database, DbFault, Sql, Table};
@@ -221,6 +221,8 @@ struct Gathering<'a, D> {
     counted: Option<String>,
     /// Rows that wait to go into their table together.
     rows: String,
+    /// The table that is summed up now, and the last of its rows that was.
+    summed: (usize, Option<String>),
 }
 
 pub(crate) fn begin_staging<D: Database>(database: &D) -> Result<Box<dyn Staging + '_>, DbFault> {
@@ -231,6 +233,7 @@ pub(crate) fn begin_staging<D: Database>(database: &D) -> Result<Box<dyn Staging
         open: None,
         counted: None,
         rows: String::new(),
+        summed: (0, None),
     }))
 }
 
@@ -312,6 +315,35 @@ impl<D: Database> Staging for Gathering<'_, D> {
             self.put_rows(tx)
         })
     }
+
+    fn sum_up(&mut self, into: &mut Contents) -> Result<bool, DbFault> {
+        let (at, after) = &mut self.summed;
+        let Some(table) = self.tables.get(*at) else {
+            return Ok(false);
+        };
+        self.database.look(|tx| {
+            into.open(table.name());
+            let (page, _) = tx.page_that_fits(&table.staged(), after.as_deref(), PAGE)?;
+            let Some(page) = page else {
+                *at = at.saturating_add(1);
+                *after = None;
+                return Ok(true);
+            };
+            into.add(table.name(), &page.rows);
+            let rests = if page.is_cut {
+                tx.rests(&table.staged(), &page.last)?
+            } else {
+                Vec::new()
+            };
+            let texts = rests.iter().filter_map(|rest| match rest {
+                Change::Rest { part, text, .. } => Some(format!("{part} {text}")),
+                Change::Put { .. } | Change::Gone { .. } => None,
+            });
+            texts.for_each(|text| into.add(table.name(), &text));
+            *after = Some(page.last);
+            Ok(true)
+        })
+    }
 }
 
 /// In this transaction a row may come before another that it points to. All of it is checked at the
@@ -364,7 +396,7 @@ mod tests {
 
     fn settle(store: &SqlStore<Sqlite>, steps: usize) -> Result<(), MigrateFault> {
         let version = u32::try_from(steps).unwrap();
-        let settled = exchange::settle(&store.0, version, (&|| NOW, &NoBreath));
+        let settled = exchange::settle(&store.0, (version, migrations::ALL), (&|| NOW, &NoBreath));
         settled.now_or_never().unwrap().map(drop)
     }
 

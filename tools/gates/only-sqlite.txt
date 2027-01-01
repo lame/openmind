@@ -44,7 +44,6 @@ replace::hold_messages | 52d3bdb5f5d1 | operator does not exist: text ->> unknow
 replace::hold_messages | 8d37763cadfd | function pg_catalog.json_object(unknown, integer, unknown, unknown) does not exist
 replace::hold_messages | ff5bae5ea75a | operator does not exist: text ->> unknown
 replace::let_go | 2dd5b26449bf | operator does not exist: text ->> unknown
-replace::note_restore | c3bc1ff038e1 | syntax error at or near "OR"
 replace::pass_over_numbers | 0a730ab0da8e | function date(integer, unknown) does not exist
 replace::rewrite_json_fields | 2af773a5515a | function json_extract(text, unknown) does not exist
 replace::rewrite_json_fields | a2f0c8b6bf51 | function json_extract(text, unknown) does not exist
@@ -191,7 +190,7 @@ repos::erasing::ERASES | 9aff4bd1a230 | function instr(text, text) does not exis
 repos::erasing::ERASES | b9c48464e41c | function instr(text, text) does not exist
 repos::erasing::ERASES | db95495c4a93 | function instr(text, text) does not exist
 repos::erasing::ERASES | fdf7bd376b98 | function instr(text, text) does not exist
-repos::erasing::LIST | f10604eba0ce | operator does not exist: text ->> unknown
+repos::erasing::LIST | d0982950eaeb | operator does not exist: text ->> unknown
 repos::erasing::MENTIONS | 77ab5228bb86 | function instr(text, text) does not exist
 repos::erasing::SETTLES | 0615249f741a | function iif(boolean, bigint, integer) does not exist
 repos::erasing::SETTLES | 0de01f4afc6f | operator does not exist: text >= date
