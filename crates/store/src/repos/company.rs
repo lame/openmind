@@ -97,6 +97,24 @@ impl<S: Sql> CompanyRepo for SqlRepos<'_, S> {
         })
     }
 
+    fn address(&self) -> Result<Option<String>, DbFault> {
+        let found = self
+            .0
+            .rows("SELECT origin FROM own_address WHERE one = 1", &[], |row| {
+                row.text("origin")
+            })?;
+        Ok(first(found))
+    }
+
+    fn set_address(&self, origin: &str) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO own_address (one, origin) VALUES (1, ?)
+             ON CONFLICT (one) DO UPDATE SET origin = excluded.origin",
+            &[origin.into()],
+        )?;
+        Ok(())
+    }
+
     fn has_studio(&self, studio: &Id<Studio>) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT 1 AS n FROM studios WHERE studio_id = ? AND state <> 'closed'",

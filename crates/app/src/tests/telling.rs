@@ -202,6 +202,7 @@ fn a_booking_is_confirmed_with_the_time_the_place_and_a_calendar_file() {
         "Big room, 1 Harbour Street, Harbour",
         "https://www.google.com/maps/search/?api=1&query=1%20Harbour%20Street%2C%20Harbour",
         "You can cancel for free until Friday, January 8 at 6:00 AM.",
+        "\n\nYour bookings: https://studio.example/bookings\n\nHarbour Yoga\n",
     ] {
         assert!(text.contains(part), "{part} is missing in {text}");
     }
@@ -209,6 +210,30 @@ fn a_booking_is_confirmed_with_the_time_the_place_and_a_calendar_file() {
     assert!(calendar.contains("DTSTART:20270108T230000Z\r\n"));
     assert!(calendar.contains("DTEND:20270109T000000Z\r\n"));
     assert_eq!(desk.mail(), [], "it is told once");
+}
+
+fn studio() -> Id<openmind_core::id::Studio> {
+    id(1)
+}
+
+/// The one link to our pages in it.
+fn leads_to(mail: &OutgoingMessage, page: &str) {
+    let pages: Vec<_> = mail.text.split("https://studio.example/").skip(1).collect();
+    assert_eq!(pages.len(), 1, "{}", mail.text);
+    assert_eq!(pages[0].split_whitespace().next(), Some(page));
+}
+
+#[test]
+fn an_email_has_no_links_before_anyone_knows_where_the_pages_are() {
+    let mut desk = desk();
+    desk.booked(EVE, "2027-01-08");
+    desk.classes
+        .office
+        .studio
+        .script("DELETE FROM own_address;");
+    let mail = desk.mail();
+    assert!(mail[0].text.ends_with("\n\nHarbour Yoga\n"));
+    assert!(!mail[0].text.contains("Your bookings"));
 }
 
 #[test]
@@ -278,6 +303,7 @@ fn whoever_moves_up_hears_of_it_and_an_offer_says_until_when() {
         flo.text
             .contains("It is kept for you until Saturday, January 9 at 8:00 AM.")
     );
+    leads_to(flo, "bookings");
 }
 
 #[test]
@@ -507,6 +533,7 @@ fn an_instructor_hears_of_their_private_sessions() {
     let bo = for_bo(&mail);
     assert!(bo.subject.starts_with("New booking: "), "{}", bo.subject);
     assert!(bo.text.contains("Eve Hill"));
+    leads_to(bo, &format!("calendar?studio={}&day=2027-01-08", studio()));
     assert_eq!(bo.calendar, None);
     let eve = mail.iter().find(|one| one.to.as_str() == "eve@example.com");
     assert!(!eve.unwrap().text.contains("With"), "Bo is not shown");
@@ -570,6 +597,7 @@ fn a_request_goes_to_who_can_answer_it_and_the_answer_comes_back() {
     assert_eq!(to(&mail), ["bo@example.com"]);
     assert_eq!(mail[0].subject, "Eve Hill asks for a private session");
     assert!(mail[0].text.contains("Friday, January 8 at 9:00 AM"));
+    leads_to(&mail[0], &format!("private?studio={}", studio()));
     assert!(
         !mail[0].text.contains("back hurts"),
         "it may be about their health"
@@ -591,6 +619,7 @@ fn a_request_goes_to_who_can_answer_it_and_the_answer_comes_back() {
     let time = "We can offer you this time: Friday, January 8 at 11:00 AM";
     assert_eq!(mail[0].subject, time);
     assert!(mail[0].text.contains("See you then?"));
+    leads_to(&mail[0], "bookings");
     assert!(
         mail[0]
             .text

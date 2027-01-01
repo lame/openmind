@@ -8,6 +8,7 @@ import { useLanguage, useMessages } from '../i18n/context.ts';
 import { Tick } from '../ui/field.tsx';
 import { Note } from '../ui/page.tsx';
 import { cardText } from './cards.ts';
+import { useLateTexts } from './late.ts';
 import { Shown } from './shown.tsx';
 
 type Terms = Schemas['FeeTerms'];
@@ -28,7 +29,7 @@ export function WithFees({
   studioId: string;
   person: string;
   /** Whether a pass without a limit could pay. `undefined` if nobody knows. */
-  hasNoLimit?: boolean;
+  hasNoLimit?: boolean | undefined;
   /** Which bookings it is about, where that is not all of them. */
   hint?: string;
   children: (line: ReactNode, readYes: ReadYes) => ReactNode;
@@ -66,8 +67,8 @@ export function FeeNote({ studioId, person }: { studioId: string; person: string
   );
 }
 
-/** Before a late cancel: the fee for it, if it costs one. */
-export function LateFee({
+/** Before a late cancel: all that it costs. */
+export function LateCancel({
   studioId,
   person,
   booking,
@@ -77,7 +78,7 @@ export function LateFee({
   booking: string;
 }) {
   const texts = useMessages().bookingPage;
-  const feeText = useFeeText();
+  const { costs } = useLateTexts();
   const reading = useRead('/api/v1/bookings/fees', {
     studio_id: studioId,
     person_id: person,
@@ -85,9 +86,19 @@ export function LateFee({
   });
   return (
     <Shown reading={reading}>
-      {(terms) =>
-        terms.late_cancel != null && <p>{texts.lateFee(feeText(terms.late_cancel, terms))}</p>
-      }
+      {({ late }) => <p>{late == null ? texts.lateNow : costs(late, texts.lateNow)}</p>}
+    </Shown>
+  );
+}
+
+/** The same for staff, where it is late already. Nothing while it is free. */
+export function LateAtDesk({ studioId, booking }: { studioId: string; booking: string }) {
+  const texts = useMessages().bookingPage;
+  const { costs } = useLateTexts();
+  const reading = useRead('/api/v1/desk/late-cost', { studio_id: studioId, booking_id: booking });
+  return (
+    <Shown reading={reading} isQuiet>
+      {({ late }) => late != null && <p>{costs(late, texts.lateNow)}</p>}
     </Shown>
   );
 }

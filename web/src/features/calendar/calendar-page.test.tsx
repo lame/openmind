@@ -101,6 +101,38 @@ it('ends a series, and cancels one time', async () => {
   ]);
 });
 
+it('says who hears of it before a time is cancelled', async () => {
+  const withThese = (facts: object) => ({
+    ...office,
+    '/api/v1/schedule/office': { items: [{ ...tuesday, ...facts }], time_zone: 'x' },
+  });
+  open('/calendar', withThese({ booked: 3, waiting: 1 }));
+  await pressCard();
+  await press('Cancel this one');
+  const form = (await screen.findByLabelText('Reason, for staff')).closest('form');
+  expect(form?.textContent).toMatch(
+    /3 people have a place. One person is waiting for a place. They get an email that it is cancelled.*who has no email.*back on their pass/,
+  );
+  expect(form?.textContent).toContain('It is not in the email.');
+  expect(form?.textContent).toContain('Whoever teaches it gets no email about this');
+  cleanup();
+  open('/calendar', withThese({ waiting: 1, clients_are_told: false }));
+  await pressCard();
+  await press('Cancel this one');
+  expect(
+    await screen.findByText(
+      'One person is waiting for a place. No email about it goes to clients, so please tell them yourself.',
+    ),
+  ).toBeTruthy();
+  cleanup();
+  // Who gives a private session hears of it.
+  open('/calendar', withThese({ appointment_option_id: 'apo_1' }));
+  await pressCard();
+  await press('Cancel this one');
+  expect(await screen.findByText(/Nobody has a place, so no client has to be told/)).toBeTruthy();
+  expect(screen.queryByText(/Whoever teaches it/)).toBeNull();
+});
+
 it('shows a draft to everyone', async () => {
   const items = [{ ...tuesday, state: 'draft', series_id: null }];
   const sent = open('/calendar', {

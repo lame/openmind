@@ -136,7 +136,8 @@ test('the owner signs in with a second step', async ({ page, hands, studio, hasT
   await ana.check('the second step');
   await hands.type(second, nextCode());
   await hands.press(button(page, 'Continue'));
-  await expect(page.getByRole('link', { name: 'Account' })).toBeAttached();
+  // Staff who came for nothing in particular see their day.
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
   await page.goto(`/today?day=${studio.day}`);
   await expect(page.getByText(/Morning flow/)).toBeVisible();
   await ana.check('today');

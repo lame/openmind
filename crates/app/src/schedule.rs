@@ -22,6 +22,7 @@ use openmind_ports::repos::schedule::{SeriesRow, SessionRow};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
 use crate::form::Form;
 use crate::plan::{setting, told, when};
+use crate::telling::Tells;
 
 /// Two months, with a week on each side.
 const MOST_DAYS: i32 = 62;
@@ -158,7 +159,7 @@ impl Query for GetSchedule {
     }
 }
 
-fn office(row: SessionRow, filled: Filled) -> OfficeSession {
+fn office(row: SessionRow, filled: Filled, is_told: bool) -> OfficeSession {
     let long = row.slot.ends_at.duration_since(row.slot.starts_at);
     let minutes = u32::try_from(long.as_mins()).unwrap_or(u32::MAX);
     OfficeSession {
@@ -169,7 +170,9 @@ fn office(row: SessionRow, filled: Filled) -> OfficeSession {
         state: row.state,
         cancelled_reason: row.cancelled_reason,
         booked: filled.taken.in_person.saturating_add(filled.taken.online),
+        kept: filled.kept,
         waiting: filled.waiting,
+        clients_are_told: is_told,
         client_place_id: row
             .private
             .as_ref()
@@ -215,12 +218,14 @@ impl Query for GetOfficeSchedule {
         let filled = repos
             .bookings()
             .filled_between(&studio.id, (from, to), ask.now)?;
+        let tells = Tells::of(&studio.id, repos)?;
         Ok(OfficeSchedule {
             time_zone: studio.time_zone.name().to_owned(),
             items: rows
                 .map(|row| {
                     let filled = filled.get(&row.id).copied().unwrap_or_default();
-                    office(row, filled)
+                    let is_told = tells.clients_of(&row, ask.now);
+                    office(row, filled, is_told)
                 })
                 .collect(),
         })

@@ -919,16 +919,37 @@ fn notice_to(
     notice: Notice,
 ) -> Result<Option<OutgoingMessage>, DbFault> {
     let (mailbox, company) = (repos.people().mailbox(person)?, repos.company().get()?);
-    Ok(mailbox.zip(company).map(|(mailbox, company)| {
-        let language = mailbox.language.unwrap_or(company.default_locale);
-        message(
-            mailbox.email,
-            words::notice(&language, &company.name, notice),
-        )
-    }))
+    let Some((mailbox, company)) = mailbox.zip(company) else {
+        return Ok(None);
+    };
+    let language = mailbox.language.unwrap_or(company.default_locale);
+    let letter = words::notice(&language, &company.name, notice);
+    Ok(Some(message(mailbox.email, letter)))
 }
 
-/// To the address that was theirs. Whoever reads it may be the only one who knows that this is wrong.
+/// To the one address that opens the account now: which role it is, and where to sign in. Any other
+/// address of theirs hears only that it opens nothing any more.
+fn role_given(
+    repos: &dyn Repos,
+    (person, to): (&Id<Person>, &Email),
+    (language, company): (&Locale, &str),
+) -> Result<Option<words::Letter>, DbFault> {
+    if repos
+        .people()
+        .mailbox(person)?
+        .map(|own| own.email)
+        .as_ref()
+        != Some(to)
+    {
+        return Ok(None);
+    }
+    let (roles, address) = (repos.people().roles(person)?, repos.company().address()?);
+    let letter = words::works_here(language, company, &roles, address.as_deref());
+    Ok(Some(letter))
+}
+
+/// To an address that is or was theirs. Whoever reads it may be the only one who knows that this is
+/// wrong.
 fn last_notice(
     repos: &dyn Repos,
     outside: Outside<'_>,
@@ -956,8 +977,14 @@ fn last_notice(
     let to: Option<Email> = opened.ok().and_then(|to| to.reveal().parse().ok());
     let language = language.as_ref().and_then(|language| language.parse().ok());
     let language = language.unwrap_or(company.default_locale);
-    let letter = words::notice(&language, &company.name, notice.clone());
-    Ok(Some(message(to.ok_or(fault)?, letter)))
+    let to = to.ok_or(fault)?;
+    let role = if *notice == Notice::WorksHere {
+        role_given(repos, (person, &to), (&language, &company.name))?
+    } else {
+        None
+    };
+    let letter = role.unwrap_or_else(|| words::notice(&language, &company.name, notice.clone()));
+    Ok(Some(message(to, letter)))
 }
 
 /// `None` when the post has another time by now, or nobody works on it any more.

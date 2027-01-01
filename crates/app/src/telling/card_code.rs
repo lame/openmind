@@ -160,6 +160,7 @@ pub(crate) fn message(
         company: &seller,
         locale: &locale,
         now,
+        address: None,
     };
     let code = sign_in::card_code(root, challenge);
     let (first, last) = code.split_at_checked(4).unwrap_or((&code, ""));

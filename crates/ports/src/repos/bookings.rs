@@ -48,6 +48,8 @@ pub struct BookingRow {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Filled {
     pub taken: Places,
+    /// Of these, how many are only kept for a while: until they are paid, or someone takes them.
+    pub kept: u32,
     pub waiting: u32,
 }
 
@@ -210,7 +212,7 @@ pub trait BookingRepo {
 
     /// Who is live in a session, and who cancelled late. By family name.
     fn roster(&self, session: &Id<Session>) -> Result<Vec<RosterRow>, DbFault>;
-    /// Of one person, for sessions that end after a time. The soonest first.
+    /// Of one person, for sessions that end after a time, also those cancelled late. The soonest first.
     fn coming(
         &self,
         person: &Id<Person>,

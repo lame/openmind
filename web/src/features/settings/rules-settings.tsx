@@ -30,6 +30,7 @@ const WITHOUT = [
   'at_desk',
   'pay_online',
 ] as const satisfies readonly Rules['without_pass'][];
+const UNPAID = ['email_bill', 'list_bill'] as const satisfies readonly Rules['unpaid_class'][];
 
 const WHOLES = [
   'rules.opens_days',
@@ -115,6 +116,7 @@ function Told({ rules, currency }: { rules: Rules; currency: string }) {
     ...(hasFee(rules) ? [[texts.feeFor, texts.feesFor[rules.fee_for]] as const] : []),
     [texts.waitlist, texts.waitlists[rules.waitlist]],
     [texts.withoutPass, texts.withoutPasses[rules.without_pass]],
+    [texts.unpaidClass, texts.unpaidClasses[rules.unpaid_class]],
     [texts.remind, String(rules.remind_hours)],
   ] as const;
   return (
@@ -155,6 +157,8 @@ const readRules = (typed: Typed, before: Rules, currency: string): Rules => ({
   extra_days: typed.number('rules.extra_days'),
   without_pass:
     WITHOUT.find((one) => one === typed.text('rules.without_pass')) ?? before.without_pass,
+  unpaid_class:
+    UNPAID.find((one) => one === typed.text('rules.unpaid_class')) ?? before.unpaid_class,
   remind_hours: typed.number('rules.remind_hours'),
 });
 
@@ -176,6 +180,13 @@ function WhenFields({ rules }: { rules: Rules }) {
         hint={texts.withoutPassHint}
         value={rules.without_pass}
         choices={WITHOUT.map((one) => [one, texts.withoutPasses[one]])}
+      />
+      <SelectField
+        name="rules.unpaid_class"
+        label={texts.unpaidClass}
+        hint={texts.unpaidClassHint}
+        value={rules.unpaid_class}
+        choices={UNPAID.map((one) => [one, texts.unpaidClasses[one]])}
       />
       <SpanField name="rules.cancel_minutes" label={texts.cancel} minutes={rules.cancel_minutes} />
       <SelectField
