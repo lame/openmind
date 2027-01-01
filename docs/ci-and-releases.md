@@ -206,10 +206,14 @@ accepts.
 in `deploy/src` changed, a trusted key included. Raise `version` in `deploy/package.json` first.
 
 ```bash
-npm run release:installer                  # one file, ready for npm. With --trial also while no key is trusted
+npm run release:installer -- target/releases/openmind-0.1.4.tar.gz   # one file, ready for npm
 npx --yes --package ./target/releases/openmind-host-0.1.4.tgz openmind-host --help   # does it start?
 npm publish ./target/releases/openmind-host-0.1.4.tgz --access public                # only its owner, signed in
 ```
+
+It opens the signed release that you name with the keys it trusts, and stops if it can't. So a wrong or damaged key is found
+before anyone installs it. It also stops while something in `deploy` is not committed. With `--trial` in place of the release it
+packs one that npm refuses to publish.
 
 The account at npm needs two-factor sign-in. After the first time, set the package to
 ["Require two-factor authentication and disallow tokens"](https://docs.npmjs.com/requiring-2fa-for-package-publishing-and-settings-modification/):
@@ -224,11 +228,11 @@ It is 0.1.4. The numbers before it were trials in one studio, signed with a thro
 | 1 | [Make the key](#the-key), and give its public half | Its owner |
 | 2 | Open an account at [npm](https://www.npmjs.com/signup) with two-factor sign-in | Its owner |
 | 3 | The public half into `deploy/src/trusted-keys.ts`, merged to `main` | Anyone |
-| 4 | On that `main`: `release:steps` (it must change nothing), `release:build`, and `release:pack -- 0.1.4 docs/releases/0.1.4.md --upgrades-from 0.1.3` | Anyone |
+| 4 | On that `main`: `npm ci`, `rm -rf target/release-worker`, `release:steps` (it must change nothing), `release:build`, and `release:pack -- 0.1.4 docs/releases/0.1.4.md --upgrades-from 0.1.3` | Anyone |
 | 5 | `release:sign`. It refuses a key that is not in `trusted-keys.ts` | The key's owner |
-| 6 | `release:installer`, and the look whether it starts | Anyone |
-| 7 | The release on GitHub, below. Before the installer, which looks for it there | With the owner's yes |
-| 8 | `npm publish`, and the setting for two-factor sign-in | The owner of the npm account |
+| 6 | `release:installer` with the signed release, and the look whether it starts | Anyone |
+| 7 | `npm publish`, and the setting for two-factor sign-in. **Before the release:** the guide names `openmind-host`, and until it is ours anyone could take that name. Without a release it only says that it finds none | The owner of the npm account |
+| 8 | The release on GitHub, below | With the owner's yes |
 | 9 | In an empty folder: `npx openmind-host create …` in a test account | Anyone |
 | 10 | The studio of the trial moves over: `npx openmind-host upgrade`, without `--trust`. An installation is not tied to a key: the installer checks each release anew | Whoever runs it |
 
@@ -239,6 +243,16 @@ gh release create v0.1.4 target/releases/openmind-0.1.4.tar.gz --repo lame/openm
 
 Never mark it as a pre-release: the installer takes what GitHub calls the latest, and that is never one. The file and the
 tag keep these names, because the installer looks for them.
+
+**The order was rehearsed on 2027-01-01** on a Mac, with a throwaway key that is deleted and two packages numbered 0.0.8 and
+0.0.9. Packing, signing and the installer as npm runs it all worked. The installer refused a package signed with another key
+and one with a changed file. The signed release, run locally with `wrangler dev` from the folder for the button, set up a new
+studio. Not rehearsed: a release fetched from GitHub, `npm publish`, and `npx openmind-host` by its name alone. Those need the
+real thing. Trial packages keep to numbers below 0.1.0, so that none is ever taken for a release.
+
+To rehearse again: `make-key.ts` with the path of a file outside the repository, `release:pack -- 0.0.9 <notes>`,
+`release:sign -- <folder> <that file> --trial`, `release:installer -- --trial`, and then `create`, `upgrade`, `doctor`, `move-in` or `propose` with
+`--trust <public key file>`. Never put a throwaway key into `trusted-keys.ts`. Then delete the key, `target/releases` and `target/trial`.
 
 #### The key
 
@@ -273,7 +287,7 @@ To sign, use such a terminal window again, and lock 1Password afterwards. Approv
 you have just started one of these commands yourself: the request names the program that asks, not the item.
 
 If `make-key` ends with an error after the item was made, delete that item and start again. Both tools also take the
-path of a file outside the repository in place of the reference. That is for trials with throwaway keys.
+path of a file outside the repository in place of the reference. That is for trials with throwaway keys; `release:sign` then also takes `--trial`.
 
 ### The repository for the button
 

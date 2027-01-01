@@ -120,6 +120,44 @@ function longWay(way: string, rest: string): string | null {
  */
 const inAnyVersion = (read: LongRead): LongRead => read.replace(/ \| scan of \w+$/, ' | scan');
 
+function grouped(lines: readonly string[]): ReadonlyMap<string, readonly string[]> {
+  const groups = new Map<string, string[]>();
+  for (const line of lines) {
+    const form = inAnyVersion(line);
+    const group = groups.get(form);
+    if (group === undefined) {
+      groups.set(form, [line]);
+    } else {
+      group.push(line);
+    }
+  }
+  return groups;
+}
+
+/** What is left on each side after exact matches pair first. */
+function unpaired(
+  reads: readonly string[],
+  lines: readonly string[],
+): { readonly reads: readonly string[]; readonly lines: readonly string[] } {
+  const rest = [...reads];
+  const left: string[] = [];
+  for (const line of lines) {
+    const at = rest.indexOf(line);
+    if (at === -1) {
+      left.push(line);
+    } else {
+      rest.splice(at, 1);
+    }
+  }
+  if (rest.length > left.length) {
+    return { reads: rest.slice(left.length), lines: [] };
+  }
+  if (left.length > rest.length) {
+    return { reads: [], lines: left.slice(rest.length) };
+  }
+  return { reads: [], lines: [] };
+}
+
 /** Compares with the list, in both directions. */
 export function notInList(
   reads: readonly LongRead[],
@@ -127,15 +165,18 @@ export function notInList(
   most: number,
 ): readonly string[] {
   const listed = list.split('\n').filter((line) => line !== '' && !line.startsWith('#'));
-  const known = new Set(listed.map(inAnyVersion));
-  const found = new Set(reads.map(inAnyVersion));
+  const found = grouped(reads);
+  const known = grouped(listed);
+  const extra: string[] = [];
+  const gone: string[] = [];
+  for (const form of new Set([...found.keys(), ...known.keys()])) {
+    const diff = unpaired(found.get(form) ?? [], known.get(form) ?? []);
+    extra.push(...diff.reads);
+    gone.push(...diff.lines);
+  }
   return [
-    ...reads
-      .filter((read) => !known.has(inAnyVersion(read)))
-      .map((read) => `${read}: reads a large table. Use an index, or a part at a time`),
-    ...listed
-      .filter((line) => !found.has(inAnyVersion(line)))
-      .map((line) => `${line}: is short now. Take the line out of the list`),
+    ...extra.map((read) => `${read}: reads a large table. Use an index, or a part at a time`),
+    ...gone.map((line) => `${line}: is short now. Take the line out of the list`),
     ...(listed.length > most
       ? [`the list has ${listed.length} lines, and at most ${most} may be`]
       : []),

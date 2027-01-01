@@ -1,7 +1,7 @@
 import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
 import { describe, expect, it } from 'vitest';
 import { BrokenRelease } from './broken.ts';
-import { CONTEXT, publicKeyOf, sign, signedBy, type TrustedKey } from './signature.ts';
+import { CONTEXT, isPublicKey, publicKeyOf, sign, signedBy, type TrustedKey } from './signature.ts';
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 const seedOf = (fill: number): Uint8Array => new Uint8Array(32).fill(fill);
@@ -60,6 +60,13 @@ describe('signature', () => {
     expect(signedBy(MANIFEST, signature, [badKey])).toBeNull();
     expect(signedBy(MANIFEST, '!!!', [badKey])).toBeNull();
     expect(() => signedBy(MANIFEST, '!!!', [badKey])).not.toThrow();
+  });
+
+  it('tells a whole public key from a shortened or malformed one', () => {
+    expect(isPublicKey(PUBLIC)).toBe(true);
+    expect(isPublicKey(PUBLIC.slice(0, -1))).toBe(false);
+    expect(isPublicKey('not-a-key!')).toBe(false);
+    expect(isPublicKey('')).toBe(false);
   });
 
   it('refuses a seed that is not 32 bytes', () => {

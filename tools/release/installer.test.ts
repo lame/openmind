@@ -1,14 +1,18 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, parseJson } from '../../deploy/src/json.ts';
+import { makeRelease } from '../../deploy/src/release-fixture.ts';
+import { publicKeyOf } from '../../deploy/src/signature.ts';
 import { TRUSTED_KEYS } from '../../deploy/src/trusted-keys.ts';
 import { WRANGLER_VERSION } from '../../deploy/src/wrangler-version.ts';
-import { mayPublish } from './parts.ts';
+import { refuseUnusableKeys } from './parts.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
+const USAGE = 'Usage: node tools/release/installer.ts <signed package> | --trial';
 const created: string[] = [];
 
 function tempDir(): string {
@@ -37,6 +41,13 @@ function runInstaller(args: readonly string[]): {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
+function madeUpPackage(): string {
+  const path = join(tempDir(), 'openmind-1.2.3.tar.gz');
+  const archive = makeRelease({ version: '1.2.3', seed: new Uint8Array(32).fill(9) }).archive;
+  writeFileSync(path, archive);
+  return path;
+}
+
 function nonNodeImports(text: string): readonly string[] {
   return text
     .split('\n')
@@ -47,18 +58,56 @@ function nonNodeImports(text: string): readonly string[] {
     });
 }
 
+describe('refuseUnusableKeys', () => {
+  const good = publicKeyOf(new Uint8Array(32).fill(5));
+
+  it('refuses no key, or a malformed or cut-short key, and names the key', () => {
+    expect(() => {
+      refuseUnusableKeys([]);
+    }).toThrow(BrokenRelease);
+    expect(() => {
+      refuseUnusableKeys([]);
+    }).toThrow(/deploy\/src\/trusted-keys\.ts/);
+    expect(() => {
+      refuseUnusableKeys([{ name: 'made-up key', public_key: 'not-a-key!' }]);
+    }).toThrow('made-up key');
+    expect(() => {
+      refuseUnusableKeys([{ name: 'a cut-short key', public_key: good.slice(0, -1) }]);
+    }).toThrow('a cut-short key');
+  });
+
+  it('accepts a whole public key', () => {
+    expect(() => {
+      refuseUnusableKeys([{ name: 'made-up key', public_key: good }]);
+    }).not.toThrow();
+  });
+});
+
 describe('installer', () => {
-  it('refuses to make a package to publish before an installer trusts a key', () => {
-    expect(mayPublish([], false)).toBe(false);
-    expect(mayPublish([], true)).toBe(true);
-    expect(mayPublish([{ name: 'made-up', public_key: 'made-up-key' }], false)).toBe(true);
-    if (TRUSTED_KEYS.length > 0) {
-      return;
+  it('asks for exactly a signed package or --trial', () => {
+    const none = runInstaller([]);
+    expect(none.status).toBe(1);
+    expect(none.stdout).toBe('');
+    expect(none.stderr).toContain(USAGE);
+    const both = runInstaller(['package.tar.gz', '--trial']);
+    expect(both.status).toBe(1);
+    expect(both.stdout).toBe('');
+    expect(both.stderr).toContain(USAGE);
+  });
+
+  it('always refuses a missing or wrongly signed package', () => {
+    const missing = runInstaller([join(tempDir(), 'missing.tar.gz')]);
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toBe('');
+    if (TRUSTED_KEYS.length === 0) {
+      expect(missing.stderr).toContain('deploy/src/trusted-keys.ts');
     }
-    const result = runInstaller([]);
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe('');
-    expect(result.stderr).toContain('deploy/src/trusted-keys.ts');
+    const wrong = runInstaller([madeUpPackage()]);
+    expect(wrong.status).toBe(1);
+    expect(wrong.stdout).toBe('');
+    if (TRUSTED_KEYS.length === 0) {
+      expect(wrong.stderr).toContain('deploy/src/trusted-keys.ts');
+    }
   });
 
   it('makes a trial package that runs through a link and imports only Node', () => {
@@ -76,7 +125,7 @@ describe('installer', () => {
     if (!isFields(parsed)) {
       throw new Error('package.json is not an object.');
     }
-    expect(parsed['private']).toBeUndefined();
+    expect(parsed['private']).toBe(true);
     const bin = parsed['bin'];
     if (!isFields(bin)) {
       throw new Error('package.json has no bin.');

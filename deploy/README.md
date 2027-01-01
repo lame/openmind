@@ -6,7 +6,7 @@ installs it, updates it, makes backups, and repairs it when something is wrong.
 ## Before you start
 
 - Node.js 22.20 or newer, or 24.5 or newer
-- A Cloudflare Workers Paid plan
+- A Cloudflare account on the Workers Paid plan, with R2 turned on
 
 ## Install
 

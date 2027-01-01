@@ -1,19 +1,27 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, isList, parseJson, type Json } from '../../deploy/src/json.ts';
+import { openRelease } from '../../deploy/src/release.ts';
 import { TRUSTED_KEYS } from '../../deploy/src/trusted-keys.ts';
-import { mayPublish } from './parts.ts';
+import { refuseUnusableKeys } from './parts.ts';
 
+const USAGE = 'Usage: node tools/release/installer.ts <signed package> | --trial';
 const PACKED_FILES = ['LICENSE', 'README.md', 'dist/openmind-host.js', 'package.json'];
 const PROGRAM = 'dist/openmind-host.js';
 
-interface Options {
-  readonly trial: boolean;
-}
+type Options = { readonly trial: true } | { readonly trial: false; readonly release: string };
 
 interface Packed {
   readonly filename: string;
@@ -21,23 +29,37 @@ interface Packed {
 }
 
 function parseArgs(args: readonly string[]): Options {
-  let trial = false;
-  for (const arg of args) {
-    if (arg === '--trial') {
-      trial = true;
-    } else {
-      throw new BrokenRelease('Usage: node tools/release/installer.ts [--trial]');
-    }
+  const [only, extra] = args;
+  if (extra !== undefined) {
+    throw new BrokenRelease(USAGE);
   }
-  return { trial };
+  if (only === '--trial') {
+    return { trial: true };
+  }
+  if (only === undefined || only.startsWith('-')) {
+    throw new BrokenRelease(USAGE);
+  }
+  return { trial: false, release: only };
 }
 
-function checkKeys(trial: boolean): void {
-  if (!mayPublish(TRUSTED_KEYS, trial)) {
+function checkDeployCommitted(root: string): void {
+  const result = spawnSync('git', ['status', '--porcelain', '--', 'deploy'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (result.error !== undefined || result.status !== 0 || result.stdout.trim() !== '') {
     throw new BrokenRelease(
-      'deploy/src/trusted-keys.ts names no key, so an installer would trust no release. Put the public half of the release key into it first, or run with --trial.',
+      'Commit deploy/ first, so that what people run is what the repository shows.',
     );
   }
+}
+
+function checkPackage(release: string): void {
+  const path = resolve(release);
+  if (!existsSync(path)) {
+    throw new BrokenRelease(`The release file ${release} does not exist.`);
+  }
+  openRelease(new Uint8Array(readFileSync(path)), TRUSTED_KEYS);
 }
 
 function viteBin(): string {
@@ -67,22 +89,22 @@ function build(root: string): void {
   throw new BrokenRelease(`The build failed: ${reason}\n${output}`);
 }
 
-function packageJson(root: string): Uint8Array {
+function packageJson(root: string, trial: boolean): Uint8Array {
   const parsed = parseJson(readFileSync(join(root, 'deploy/package.json'), 'utf8'));
   if (!isFields(parsed)) {
     throw new BrokenRelease('Could not read deploy/package.json.');
   }
   const kept: Record<string, Json> = {};
   for (const [key, value] of Object.entries(parsed)) {
-    if (key !== 'private') {
+    if (key !== 'private' || trial) {
       kept[key] = value;
     }
   }
   return new TextEncoder().encode(`${JSON.stringify(kept, null, 2)}\n`);
 }
 
-function stage(root: string, folder: string): void {
-  writeFileSync(join(folder, 'package.json'), packageJson(root));
+function stage(root: string, folder: string, trial: boolean): void {
+  writeFileSync(join(folder, 'package.json'), packageJson(root, trial));
   copyFileSync(join(root, 'deploy/README.md'), join(folder, 'README.md'));
   copyFileSync(join(root, 'LICENSE'), join(folder, 'LICENSE'));
   mkdirSync(join(folder, 'dist'));
@@ -142,14 +164,18 @@ function pack(folder: string, destination: string): Packed {
 
 function makeInstaller(args: readonly string[]): void {
   const options = parseArgs(args);
-  checkKeys(options.trial);
   const root = resolve(import.meta.dirname, '../..');
+  if (!options.trial) {
+    refuseUnusableKeys(TRUSTED_KEYS);
+    checkDeployCommitted(root);
+    checkPackage(options.release);
+  }
   build(root);
   // Apart, so that a trial never lies where the one to publish is looked for.
   const destination = join(root, options.trial ? 'target/trial' : 'target/releases');
   const folder = mkdtempSync(join(tmpdir(), 'openmind-host-'));
   try {
-    stage(root, folder);
+    stage(root, folder, options.trial);
     const packed = pack(folder, destination);
     const path = join(destination, packed.filename);
     const shown = relative(process.cwd(), path) || path;

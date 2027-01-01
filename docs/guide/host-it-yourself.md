@@ -2,7 +2,7 @@
 
 For someone who runs a studio, or helps one, and does not write code. You copy a few commands and answer a few questions.
 
-> **Look first whether there is a release.** It is out when [this page](https://github.com/lame/openmind/releases) lists one. Until then the commands below find nothing to install.
+> **Look first whether there is a release.** It is out when [this page](https://github.com/lame/openmind/releases) lists one. Until then, do not run the commands below.
 >
 > **The releases that begin with 0.1 are for trying out,** with made-up clients. Do not run a studio on them yet. What nobody has tried for real is [at the end](#what-was-never-tried-for-real).
 
