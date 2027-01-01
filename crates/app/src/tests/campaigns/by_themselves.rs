@@ -112,7 +112,7 @@ impl Office {
             studio_id: id(1),
             occasion,
             number: now.number,
-            link: link.map(str::to_owned),
+            link: link.map(Into::into),
             letters: now.letters,
             pictures: now.pictures,
             offer: now.offer,
@@ -614,9 +614,9 @@ fn only_who_approves_turns_one_on_and_only_when_it_can_go_out() {
 fn an_email_promises_only_what_is_known() {
     let office = studio();
     let letter = AutoLetter {
-        subject: "Until {last_day}".to_owned(),
-        text: "Hi {name}".to_owned(),
-        button: "Book".to_owned(),
+        subject: "Until {last_day}".into(),
+        text: "Hi {name}".into(),
+        button: "Book".into(),
         answers: Vec::new(),
     };
     let change = |occasion, number| ChangeAutoEmail {

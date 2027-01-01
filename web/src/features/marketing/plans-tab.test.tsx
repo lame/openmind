@@ -2,7 +2,7 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { hub } from '../../testing/harbour-posts.ts';
-import { open, press, refused, type } from '../../testing/screen.tsx';
+import { open, press, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -26,14 +26,15 @@ it('shows a plan with its dates and goal, and makes one without a goal', async (
 });
 
 it('marks a goal that is no number', async () => {
-  const wrong = refused('wrong_fields', [{ field: 'goal.target', code: 'wrong_form' }]);
-  const sent = open('/marketing/plans', { ...hub([]), [at('create')]: wrong });
+  const sent = open('/marketing/plans', { ...hub([]), [at('create')]: {} });
   await press('Make a plan');
   await type('Goal', 'visits');
   await type('How many', '-3');
   await press('Save');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
-  expect(sent.at(-1)?.input).toMatchObject({ goal: { measure: 'visits', target: 0 } });
+  expect(
+    await screen.findByText('This has to be a whole number from 1 to 1,000,000.'),
+  ).toBeTruthy();
+  expect(sent.some(({ path }) => path === at('create'))).toBe(false);
 });
 
 it('changes and removes a plan', async () => {

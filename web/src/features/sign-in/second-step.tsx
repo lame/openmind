@@ -3,6 +3,7 @@ import type { Schemas } from '../../api/client.ts';
 import { useAct } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Note } from '../../ui/page.tsx';
 
@@ -74,11 +75,15 @@ function TypedStep({
   const [way, setWay] = useState<Way>(
     ways.includes('authenticator') ? 'authenticator' : 'recovery_code',
   );
+  const check = useRules('/api/v1/auth/second-step/finish', (typed) => ({
+    proof: { type: way, code: typed.text('code') },
+  }));
   const other: Way = way === 'authenticator' ? 'recovery_code' : 'authenticator';
   return (
     <Form
       acting={acting}
       submit={texts.goOn}
+      check={check}
       onSend={(typed) => void onSend({ type: way, code: typed.text('code') })}
       more={
         <>

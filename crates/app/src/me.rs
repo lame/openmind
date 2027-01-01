@@ -13,7 +13,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, SessionChange, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 use crate::levels::level_now;
 use crate::sign_in::on_site;
 use crate::sign_in::second_step::ways;
@@ -98,8 +98,8 @@ impl Command for UpdateMe {
 
     fn example() -> Self {
         Self {
-            given_name: "Ana".to_owned(),
-            family_name: "Diaz".to_owned(),
+            given_name: "Ana".into(),
+            family_name: "Diaz".into(),
         }
     }
 
@@ -111,8 +111,8 @@ impl Command for UpdateMe {
         let person = ask.person()?;
         let mut form = Form::default();
         let name = PersonName {
-            given: form.text("given_name", &self.given_name, LONGEST_NAME),
-            family: form.maybe_text("family_name", &self.family_name, LONGEST_NAME),
+            given: form.words("given_name", &self.given_name),
+            family: form.words("family_name", &self.family_name),
         };
         form.finish()?;
         repos.people().rename(person, &name, ask.now)?;

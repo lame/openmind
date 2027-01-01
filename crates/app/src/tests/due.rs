@@ -295,7 +295,7 @@ fn one_time_has_one_order_and_only_for_who_keeps_it() {
     let other = till.act(EVE, &studio.wants(&booking));
     assert_eq!(code(other), Some(ProblemCode::DoesNotFit));
     let with_code = StartCheckout {
-        code: Some("SPRING".to_owned()),
+        code: Some("SPRING".into()),
         ..studio.wants(&booking)
     };
     let refused = till.act(FLO, &with_code);

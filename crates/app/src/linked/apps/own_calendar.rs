@@ -333,8 +333,11 @@ fn compare(
             span: one.span,
             state: BlockState::Ours,
         });
-        if block.title != title {
-            steps.push(Step::Put(TaskBlock { title, ..block }));
+        if block.title != title.as_typed() {
+            steps.push(Step::Put(TaskBlock {
+                title: title.into_typed(),
+                ..block
+            }));
         }
     }
     let changed = found.blocks.iter().zip(known);

@@ -9,7 +9,6 @@ use openmind_ports::repos::board::BoardLists;
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::changes::changer;
-use super::tasks::MOST_MINUTES;
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::form::Form;
 use crate::places::kept;
@@ -47,7 +46,7 @@ fn read_lanes(
     let mut read: Vec<LaneInfo> = Vec::new();
     for lane in lanes {
         let others = read.iter().map(|one| one.name.as_str());
-        let name = form.new_name("lanes", &lane.name, others);
+        let name = form.new_name("lanes", lane.name.as_typed(), others);
         let task_lane_id = id_of(lane.task_lane_id.as_ref(), &known, ask)?;
         read.push(LaneInfo { task_lane_id, name });
     }
@@ -65,12 +64,11 @@ fn read_kinds(
     let mut read: Vec<KindInfo> = Vec::new();
     for kind in kinds {
         let others = read.iter().map(|one| one.name.as_str());
-        let name = form.new_name("kinds", &kind.name, others);
-        form.check("kinds", (1..=MOST_MINUTES).contains(&kind.minutes));
+        let name = form.new_name("kinds", kind.name.as_typed(), others);
         read.push(KindInfo {
             task_kind_id: id_of(kind.task_kind_id.as_ref(), &known, ask)?,
             name,
-            minutes: kind.minutes,
+            minutes: kind.minutes.get(),
         });
     }
     let ids: Vec<_> = read.iter().map(|one| &one.task_kind_id).collect();
@@ -94,12 +92,12 @@ impl Command for SetUpBoard {
         Self {
             lanes: vec![LanePlan {
                 task_lane_id: None,
-                name: "Marketing".to_owned(),
+                name: "Marketing".into(),
             }],
             kinds: vec![KindPlan {
                 task_kind_id: None,
-                name: "Newsletter".to_owned(),
-                minutes: 90,
+                name: "Newsletter".into(),
+                minutes: 90.into(),
             }],
             version: 0,
         }

@@ -7,6 +7,8 @@ use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Typed};
+
 /// Writes down what was paid. Fees of Stripe and pay that was released are in the books already.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -19,15 +21,15 @@ pub struct AddExpense {
     pub studio_id: Option<Id<Studio>>,
     /// When it was paid, at the earliest when the books began here. If that month is closed, it
     /// counts today.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
     pub kind: ExpenseKind,
     /// Who got the money.
-    pub payee: String,
+    pub payee: Line<1, 100>,
     pub amount: Cents,
     pub from: PaidFrom,
     #[serde(default)]
-    pub note: Option<String>,
+    pub note: Option<Line<0, 300>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

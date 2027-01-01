@@ -74,7 +74,7 @@ fn a_course_counts_once_in_a_test_on_a_flag() {
 
 #[test]
 fn who_pays_after_the_last_place_went_has_the_money_back() {
-    let course = Course::with(|wanted| wanted.places = 1);
+    let course = Course::with(|wanted| wanted.places = 1.into());
     let at_the_desk = joining(&course, EVE, &[EVE]);
     let shop = sells(course);
     let order = shop.starts();

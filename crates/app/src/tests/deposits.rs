@@ -446,7 +446,7 @@ fn a_deposit_that_staff_paid_back_leaves_the_rest_to_pay() {
         amount: cents(3_000),
         back_to: BackTo::Original,
         after: AfterRefund::Keeps,
-        reason: "A gift".to_owned(),
+        reason: "A gift".into(),
     });
     room.comes();
     assert_eq!(room.owes(), [6_000]);

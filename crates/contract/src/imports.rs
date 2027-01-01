@@ -6,6 +6,8 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::business::Business;
 use openmind_core::id::{Id, Import, Merchant, Person, StoredFile, Studio};
+
+use crate::typed::{Line, Lines, Typed, Within};
 pub use openmind_core::import::answers::{
     OldAnswer, OldPassLeft, OldPlaceLeft, OldSaid, SaidAbout, SaidPass, SaidSide, Tally,
 };
@@ -39,10 +41,8 @@ pub struct ImportStarted {
 #[serde(deny_unknown_fields)]
 pub struct StartImportFile {
     pub import_id: Id<Import>,
-    #[schemars(length(min = 1, max = 200))]
-    pub name: String,
-    #[schemars(range(min = 1, max = 2_000_000_000))]
-    pub bytes: u32,
+    pub name: Line<1, 200>,
+    pub bytes: Within<u32, 1, 2_000_000_000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -92,17 +92,14 @@ pub enum ImportWork {
 pub struct ConnectOldSystem {
     pub import_id: Id<Import>,
     /// The studio's number there.
-    #[schemars(length(min = 1, max = 20))]
-    pub site: String,
+    pub site: Line<1, 20>,
     /// The sign-in of someone on the staff there.
-    #[schemars(length(min = 1, max = 200))]
-    pub user: String,
+    pub user: Line<1, 200>,
     pub password: Token,
     /// For phone numbers without one, such as `1`. Without it, such numbers are left out. When it is
     /// not sent, the one from before still counts.
     #[serde(default)]
-    #[schemars(length(max = 3))]
-    pub country_code: Option<String>,
+    pub country_code: Option<Line<0, 3>>,
 }
 
 /// Forgets the sign-in. What was read stays.
@@ -224,12 +221,11 @@ pub struct CutOver {
     pub import_id: Id<Import>,
     /// Since when the old system charges nobody. Needed when there are memberships.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub autopay_off_on: Option<Date>,
     /// Why what differs or did not come over may stay so. Needed when there is any.
     #[serde(default)]
-    #[schemars(length(max = 1000))]
-    pub note: Option<String>,
+    pub note: Option<Lines<0, 1000>>,
     /// Which lines of business change over now. The others go on following the old system, and can
     /// come later. Without any in the list, the studio goes live with what hangs on no line: emails to
     /// groups of clients, and things from the shelf. Leave it out for all that still follow.
@@ -502,12 +498,10 @@ pub struct ExplainDifference {
     pub import_id: Id<Import>,
     pub question: PracticeQuestion,
     pub part: ImportPart,
-    #[schemars(length(max = 500))]
-    pub outside_id: String,
+    pub outside_id: Line<0, 500>,
     /// Without one, it counts as not explained again.
     #[serde(default)]
-    #[schemars(length(max = 1000))]
-    pub note: Option<String>,
+    pub note: Option<Lines<0, 1000>>,
 }
 
 /// What a client did in the old system, the newest first.

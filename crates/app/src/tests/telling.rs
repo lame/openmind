@@ -232,11 +232,11 @@ fn everyone_hears_of_a_new_time_and_of_the_end_but_not_of_more_places() {
     let (class, _) = desk.booked(EVE, "2027-01-08");
     desk.mail();
     let mut plan = desk.classes.plan("18:00");
-    plan.capacity = 5;
+    plan.capacity = 5.into();
     let more = desk.act(ANA, &change(class.clone(), "2027-01-08", plan.clone(), 1));
     assert!(more.is_ok());
     assert_eq!(desk.mail(), []);
-    plan.time = "19:30".to_owned();
+    plan.time = "19:30".into();
     assert!(
         desk.act(ANA, &change(class.clone(), "2027-01-08", plan, 2))
             .is_ok()
@@ -371,10 +371,10 @@ fn everyone_can_choose_when_they_are_reminded() {
         };
         desk.act(person, &set)
     };
-    let too_early = choose(EVE, None, Some(169));
+    let too_early = choose(EVE, None, Some(169.into()));
     assert_eq!(wrong(too_early)[0].0, "hours_before");
-    assert!(choose(EVE, None, Some(3)).is_ok());
-    assert!(choose(EVE, Some(GUS), Some(0)).is_ok());
+    assert!(choose(EVE, None, Some(3.into())).is_ok());
+    assert!(choose(EVE, Some(GUS), Some(0.into())).is_ok());
     assert_eq!(
         code(choose(FLO, Some(GUS), None)),
         Some(ProblemCode::NotFound)
@@ -525,7 +525,7 @@ fn a_request_goes_to_who_can_answer_it_and_the_answer_comes_back() {
         studio_id: id(1),
         request_id: asked.request_id.clone(),
         answer,
-        note: "See you then?".to_owned(),
+        note: "See you then?".into(),
     };
     let at_eleven = RequestAnswer::Offer {
         starts_at: ELEVEN.parse().unwrap(),
@@ -729,9 +729,9 @@ fn what_moved_and_moved_back_is_no_news() {
     let (class, _) = desk.booked(EVE, "2027-01-08");
     desk.mail();
     let mut plan = desk.classes.plan("19:30");
-    plan.capacity = 1;
+    plan.capacity = 1.into();
     let mut back = plan.clone();
-    back.time = "18:00".to_owned();
+    back.time = "18:00".into();
     for (plan, version) in [(plan, 1), (back, 2)] {
         let moved = change(class.clone(), "2027-01-08", plan, version);
         assert!(desk.act(ANA, &moved).is_ok());
@@ -769,7 +769,7 @@ fn a_question_that_was_answered_is_not_told_and_a_no_goes_to_the_client_alone() 
         studio_id: id(1),
         request_id: asked.request_id,
         answer: RequestAnswer::Decline {},
-        note: "Sorry".to_owned(),
+        note: "Sorry".into(),
     };
     assert!(private.desk.act(CY, &no).is_ok());
     let mut private = private;
@@ -817,7 +817,7 @@ fn a_wish_counts_for_a_reminder_that_is_planned_already() {
     assert_eq!(mail_at(&desk.classes.office, "2027-01-07T21:30:00Z"), []);
     let later = SetMyReminders {
         person_id: None,
-        hours_before: Some(2),
+        hours_before: Some(2.into()),
     };
     assert!(desk.act(EVE, &later).is_ok());
     assert_eq!(mail_at(&desk.classes.office, "2027-01-07T23:00:01Z"), []);
@@ -955,9 +955,9 @@ fn what_came_to_nothing_leaves_the_reminder() {
     desk.mail();
     desk.at("2027-01-07T21:00:00Z");
     let mut plan = desk.classes.plan("19:30");
-    plan.capacity = 1;
+    plan.capacity = 1.into();
     let mut back = plan.clone();
-    back.time = "18:00".to_owned();
+    back.time = "18:00".into();
     for (plan, version) in [(plan, 1), (back, 2)] {
         let moved = change(class.clone(), "2027-01-08", plan, version);
         assert!(desk.act(ANA, &moved).is_ok());
@@ -974,7 +974,7 @@ fn clients_hear_of_another_instructor_only_if_they_know_one() {
     let (class, _) = desk.booked(EVE, "2027-01-08");
     desk.mail();
     let mut plan = desk.classes.plan("18:00");
-    plan.capacity = 1;
+    plan.capacity = 1.into();
     plan.instructor_id = Some(id(CY));
     let moved = change(class.clone(), "2027-01-08", plan.clone(), 1);
     assert!(desk.act(ANA, &moved).is_ok());

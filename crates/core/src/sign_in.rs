@@ -13,10 +13,15 @@ pub const CODE_LASTS: SignedDuration = SignedDuration::from_mins(10);
 pub const TRIES: u8 = 5;
 /// Second steps begun with a right first step and then failed, in [`CODES_WITHIN`].
 pub const MOST_FAILED_STEPS: u32 = 3;
-/// Wrong passwords for one address in [`CODES_WITHIN`]. Other ways to sign in stay open.
+/// Wrong passwords for one address from one network in [`CODES_WITHIN`]. Other ways to sign in stay
+/// open, and so do other networks: a stranger who tries must not keep the person out.
 pub const PASSWORD_TRIES: u8 = 10;
-/// Codes sent to one address in [`CODES_WITHIN`].
-pub const MOST_CODES: u32 = 5;
+/// The same from all networks together, so that nobody can guess from many of them.
+pub const PASSWORD_TRIES_IN_ALL: u8 = 50;
+/// Codes sent to one address in [`CODES_WITHIN`], asked for from one network.
+const MOST_CODES: u32 = 5;
+/// The same from all networks together, so that nobody can fill a mailbox from many of them.
+const MOST_CODES_IN_ALL: u32 = 20;
 pub const CODES_WITHIN: SignedDuration = SignedDuration::from_hours(1);
 /// Without use.
 pub const SESSION_LASTS: SignedDuration = SignedDuration::from_hours(30 * 24);
@@ -112,6 +117,20 @@ pub fn check_code(expected: &str, typed: &str, facts: ChallengeFacts, now: Times
     }
 }
 
+/// Codes that were sent to one address in [`CODES_WITHIN`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CodesSent {
+    /// Asked for from the network that asks now.
+    pub from_here: u32,
+    pub in_all: u32,
+}
+
+impl CodesSent {
+    pub fn allow_another(self) -> bool {
+        self.from_here < MOST_CODES && self.in_all < MOST_CODES_IN_ALL
+    }
+}
+
 /// How much a sign-in is worth now. It wears off, and the usual one stays. One factor is enough for
 /// a client's own affairs. Staff need two, because their mailbox may be open on the desk.
 pub fn strength(
@@ -160,6 +179,20 @@ mod tests {
         for number in 0..200 {
             let code = of(number);
             assert!(code.len() == 8 && code.bytes().all(|byte| byte.is_ascii_digit()));
+        }
+    }
+
+    #[test]
+    fn one_network_gets_fewer_codes_than_all_of_them() {
+        for (from_here, in_all, expected) in [
+            (0, 0, true),
+            (4, 19, true),
+            (5, 5, false),
+            (0, 19, true),
+            (0, 20, false),
+        ] {
+            let sent = CodesSent { from_here, in_all };
+            assert_eq!(sent.allow_another(), expected, "{sent:?}");
         }
     }
 

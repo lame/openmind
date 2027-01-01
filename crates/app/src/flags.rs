@@ -1,5 +1,6 @@
 //! Feature flags: what staff do with them.
 
+use openmind_contract::typed::Line;
 use std::collections::BTreeSet;
 
 use jiff::{SignedDuration, Timestamp};
@@ -12,7 +13,6 @@ use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::flag::{
     Environment, Purpose, Setting, ValueKind, Variation, check_setting, check_variations,
 };
-use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::flags::{FlagRow, NewSetting, SettingRow};
@@ -41,7 +41,6 @@ pub mod visitors;
 pub mod watching;
 
 const MOST_TAGS: usize = 20;
-const LONGEST_TAG: usize = 40;
 /// That are not archived. A page can ask for all of them.
 const MOST_FLAGS: usize = 300;
 /// The version of a setting that nobody has set yet.
@@ -205,7 +204,7 @@ impl Query for ListFlags {
 struct Said<'a> {
     name: &'a str,
     description: &'a str,
-    tags: &'a [String],
+    tags: &'a [Line<1, 40>],
     value_kind: ValueKind,
     variations: &'a [Variation],
 }
@@ -223,7 +222,7 @@ fn described(mut form: Form, said: &Said<'_>) -> Result<Described, Stop> {
     let tags: BTreeSet<_> = said
         .tags
         .iter()
-        .map(|tag| form.text("tags", &tag.to_lowercase(), LONGEST_TAG))
+        .map(|tag| form.words("tags", tag).to_lowercase())
         .collect();
     for variation in said.variations {
         form.maybe_text("variations.name", &variation.name, LONGEST_NAME);
@@ -264,14 +263,14 @@ impl Command for CreateFlag {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
-            name: "New heading".to_owned(),
-            description: String::new(),
+            key: "new-heading".into(),
+            name: "New heading".into(),
+            description: String::new().into(),
             purpose: Purpose::Release,
             value_kind: ValueKind::Switch,
             variations: Vec::new(),
             for_sites: true,
-            tags: vec!["home".to_owned()],
+            tags: vec!["home".into()],
         }
     }
 
@@ -305,10 +304,10 @@ impl Command for CreateFlag {
             self.variations.clone()
         };
         let mut form = Form::default();
-        let key = form.read::<Slug>("key", &self.key);
+        let key = form.take("key", &self.key);
         let said = Said {
-            name: &self.name,
-            description: &self.description,
+            name: self.name.as_typed(),
+            description: self.description.as_typed(),
             tags: &self.tags,
             value_kind: self.value_kind,
             variations: &variations,
@@ -420,9 +419,9 @@ impl Command for ChangeFlag {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
-            name: "The new heading".to_owned(),
-            description: "Asked for by the team at the front desk.".to_owned(),
+            key: "new-heading".into(),
+            name: "The new heading".into(),
+            description: "Asked for by the team at the front desk.".into(),
             purpose: Purpose::Release,
             variations: switch(),
             tags: Vec::new(),
@@ -437,7 +436,7 @@ impl Command for ChangeFlag {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        let Some(row) = repos.flags().flag(&self.key)? else {
+        let Some(row) = repos.flags().flag(self.key.as_typed())? else {
             return Ok(About::default());
         };
         let mut about = about::takes(vec![Permission::MarketingEdit], self.risk());
@@ -449,10 +448,10 @@ impl Command for ChangeFlag {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let row = seen(&self.key, self.version, repos)?;
+        let row = seen(self.key.as_typed(), self.version, repos)?;
         let said = Said {
-            name: &self.name,
-            description: &self.description,
+            name: self.name.as_typed(),
+            description: self.description.as_typed(),
             tags: &self.tags,
             value_kind: row.value_kind,
             variations: &self.variations,
@@ -494,7 +493,7 @@ impl Command for SetFlagState {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             state: FlagState::Archived,
             for_sites: true,
             version: 2,
@@ -506,10 +505,10 @@ impl Command for SetFlagState {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
-        let mut row = seen(&self.key, self.version, repos)?;
+        let mut row = seen(self.key.as_typed(), self.version, repos)?;
         if self.state == FlagState::Archived {
             let needed = needed(&repos.flags().flags()?, &repos.flags().settings(None)?);
-            if needed.contains(&self.key) {
+            if needed.contains(self.key.as_typed()) {
                 return Err(ProblemCode::InUse.into());
             }
         } else if row.state == FlagState::Archived {

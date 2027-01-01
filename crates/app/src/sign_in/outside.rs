@@ -6,14 +6,14 @@ use openmind_contract::outside::{FinishOutsideSignIn, OutsideStarted, StartOutsi
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::{SignInAnswer, Token};
 use openmind_core::access::Need;
+use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, Id, Person};
 use openmind_core::keys::{Purpose, same};
-use openmind_core::outside::{
-    Asked, Identity, Provider, Returns, Vouched, code_challenge, read_answer,
-};
+use openmind_core::outside::{Asked, Identity, Provider, Returns, code_challenge, read_answer};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{Client, Proof};
 use openmind_ports::database::DbFault;
+use openmind_ports::effects::Notice;
 use openmind_ports::http::Url;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
 use openmind_ports::repos::outside::ProviderRow;
@@ -23,7 +23,9 @@ use openmind_ports::repos::{Repos, Store};
 use openmind_ports::service::FaultKind;
 
 use super::providers::{client_secret, return_address, row_of};
-use super::{add_person, begin_challenge, first_step_done, open_challenge, started_by};
+use super::{
+    add_person, begin_challenge, first_step_done, open_challenge, started_by, ways_changed,
+};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Said, SessionChange, Stop};
 use crate::actions::Input;
 use crate::form::LONGEST_NAME;
@@ -158,7 +160,7 @@ impl Command for FinishOutsideSignIn {
         name: "finish_outside_sign_in",
         path: "/api/v1/auth/outside/finish",
         title: "Sign in with another service",
-        description: "Signs in the person the other service names. Someone new becomes a client. Someone with a second factor has to show it next.",
+        description: "Signs in the person the other service names. Someone new becomes a client. An address that the service does not run itself may have a new owner, so it needs a code by email. Someone with a second factor has to show it next.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -201,25 +203,30 @@ fn person_of(identity: &Identity, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Id
     if let Some(known) = repos.outside().person(provider, subject)? {
         return Ok(known);
     }
-    let vouched = identity.email.as_ref().ok_or(ProblemCode::UseEmailCode)?;
-    let person = match repos.people().who_signs_in(&vouched.email)? {
-        Some(_) if !vouched.surely_theirs => return Err(ProblemCode::UseEmailCode.into()),
+    // An address that may have a new owner opens nothing, and begins nothing either: its owner would
+    // later come into an account that someone else can open too.
+    let vouched = identity.email.as_ref().filter(|email| email.surely_theirs);
+    let email = &vouched.ok_or(ProblemCode::UseEmailCode)?.email;
+    let known = repos.people().who_signs_in(email)?;
+    let person = match &known {
         Some(person) => {
-            let email = &vouched.email;
-            repos.people().confirm_email(&person, email, ask.now)?;
-            person
+            repos.people().confirm_email(person, email, ask.now)?;
+            person.clone()
         }
-        None => new_person(identity, vouched, repos, ask)?,
+        None => new_person(identity, email, repos, ask)?,
     };
     repos
         .outside()
         .add_identity(&person, provider, subject, ask.now)?;
+    if known.is_some() {
+        ways_changed(repos, ask, &person, Notice::ServiceAdded)?;
+    }
     Ok(person)
 }
 
 fn new_person(
     identity: &Identity,
-    vouched: &Vouched,
+    email: &Email,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<Id<Person>, Stop> {
@@ -227,7 +234,7 @@ fn new_person(
         given: short(&identity.given_name),
         family: short(&identity.family_name),
     };
-    add_person(repos, ask, name, &vouched.email, Some(ask.now))
+    add_person(repos, ask, name, email, Some(ask.now))
 }
 
 /// A name from elsewhere follows our rules too, and can be mended later.

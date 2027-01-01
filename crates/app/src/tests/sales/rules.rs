@@ -52,7 +52,7 @@ impl Till {
 
 fn percent(bps: u16, lines: Vec<SaleLine>) -> StartSale {
     StartSale {
-        discount: Some(SaleDiscount::Percent { bps }),
+        discount: Some(SaleDiscount::Percent { bps: bps.into() }),
         ..cart(lines)
     }
 }
@@ -265,7 +265,7 @@ fn a_sale_has_at_most_five_payments_and_a_real_discount() {
         let refused = till
             .office
             .act(ANA, &percent(bps, vec![line(&till.mat, 1)]));
-        assert_eq!(wrong(refused)[0].0, "discount");
+        assert_eq!(wrong(refused)[0].0, "discount.bps");
     }
 }
 

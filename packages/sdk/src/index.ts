@@ -1,5 +1,6 @@
 export { type BoxEvent, type BoxOptions, mountPaymentBox, type PaymentBox } from './box.ts';
 export type { BoxLook } from './box-messages.ts';
+export { type Cents, cents } from './cents.ts';
 export type { Failure, Outcome, Problem, Schemas } from './calls.ts';
 export { type Options, openmind, type Studio } from './client.ts';
 export { bookingFlow, type FlowOptions } from './flow/flow.ts';

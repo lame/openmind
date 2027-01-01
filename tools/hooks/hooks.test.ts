@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Copy } from './repository.ts';
+import { Copy, gates } from './repository.ts';
 
 const branches = (line: (n: number) => string) =>
   Array.from({ length: 10 }, (_, n) => line(n)).join('\n');
@@ -28,22 +28,66 @@ const inCore = (name: string, text: string) => ({
 
 const madeUpKey = createHash('sha256').update('made up').digest('base64').slice(0, 40);
 
-type Refused = readonly [string, Record<string, string>, RegExp];
+const rustTest = (name: string, sum: number) => ({
+  [`crates/core/tests/${name}.rs`]: `//! Test.\n\n#[test]\nfn sums() {\n    assert_eq!(1 + 1, ${sum});\n}\n`,
+});
+const scriptTest = (name: string, sum: number) => ({
+  [`tools/${name}.test.ts`]: `import { expect, it } from 'vitest';\n\nit('sums', () => {\n  expect(1 + 1).toBe(${sum});\n});\n`,
+});
+
+/**
+ * Leaves the gates that run tests as they are, but gives them next to nothing to run: one crate, and
+ * the test files that a commit here adds. All the tests run in checks of their own, with the same
+ * commands. Here they would take an hour and prove nothing more about the hooks.
+ */
+const fewTests = {
+  'Cargo.toml': readFileSync('Cargo.toml', 'utf8').replace(
+    '[workspace]\n',
+    '[workspace]\ndefault-members = ["crates/core"]\n',
+  ),
+  'vitest.config.ts': `import { defineConfig } from 'vitest/config';
+
+const include = ['tools/*-sum.test.ts'];
+
+export default defineConfig({
+  test: {
+    projects: [
+      { test: { name: 'unit', include } },
+      { test: { name: 'web', include } },
+      { test: { name: 'worker', include } },
+    ],
+  },
+});
+`,
+};
+
+/** What is refused, the commit, the gate that has to refuse it, and what it has to say. */
+type Refused = readonly [string, Record<string, string>, string, readonly RegExp[]];
 
 const refused: readonly Refused[] = [
   [
-    'an `any`',
-    { 'tools/bad.ts': 'export const read = (value: any): string => String(value);\n' },
-    /no-explicit-any/,
+    // One commit, because each run of this gate reads the whole repository.
+    'an `any`, a type assertion and a TypeScript function with 11 branches',
+    {
+      'tools/bad-any.ts': 'export const read = (value: any): string => String(value);\n',
+      'tools/bad-assertion.ts': 'export const read = (value: unknown) => value as string;\n',
+      'tools/bad-branches.ts': branchyScript,
+    },
+    'lint web',
+    [/no-explicit-any/, /consistent-type-assertions/, /complexity of 11/],
   ],
-  ['a type error', { 'tools/bad.ts': "export const count: number = 'one';\n" }, /TS2322/],
   [
-    'a type assertion',
-    { 'tools/bad.ts': 'export const read = (value: unknown) => value as string;\n' },
-    /consistent-type-assertions/,
+    'a type error',
+    { 'tools/bad.ts': "export const count: number = 'one';\n" },
+    'types',
+    [/TS2322/],
   ],
-  ['a TypeScript function with 11 branches', { 'tools/bad.ts': branchyScript }, /complexity of 11/],
-  ['a Rust function with 11 branches', inCore('bad', branchyRust), /`pick` has a complexity of 11/],
+  [
+    'a Rust function with 11 branches',
+    inCore('bad', branchyRust),
+    'complexity',
+    [/`pick` has a complexity of 11/],
+  ],
   [
     'rules that reach for Cloudflare',
     {
@@ -52,7 +96,8 @@ const refused: readonly Refused[] = [
         '[dependencies]\nworker = "0.10"',
       ),
     },
-    /core may not use worker/,
+    'borders',
+    [/core may not use worker/],
   ],
   [
     'an unwrap',
@@ -60,49 +105,96 @@ const refused: readonly Refused[] = [
       'bad',
       '//! Test.\n\npub fn first(list: &[u8]) -> u8 {\n    *list.first().unwrap()\n}\n',
     ),
-    /used `unwrap\(\)`/,
+    'clippy',
+    [/used `unwrap\(\)`/],
   ],
   [
     'a generated file that is out of date',
     { 'generated/permissions.md': 'Everyone may do everything.\n' },
-    /generated\/permissions\.md is out of date/,
+    'generated files',
+    [/generated\/permissions\.md is out of date/],
   ],
-  ['code that is not formatted', { 'tools/bad.ts': 'export const a   = 1\n' }, /format/],
+  [
+    'code that is not formatted',
+    { 'tools/bad.ts': 'export const a   = 1\n' },
+    'format web',
+    [/tools\/bad\.ts format/],
+  ],
+  [
+    'Rust that is not formatted',
+    inCore('bad', '//! Test.\n\npub const  ONE: u8 = 1;\n'),
+    'format rust',
+    [/Diff in .*bad\.rs/],
+  ],
+  [
+    'an old kind of cryptography',
+    { 'tools/bad.ts': `export const kind = '${['sha', '1'].join('')}';\n` },
+    'cryptography',
+    [/tools\/bad\.ts:1: /],
+  ],
+  [
+    'a shared part of the screens that uses one screen',
+    { 'web/src/ui/bad.ts': "export * from '../domain/money.ts';\n" },
+    'borders web',
+    [/ui-uses-only-what-it-may/],
+  ],
+  [
+    'an amount with parts',
+    inCore('bad', '//! Test.\n\npub const PRICE: f64 = 12.5;\n'),
+    'exact money',
+    [/crates\/core\/src\/bad\.rs:3: a number with parts/],
+  ],
+  [
+    'a form that says nothing while someone types',
+    { 'web/src/parts/bad.tsx': 'export const Bad = () => <form />;\n' },
+    'typed fields',
+    [/see docs\/untyped-fields\.md: web\/src\/parts\/bad\.tsx/],
+  ],
   [
     'an exception that is not listed',
     { 'tools/bad.ts': '// eslint-disable-next-line no-var -- a test\nexport var a = 1;\n' },
-    /not in docs\/lint-exceptions\.md: tools\/bad\.ts \| no-var/,
+    'lint exceptions',
+    [/not in docs\/lint-exceptions\.md: tools\/bad\.ts \| no-var/],
   ],
   [
     "a person's address",
     { 'docs/bad.md': `Write to ${['someone', 'gmail.com'].join('@')}.\n` },
-    /docs\/bad\.md:1: an email address/,
+    'private data',
+    [/docs\/bad\.md:1: an email address/],
   ],
-  ['a key', { 'docs/bad.md': `aws_secret_access_key = "${madeUpKey}"\n` }, /AWSSecretAccessKey/],
-];
-
-/**
- * Only these need tests to run. The last word names the gates that are left out: those that this
- * bad commit has nothing to do with, and that take minutes.
- */
-const refusedByTests: readonly (readonly [...Refused, string])[] = [
+  [
+    'a key',
+    { 'docs/bad.md': `aws_secret_access_key = "${madeUpKey}"\n` },
+    'secrets',
+    [/AWSSecretAccessKey/],
+  ],
   [
     'a failing Rust test',
-    inCore(
-      'bad',
-      '//! Test.\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn sums() {\n        assert_eq!(1 + 1, 3);\n    }\n}\n',
-    ),
-    /tests::sums/,
-    'tests web',
+    { ...fewTests, ...rustTest('bad', 3) },
+    'tests rust',
+    [/---- sums stdout ----/],
   ],
   [
     'a failing TypeScript test',
+    { ...fewTests, ...scriptTest('bad-sum', 3) },
+    'tests web',
+    [/expected 2 to be 3/],
+  ],
+  [
+    'a failing test in the Workers runtime',
+    { ...fewTests, ...scriptTest('bad-sum', 3), 'web/bad.css': '' },
+    'tests in the Workers runtime',
+    [/expected 2 to be 3/],
+  ],
+  [
+    'SQL that only SQLite understands',
     {
-      'tools/bad.test.ts':
-        "import { expect, it } from 'vitest';\n\nit('sums', () => {\n  expect(1 + 1).toBe(3);\n});\n",
+      'crates/store/src/columns.rs': `${readFileSync('crates/store/src/columns.rs', 'utf8')}
+pub const BAD: &str = "INSERT OR IGNORE INTO people (person_id) VALUES (?)";
+`,
     },
-    /expected 2 to be 3/,
-    'tests rust,tests in the Workers runtime',
+    'sql for both databases',
+    [/columns::BAD: PostgreSQL refuses this: syntax error at or near "OR"/],
   ],
 ];
 
@@ -115,24 +207,27 @@ describe('the commit hooks', () => {
     copy.remove();
   });
 
-  it('let a good commit through', () => {
+  it('let a good commit through, with every gate', () => {
     const good = copy.commit({
+      ...fewTests,
+      'tools/complexity/Cargo.toml': `${readFileSync('tools/complexity/Cargo.toml', 'utf8')}# A note.\n`,
+      ...rustTest('good', 2),
+      ...scriptTest('good-sum', 2),
       'docs/good.md': 'A note.\n',
       'tools/good.ts': 'export const one = 1;\n',
     });
     expect(good.made, good.output).toBe(true);
+    // None is skipped because no file here is of its kind.
+    expect(good.output).toContain(`${gates().length} passed`);
+    expect(good.output).not.toContain('skipped');
   });
 
-  // The tests pass here, so they could only make this slower.
-  it.each(refused)('refuse %s', (_, files, reason) => {
-    const attempt = copy.commit(files, 'tests');
-    expect(attempt.output).toMatch(reason);
-    expect(attempt.made).toBe(false);
-  });
-
-  it.each(refusedByTests)('refuse %s', (_, files, reason, without) => {
-    const attempt = copy.commit(files, without);
-    expect(attempt.output).toMatch(reason);
+  // The other gates would let these commits through, or say the same later, so they are left out.
+  it.each(refused)('refuse %s', (_, files, gate, reasons) => {
+    const attempt = copy.commit(files, gate);
+    for (const reason of reasons) {
+      expect(attempt.output).toMatch(reason);
+    }
     expect(attempt.made).toBe(false);
   });
 });

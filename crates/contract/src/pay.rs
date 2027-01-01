@@ -7,6 +7,8 @@ use openmind_core::pay::{OwedLine, PaidHow, PayGap, PayState, PayTerms};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines, Typed};
+
 /// What everyone is owed for the pay period of a day.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -14,7 +16,7 @@ pub struct ListPay {
     pub studio_id: Id<Studio>,
     /// Nothing means the last period that is over.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub day: Option<Date>,
 }
 
@@ -64,7 +66,7 @@ pub struct PaySum {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PayPaid {
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub on: Date,
     pub how: PaidHow,
 }
@@ -100,7 +102,7 @@ pub struct GetPayStatement {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
     /// Any day of the pay period.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
     /// One that was released, whatever its days are. Then the day does not matter.
     #[serde(default)]
@@ -125,7 +127,7 @@ pub struct PayDetail {
 pub struct GetMyPay {
     /// Only those that ended before this day. Nothing means the newest.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub before: Option<Date>,
 }
 
@@ -203,7 +205,7 @@ pub struct AgreePay {
     pub service_id: Option<Id<Service>>,
     pub terms: PayTerms,
     /// Also a day before today. What was released since is then put right on the next statement.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
 }
 
@@ -218,7 +220,7 @@ pub struct EndPayTerms {
     pub studio_id: Id<Studio>,
     pub agreement_id: Id<PayAgreement>,
     /// The last day. The day before the first one takes it back.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }
 
@@ -227,11 +229,10 @@ pub struct EndPayTerms {
 pub struct AddPayExtra {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
     /// What it is for. The person reads it too.
-    #[schemars(length(min = 1, max = 200))]
-    pub label: String,
+    pub label: Line<1, 200>,
     /// Below zero, it is taken off.
     pub amount: Cents,
 }
@@ -255,12 +256,11 @@ pub struct HoldPay {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
     /// Any day of the pay period.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
     /// Why it has to wait. Nothing means that it goes on.
     #[serde(default)]
-    #[schemars(length(min = 1, max = 500))]
-    pub because: Option<String>,
+    pub because: Option<Lines<1, 500>>,
 }
 
 /// Releases the statements of a pay period, all or none.
@@ -269,7 +269,7 @@ pub struct HoldPay {
 pub struct ReleasePay {
     pub studio_id: Id<Studio>,
     /// Any day of the pay period.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
     #[schemars(length(min = 1, max = 200))]
     pub people: Vec<PayToRelease>,

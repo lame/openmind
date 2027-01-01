@@ -31,6 +31,7 @@ serve the iPhone and Android apps too.
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine. `journeys` follows each role through its work |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
+| `tools/statements` | Lists every SQL statement of `crates/store`, for the check that PostgreSQL understands it too |
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
 | `tools/board` | A page with the progress towards v0.1, read from the plan and the issues on GitHub. Only this computer can open it, or with `--address` also one of its networks |
@@ -55,8 +56,10 @@ npm run gate                   # everything a commit must pass
 npm run format                 # fix the format
 npm run board                  # the progress towards v0.1, at http://127.0.0.1:8788. It needs `gh`, signed in
 npm run gen                    # after a change to an action: API description, web types, agent tools
+node tools/gates/check-sql.ts  # does PostgreSQL understand our SQL too? It starts one itself; nothing to install
 npm run test:worker            # only the tests inside Cloudflare's runtime
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
+npm run check:packages         # is a package on a public list of vulnerabilities? needs `cargo install cargo-audit --version 0.23.0 --locked`
 npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
 npm run load:import -- 100000 2000000 # and while a large studio moves in?
@@ -66,7 +69,8 @@ cd crates/api && npx wrangler dev
 
 A commit is refused for a type error, a lint, a function with more than 10 branches, a failing test,
 a secret or a real person's details. Why each gate is there: `docs/design/11-quality-gates.md`. An
-exception to a lint rule needs a row in `docs/lint-exceptions.md`.
+exception to a lint rule needs a row in `docs/lint-exceptions.md`, and a field or form that says nothing
+while someone types needs one in `docs/untyped-fields.md`.
 
 To run it yourself, `crates/api/.dev.vars` (never committed) needs two secrets. Make them with:
 

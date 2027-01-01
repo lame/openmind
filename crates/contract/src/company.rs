@@ -1,11 +1,13 @@
 //! The company's own settings.
 
 use openmind_core::id::{Id, Merchant};
+use openmind_core::locale::Locale;
 use openmind_core::merchant::MerchantState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::instance::Brand;
+use crate::typed::{Line, Typed};
 
 /// What the company says about itself, for whoever may change it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -32,10 +34,9 @@ pub struct MerchantInfo {
 #[serde(deny_unknown_fields)]
 pub struct ChangeCompany {
     /// Shown to clients on every page and message.
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// Used when nobody has chosen a language, such as `en` or `es-US`.
-    pub default_language: String,
+    pub default_language: Typed<Locale>,
     pub brand: Brand,
     /// The version that was seen before the change. A stale one is refused.
     pub version: u32,

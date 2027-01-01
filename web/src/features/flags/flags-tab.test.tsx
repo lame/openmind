@@ -48,6 +48,7 @@ it('sends no value that is no number', async () => {
   const sent = show([], { [CREATE]: {} });
   await press('Make a flag');
   await type('Key', 'classes-shown');
+  await type('Name', 'Classes shown');
   await type('Its values are', 'number');
   const value = async (number: number, key: string, text: string) => {
     const one = within(await screen.findByRole('group', { name: `Variation ${number}` }));

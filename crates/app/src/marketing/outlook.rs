@@ -31,7 +31,7 @@ impl Query for ForeseeExperiment {
 
     fn example() -> Self {
         Self {
-            slot: "home-heading".to_owned(),
+            slot: "home-heading".into(),
             goal: ExperimentGoal::Clicked,
             least_share_bps: 5_000,
             visitors_a_week: Some(1_000),
@@ -45,7 +45,7 @@ impl Query for ForeseeExperiment {
 
     fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<ExperimentOutlook, Stop> {
         let mut form = Form::default();
-        let slot = form.read::<Slug>("slot", &self.slot);
+        let slot = form.take("slot", &self.slot);
         let least_share = Bps::new(self.least_share_bps).ok();
         let least_share = least_share.filter(|share| share.get() >= LEAST_SHARE);
         form.check("least_share_bps", least_share.is_some());

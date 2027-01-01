@@ -13,6 +13,7 @@ use openmind_ports::database::{Database, DbFault, Dropped, Sql, SqlValue};
 use openmind_ports::effects::Effect;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::moves::{KeptNo, MoveRepo, MoveStood};
+use openmind_ports::two_texts;
 
 use crate::backup::{Filling, restore, tables};
 use crate::columns::{as_json, at, first, number, word};
@@ -301,7 +302,10 @@ fn check_turn(tx: &impl Sql, next: &NewSide) -> Result<(), DbFault> {
 
 fn rewrite_own_address(tx: &impl Sql, old: &str, new: &str) -> Result<(), DbFault> {
     // The address of an agent is its key in another table, which moves with it.
-    tx.script("PRAGMA defer_foreign_keys = ON")?;
+    tx.script(two_texts!(
+        sqlite: "PRAGMA defer_foreign_keys = ON",
+        postgres: "SET CONSTRAINTS ALL DEFERRED",
+    ))?;
     let values = [old.into(), new.into()];
     rewrite_prefix_columns(tx, &values)?;
     rewrite_lists(tx, &values)

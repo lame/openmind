@@ -132,7 +132,7 @@ impl Command for ConfirmAuthenticator {
         name: "confirm_authenticator",
         path: "/api/v1/auth/authenticator/confirm",
         title: "Confirm my authenticator app",
-        description: "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, and every other browser and phone is signed out.",
+        description: "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

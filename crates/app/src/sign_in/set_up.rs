@@ -6,6 +6,7 @@ use openmind_contract::sign_in::{Owner, SetUp, SignedIn};
 use openmind_core::access::{HeldRole, Need, Role, RoleAt, Scope};
 use openmind_core::contact::Email;
 use openmind_core::keys::{Purpose, same};
+use openmind_core::money::Currency;
 use openmind_core::sign_in::{Client, Proof, TRIES};
 use openmind_core::slug::Slug;
 use openmind_core::studio::StudioStyle;
@@ -111,6 +112,7 @@ fn check_set_up_code(typed: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<()
             id: ask.new_id()?,
             kind,
             subject_hash: subject.clone(),
+            from_hash: None,
             data: ChallengeData::default(),
             tries_left: TRIES,
             expires_at: Timestamp::MAX,
@@ -140,7 +142,11 @@ fn checked(input: &SetUp, ask: &Ask<'_>) -> Result<(NewCompany, PersonName, Emai
     let studio = form.maybe_text("studio_name", studio, LONGEST_NAME);
     let locale = form.read("language", &input.language);
     let time_zone = form.read("time_zone", &input.time_zone);
-    let currency = form.read("currency", &input.currency);
+    let currency = form.read::<Currency>("currency", &input.currency);
+    form.check(
+        "currency",
+        currency.as_ref().map_or(true, |one| one.has_cents()),
+    );
     form.finish()?;
     let studio_name = if studio.is_empty() {
         name.clone()

@@ -4,12 +4,19 @@ import { useRead, useSendFile } from '../../api/hooks.ts';
 import { parted } from '../../domain/find.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
-import { Failed, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
+import {
+  Failed,
+  FileField,
+  Form,
+  LongTextField,
+  SelectField,
+  TextField,
+} from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { found } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
-import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Thumb } from '../../ui/media.tsx';
-import { Alert, Button, Dialog, Note, Row, Section } from '../../ui/page.tsx';
+import { Alert, Button, Dialog, Note, Section } from '../../ui/page.tsx';
 import { type Media, useMedia } from './facts.ts';
 import { FindMedia, mostUsed } from './find-media.tsx';
 import { type RowForm, Rows } from './rows.tsx';
@@ -87,14 +94,13 @@ function AddFile({ close }: { close: () => void }) {
   const messages = useMessages();
   const texts = messages.marketingPage;
   const { send, sent, busy, failure } = useSendFile(usePlatform().shrink);
-  const [wrong, setWrong] = useState<string>();
-  const start = async (file: File | undefined) => {
-    const isTooLarge = file !== undefined && file.size > mostBytes(file);
-    setWrong(isTooLarge ? messages.problems.too_large : file ? undefined : texts.noFile);
-    if (file === undefined || isTooLarge) {
-      return;
-    }
-    if (await send({ title: withoutEnding(file.name) || texts.file, file })) {
+  const [file, setFile] = useState<File>();
+  const isTooLarge = file !== undefined && file.size > mostBytes(file);
+  const start = async () => {
+    if (
+      file !== undefined &&
+      (await send({ title: withoutEnding(file.name) || texts.file, file }))
+    ) {
       close();
     }
   };
@@ -106,33 +112,32 @@ function AddFile({ close }: { close: () => void }) {
   };
   return (
     <Dialog title={texts.add} onClose={leave}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void start(event.currentTarget.querySelector('input')?.files?.[0]);
-        }}
-      >
-        <FormBody>
-          <FileInput
-            name="file"
-            label={texts.file}
-            hint={texts.fileHint}
-            accept={KINDS}
-            wrong={wrong}
-          />
-        </FormBody>
-        {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
-        <NotSent failure={failure} />
-        <Row>
-          <Button busy={busy}>{texts.send}</Button>
-          {!busy && (
+      <Form
+        acting={{ busy, failure: undefined }}
+        submit={texts.send}
+        check={() => [
+          ...(file === undefined ? [found('file', 'missing', texts.noFile)] : []),
+          ...(isTooLarge ? [found('file', 'wrong_form', messages.problems.too_large)] : []),
+        ]}
+        onSend={() => void start()}
+        more={
+          !busy && (
             <Button quiet onPress={close}>
               {messages.cancel}
             </Button>
-          )}
-        </Row>
-      </form>
+          )
+        }
+      >
+        <FileField
+          name="file"
+          label={texts.file}
+          hint={texts.fileHint}
+          accept={KINDS}
+          onPick={setFile}
+        />
+        {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
+        <NotSent failure={failure} />
+      </Form>
     </Dialog>
   );
 }

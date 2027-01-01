@@ -170,8 +170,8 @@ fn a_visitor_signs_in_without_leaving_the_website() {
         "{text}"
     );
     let name = openmind_contract::me::UpdateMe {
-        given_name: "Bea".to_owned(),
-        family_name: "Lee".to_owned(),
+        given_name: "Bea".into(),
+        family_name: "Lee".into(),
     };
     assert!(tab.act(&name).is_ok());
     let who = tab.who().unwrap();
@@ -542,8 +542,8 @@ fn nobody_pays_where_the_studio_has_not_turned_that_on() {
 fn what_the_owner_turns_off_ends_at_once() {
     let change = |origins: &[&str], sign_in| ChangeSite {
         site_id: SITE.parse().unwrap(),
-        name: "Our website".to_owned(),
-        origins: origins.iter().map(|&one| one.to_owned()).collect(),
+        name: "Our website".into(),
+        origins: origins.iter().map(|&one| one.into()).collect(),
         returns: vec![],
         allows: SiteAllows {
             sign_in,

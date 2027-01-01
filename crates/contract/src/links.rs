@@ -1,18 +1,22 @@
 //! Short links for posts, emails and printed codes.
 
 use openmind_core::id::{Discount, Id, MarketingPlan};
+use openmind_core::looks::WebAddress;
+use openmind_core::slug::Slug;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::Typed;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateShortLink {
     /// The page it leads to, beginning with `https://`.
-    pub target: String,
+    pub target: Typed<WebAddress>,
     /// Where it will stand, such as `instagram` or `door-poster`. Small letters and dashes.
-    pub source: String,
+    pub source: Typed<Slug>,
     /// What kind of place that is, such as `social`, `email` or `print`.
-    pub medium: String,
+    pub medium: Typed<Slug>,
     #[serde(default)]
     pub plan_id: Option<Id<MarketingPlan>>,
     /// A discount code to bring along, as `discount` in the address. The page of prices fills it in.
@@ -45,5 +49,5 @@ pub struct ShortLinks {
 pub struct ChangeShortLink {
     pub code: String,
     /// The new page. What is already printed or posted leads there too.
-    pub target: String,
+    pub target: Typed<WebAddress>,
 }

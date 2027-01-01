@@ -9,14 +9,15 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::sign_in::Token;
+use crate::typed::{Line, Lines};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VideoCopy {
-    pub title: String,
+    pub title: Line<1, 120>,
     /// Several lines, or empty.
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 2000>,
 }
 
 /// What someone can watch, and what they could.

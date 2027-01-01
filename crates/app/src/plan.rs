@@ -19,7 +19,6 @@ use crate::action::{Ask, Refusal, Stop};
 use crate::appointments::times::StandingNeeds;
 use crate::form::Form;
 use crate::places::MOST_PLACES;
-use crate::services::{LONGEST_MINUTES, SHORTEST_MINUTES};
 
 /// Where something is planned, and what day it is there.
 pub struct Setting {
@@ -55,13 +54,11 @@ pub fn read_plan(
     studio: &Id<Studio>,
     repos: &dyn Repos,
 ) -> Result<Planned, DbFault> {
-    let time: Time = form.read("plan.time", &plan.time).unwrap_or_default();
+    let time: Time = form.take("plan.time", &plan.time).unwrap_or_default();
     form.check(
         "plan.time",
         time.second() == 0 && time.subsec_nanosecond() == 0,
     );
-    let fits = (SHORTEST_MINUTES..=LONGEST_MINUTES).contains(&plan.minutes);
-    form.check("plan.minutes", fits);
     match delivery(service, repos)? {
         Some(delivery) => check_places(form, plan, delivery),
         None => form.check("service_id", false),
@@ -71,7 +68,7 @@ pub fn read_plan(
         form.check("plan.room_id", most.is_some());
         form.check(
             "plan.capacity",
-            most.is_none_or(|most| plan.capacity <= most),
+            most.is_none_or(|most| plan.capacity.get() <= most),
         );
     }
     if let Some(instructor) = &plan.instructor_id {
@@ -81,12 +78,12 @@ pub fn read_plan(
     }
     Ok(Planned {
         time,
-        minutes: plan.minutes,
+        minutes: plan.minutes.get(),
         staging: Staging {
             room: plan.room_id.clone(),
             instructor: plan.instructor_id.clone(),
-            capacity: plan.capacity,
-            online_capacity: plan.online_capacity,
+            capacity: plan.capacity.get(),
+            online_capacity: plan.online_capacity.get(),
         },
     })
 }
@@ -106,11 +103,11 @@ fn check_places(form: &mut Form, plan: &Plan, delivery: Delivery) {
         0
     };
     let online = if delivery.is_online() { MOST_PLACES } else { 0 };
-    form.check("plan.capacity", plan.capacity <= in_room);
-    form.check("plan.online_capacity", plan.online_capacity <= online);
+    form.check("plan.capacity", plan.capacity.get() <= in_room);
+    form.check("plan.online_capacity", plan.online_capacity.get() <= online);
     form.check(
         "plan.capacity",
-        plan.capacity > 0 || plan.online_capacity > 0,
+        plan.capacity.get() > 0 || plan.online_capacity.get() > 0,
     );
 }
 
@@ -217,10 +214,10 @@ pub fn when(slot: &Slot) -> When {
 
 pub fn told(time: Time, minutes: u32, staging: Staging) -> Plan {
     Plan {
-        time: clock(time),
-        minutes,
-        capacity: staging.capacity,
-        online_capacity: staging.online_capacity,
+        time: clock(time).into(),
+        minutes: minutes.into(),
+        capacity: staging.capacity.into(),
+        online_capacity: staging.online_capacity.into(),
         room_id: staging.room,
         instructor_id: staging.instructor,
     }
@@ -228,10 +225,10 @@ pub fn told(time: Time, minutes: u32, staging: Staging) -> Plan {
 
 pub fn example_plan() -> Plan {
     Plan {
-        time: "09:30".to_owned(),
-        minutes: 60,
-        capacity: 12,
-        online_capacity: 0,
+        time: "09:30".into(),
+        minutes: 60.into(),
+        capacity: 12.into(),
+        online_capacity: 0.into(),
         room_id: None,
         instructor_id: None,
     }

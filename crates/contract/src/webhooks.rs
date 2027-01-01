@@ -1,5 +1,6 @@
 //! What a server of the studio's own is told by itself.
 
+use openmind_core::site::CalledAddress;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
@@ -8,6 +9,8 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::sign_in::Token;
+
+use crate::typed::Typed;
 
 /// More may come. A receiver passes over a kind that it does not know.
 #[derive(
@@ -81,8 +84,7 @@ pub struct PublicEvents {
 #[serde(deny_unknown_fields)]
 pub struct AddWebhook {
     /// Whole, with `https`, on the open net, without a `?`.
-    #[schemars(length(max = 500))]
-    pub address: String,
+    pub address: Typed<CalledAddress>,
     #[schemars(length(min = 1, max = 5))]
     pub kinds: Vec<PublicEventKind>,
 }

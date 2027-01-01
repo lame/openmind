@@ -8,13 +8,15 @@ use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, Id, Person};
 use openmind_core::password::{PasswordHash, WeakPassword, check_strength, waste_time};
 use openmind_core::secret::Secret;
-use openmind_core::sign_in::{CODES_WITHIN, Client, PASSWORD_TRIES, Proof, Used, after};
+use openmind_core::sign_in::{
+    CODES_WITHIN, Client, PASSWORD_TRIES, PASSWORD_TRIES_IN_ALL, Proof, Used, after,
+};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, ChallengeRow, NewChallenge};
 
-use super::email::address_hash;
+use super::email::{address_hash, from_hash};
 use super::{end_all, first_step_done, started_by, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, SessionChange, Stop};
 use crate::agents::stop_all;
@@ -54,13 +56,15 @@ impl Command for PasswordSignIn {
         let email: Result<Email, _> = form.read("email", &self.email);
         form.finish()?;
         let email = email?;
-        let subject = address_hash(&email, ask);
-        let tries = tries(&subject, repos, ask)?;
+        let from_here = tries(from_hash(&email, ask), PASSWORD_TRIES, repos, ask)?;
+        let in_all = tries(address_hash(&email, ask), PASSWORD_TRIES_IN_ALL, repos, ask)?;
         let Some(person) = whose(&email, &self.password.0, repos)? else {
-            count_wrong(tries, subject, repos, ask)?;
+            count_wrong(from_here, repos, ask)?;
+            count_wrong(in_all, repos, ask)?;
             return Err(Stop::RefusedAndNoted(ProblemCode::WrongPassword.into()));
         };
-        if let Some(tries) = tries {
+        // Those from elsewhere were someone else's, and still count.
+        if let Some(tries) = from_here.row {
             repos.sign_in().use_up(&tries.id, ask.now)?;
         }
         first_step_done(repos, ask, person, (self.client, Proof::Password))
@@ -71,34 +75,38 @@ impl Command for PasswordSignIn {
     }
 }
 
-/// The wrong tries of the last hour, if there were any. Refuses when there were too many.
-fn tries(subject: &str, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Option<ChallengeRow>, Stop> {
+/// The wrong tries of the last hour about one thing.
+struct Tries {
+    subject: String,
+    most: u8,
+    /// `None`: there were none yet.
+    row: Option<ChallengeRow>,
+}
+
+/// Refuses when there were too many.
+fn tries(subject: String, most: u8, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Tries, Stop> {
     let row = repos
         .sign_in()
-        .challenge_about(ChallengeKind::Password, subject)?
+        .challenge_about(ChallengeKind::Password, &subject)?
         .filter(|row| row.facts.used == Used::No && row.facts.expires_at > ask.now);
     match &row {
         Some(row) if row.facts.tries_left == 0 => Err(too_many(CODES_WITHIN)),
-        Some(_) | None => Ok(row),
+        Some(_) | None => Ok(Tries { subject, most, row }),
     }
 }
 
-fn count_wrong(
-    tries: Option<ChallengeRow>,
-    subject: String,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
-) -> Result<(), DbFault> {
-    if let Some(tries) = tries {
-        return repos.sign_in().spend_try(&tries.id);
+fn count_wrong(tries: Tries, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    if let Some(row) = tries.row {
+        return repos.sign_in().spend_try(&row.id);
     }
     let id: Id<Challenge> = ask.new_id()?;
     repos.sign_in().add_challenge(&NewChallenge {
         id: id.clone(),
         kind: ChallengeKind::Password,
-        subject_hash: subject,
+        subject_hash: tries.subject,
+        from_hash: None,
         data: ChallengeData::default(),
-        tries_left: PASSWORD_TRIES,
+        tries_left: tries.most,
         expires_at: after(ask.now, CODES_WITHIN),
     })?;
     repos.sign_in().spend_try(&id)

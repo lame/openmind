@@ -30,6 +30,13 @@ const owner: Schemas['Me'] = { ...ana, roles: [{ role: { type: 'named', role: 'o
 
 const atHome = () => screen.findByRole('heading', { name: 'Harbour Yoga' });
 
+async function withPassword() {
+  await press('Use a password');
+  await type('Email', 'ana@example.com');
+  await type('Password', 'two long words');
+  await press('Continue');
+}
+
 it('signs in with a code by email', async () => {
   const sent = open('/sign-in', {
     '/api/v1/auth/email/start': { challenge_id: 'cha_1', minutes: 10 },
@@ -71,8 +78,7 @@ it('asks someone new whether they want news by email, and takes no yes for grant
     '/api/v1/me/consents/set': {},
     '/api/v1/me/update': {},
   });
-  await press('Use a password');
-  await press('Continue');
+  await withPassword();
   await type('First name', 'Ana');
   const tick = await screen.findByLabelText<HTMLInputElement>('Send me news and offers by email');
   expect(tick.checked).toBe(false);
@@ -89,14 +95,17 @@ it('takes back a yes when the box is empty at the next try', async () => {
   const sent = open('/sign-in', {
     '/api/v1/auth/password/sign-in': { ...signedIn, needs_name: true },
     '/api/v1/me/consents/set': {},
-    '/api/v1/me/update': [refused('wrong_fields', [{ field: 'given_name', code: 'missing' }]), {}],
+    '/api/v1/me/update': [
+      refused('wrong_fields', [{ field: 'given_name', code: 'wrong_form' }]),
+      {},
+    ],
   });
-  await press('Use a password');
-  await press('Continue');
+  await withPassword();
   const tick = await screen.findByLabelText('Send me news and offers by email');
   fireEvent.click(tick);
+  await type('First name', 'A');
   await press('Continue');
-  expect(await screen.findByText('This is missing.')).toBeTruthy();
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
   fireEvent.click(tick);
   await type('First name', 'Ana');
   await press('Continue');
@@ -113,8 +122,7 @@ it('asks for the second step, by app or by recovery code', async () => {
     '/api/v1/auth/password/sign-in': second,
     '/api/v1/auth/second-step/finish': signedIn,
   });
-  await press('Use a password');
-  await press('Continue');
+  await withPassword();
   expect(await screen.findByLabelText('Code from your authenticator app')).toBeTruthy();
   await press('I do not have it here');
   await type('Recovery code', 'abcd-efgh');
@@ -269,6 +277,7 @@ it('tells staff to add a second step when they have none', async () => {
     '/api/v1/auth/password/set': refused('needs_strong_sign_in'),
     '/api/v1/auth/second-step/start': refused('not_found'),
   });
+  await type('New password', 'two long words');
   await press('Set a password');
   expect(await screen.findByText(/Staff need a second step/)).toBeTruthy();
   await press('Cancel');
@@ -290,8 +299,7 @@ it('goes on where someone was before, and never to another site', async () => {
   expect(cameFrom('', here)).toBe('/');
   const leave = vi.fn();
   open('/sign-in?to=%2Fpay%2Ford_1', { '/api/v1/auth/password/sign-in': signedIn }, { leave });
-  await press('Use a password');
-  await press('Continue');
+  await withPassword();
   // The page to pay in has to be loaded anew.
   await waitFor(() => {
     expect(leave).toHaveBeenCalledWith('/pay/ord_1');

@@ -124,7 +124,10 @@ fn waits_for_a_try() -> (Shop, Id<Order>, NoteMoneyReturned) {
     let (shop, order) = too_late();
     let payment_id = shop.checks(&order).payment.unwrap().payment_id;
     let reason = "By bank".to_owned();
-    let note = NoteMoneyReturned { payment_id, reason };
+    let note = NoteMoneyReturned {
+        payment_id,
+        reason: reason.into(),
+    };
     // It is about to go out.
     assert_eq!(refused(shop.till.act(ANA, &note)), ProblemCode::WrongMoment);
     shop.till.stripe.refuses_refunds(true);

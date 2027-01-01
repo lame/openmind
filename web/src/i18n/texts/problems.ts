@@ -4,6 +4,9 @@ import { both } from '../both.ts';
 type Texts = Readonly<Record<Schemas['ProblemCode'], string>>;
 type FieldTexts = Readonly<Record<Schemas['FieldCode'], string>>;
 
+/** What a field asks for, by the names in `domain/rules`. What is in braces is filled in. */
+type KindTexts = Readonly<Record<string, string>>;
+
 const broken = 'Something went wrong. If you ask for help, mention {reference}.';
 const roto = 'Algo salió mal. Si pides ayuda, menciona {reference}.';
 
@@ -35,7 +38,7 @@ export const problems = both<Texts>(
     too_many_requests: 'That was tried too often. Please try again in {minutes} min.',
     wrong_password: 'The email or the password is not right.',
     shown_once: 'This was done, and its answer was shown only once.',
-    use_email_code: 'Please sign in with a code by email this time.',
+    use_email_code: 'Please sign in with a code by email.',
     already_there: 'There is one already.',
     too_many_addresses: 'You have as many addresses as fit here. Remove one first.',
     address_taken:
@@ -132,7 +135,7 @@ export const problems = both<Texts>(
     too_many_requests: 'Se intentó demasiadas veces. Inténtalo de nuevo en {minutes} min.',
     wrong_password: 'El correo o la contraseña no es correcta.',
     shown_once: 'Ya se hizo, y la respuesta se mostró una sola vez.',
-    use_email_code: 'Esta vez entra con un código por correo.',
+    use_email_code: 'Entra con un código por correo.',
     already_there: 'Ya hay uno.',
     too_many_addresses: 'Ya tienes todos los correos que caben aquí. Quita uno primero.',
     address_taken:
@@ -223,5 +226,73 @@ export const wrongFields = both<FieldTexts>(
     well_known: 'Demasiada gente usa esta. Elige otra.',
     taken: 'Ya hay otro con este nombre.',
     shared_address: 'Mucha gente tiene páginas en esta dirección, así que no puede ser solo tuya.',
+  },
+);
+
+/** The same, once it is known what fits. */
+export const fitting = both<KindTexts>(
+  {
+    too_short: 'At least {least} letters are needed.',
+    too_long: 'At most {most} letters fit here.',
+    money: 'Write an amount, such as 12.50.',
+    too_much: 'This is more than fits here.',
+    too_little: 'This is less than is needed here.',
+    whole: 'This has to be a whole number.',
+    whole_from: 'This has to be a whole number, {least} or more.',
+    whole_between: 'This has to be a whole number from {least} to {most}.',
+    line: 'There is a sign in it that does not belong here. Type it instead of pasting it.',
+    lines: 'There is a sign in it that does not belong here. Type it instead of pasting it.',
+    email: 'An email address looks like name@example.com.',
+    phone: 'Write the number with its country, such as +1 305 555 0123.',
+    slug: 'Only small letters, digits and single dashes fit here, such as yoga-at-home.',
+    language: 'Two letters fit here, such as en or es, and a country if it matters: es-US.',
+    time_zone: 'A time zone looks like America/New_York.',
+    currency: 'Three large letters fit here, such as USD.',
+    discount_code: 'A code has 3 to 20 letters, digits and dashes, and at least one letter.',
+    deployment: 'Only small letters, digits and dashes fit here.',
+    web_address: 'Write the whole address. It begins with https://.',
+    country: 'Two large letters fit here, such as US.',
+    hashtag: 'A hashtag is one word of letters and digits.',
+    color: 'A color looks like #336699.',
+    gift_code: 'The code of a gift card has 16 letters and digits.',
+    emailed_code: 'The code from the email has 8 digits.',
+    day: 'This day is not complete, or does not exist.',
+    time: 'A time looks like 09:30.',
+    moment: 'This day or time is not complete, or does not exist.',
+    text_account: 'It begins with AC, and 32 digits and letters follow.',
+    text_key: 'It begins with SK, and 32 digits and letters follow.',
+    text_service: 'It begins with MG, and 32 digits and letters follow.',
+  },
+  {
+    too_short: 'Hacen falta al menos {least} letras.',
+    too_long: 'Aquí caben como máximo {most} letras.',
+    money: 'Escribe una cantidad, como 12.50.',
+    too_much: 'Es más de lo que cabe aquí.',
+    too_little: 'Es menos de lo que hace falta aquí.',
+    whole: 'Tiene que ser un número entero.',
+    whole_from: 'Tiene que ser un número entero, {least} o más.',
+    whole_between: 'Tiene que ser un número entero de {least} a {most}.',
+    line: 'Hay un signo que no va aquí. Escríbelo en vez de pegarlo.',
+    lines: 'Hay un signo que no va aquí. Escríbelo en vez de pegarlo.',
+    email: 'Un correo se escribe así: nombre@example.com.',
+    phone: 'Escribe el número con su país, como +1 305 555 0123.',
+    slug: 'Aquí solo van letras minúsculas, números y guiones sueltos, como yoga-en-casa.',
+    language: 'Aquí van dos letras, como en o es, y el país si importa: es-US.',
+    time_zone: 'Una zona horaria se escribe así: America/New_York.',
+    currency: 'Aquí van tres letras mayúsculas, como USD.',
+    discount_code: 'Un código tiene de 3 a 20 letras, números y guiones, y al menos una letra.',
+    deployment: 'Aquí solo van letras minúsculas, números y guiones.',
+    web_address: 'Escribe la dirección completa. Empieza con https://.',
+    country: 'Aquí van dos letras mayúsculas, como US.',
+    hashtag: 'Un hashtag es una sola palabra de letras y números.',
+    color: 'Un color se escribe así: #336699.',
+    gift_code: 'El código de una tarjeta de regalo tiene 16 letras y números.',
+    emailed_code: 'El código del correo tiene 8 números.',
+    day: 'Este día está incompleto o no existe.',
+    time: 'Una hora se escribe así: 09:30.',
+    moment: 'Este día o esta hora está incompleto o no existe.',
+    text_account: 'Empieza con AC, y siguen 32 números y letras.',
+    text_key: 'Empieza con SK, y siguen 32 números y letras.',
+    text_service: 'Empieza con MG, y siguen 32 números y letras.',
   },
 );

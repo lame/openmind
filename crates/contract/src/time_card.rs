@@ -7,6 +7,8 @@ use openmind_core::time_card::{HourLimits, PayPeriod, WeekState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Lines, Typed, Within};
+
 /// The week of a person in a studio.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -17,7 +19,7 @@ pub struct GetTimeCard {
     pub person_id: Option<Id<Person>>,
     /// Any day of the week. Nothing means today.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub day: Option<Date>,
 }
 
@@ -83,16 +85,14 @@ pub struct TimeLineInfo {
 #[serde(deny_unknown_fields)]
 pub struct TimeLinePlan {
     /// Not one that is still to come.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
     /// Nothing means something else, which the note then has to say.
     #[serde(default)]
     pub task_id: Option<Id<Task>>,
-    #[schemars(range(min = 1, max = 1440))]
-    pub minutes: u16,
+    pub minutes: Within<u16, 1, 1440>,
     #[serde(default)]
-    #[schemars(length(max = 500))]
-    pub note: String,
+    pub note: Lines<0, 500>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -156,12 +156,11 @@ pub struct SendWeek {
     pub studio_id: Id<Studio>,
     /// Someone else, such as one who has left, only by those who look after the team.
     pub person_id: Id<Person>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub monday: Date,
     /// Needed when the week is longer than the longest one should be.
     #[serde(default)]
-    #[schemars(length(max = 500))]
-    pub reason: String,
+    pub reason: Lines<0, 500>,
     pub version: u32,
 }
 
@@ -170,7 +169,7 @@ pub struct SendWeek {
 pub struct ApproveWeek {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub monday: Date,
     /// So that nobody approves what they did not see.
     pub version: u32,
@@ -182,10 +181,9 @@ pub struct ApproveWeek {
 pub struct GiveBackWeek {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub monday: Date,
-    #[schemars(length(min = 1, max = 500))]
-    pub because: String,
+    pub because: Lines<1, 500>,
     pub version: u32,
 }
 
@@ -196,7 +194,7 @@ pub struct ListTimeCards {
     pub studio_id: Id<Studio>,
     /// Any day of the week. Nothing means today.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub day: Option<Date>,
 }
 
@@ -254,7 +252,7 @@ pub struct SetPayPeriod {
 pub struct GetPayHours {
     pub studio_id: Id<Studio>,
     /// Any day of the period.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub day: Date,
 }
 

@@ -19,7 +19,6 @@ use crate::sales::lists::sees_sales;
 use crate::sales::sells_at;
 
 const MOST: u32 = 50;
-const LONGEST_NOTE: usize = 300;
 
 pub(crate) fn merchant_of(studio: &Id<Studio>, repos: &dyn Repos) -> Result<MerchantRow, Stop> {
     let rules = repos.places().rules(studio)?;
@@ -109,8 +108,7 @@ impl Command for CountCash {
         form.check("counted", self.counted >= Cents::ZERO);
         let is_there = self.banked >= Cents::ZERO && self.banked <= self.counted;
         form.check("banked", is_there);
-        let note = self.note.as_deref().filter(|note| !note.trim().is_empty());
-        let note = note.map(|note| form.text("note", note, LONGEST_NOTE));
+        let note = form.maybe_words("note", self.note.as_ref());
         form.finish()?;
         let merchant = merchant_of(&self.studio_id, repos)?;
         let books = KeepsBooks::check(merchant.id, merchant.zone, merchant.state);

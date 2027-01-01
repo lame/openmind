@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { client, noFees, tenVisits, usesPass, visit } from '../../testing/harbour-visits.ts';
 import { open, press } from '../../testing/screen.tsx';
 
@@ -20,8 +21,8 @@ const card: Schemas['SavedCard'] = {
 };
 const fees: Schemas['FeeTerms'] = {
   ...noFees,
-  late_cancel: 1_500,
-  no_show: 2_000,
+  late_cancel: cents(1_500),
+  no_show: cents(2_000),
   fee_for: 'everyone',
   card,
 };

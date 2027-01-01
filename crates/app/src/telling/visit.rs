@@ -127,7 +127,9 @@ pub(crate) fn instructor_name(
 ) -> Result<Option<String>, DbFault> {
     let mut rows = repos.schedule().profiles()?.into_iter();
     let row = rows.find(|row| row.person == *person && row.published);
-    Ok(row.and_then(|row| copy_in(&row.copy, locale, studio).map(|copy| copy.name.clone())))
+    Ok(row.and_then(|row| {
+        copy_in(&row.copy, locale, studio).map(|copy| copy.name.as_typed().to_owned())
+    }))
 }
 
 /// What was booked, by name.
@@ -144,16 +146,21 @@ pub(crate) fn what(place: &Place, locale: &Locale, repos: &dyn Repos) -> Result<
     let option = option.and_then(|option| copy_in(&option.copy, locale, studio));
     Ok(match option {
         Some(option) => format!("{service}, {}", option.name),
-        None => service,
+        None => service.as_typed().to_owned(),
     })
 }
 
 fn one_line(address: &Address) -> String {
-    let city = [&address.city, &address.region, &address.postal_code];
+    let city = [
+        address.city.as_typed(),
+        address.region.as_typed(),
+        address.postal_code.as_typed(),
+    ];
     let city: Vec<_> = city.into_iter().filter(|part| !part.is_empty()).collect();
-    let city = city.into_iter().map(String::as_str).collect::<Vec<_>>();
-    let lines = address.lines.iter().cloned();
-    lines.chain([city.join(" ")]).collect::<Vec<_>>().join(", ")
+    let city = city.join(" ");
+    let mut lines = address.street();
+    lines.push(&city);
+    lines.join(", ")
 }
 
 /// The room, and the address of the house it is in. Without a room, the studio's only address.

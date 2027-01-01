@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadTexts } from '../i18n/messages.ts';
+import { cents } from '../domain/cents.ts';
 import { tryOut } from '../i18n/texts/try-out.ts';
 import type { BoxForm } from '../platform/box-form.ts';
 import { press, type } from '../testing/screen.tsx';
@@ -18,7 +19,7 @@ async function open(language: 'en' | 'es'): Promise<BoxForm | null> {
   await loadTexts(language);
   const place = document.createElement('div');
   document.body.append(place);
-  const asked = { place, amount: 100, currency: 'USD', keepsCard: false, language };
+  const asked = { place, amount: cents(100), currency: 'USD', keepsCard: false, language };
   let form: BoxForm | null = null;
   await act(async () => {
     form = await madeUpStripe(send(), document).form({ ...asked, look: undefined });

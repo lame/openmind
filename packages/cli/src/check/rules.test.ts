@@ -37,7 +37,18 @@ const SNAPSHOT: Fields = {
         product('Gift card', null),
         product('One visit', 2_000, { terms: { type: 'drop_in' } }),
         product('A year', 120_000, {
-          terms: { type: 'membership', every: { type: 'years', count: 1 } },
+          terms: {
+            type: 'membership',
+            every: { type: 'years', count: 1 },
+            uses: { type: 'unlimited' },
+          },
+        }),
+        product('Eight a month', 12_000, {
+          terms: {
+            type: 'membership',
+            every: { type: 'months', count: 1 },
+            uses: { type: 'count', count: 8 },
+          },
         }),
       ],
     },
@@ -77,8 +88,9 @@ it('reads amounts and times as people write them', () => {
   expect(amounts('1 500,00 €', 'EUR')).toContain(150_000);
   expect(amounts('Save $30, or $30 off, ahorra $30')).toEqual([]);
   expect(amounts('1.500,00 € (10 visits, 3 months)', 'EUR')).toContain(150_000);
-  expect(amounts('¥1,500', 'JPY')).toEqual([1_500]);
-  expect(money(1_500, 'JPY')).toBe('¥1,500');
+  // Its hundredths are seldom written, and counted all the same.
+  expect(amounts('COP 15,000', 'COP')).toEqual([1_500_000]);
+  expect(money(1_500_000, 'COP')).toBe('COP\u00a015,000.00');
   const clocks = (text: string) => clocksIn(text).map(({ at }) => at);
   expect(clocks('9:30 AM, 12 p.m., 12:05 am, 21:30')).toEqual([[570], [720], [5], [1_290]]);
   expect(clocks('9 a. m., 8:00:00 PM, 09:30')).toEqual([[540], [1_200], [570]]);
@@ -106,6 +118,7 @@ it('tells a wrong price, and lets each true one stand', () => {
   expect(said('Ten visits', 'Ten visits One visit $20')).toEqual([]);
   expect(said('Ten visits', 'Ten visits, for a year')).toEqual([]);
   expect(rules.prices([spot('A year', 'A year $100 / month')], facts)).toEqual([]);
+  expect(rules.prices([spot('Eight a month', 'Eight a month $15 each')], facts)).toEqual([]);
   expect(rules.prices([spot('Gift card', 'Gift card $50')], facts)).toEqual([]);
 });
 

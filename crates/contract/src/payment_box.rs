@@ -3,7 +3,9 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_core::contact::Email;
 use openmind_core::id::{Id, PaymentMethod};
+use openmind_core::looks::{As, EmailedCode};
 use openmind_core::money::Cents;
 use openmind_core::product::BillingInterval;
 use schemars::JsonSchema;
@@ -11,6 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::sales::OrderInfo;
 use crate::sign_in::Token;
+
+use crate::typed::{Typed, or_blank};
 
 /// Takes the money from a card.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -33,9 +37,8 @@ pub enum PayWith {
         confirmation_token: String,
         /// Where the card is kept, the buyer types their email address. It shows that they pay into
         /// their own account.
-        #[serde(default)]
-        #[schemars(length(max = 254))]
-        email: Option<String>,
+        #[serde(default, deserialize_with = "or_blank")]
+        email: Option<Typed<Email>>,
     },
     /// After the emailed code. The box sends what it got for that along.
     SavedCard { card_id: Id<PaymentMethod> },
@@ -57,7 +60,7 @@ pub struct CardCodeSent {
 #[serde(deny_unknown_fields)]
 pub struct OpenSavedCards {
     /// Eight digits. Spaces and dashes do not matter.
-    #[schemars(length(max = 20))]
+    #[schemars(with = "As<EmailedCode>")]
     pub code: Token,
 }
 

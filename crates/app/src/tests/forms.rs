@@ -64,7 +64,7 @@ impl Asking {
             sign_again,
             version,
             content: draft.clone().map_or(example.content, |one| one.content),
-            valid_days: draft.and_then(|one| one.valid_days),
+            valid_days: draft.and_then(|one| one.valid_days).map(Into::into),
         };
         self.desk.act(ANA, &publish)
     }
@@ -81,7 +81,7 @@ impl Asking {
     fn change(&self, name: &str, version: u32) -> Outcome {
         let change = ChangeForm {
             form_id: self.form.clone(),
-            name: name.to_owned(),
+            name: name.to_owned().into(),
             version,
             ..ChangeForm::example()
         };
@@ -348,7 +348,7 @@ fn a_waiver_needs_a_text_and_a_name_and_can_be_on_paper() {
     desk.give_pass(EVE, 5);
     let mut waiver = CreateForm {
         kind: FormKind::Waiver,
-        name: "Waiver".to_owned(),
+        name: "Waiver".into(),
         valid_days: None,
         ..CreateForm::example()
     };
@@ -374,7 +374,7 @@ fn a_waiver_needs_a_text_and_a_name_and_can_be_on_paper() {
     assert!(asking.ask_for(AskedFor::Everything, 2).is_ok());
     assert!(asking.desk.book(EVE, &asking.class).is_ok());
     let nameless = SignForm {
-        signed_name: " ".to_owned(),
+        signed_name: " ".into(),
         ..sign
     };
     assert_eq!(wrong(asking.desk.act(EVE, &nameless))[0].0, "signed_name");
@@ -399,14 +399,17 @@ fn wrong_forms_and_answers_are_refused() {
     let taken = asking.desk.act(ANA, &CreateForm::example());
     assert_eq!(wrong(taken), [("name".to_owned(), FieldCode::Taken)]);
     let mut form = CreateForm {
-        name: "Other".to_owned(),
-        valid_days: Some(0),
+        name: "Other".into(),
+        valid_days: Some(0.into()),
         ..CreateForm::example()
     };
-    form.content.questions.clear();
     let fields = |outcome| -> Vec<_> { wrong(outcome).into_iter().map(|one| one.0).collect() };
     let refused = fields(asking.desk.act(ANA, &form));
-    assert_eq!(refused, ["valid_days", "content.questions"]);
+    assert_eq!(refused, ["valid_days"]);
+    form.valid_days = None;
+    form.content.questions.clear();
+    let refused = fields(asking.desk.act(ANA, &form));
+    assert_eq!(refused, ["content.questions"]);
     let unasked = Answer::YesNo { yes: true };
     let sign = SignForm {
         answers: Answers(BTreeMap::from([("smokes".to_owned(), unasked)])),
@@ -529,7 +532,7 @@ fn a_form_good_for_a_day_is_asked_the_day_before() {
         version: 3,
         ..ChangeForm::example()
     };
-    change.valid_days = Some(1);
+    change.valid_days = Some(1.into());
     assert!(asking.desk.act(ANA, &change).is_ok());
     assert!(asking.publish(SignAgain::Everyone, 4).is_ok());
     assert!(asking.desk.book(EVE, &asking.class).is_ok());

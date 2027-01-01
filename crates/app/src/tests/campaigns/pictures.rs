@@ -142,11 +142,11 @@ fn agent_of(office: &Office, person: u8) -> Actor {
 fn change_alt(office: &Office, actor: &Actor, media: &MediaInfo, alt_text: &str) -> Outcome {
     let change = ChangeMedia {
         media_id: media.media_id.clone(),
-        title: media.title.clone(),
-        alt_text: alt_text.to_owned(),
+        title: media.title.clone().into(),
+        alt_text: alt_text.to_owned().into(),
         people: media.people,
-        credit: media.credit.clone(),
-        tags: media.tags.clone(),
+        credit: media.credit.clone().into(),
+        tags: media.tags.iter().cloned().map(Into::into).collect(),
         version: media.version,
     };
     let input = serde_json::to_string(&change).unwrap();

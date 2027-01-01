@@ -1,4 +1,5 @@
 import type { Schemas } from '../api/client.ts';
+import { cents } from '../domain/cents.ts';
 import { bay } from './harbour-week.ts';
 import { type Answers, ana } from './screen.tsx';
 
@@ -63,39 +64,39 @@ export const retention: Schemas['RetentionReport'] = {
 
 const sold: Schemas['SalesSum'] = {
   orders: 6,
-  sold: 45_000,
-  discounts: 1_000,
-  gift_cards: 0,
-  refunded: 2_500,
-  tips: 700,
-  tax: 0,
-  visits_worth: 30_000,
+  sold: cents(45_000),
+  discounts: cents(1_000),
+  gift_cards: cents(0),
+  refunded: cents(2_500),
+  tips: cents(700),
+  tax: cents(0),
+  visits_worth: cents(30_000),
 };
 
 export const sales: Schemas['SalesReport'] = {
   ...days,
   currency: 'USD',
   total: sold,
-  before: { ...before, sum: { ...sold, sold: 40_000 } },
+  before: { ...before, sum: { ...sold, sold: cents(40_000) } },
   by_product: [
     {
       product_id: 'prd_1',
       name: 'Ten visits',
       count: 3,
-      sold: 45_000,
-      discounts: 1_000,
-      refunded: 2_500,
+      sold: cents(45_000),
+      discounts: cents(1_000),
+      refunded: cents(2_500),
     },
   ],
-  by_service: [{ id: 'svc_1', name: 'Slow Flow', worth: 30_000 }],
-  by_instructor: [{ id: 'per_2', name: 'Bo Lin', worth: 30_000 }],
+  by_service: [{ id: 'svc_1', name: 'Slow Flow', worth: cents(30_000) }],
+  by_instructor: [{ id: 'per_2', name: 'Bo Lin', worth: cents(30_000) }],
 };
 
 export const sale: Schemas['ReportSale'] = {
   order_id: 'ord_1',
   number: 1042,
   buyer_name: 'Eve Moss',
-  amount: 15_000,
+  amount: cents(15_000),
   on_day: '2027-01-04',
 };
 

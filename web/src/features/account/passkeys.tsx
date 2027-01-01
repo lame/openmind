@@ -7,6 +7,7 @@ import { ActButton, OpenForm } from '../../parts/act.tsx';
 import { Form, TextField } from '../../parts/form.tsx';
 import type { Me } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
@@ -124,6 +125,9 @@ function AddPasskey({
         key={added}
         acting={acting}
         submit={texts.addPasskey}
+        check={useRules('/api/v1/auth/passkeys/finish', (typed) => ({
+          label: typed.text('label'),
+        }))}
         onSend={(typed) => void add(typed.text('label'))}
       >
         <TextField name="label" required label={texts.passkeyName} hint={texts.passkeyNameHint} />

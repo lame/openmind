@@ -31,7 +31,7 @@ it('sends a change with its key', async () => {
     sent.push(path, request);
     return Promise.resolve(Response.json({ version: 2 }));
   });
-  const input = { name: 'Bay Yoga', default_language: 'en', brand: {}, version: 1 };
+  const input = { name: 'Bay Yoga', default_language: 'en', brand: { color: null }, version: 1 };
   expect(await api.act('/api/v1/company/change', input, 'one-press')).toEqual({
     type: 'ok',
     value: { version: 2 },

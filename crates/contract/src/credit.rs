@@ -7,6 +7,8 @@ use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::Line;
+
 /// The credit of a client.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -66,6 +68,5 @@ pub struct ChangeCredit {
     /// Below zero to take some back.
     pub amount: Cents,
     /// Why, for staff.
-    #[schemars(length(min = 1, max = 300))]
-    pub note: String,
+    pub note: Line<1, 300>,
 }

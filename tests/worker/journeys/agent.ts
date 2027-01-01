@@ -47,6 +47,10 @@ async function allowToken(
     code_challenge_method: 'S256',
     resource: `${cast.origin}/mcp`,
   };
+  if (person.role_grant_id !== null) {
+    // One factor is enough for a client.
+    await person.strong();
+  }
   const allowed = await person.post('/api/v1/agents/allow', { asked, scopes, days: 30 });
   const code = new URL(textAt(allowed, 'address')).searchParams.get('code') ?? '';
   expect(code).not.toBe('');

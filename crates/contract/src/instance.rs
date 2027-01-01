@@ -1,9 +1,12 @@
 //! What an app asks an instance first: who it is, and what it can do.
 
 use openmind_core::connection::Connection;
+use openmind_core::looks::Color;
 use openmind_core::outside::Provider;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Typed, or_blank};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Instance {
@@ -33,8 +36,8 @@ pub struct OutsideService {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Brand {
     /// The main colour, such as `#336699`.
-    #[schemars(regex(pattern = "^#[0-9a-fA-F]{6}$"))]
-    pub color: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub color: Option<Typed<Color>>,
 }
 
 /// The versions of the API this instance answers, both included.

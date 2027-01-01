@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { january } from '../../testing/harbour-books.ts';
 import { bay } from '../../testing/harbour-week.ts';
 import { ana, open, press, pressLast, type } from '../../testing/screen.tsx';
@@ -13,9 +14,9 @@ const keeper: Schemas['Me'] = {
   permissions: [{ permission: 'money.view' }, { permission: 'money.edit' }],
 };
 const amounts = (amount: number, before = 0, year_before = 0): Schemas['Compared'] => ({
-  amount,
-  before,
-  year_before,
+  amount: cents(amount),
+  before: cents(before),
+  year_before: cents(year_before),
 });
 const december: Schemas['MonthReport'] = {
   merchant_id: 'mer_1',
@@ -51,7 +52,7 @@ const mats: Schemas['ExpenseInfo'] = {
   counts_on: '2026-12-04',
   kind: 'supplies',
   payee: 'Mat Maker',
-  amount: 2_550,
+  amount: cents(2_550),
   from: 'drawer',
   note: 'Ten mats',
   is_removed: false,
@@ -70,7 +71,7 @@ const entry = (id: string, lines: [string, number][]): Schemas['JournalInfo'] =>
   source_id: 'xpn_1',
   studio: 'Bay',
   payee: 'Mat Maker',
-  lines: lines.map(([account, amount]) => ({ account, amount })),
+  lines: lines.map(([account, amount]) => ({ account, amount: cents(amount) })),
 });
 const MONTH = '/api/v1/money/month';
 const EXPENSES = '/api/v1/money/expenses';
@@ -183,7 +184,10 @@ it('writes the same bill down again, and takes one back', async () => {
 });
 
 it('leaves a bill alone that was taken back, and for whoever only looks', async () => {
-  open(PLACE, { ...office, [EXPENSES]: spent({ ...mats, is_removed: true, amount: -2_550 }) });
+  open(PLACE, {
+    ...office,
+    [EXPENSES]: spent({ ...mats, is_removed: true, amount: cents(-2_550) }),
+  });
   await screen.findByText(/taken back/);
   expect(screen.queryByRole('button', { name: /Mat Maker/ })).toBeNull();
   cleanup();

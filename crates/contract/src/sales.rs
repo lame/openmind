@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::gift_cards::GiftCardInfo;
 
+use crate::typed::{Line, Within};
+
 /// Works out what someone has to pay, and holds that for half an hour.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -59,16 +61,14 @@ fn one() -> u32 {
 pub enum SaleDiscount {
     /// In hundredths of a percent: 1000 is 10%.
     Percent {
-        #[schemars(range(min = 1, max = 10000))]
-        bps: u16,
+        bps: Within<u16, 1, 10_000>,
     },
     Amount {
         amount: Cents,
     },
     /// A code of the studio.
     Code {
-        #[schemars(length(max = 40))]
-        code: String,
+        code: Line<0, 40>,
     },
 }
 
@@ -133,8 +133,7 @@ pub struct RefundOrder {
     pub back_to: BackTo,
     /// What becomes of the pass. It means nothing for other things.
     pub after: AfterRefund,
-    #[schemars(length(min = 1, max = 300))]
-    pub reason: String,
+    pub reason: Line<1, 300>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -150,8 +149,7 @@ pub struct SettleDispute {
     pub order_id: Id<Order>,
     pub payment_id: Id<Payment>,
     /// How it was settled, for staff.
-    #[schemars(length(min = 1, max = 300))]
-    pub reason: String,
+    pub reason: Line<1, 300>,
 }
 
 /// What the desk of a studio may do without a manager.

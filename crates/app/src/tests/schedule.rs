@@ -37,8 +37,8 @@ impl Classes {
         let room = CreateRoom {
             studio_id: id(1),
             location_id: place.location_id,
-            name: "Big room".to_owned(),
-            capacity: 10,
+            name: "Big room".into(),
+            capacity: 10.into(),
         };
         let room: RoomCreated = read(office.act(ANA, &room));
         let service: ServiceCreated = read(office.act(ANA, &CreateService::example()));
@@ -52,10 +52,10 @@ impl Classes {
     /// An hour for ten in the room, with Bo.
     pub fn plan(&self, time: &str) -> Plan {
         Plan {
-            time: time.to_owned(),
-            minutes: 60,
-            capacity: 10,
-            online_capacity: 0,
+            time: time.to_owned().into(),
+            minutes: 60.into(),
+            capacity: 10.into(),
+            online_capacity: 0.into(),
             room_id: Some(self.room.clone()),
             instructor_id: Some(id(BO)),
         }
@@ -65,7 +65,7 @@ impl Classes {
         CreateSession {
             studio_id: id(1),
             service_id: self.service.clone(),
-            day: day.to_owned(),
+            day: day.to_owned().into(),
             plan,
             draft: false,
         }
@@ -111,7 +111,7 @@ pub fn change(session: Id<Session>, day: &str, plan: Plan, version: u32) -> Chan
     ChangeSession {
         studio_id: id(1),
         session_id: session,
-        day: day.to_owned(),
+        day: day.to_owned().into(),
         plan,
         version,
     }
@@ -121,7 +121,7 @@ pub fn cancel(session: Id<Session>) -> CancelSession {
     CancelSession {
         studio_id: id(1),
         session_id: session,
-        reason: "Storm".to_owned(),
+        reason: "Storm".into(),
     }
 }
 
@@ -253,12 +253,15 @@ fn a_plan_that_does_not_fit_is_refused_field_by_field() {
         change(&mut plan);
         sent(plan)
     };
-    assert_eq!(plan(|it| it.time = "25:00".to_owned()), ["plan.time"]);
-    assert_eq!(plan(|it| it.time = "09:30:20".to_owned()), ["plan.time"]);
-    assert_eq!(plan(|it| it.minutes = 4), ["plan.minutes"]);
-    assert_eq!(plan(|it| it.capacity = 11), ["plan.capacity"]);
-    assert_eq!(plan(|it| it.capacity = 0), ["plan.capacity"]);
-    assert_eq!(plan(|it| it.online_capacity = 1), ["plan.online_capacity"]);
+    assert_eq!(plan(|it| it.time = "25:00".into()), ["plan.time"]);
+    assert_eq!(plan(|it| it.time = "09:30:20".into()), ["plan.time"]);
+    assert_eq!(plan(|it| it.minutes = 4.into()), ["plan.minutes"]);
+    assert_eq!(plan(|it| it.capacity = 11.into()), ["plan.capacity"]);
+    assert_eq!(plan(|it| it.capacity = 0.into()), ["plan.capacity"]);
+    assert_eq!(
+        plan(|it| it.online_capacity = 1.into()),
+        ["plan.online_capacity"]
+    );
     assert_eq!(plan(|it| it.room_id = Some(id(9))), ["plan.room_id"]);
     assert_eq!(
         plan(|it| it.instructor_id = Some(id(4))),
@@ -302,9 +305,9 @@ fn an_online_class_needs_no_room_and_lets_nobody_in() {
             },
         )
     };
-    let refused = wrong(classes.office.act(ANA, &with(1, 20)));
+    let refused = wrong(classes.office.act(ANA, &with(1.into(), 20.into())));
     assert_eq!(refused.len(), 1);
-    assert!(classes.office.act(ANA, &with(0, 20)).is_ok());
+    assert!(classes.office.act(ANA, &with(0.into(), 20.into())).is_ok());
     assert!(classes.public("").items[0].online);
 }
 
@@ -352,7 +355,7 @@ fn what_is_still_planned_keeps_its_room_service_and_studio() {
     };
     let close = CloseStudio { studio_id: id(1) };
     let zone = ChangeStudio {
-        time_zone: "America/Chicago".to_owned(),
+        time_zone: "America/Chicago".into(),
         ..ChangeStudio::example()
     };
     let in_use = Some(ProblemCode::InUse);

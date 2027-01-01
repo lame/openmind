@@ -8,6 +8,7 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::schedule::{
     ChangeSeries, CreateSeries, EndSeries, Plan, Repeats, SeriesCreated,
 };
+use openmind_contract::typed::Typed;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::id::{Id, Series, Service, Studio};
 use openmind_core::schedule::{Changed, Day, Days, Rule, SessionState};
@@ -31,7 +32,6 @@ use crate::telling::of_session;
 const DAYS_AHEAD: i32 = 120;
 /// Over a year, so both clock changes of a year are in it.
 const DAYS_CHECKED: i32 = 400;
-const LONGEST_TURN: u8 = 8;
 
 pub fn horizon(today: Date) -> Date {
     today.saturating_add(DAYS_AHEAD.days())
@@ -39,7 +39,7 @@ pub fn horizon(today: Date) -> Date {
 
 /// What a person says about a series.
 struct Said<'a> {
-    from: &'a str,
+    from: &'a Typed<Date>,
     /// The first day it can start.
     earliest: Date,
     repeats: &'a Repeats,
@@ -56,14 +56,11 @@ fn read(
 ) -> Result<SeriesRow, Stop> {
     let (studio, repeats) = (&setting.studio, said.repeats);
     let mut form = Form::default();
-    let from: Date = form.read("from", said.from).unwrap_or(said.earliest);
+    let from: Date = form.take("from", said.from).unwrap_or(said.earliest);
     form.check("from", from >= said.earliest);
     let days = Days::of(&repeats.days);
     form.check("repeats.days", days.is_ok());
-    let fits = (1..=LONGEST_TURN).contains(&repeats.every_weeks);
-    form.check("repeats.every_weeks", fits);
-    let until = repeats.until.as_deref();
-    let until: Option<Date> = until.and_then(|day| form.read("repeats.until", day).ok());
+    let until = form.take("repeats.until", &repeats.until).ok().flatten();
     let planned = read_plan(&mut form, said.plan, said.service, &studio.id, repos)?;
     form.finish()?;
     let row = SeriesRow {
@@ -72,7 +69,7 @@ fn read(
         studio: studio.id.clone(),
         rule: Rule {
             days: days.map_err(|_| ProblemCode::WrongFields)?,
-            every_weeks: repeats.every_weeks,
+            every_weeks: repeats.every_weeks.get(),
             time: planned.time,
             from_on: from,
             until_on: until,
@@ -162,7 +159,7 @@ fn note(event: &DomainEvent, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Sto
 fn example_repeats() -> Repeats {
     Repeats {
         days: vec![Day::Tuesday, Day::Thursday],
-        every_weeks: 1,
+        every_weeks: 1.into(),
         until: None,
     }
 }
@@ -183,7 +180,7 @@ impl Command for CreateSeries {
         Self {
             studio_id: Id::example(1),
             service_id: Id::example(1),
-            from: "2027-01-05".to_owned(),
+            from: "2027-01-05".into(),
             repeats: example_repeats(),
             plan: example_plan(),
         }
@@ -379,7 +376,7 @@ impl Command for ChangeSeries {
         Self {
             studio_id: Id::example(1),
             series_id: Id::example(1),
-            from: "2027-02-02".to_owned(),
+            from: "2027-02-02".into(),
             repeats: example_repeats(),
             plan: example_plan(),
             version: 1,
@@ -445,7 +442,7 @@ impl Command for EndSeries {
         Self {
             studio_id: Id::example(1),
             series_id: Id::example(1),
-            last_day: "2027-02-25".to_owned(),
+            last_day: "2027-02-25".into(),
             version: 1,
         }
     }
@@ -458,7 +455,7 @@ impl Command for EndSeries {
         let setting = setting(&self.studio_id, repos, ask)?;
         let row = going_on(&self.series_id, (&self.studio_id, setting.today), repos)?;
         let mut form = Form::default();
-        let last_day: Result<Date, _> = form.read("last_day", &self.last_day);
+        let last_day: Result<Date, _> = form.take("last_day", &self.last_day);
         let fits = |day: &Date| {
             *day >= setting.today && row.rule.until_on.is_none_or(|until| *day <= until)
         };

@@ -2,12 +2,15 @@
 
 use jiff::Timestamp;
 use openmind_core::card_account::AccountState;
+use openmind_core::contact::Phone;
 use openmind_core::id::{Connection, Id, Merchant};
 use openmind_core::texting::Registration;
+use openmind_core::texting::{AccountSid, KeySid, MOST_PARTS, ServiceSid};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::sign_in::Token;
+use crate::typed::{Typed, Within};
 
 /// Connects an account, or brings new keys for the one that is there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -15,13 +18,13 @@ use crate::sign_in::Token;
 pub struct ConnectTexts {
     pub merchant_id: Id<Merchant>,
     /// Begins with `AC`.
-    pub account: String,
+    pub account: Typed<AccountSid>,
     /// The name of an API key, which begins with `SK`.
-    pub key: String,
+    pub key: Typed<KeySid>,
     /// The secret of that key.
     pub secret: Token,
     /// The messaging service that holds the studio's numbers. It begins with `MG`.
-    pub service: String,
+    pub service: Typed<ServiceSid>,
 }
 
 /// Asks Twilio again how the account stands.
@@ -36,7 +39,7 @@ pub struct CheckTexts {
 pub struct SetTextLimit {
     pub connection_id: Id<Connection>,
     /// The most parts of texts in a month. A long text has several. Above it, only emails go out.
-    pub monthly_parts: u32,
+    pub monthly_parts: Within<u32, 0, { MOST_PARTS }>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -94,5 +97,5 @@ pub struct SetMyTexts {
     pub wanted: bool,
     /// The number with its country, such as `+13055550123`. It becomes the main one.
     #[serde(default)]
-    pub phone: Option<String>,
+    pub phone: Option<Typed<Phone>>,
 }

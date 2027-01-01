@@ -131,7 +131,7 @@ fn a_visit_is_not_there_twice_after_a_cancelled_class() {
     let cancel = CancelSession {
         studio_id: id(1),
         session_id: id(1),
-        reason: String::new(),
+        reason: String::new().into(),
     };
     assert!(club.till.office.act(ANA, &cancel).is_ok());
     club.on("2027-02-05");
@@ -161,7 +161,7 @@ fn a_membership_that_is_over_leaves_no_pass_good() {
     let cancel = CancelSession {
         studio_id: id(1),
         session_id: id(1),
-        reason: String::new(),
+        reason: String::new().into(),
     };
     assert!(club.till.office.act(ANA, &cancel).is_ok());
     club.on("2027-02-06");

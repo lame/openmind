@@ -113,8 +113,8 @@ fn look(test: &FlagTestRow, repos: &dyn Repos, now: Timestamp) -> Result<Found, 
         .map(|(_, measure, arms)| Measured { measure, arms })
         .collect();
     let least = Thresholds {
-        visitors: test.plan.visitors,
-        days: test.plan.days,
+        visitors: test.plan.visitors.get(),
+        days: test.plan.days.get(),
     };
     let present = &test.plan.present;
     let judged = compare(&measured, present, test.plan.judging, least.visitors);
@@ -245,7 +245,7 @@ fn judged_groups(
         uses_before: false,
         ..plan.judging
     };
-    let mut judged = compare(&all, &plan.present, judging, plan.visitors).into_iter();
+    let mut judged = compare(&all, &plan.present, judging, plan.visitors.get()).into_iter();
     let groups = groups.into_iter().map(|group| GroupFound {
         metrics: measures
             .iter()

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { january, januaryReport } from '../../testing/harbour-books.ts';
 import { bay } from '../../testing/harbour-week.ts';
 import { ana, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
@@ -20,7 +21,7 @@ const odd = (
 ): Schemas['OddMove'] => ({
   reference,
   kind,
-  amount,
+  amount: cents(amount),
   order_id,
   at: '2027-01-03T14:00:00Z',
   currency: 'USD',
@@ -30,18 +31,30 @@ const atStripe: Schemas['Payouts'] = {
   currency: 'USD',
   read_until: '2027-01-05T13:00:00Z',
   is_behind: false,
-  waiting: 20_000,
-  waiting_elsewhere: 0,
+  waiting: cents(20_000),
+  waiting_elsewhere: cents(0),
   items: [
     {
       payout_id: 'pyt_3',
-      amount: 3_000,
-      elsewhere: 500,
+      amount: cents(3_000),
+      elsewhere: cents(500),
       arrives_on: '2027-01-07',
       state: 'on_the_way',
     },
-    { payout_id: 'pyt_2', amount: 2_000, elsewhere: 0, arrives_on: '2027-01-02', state: 'failed' },
-    { payout_id: 'pyt_1', amount: 1_000, elsewhere: 0, arrives_on: '2027-01-01', state: 'arrived' },
+    {
+      payout_id: 'pyt_2',
+      amount: cents(2_000),
+      elsewhere: cents(0),
+      arrives_on: '2027-01-02',
+      state: 'failed',
+    },
+    {
+      payout_id: 'pyt_1',
+      amount: cents(1_000),
+      elsewhere: cents(0),
+      arrives_on: '2027-01-01',
+      state: 'arrived',
+    },
   ],
   to_look_at: [],
 };
@@ -66,9 +79,9 @@ it('says whether the books added up when they were counted a second time', async
   await screen.findByText(/All is well/);
   cleanup();
   const off: Schemas['Mismatch'][] = [
-    { part: 'client_credit', over: 300 },
-    { part: 'receivable', over: 200 },
-    { part: 'entries', over: 100 },
+    { part: 'client_credit', over: cents(300) },
+    { part: 'receivable', over: cents(200) },
+    { part: 'entries', over: cents(100) },
   ];
   const at = '2027-01-05T09:00:00Z';
   open('/books', { ...office, [STATEMENT]: { ...january, check: { at, off } } });
@@ -217,12 +230,12 @@ const count = (
   cash_count_id: id,
   at: '2027-01-04T23:00:00Z',
   by_name: 'Ana Diaz',
-  expected: 10_000,
-  counted,
-  banked,
+  expected: cents(10_000),
+  counted: cents(counted),
+  banked: cents(banked),
   note,
 });
-const drawer: Schemas['CashDrawer'] = { currency: 'USD', expected: 12_000, items: [] };
+const drawer: Schemas['CashDrawer'] = { currency: 'USD', expected: cents(12_000), items: [] };
 const desk = { '/api/v1/me': seller, '/api/v1/places': { items: [bay] }, [CASH]: drawer };
 
 it('counts the cash, and takes some to the bank', async () => {

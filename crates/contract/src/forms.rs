@@ -8,6 +8,8 @@ use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Service, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Within};
+
 /// Before a visit of what a form is asked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(
@@ -29,13 +31,11 @@ pub enum AskedFor {
 pub struct CreateForm {
     pub kind: FormKind,
     /// What staff call it.
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub content: FormBody,
     /// After so many days it has to be filled in again. Without it, never.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 3650))]
-    pub valid_days: Option<u16>,
+    pub valid_days: Option<Within<u16, 1, 3650>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -48,12 +48,10 @@ pub struct FormCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeForm {
     pub form_id: Id<ClientForm>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub content: FormBody,
     #[serde(default)]
-    #[schemars(range(min = 1, max = 3650))]
-    pub valid_days: Option<u16>,
+    pub valid_days: Option<Within<u16, 1, 3650>>,
     pub version: u32,
 }
 
@@ -75,8 +73,7 @@ pub struct PublishForm {
     /// If the draft says something else, nothing is published.
     pub content: FormBody,
     #[serde(default)]
-    #[schemars(range(min = 1, max = 3650))]
-    pub valid_days: Option<u16>,
+    pub valid_days: Option<Within<u16, 1, 3650>>,
     pub sign_again: SignAgain,
     pub version: u32,
 }
@@ -178,8 +175,7 @@ pub struct SignForm {
     pub answers: Answers,
     /// The full name of whoever signs. A waiver needs it.
     #[serde(default)]
-    #[schemars(length(max = 80))]
-    pub signed_name: String,
+    pub signed_name: Line<0, 80>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -25,7 +25,7 @@ use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::{sees_who_comes, works_the_desk};
 use crate::family::on_behalf_of;
-use crate::form::{Form, LONGEST_NAME, too_many};
+use crate::form::{Form, too_many};
 use crate::notes::reader;
 use crate::people::known;
 use crate::plan::setting;
@@ -229,7 +229,7 @@ impl Command for SignForm {
             form_id: Id::example(1),
             edition: 1,
             answers: Answers::default(),
-            signed_name: "Alex Example".to_owned(),
+            signed_name: "Alex Example".into(),
         }
     }
 
@@ -248,7 +248,7 @@ impl Command for SignForm {
         let answers = self.answers.tidied();
         check_answers(&edition.body, &answers)?;
         let mut form = Form::default();
-        let name = form.maybe_text("signed_name", &self.signed_name, LONGEST_NAME);
+        let name = form.words("signed_name", &self.signed_name);
         if kind == FormKind::Waiver {
             form.must_be_there("signed_name", &name);
         }

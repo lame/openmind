@@ -1,5 +1,7 @@
 //! [`Database`] over rusqlite: the real `SQLite`, with the platform's limits.
 
+use std::cell::Cell;
+
 use rusqlite::limits::Limit;
 use rusqlite::types::{Assign, Null, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
@@ -16,8 +18,9 @@ const LONGEST_TEXT: i32 = 2_000_000;
 #[derive(Debug)]
 pub struct Sqlite(Statements);
 
+/// The connection, and how many statements went through it.
 #[derive(Debug)]
-pub struct Statements(Connection);
+pub struct Statements(Connection, Cell<usize>);
 
 fn fault(error: &rusqlite::Error) -> DbFault {
     let refused = error.sqlite_error_code() == Some(ErrorCode::ConstraintViolation);
@@ -31,13 +34,19 @@ fn fault(error: &rusqlite::Error) -> DbFault {
 impl Sqlite {
     pub fn new() -> Result<Self, DbFault> {
         let connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
-        let database = Self(Statements(connection));
+        let database = Self(Statements(connection, Cell::new(0)));
         let connection = &database.0.0;
         connection
             .set_limit(Limit::SQLITE_LIMIT_LENGTH, LONGEST_TEXT)
             .map_err(|error| fault(&error))?;
         database.0.script("PRAGMA foreign_keys = ON")?;
         Ok(database)
+    }
+
+    /// How many statements were sent until now, without the beginning and end of a transaction. Each
+    /// is a way there and back once the database stands elsewhere.
+    pub fn sent(&self) -> usize {
+        self.0.1.get()
     }
 
     fn within<T, E: From<DbFault>>(
@@ -63,6 +72,10 @@ impl Sqlite {
 }
 
 impl Statements {
+    fn note(&self) {
+        self.1.set(self.1.get().saturating_add(1));
+    }
+
     fn part<T, E: From<DbFault>>(
         &self,
         work: impl FnOnce(&Self) -> Result<T, E>,
@@ -116,6 +129,7 @@ impl ToSql for Bound<'_> {
 
 impl Sql for Statements {
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault> {
+        self.note();
         check_values(values)?;
         let changed = self
             .0
@@ -130,6 +144,7 @@ impl Sql for Statements {
         values: &[SqlValue],
         read: impl Fn(&dyn Row) -> Result<T, DbFault>,
     ) -> Result<Vec<T>, DbFault> {
+        self.note();
         check_values(values)?;
         let mut statement = self.0.prepare(sql).map_err(|error| fault(&error))?;
         let mut found = statement
@@ -143,6 +158,7 @@ impl Sql for Statements {
     }
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
+        self.note();
         self.0.execute_batch(sql).map_err(|error| fault(&error))
     }
 
@@ -152,6 +168,7 @@ impl Sql for Statements {
         after: Option<&str>,
         at_most: u16,
     ) -> Result<Option<Page>, DbFault> {
+        self.note();
         let page = self
             .0
             .query_row(&table.page(after.is_none()), (after, at_most), |row| {
@@ -162,17 +179,20 @@ impl Sql for Statements {
     }
 
     fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault> {
+        self.note();
         let filled = self.0.execute(&table.fill(), [rows]);
         filled.map(drop).map_err(|error| fault(&error))
     }
 
     fn count(&self, table: &Table) -> Result<u64, DbFault> {
+        self.note();
         let count = self.0.query_row(&table.count(), [], |row| row.get("n"));
         let count: i64 = count.map_err(|error| fault(&error))?;
         u64::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
     }
 
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {
+        self.note();
         let dropped = self.0.execute(&what.sql(), []);
         dropped.map(drop).map_err(|error| fault(&error))
     }

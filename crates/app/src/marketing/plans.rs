@@ -7,6 +7,7 @@ use openmind_contract::marketing::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::{Line, Typed};
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::id::{Id, MarketingPlan};
 use openmind_core::slug::Slug;
@@ -17,9 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{kept, makes};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
-
-const MOST: u32 = 1_000_000;
+use crate::form::Form;
 
 fn note(plan: Id<MarketingPlan>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
     let event = DomainEvent::MarketingPlanChanged { plan };
@@ -72,10 +71,9 @@ impl Query for ListMarketingPlans {
 
 /// What a person says about a plan.
 struct Said<'a> {
-    name: &'a str,
-    goal: Option<PlanGoal>,
-    first_day: &'a str,
-    last_day: &'a str,
+    name: &'a Line<1, 80>,
+    first_day: &'a Typed<Date>,
+    last_day: &'a Typed<Date>,
 }
 
 struct Described {
@@ -86,16 +84,12 @@ struct Described {
 
 fn checked(said: &Said<'_>) -> Result<Described, Refusal> {
     let mut form = Form::default();
-    let name = form.text("name", said.name, LONGEST_NAME);
-    let first_day = form.read::<Date>("first_day", said.first_day);
-    let last_day = form.read::<Date>("last_day", said.last_day);
+    let name = form.words("name", said.name);
+    let first_day = form.take("first_day", said.first_day);
+    let last_day = form.take("last_day", said.last_day);
     if let (Ok(first), Ok(last)) = (&first_day, &last_day) {
         form.check("last_day", first <= last);
     }
-    let fits = said
-        .goal
-        .is_none_or(|goal| (1..=MOST).contains(&goal.target));
-    form.check("goal.target", fits);
     form.finish()?;
     Ok(Described {
         name,
@@ -111,10 +105,12 @@ fn plan(id: &Id<MarketingPlan>, repos: &dyn Repos) -> Result<PlanRow, Stop> {
         .ok_or(ProblemCode::NotFound)?)
 }
 
-const EXAMPLE_GOAL: PlanGoal = PlanGoal {
-    measure: PlanMeasure::Bookings,
-    target: 40,
-};
+fn example_goal() -> PlanGoal {
+    PlanGoal {
+        measure: PlanMeasure::Bookings,
+        target: 40.into(),
+    }
+}
 
 impl Command for CreateMarketingPlan {
     type Done = MarketingPlanCreated;
@@ -130,10 +126,10 @@ impl Command for CreateMarketingPlan {
 
     fn example() -> Self {
         Self {
-            name: "January launch".to_owned(),
-            goal: Some(EXAMPLE_GOAL),
-            first_day: "2027-01-04".to_owned(),
-            last_day: "2027-01-31".to_owned(),
+            name: "January launch".into(),
+            goal: Some(example_goal()),
+            first_day: "2027-01-04".into(),
+            last_day: "2027-01-31".into(),
         }
     }
 
@@ -144,7 +140,6 @@ impl Command for CreateMarketingPlan {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MarketingPlanCreated, Stop> {
         let described = checked(&Said {
             name: &self.name,
-            goal: self.goal,
             first_day: &self.first_day,
             last_day: &self.last_day,
         })?;
@@ -180,10 +175,10 @@ impl Command for ChangeMarketingPlan {
     fn example() -> Self {
         Self {
             plan_id: Id::example(1),
-            name: "January launch".to_owned(),
-            goal: Some(EXAMPLE_GOAL),
-            first_day: "2027-01-04".to_owned(),
-            last_day: "2027-02-14".to_owned(),
+            name: "January launch".into(),
+            goal: Some(example_goal()),
+            first_day: "2027-01-04".into(),
+            last_day: "2027-02-14".into(),
             version: 1,
         }
     }
@@ -196,7 +191,6 @@ impl Command for ChangeMarketingPlan {
         let row = plan(&self.plan_id, repos)?;
         let described = checked(&Said {
             name: &self.name,
-            goal: self.goal,
             first_day: &self.first_day,
             last_day: &self.last_day,
         })?;

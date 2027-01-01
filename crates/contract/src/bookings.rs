@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::policy::{
-    BookingPolicy, FeeFor, LateRule, MissedRule, WaitlistRule, WithoutPass,
+    self, BookingPolicy, FeeFor, LateRule, MissedRule, WaitlistRule, WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
@@ -14,12 +14,15 @@ use openmind_core::id::{
 };
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassProblem, PassState};
+use openmind_core::telling::EARLIEST_REMINDER_HOURS;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::problem::ProblemCode;
 use crate::saved_cards::SavedCard;
 use crate::schedule::When;
+
+use crate::typed::Within;
 
 /// Books a place, or takes one that was offered. Doing it twice books it once.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -443,11 +446,11 @@ pub struct SetBookingRules {
 #[serde(deny_unknown_fields)]
 pub struct RuleSet {
     /// How many days before the start booking opens.
-    pub opens_days: u16,
+    pub opens_days: Within<u16, 1, { policy::YEAR }>,
     /// How many minutes before the start booking closes.
-    pub closes_minutes: u32,
+    pub closes_minutes: Within<u32, 0, { policy::ONE_WEEK }>,
     /// How many minutes before the start one can still cancel for free.
-    pub cancel_minutes: u32,
+    pub cancel_minutes: Within<u32, 0, { policy::TWO_WEEKS }>,
     pub late_cancel: LateRule,
     pub no_show: MissedRule,
     /// Where `late_cancel` is `fee`: how much, before tax that is added.
@@ -459,55 +462,80 @@ pub struct RuleSet {
     pub fee_for: FeeFor,
     pub waitlist: WaitlistRule,
     /// How many can wait for one session.
-    pub waitlist_most: u16,
+    pub waitlist_most: Within<u16, 1, 500>,
     /// How long an offered place is kept.
-    pub offer_minutes: u32,
+    pub offer_minutes: Within<u32, 5, { policy::TWO_DAYS }>,
     /// In these last minutes nobody is moved up from the waitlist.
-    pub quiet_minutes: u32,
+    pub quiet_minutes: Within<u32, 0, { policy::TWO_DAYS }>,
     /// Days added to a pass that ends within a week, when the studio cancels a session.
-    pub extra_days: u16,
+    pub extra_days: Within<u16, 0, { policy::YEAR }>,
     pub without_pass: WithoutPass,
     /// How many hours before the start clients are reminded by email, unless they chose for
     /// themselves. 0 is never.
     #[serde(default = "usual_reminder")]
-    pub remind_hours: u16,
+    pub remind_hours: Within<u16, 0, { EARLIEST_REMINDER_HOURS }>,
 }
 
 fn usual_fee_for() -> FeeFor {
     BookingPolicy::default().fee_for
 }
 
-fn usual_reminder() -> u16 {
-    BookingPolicy::default().remind_hours
+fn usual_reminder() -> Within<u16, 0, { EARLIEST_REMINDER_HOURS }> {
+    BookingPolicy::default().remind_hours.into()
 }
 
 macro_rules! same_rules {
-    ($from:ident, $to:ident) => {
+    ($from:ident, $to:ident, |$number:ident| $read:expr) => {
         impl From<$from> for $to {
             fn from(rules: $from) -> Self {
                 Self {
-                    opens_days: rules.opens_days,
-                    closes_minutes: rules.closes_minutes,
-                    cancel_minutes: rules.cancel_minutes,
+                    opens_days: {
+                        let $number = rules.opens_days;
+                        $read
+                    },
+                    closes_minutes: {
+                        let $number = rules.closes_minutes;
+                        $read
+                    },
+                    cancel_minutes: {
+                        let $number = rules.cancel_minutes;
+                        $read
+                    },
                     late_cancel: rules.late_cancel,
                     no_show: rules.no_show,
                     late_fee: rules.late_fee,
                     no_show_fee: rules.no_show_fee,
                     fee_for: rules.fee_for,
                     waitlist: rules.waitlist,
-                    waitlist_most: rules.waitlist_most,
-                    offer_minutes: rules.offer_minutes,
-                    quiet_minutes: rules.quiet_minutes,
-                    extra_days: rules.extra_days,
+                    waitlist_most: {
+                        let $number = rules.waitlist_most;
+                        $read
+                    },
+                    offer_minutes: {
+                        let $number = rules.offer_minutes;
+                        $read
+                    },
+                    quiet_minutes: {
+                        let $number = rules.quiet_minutes;
+                        $read
+                    },
+                    extra_days: {
+                        let $number = rules.extra_days;
+                        $read
+                    },
                     without_pass: rules.without_pass,
-                    remind_hours: rules.remind_hours,
+                    remind_hours: {
+                        let $number = rules.remind_hours;
+                        $read
+                    },
                 }
             }
         }
     };
 }
-same_rules!(BookingPolicy, RuleSet);
-same_rules!(RuleSet, BookingPolicy);
+same_rules!(BookingPolicy, RuleSet, |number| number.into());
+// Whoever reads a request has held it against its limits before.
+same_rules!(RuleSet, BookingPolicy, |number| number.get());
 
 /// From now on this merchant runs on Openmind: its clients can book.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

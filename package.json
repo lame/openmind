@@ -26,10 +26,12 @@
     "load": "node tests/load/run.ts",
     "load:import": "node tests/load/import.ts",
     "load:rush": "node tests/load/rush/main.ts",
-    "test:hooks": "vitest run --project hooks"
+    "test:hooks": "vitest run --project hooks",
+    "check:packages": "node tools/gates/check-packages.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@electric-sql/pglite": "0.2.17",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@modelcontextprotocol/conformance": "0.2.0",
     "@testing-library/dom": "10.4.2",
@@ -60,6 +62,9 @@
     },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
+    },
+    "miniflare": {
+      "ws": "8.23.4"
     }
   },
   "dependencies": {

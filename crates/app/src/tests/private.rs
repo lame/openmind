@@ -38,8 +38,8 @@ fn every_day(from: &str, until: &str) -> Vec<OpenHours> {
     let days = Day::ALL.into_iter();
     let hours = days.map(|weekday| OpenHours {
         on: OnDays::Every { weekday },
-        from: from.to_owned(),
-        until: until.to_owned(),
+        from: from.to_owned().into(),
+        until: until.to_owned().into(),
         open: true,
     });
     hours.collect()
@@ -378,10 +378,10 @@ fn a_series_keeps_its_time_beyond_the_days_that_are_made() {
     let series = CreateSeries {
         studio_id: id(1),
         service_id: classes.service.clone(),
-        from: "2027-01-06".to_owned(),
+        from: "2027-01-06".into(),
         repeats: Repeats {
             days: vec![Day::Wednesday],
-            every_weeks: 1,
+            every_weeks: 1.into(),
             until: None,
         },
         plan: classes.plan("10:00"),
@@ -511,7 +511,6 @@ fn an_option_names_only_what_is_there() {
     let odd = OptionPlan {
         service_id: private.desk.classes.service.clone(),
         product_id: id(1),
-        minutes: 2,
         room_ids: vec![id(99)],
         staff: vec![],
         ..private.plan.clone()
@@ -521,13 +520,17 @@ fn an_option_names_only_what_is_there() {
         .map(|(field, _)| field)
         .collect();
     let expected = [
-        "option.minutes",
         "option.service_id",
         "option.product_id",
         "option.room_ids",
         "option.staff",
     ];
     assert_eq!(fields, expected);
+    let short = OptionPlan {
+        minutes: 2.into(),
+        ..private.plan.clone()
+    };
+    assert_eq!(wrong(private.change(short))[0].0, "option.minutes");
     let by_desk = CreateAppointmentOption {
         option: private.plan.clone(),
     };
@@ -541,10 +544,10 @@ fn hours_are_ones_own_or_the_planners_and_only_for_who_works_there() {
     let mut hours = every_day("10:00", "00:00");
     hours.push(OpenHours {
         on: OnDays::Only {
-            day: FRIDAY.to_owned(),
+            day: FRIDAY.to_owned().into(),
         },
-        from: "00:00".to_owned(),
-        until: "00:00".to_owned(),
+        from: "00:00".into(),
+        until: "00:00".into(),
         open: false,
     });
     let set = |person: u8, hours: &[OpenHours]| SetBookableHours {
@@ -714,10 +717,10 @@ fn the_same_time_with_someone_else_is_not_the_same_booking() {
     assert_eq!(first.booking_id, again.booking_id);
     let all_day = OpenHours {
         on: OnDays::Only {
-            day: FRIDAY.to_owned(),
+            day: FRIDAY.to_owned().into(),
         },
-        from: "00:00".to_owned(),
-        until: "00:00".to_owned(),
+        from: "00:00".into(),
+        until: "00:00".into(),
         open: true,
     };
     private.hours(CY, vec![all_day]);
@@ -730,7 +733,7 @@ fn nobody_undoes_a_change_that_they_have_not_seen() {
     let private = Private::open();
     let seen = private.office_option();
     let mut dearer = seen.option.clone();
-    dearer.minutes = 75;
+    dearer.minutes = 75.into();
     assert!(private.change(dearer).is_ok());
     let old = ChangeAppointmentOption {
         appointment_option_id: seen.appointment_option_id,
@@ -739,7 +742,7 @@ fn nobody_undoes_a_change_that_they_have_not_seen() {
     };
     let refused = private.desk.act(ANA, &old);
     assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
-    assert_eq!(private.office_option().option.minutes, 75);
+    assert_eq!(private.office_option().option.minutes, 75.into());
 
     let seen = private.told(BO);
     private.hours(BO, every_day("10:00", "12:00"));

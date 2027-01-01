@@ -7,6 +7,8 @@ use openmind_core::report::{AttendanceCounts, Every, FirstVisitCounts, PeopleBeh
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::Typed;
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GetAttendance {
@@ -14,10 +16,10 @@ pub struct GetAttendance {
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
     /// The first day, such as `2027-01-01`.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
     /// The last day. It counts too, and is at most a year after the first.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }
 
@@ -99,10 +101,10 @@ pub struct GetRetention {
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
     /// The first day, such as `2027-01-01`.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
     /// The last day. It counts too, and is at most a year after the first.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }
 
@@ -173,9 +175,9 @@ pub struct ListReportPeople {
     /// Nothing means every studio where the caller may see both reports and clients.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
     /// Only for visits, no-shows, late cancels and new clients.
     #[serde(default)]
@@ -185,7 +187,7 @@ pub struct ListReportPeople {
     pub instructor_id: Option<Id<Person>>,
     /// The day and the person of the last line of the page before. Both, or neither.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<Typed<Date>>")]
     pub after_day: Option<Date>,
     #[serde(default)]
     pub after_person_id: Option<Id<Person>>,
@@ -216,9 +218,9 @@ pub struct GetSalesReport {
     /// Nothing means every studio where the caller may see both reports and money.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }
 
@@ -297,9 +299,9 @@ pub struct ListReportSales {
     /// Nothing means every studio where the caller may see both reports and money.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
     /// Only for what was sold, discounts and refunds.
     #[serde(default)]

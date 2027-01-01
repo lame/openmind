@@ -137,7 +137,7 @@ fn lists() -> Vec<Case> {
         }));
         cases.push(command(&SetMyReminders {
             person_id: person_id.clone(),
-            hours_before: Some(2),
+            hours_before: Some(2.into()),
         }));
         cases.push(query(&GetFeeTerms {
             studio_id: id(1),
@@ -156,8 +156,8 @@ fn sessions(private: &Private) -> Vec<Case> {
     };
     let free = ListFreeTimes {
         appointment_option_id: private.option.clone(),
-        from: "2027-01-12".to_owned(),
-        to: "2027-01-12".to_owned(),
+        from: "2027-01-12".into(),
+        to: "2027-01-12".into(),
         person_id: None,
         ..ListFreeTimes::example()
     };
