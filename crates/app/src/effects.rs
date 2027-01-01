@@ -47,6 +47,7 @@ use crate::telling::{self, sending};
 use crate::texts::planning::Beside;
 use crate::texts::sending::{self as sending_texts, Wanted};
 use crate::videos;
+use crate::watch;
 use crate::webhooks::sending as sending_news;
 use crate::words;
 
@@ -466,6 +467,7 @@ fn write(
         Effect::SendNumbers { person, until } => {
             telling::numbers::letter(repos, person, *until, now)
         }
+        Effect::TellOfTrouble { person, at } => watch::telling::letter(repos, person, *at, now),
         Effect::SendTaskDay { .. }
         | Effect::SendTeamWeek { .. }
         | Effect::TellOfPutOff { .. }
@@ -571,6 +573,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::TellOfLongWeek { .. }
         | Effect::TellOfFlag { .. }
         | Effect::SendNumbers { .. }
+        | Effect::TellOfTrouble { .. }
         | Effect::SendReceipt { .. }
         | Effect::SendTestEmail { .. } => true,
         Effect::SendSignInCode(_)
@@ -647,6 +650,7 @@ async fn act_outside(
         | Effect::TellOfBill { .. }
         | Effect::RemindOfCard { .. }
         | Effect::SendNumbers { .. }
+        | Effect::TellOfTrouble { .. }
         | Effect::SendReceipt { .. }
         | Effect::SendTaskDay { .. }
         | Effect::SendTeamWeek { .. }

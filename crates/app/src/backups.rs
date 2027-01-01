@@ -183,6 +183,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::ChangeFlags
             | JobName::WatchForSites
             | JobName::WatchFlagTests
+            | JobName::WatchHealth
             | JobName::BillMemberships
             | JobName::EarnMemberships
             | JobName::CompareApps => continue,

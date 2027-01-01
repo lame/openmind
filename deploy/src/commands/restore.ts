@@ -80,6 +80,7 @@ const KINDS: Readonly<Record<string, string>> = {
   SendText: 'text messages',
   TellOfBookings: 'emails about bookings',
   TellOfBill: 'bills of private sessions',
+  TellOfTrouble: 'emails to owners about the installation',
   TellOfRequest: 'emails about requests for private sessions',
   RemindOfVisit: 'reminders of a visit',
   FollowPayment: 'card payments that were on their way',

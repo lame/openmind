@@ -95,14 +95,15 @@ groups:
             the bucket is missing, or the account has reached a limit.
 
       - alert: TimedWorkNotRunning
-        expr: max by (service_name, trouble) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble=~"work_late|work_fails"}[11m])) > 0
+        expr: max by (service_name, trouble) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble=~"work_late|work_fails|work_held"}[11m])) > 0
         for: 5m
         labels: { severity: today }
         annotations:
-          summary: '{{ .Labels.service_name }}: timed work {{ if eq .Labels.trouble "work_late" }}does not run{{ else }}keeps failing{{ end }}'
+          summary: '{{ .Labels.service_name }}: timed work {{ if eq .Labels.trouble "work_late" }}does not run{{ else if eq .Labels.trouble "work_held" }}waits since a restore{{ else }}keeps failing{{ end }}'
           do: >-
             The dashboard shows which, under "Timed work", and under Faults why. It tries again by itself. If
-            the fault is in our code, report it with that line; nothing in it is private.
+            the fault is in our code, report it with that line; nothing in it is private. If it waits since a
+            restore, run `npx openmind-host held` and choose what becomes of it.
 
       - alert: SendingStuck
         expr: max by (service_name, trouble) (last_over_time(openmind_trouble{deployment_environment_name!="test", trouble=~"sending_stuck|sending_failed"}[11m])) > 0

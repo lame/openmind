@@ -144,6 +144,7 @@ fields without a type have their reason in [untyped-fields.md](untyped-fields.md
 jobs pause ([#214](https://github.com/lame/openmind/issues/214)), and one that fails does not stop the others
 ([#114](https://github.com/lame/openmind/issues/114)): [section 32](design/32-slow-work.md). Measurements, alerts and dashboards, and
 the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
+Where nothing else watches an installation, it emails its owners what needs a person ([#227](https://github.com/lame/openmind/issues/227)).
 
 **For v0.1:**
 
@@ -154,6 +155,7 @@ the page that shows how an installation does ([#220](https://github.com/lame/ope
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet: an outside site, a private-only business, a paused membership,
   a month planned by an assistant, moving in, and a workshop that is joined as a whole
+- [#236](https://github.com/lame/openmind/issues/236) Actions that the check for slow work does not see yet
 - [#231](https://github.com/lame/openmind/issues/231) A copy for reports, apart from bookings. Ryan decides if it comes in v0.1 or right after
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)

@@ -5,9 +5,11 @@
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 
 use crate::action::Ask;
+use crate::actions::Failed;
 
 mod tools;
 
@@ -33,6 +35,29 @@ pub struct Reply {
     pub status: u16,
     /// Nothing after a notification.
     pub body: Option<String>,
+    pub fault: Option<Fault>,
+}
+
+/// What broke while a tool worked, when it was not the agent's doing. For the log only: the agent
+/// is told the reference.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fault {
+    pub reference: String,
+    pub cause: DbFault,
+}
+
+struct Said {
+    result: Value,
+    fault: Option<Fault>,
+}
+
+impl From<Value> for Said {
+    fn from(result: Value) -> Self {
+        Self {
+            result,
+            fault: None,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -76,6 +101,7 @@ pub fn reply(store: &dyn Store, ask: &Ask<'_>, post: Post<'_>) -> Reply {
         return Reply {
             status: 202,
             body: None,
+            fault: None,
         };
     }
     let outcome = if speaks_before(&message, post) {
@@ -128,33 +154,36 @@ fn check(message: &Message, post: Post<'_>) -> Result<(), Wrong> {
     }
 }
 
-fn answer(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<Value, Wrong> {
+fn answer(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<Said, Wrong> {
     match message.method.as_str() {
         "server/discover" => Ok(json!({
             "supportedVersions": [VERSION],
             "capabilities": { "tools": {} },
             "ttlMs": KEEP_TOOLS_MS,
             "cacheScope": "public",
-        })),
+        })
+        .into()),
         "tools/list" => Ok(json!({
             "tools": tools::list(),
             "ttlMs": KEEP_TOOLS_MS,
             "cacheScope": "public",
-        })),
+        })
+        .into()),
         "tools/call" => call(store, ask, &message.params),
         _ => Err(NO_METHOD),
     }
 }
 
-fn answer_before(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<Value, Wrong> {
+fn answer_before(store: &dyn Store, ask: &Ask<'_>, message: &Message) -> Result<Said, Wrong> {
     match message.method.as_str() {
         "initialize" => Ok(json!({
             "protocolVersion": VERSION_BEFORE,
             "capabilities": { "tools": {} },
             "serverInfo": who_we_are(),
-        })),
-        "ping" => Ok(json!({})),
-        "tools/list" => Ok(json!({ "tools": tools::list() })),
+        })
+        .into()),
+        "ping" => Ok(json!({}).into()),
+        "tools/list" => Ok(json!({ "tools": tools::list() }).into()),
         "tools/call" => call(store, ask, &message.params),
         _ => Err(NO_METHOD),
     }
@@ -165,8 +194,8 @@ fn who_we_are() -> Value {
 }
 
 /// What every answer of this version carries.
-fn signed(mut answer: Value) -> Value {
-    if let Some(fields) = answer.as_object_mut() {
+fn signed(mut answer: Said) -> Said {
+    if let Some(fields) = answer.result.as_object_mut() {
         fields.insert("resultType".to_owned(), json!("complete"));
         fields.insert(
             "_meta".to_owned(),
@@ -177,40 +206,46 @@ fn signed(mut answer: Value) -> Value {
 }
 
 /// A problem is an answer too, so the agent can read it and do better.
-fn call(store: &dyn Store, ask: &Ask<'_>, params: &Map<String, Value>) -> Result<Value, Wrong> {
+fn call(store: &dyn Store, ask: &Ask<'_>, params: &Map<String, Value>) -> Result<Said, Wrong> {
     let name = params.get("name").and_then(Value::as_str);
     let nothing = Map::new();
     let arguments = params.get("arguments").and_then(Value::as_object);
     let arguments = arguments.unwrap_or(&nothing);
     let answer = tools::call(name.unwrap_or_default(), arguments, store, ask).ok_or(NO_TOOL)?;
-    let (data, failed) = match answer {
-        Ok(data) => (data, false),
-        Err(problem) => (json!(problem), true),
+    let (data, failed, cause) = match answer {
+        Ok(data) => (data, None, None),
+        Err(Failed { problem, cause }) => (json!(problem), Some(problem.reference), cause),
     };
     let mut result = json!({
         "content": [{ "type": "text", "text": data.to_string() }],
-        "isError": failed,
+        "isError": failed.is_some(),
     });
-    if let (false, Some(fields)) = (failed, result.as_object_mut()) {
+    if let (None, Some(fields)) = (&failed, result.as_object_mut()) {
         fields.insert("structuredContent".to_owned(), data);
     }
-    Ok(result)
+    let fault = failed.zip(cause);
+    let fault = fault.map(|(reference, cause)| Fault { reference, cause });
+    Ok(Said { result, fault })
 }
 
-fn written(id: &Value, outcome: Result<Value, Wrong>) -> Reply {
-    let (status, body) = match outcome {
-        Ok(result) => (200, json!({ "jsonrpc": "2.0", "id": id, "result": result })),
+fn written(id: &Value, outcome: Result<Said, Wrong>) -> Reply {
+    let (status, body, fault) = match outcome {
+        Ok(Said { result, fault }) => {
+            let body = json!({ "jsonrpc": "2.0", "id": id, "result": result });
+            (200, body, fault)
+        }
         Err(wrong) => {
             let mut error = json!({ "code": wrong.code, "message": wrong.message });
             if let (Some(data), Some(fields)) = (wrong.data, error.as_object_mut()) {
                 fields.insert("data".to_owned(), data);
             }
             let body = json!({ "jsonrpc": "2.0", "id": id, "error": error });
-            (wrong.status, body)
+            (wrong.status, body, None)
         }
     };
     Reply {
         status,
         body: Some(body.to_string()),
+        fault,
     }
 }

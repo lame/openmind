@@ -24,6 +24,8 @@ impl Plain for JobFault {}
 pub struct JobLook {
     pub name: JobName,
     pub next_at: Timestamp,
+    /// Until a person lets it go on, as after a restore.
+    pub stands_still: bool,
     /// Without the one that runs now.
     pub faults_in_a_row: u32,
     pub last_fault: Option<JobFault>,

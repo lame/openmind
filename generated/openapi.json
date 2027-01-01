@@ -14565,6 +14565,11 @@
             "const": "sending_failed",
             "description": "Some of them were given up, or need a person to sign in to the service again.",
             "type": "string"
+          },
+          {
+            "const": "work_held",
+            "description": "A backup was put back, and bills, reminders and old messages wait for a word.",
+            "type": "string"
           }
         ]
       },

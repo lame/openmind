@@ -500,7 +500,7 @@ fn what_may_have_gone_out_waits_for_a_person() {
         jobs_stand_still: true,
     };
     assert_eq!(past.held(), held);
-    // Only the backups go on by themselves.
+    // Only the backups and the watch go on by themselves.
     let due = |past: &Past| {
         let mut due = Vec::new();
         let store = &past.office.studio.store;
@@ -512,12 +512,12 @@ fn what_may_have_gone_out_waits_for_a_person() {
             .unwrap();
         due.len()
     };
-    assert!(due(&past) <= JobName::BACKUPS.len());
+    assert!(due(&past) <= JobName::GO_ON.len());
 
     let store = &past.office.studio.store;
     store.let_go(HeldGoes::Out, past.office.now).unwrap();
     assert_eq!(past.held(), Held::default());
-    assert!(due(&past) >= JobName::ALL.len() - JobName::BACKUPS.len());
+    assert!(due(&past) >= JobName::ALL.len() - JobName::GO_ON.len());
     let waits =
         "SELECT count(*) AS n FROM effects WHERE state = 'waiting' AND give_up_at > run_after";
     assert_eq!(past.count(waits), 4);
@@ -564,7 +564,7 @@ fn nobody_wakes_a_job_that_stands_still() {
         })
         .unwrap();
     let still = "SELECT count(*) AS n FROM jobs WHERE next_at > 4102444800000";
-    let others = JobName::ALL.len() - JobName::BACKUPS.len();
+    let others = JobName::ALL.len() - JobName::GO_ON.len();
     assert_eq!(past.count(still), i64::try_from(others).unwrap());
 }
 

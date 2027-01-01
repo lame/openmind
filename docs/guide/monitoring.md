@@ -1,6 +1,6 @@
 # Be told when something breaks
 
-Openmind can send measurements to a place of yours, which shows them and tells you when a person is needed. You don't have to: **Settings**, then **System health**, always shows how your installation does. But that page can't call you.
+Openmind can send measurements to a place of yours, which shows them and tells you when a person is needed. You don't have to: **Settings**, then **System health**, always shows how your installation does, and each owner gets an email when something in it has been wrong for an hour. But when Openmind is down, or can't send emails, it can't call you. This can. Once it is set up, those emails to the owners stop, so make sure that the alerts reach someone.
 
 What is sent is about the program, never about people: no names, no addresses, nothing that someone typed. The whole list is in [the design](../design/33-monitoring.md#what-is-sent).
 

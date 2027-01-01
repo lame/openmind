@@ -155,6 +155,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                 JobName::WatchForSites => builds::watch(repos, ask)?,
                 JobName::WatchFlagTests => watching::watch_all(repos, ask)?,
                 JobName::CompareApps => compare(repos, ask)?,
+                JobName::WatchHealth => crate::watch::telling::watch(repos, ask)?,
                 JobName::BillMemberships => again(more_to_bill, ask),
                 JobName::EarnMemberships => again(earn_all(EARNED_AT_ONCE, repos, ask)?, ask),
                 // Not among those asked for: they wait for others, which no transaction may.

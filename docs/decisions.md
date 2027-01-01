@@ -206,6 +206,8 @@ to change **before** the first studio.
 - We write OpenTelemetry ourselves, and leave Cloudflare's own traces off: those hold whole addresses, with what someone searched for.
 - Measurements are sent once, after the answer, and are lost if that fails. A booking never waits for them.
 - Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
+- An installation that no monitoring watches emails its owners what needs a person: after an hour, each trouble once, and never more than
+  one email a day, also for the end. Where a monitoring is connected it stays silent, so that nobody is told twice.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

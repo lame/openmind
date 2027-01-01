@@ -291,6 +291,7 @@ pub enum Effect {
     SendLive(LiveMail),                      // to a guest, to the host, to someone invited
     ForgetVisitors(Id<Experiment>),
     RemindToPost { post: Id<SocialPost>, at: Timestamp },
+    TellOfTrouble { person: Id<Person>, at: Timestamp }, // to an owner: section 33
     TellOfFlag { test: Id<FlagTest>, person: Id<Person> }, // what a test did to a release by itself
     SendCampaign { campaign: Id<Campaign>, at: Timestamp, batch: u32 }, // the next ten people
     SendAutoEmail(Id<AutoEmail>),             // one of the emails that send themselves
@@ -358,7 +359,7 @@ A connection's write is dropped with the reason "switched off" until its switch 
 pub enum JobName { MakeSessions, FinishSessions, MoveWaitlists, SettleVisits, BillMemberships, EarnRevenue, ExpirePasses, ForgetArrivals, RewardFriends, WriteToClients,
                    DueMessages, RuleTags, Measures, CheckBooks, SettlePayments, CloseLiveRooms,
                    CheckConnections, CompareApps, FillQueues, SocialMeasures, SocialInbox, Feeds, MoveShares, ChangeFlags, WebhookFanOut,
-                   Playbooks, Recipes, BackUp, TryBackup, NoteErased, Retention, ImportStep }
+                   Playbooks, Recipes, BackUp, TryBackup, NoteErased, WatchHealth, Retention, ImportStep }
 
 pub enum Next { At(Timestamp), Again }          // Again: more to do, continue with the saved cursor
 pub struct JobStep { pub next: Next, pub did: Counts }

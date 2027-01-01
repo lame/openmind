@@ -221,11 +221,12 @@ fn pause_servers(tx: &impl Sql, now: Timestamp) -> Result<(), DbFault> {
     Ok(())
 }
 
-/// All but the backups. They count what is over and write to people, so a person looks first.
+/// All but the backups and the watch. They count what is over and write to clients, so a person looks
+/// first.
 fn stop_jobs(tx: &impl Sql) -> Result<(), DbFault> {
     tx.run("UPDATE jobs SET running_until = NULL", &[])?;
     for job in JobName::ALL {
-        if !JobName::BACKUPS.contains(&job) {
+        if !JobName::GO_ON.contains(&job) {
             tx.run(
                 "INSERT INTO jobs (job, next_at) VALUES (?1, ?2)
                  ON CONFLICT DO UPDATE SET next_at = ?2",
@@ -233,6 +234,11 @@ fn stop_jobs(tx: &impl Sql) -> Result<(), DbFault> {
             )?;
         }
     }
+    // What its owners were told is from another time.
+    tx.run(
+        "DELETE FROM jobs WHERE job = ?",
+        &[word(&JobName::WatchHealth)?],
+    )?;
     Ok(())
 }
 

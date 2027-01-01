@@ -13,11 +13,13 @@ export const health = both(
       work_fails:
         'Work that runs by itself keeps failing. It tries again by itself. If this stays for an hour, send the names below to whoever looks after the system.',
       sending_stuck:
-        'Messages, payments or changes at another service have been waiting for too long. Open Connections and Payments to see which service does not answer.',
+        'Messages, payments or changes at another service have been waiting for too long. Open Connected apps and Payments to see which service does not answer.',
       sending_failed:
-        'Several messages, payments or changes at another service were given up today, or wait for someone to decide. Open Connections and Payments to see what needs you.',
+        'Several messages, payments or changes at another service were given up today, or wait for someone to decide. Open Connected apps and Payments to see what needs you.',
       database_fills:
         'The database is getting full. Nothing stops yet. Tell whoever looks after the system, so that there is time to make room.',
+      work_held:
+        'A backup was put back, and since then reminders, bills and older messages wait. Whoever put it back runs “npx openmind-host held” and says what becomes of them.',
     },
     facts: {
       backup: 'Newest backup',
@@ -46,11 +48,13 @@ export const health = both(
       work_fails:
         'El trabajo que corre solo falla una y otra vez. Se intenta de nuevo sin que hagas nada. Si sigue así una hora, manda los nombres de abajo a quien cuida el sistema.',
       sending_stuck:
-        'Hay mensajes, pagos o cambios en otro servicio que esperan desde hace demasiado. Abre Conexiones y Pagos para ver qué servicio no responde.',
+        'Hay mensajes, pagos o cambios en otro servicio que esperan desde hace demasiado. Abre Apps conectadas y Pagos para ver qué servicio no responde.',
       sending_failed:
-        'Hoy se abandonaron varios mensajes, pagos o cambios en otro servicio, o esperan a que alguien decida. Abre Conexiones y Pagos para ver qué te necesita.',
+        'Hoy se abandonaron varios mensajes, pagos o cambios en otro servicio, o esperan a que alguien decida. Abre Apps conectadas y Pagos para ver qué te necesita.',
       database_fills:
         'La base de datos se está llenando. Todavía no se detiene nada. Avisa a quien cuida el sistema, para que haya tiempo de hacer espacio.',
+      work_held:
+        'Se restauró una copia de seguridad, y desde entonces los recordatorios, las cuentas y los mensajes de antes esperan. Quien la restauró usa «npx openmind-host held» y decide qué pasa con ellos.',
     },
     facts: {
       backup: 'Copia más nueva',

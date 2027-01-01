@@ -73,6 +73,7 @@ impl DurableObject for Actions {
             variables: Values::default(),
             given: Values::default(),
             is_test: false,
+            is_monitored: false,
         };
         Response::ok(run_all(&SqlStore(database), &actor, &secrets))
     }

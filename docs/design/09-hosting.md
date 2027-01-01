@@ -149,7 +149,7 @@ Who was erased stays erased: `erasures` stays, and the last step of a restore er
 | What | How |
 |---|---|
 | Emails, texts and questions to other services that were due by now | `needs_person`, until `openmind-host held --then send` or `--then drop`. What is due later goes out as usual, but for campaigns. `drop` drops only messages and calls campaigns off. What asks a provider about a payment or refund, or tidies up, can be done twice, so it always goes on |
-| Timed work, except backups | Stands still until the same word, whatever else would wake it. New emails, such as a code to sign in, go out |
+| Timed work, except backups and the watch that [writes to the owners](33-monitoring.md#without-a-monitoring) | Stands still until the same word, whatever else would wake it. New emails, such as a code to sign in, go out |
 | Memberships with a bill due by tomorrow or tried again, and those that changed or ended since. All of them, if today is not known | On hold. A person looks at each and goes on, and periods that are over are not charged. The one that runs now is, unless today says that it was paid |
 | The yes to be charged a fee by itself, for visits that are over | Gone. The fee is only a bill then |
 | Everyone who is signed in, and every connected assistant | Signed out, because their access may have been taken back since |
