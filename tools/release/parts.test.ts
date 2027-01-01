@@ -4,6 +4,7 @@ import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, isList, parseJson, type Fields } from '../../deploy/src/json.ts';
 import {
   isInsideRepository,
+  leftovers,
   refuseUnknownKey,
   schemaVersion,
   SETTINGS,
@@ -136,5 +137,17 @@ describe('refuseUnknownKey', () => {
     expect(() => {
       refuseUnknownKey(trusted, 'another-key');
     }).toThrow(/public half is another-key/);
+  });
+});
+
+describe('leftovers', () => {
+  it('finds a program of an earlier build, which no script names', () => {
+    const script = new TextEncoder().encode('import a from "./new-index_bg.wasm";');
+    const worker = new Map([
+      ['worker/index.js', script],
+      ['worker/new-index_bg.wasm', new Uint8Array()],
+      ['worker/old-index_bg.wasm', new Uint8Array()],
+    ]);
+    expect(leftovers(worker)).toEqual(['worker/old-index_bg.wasm']);
   });
 });

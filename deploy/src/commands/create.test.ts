@@ -181,6 +181,9 @@ describe('create', () => {
     expect(await run([...args, '--take-address'], fake)).toBe(0);
     // Now it leads here, so nobody is asked again.
     expect(await run(args, fake)).toBe(0);
+    // An address of one's own is kept without https, and the doctor has to look at it all the same.
+    await run(['doctor', '--trust', 'trust.txt'], fake);
+    expect(fake.lines.join('\n')).toContain('ok: Connections to the instance withstand');
     expect(fake.deployCount()).toBe(1);
   });
 

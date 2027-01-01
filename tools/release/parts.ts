@@ -118,3 +118,18 @@ export function refuseUnknownKey(trusted: readonly TrustedKey[], publicKey: stri
     );
   }
 }
+
+/**
+ * A build leaves the program of the one before in its folder, under another name. It would go into the
+ * release too, twice as large, and with code that nobody meant to ship.
+ */
+export function leftovers(worker: ReadonlyMap<string, Uint8Array>): readonly string[] {
+  const decoder = new TextDecoder();
+  const scripts = [...worker]
+    .filter(([path]) => path.endsWith('.js'))
+    .map(([, bytes]) => decoder.decode(bytes));
+  return [...worker.keys()].filter((path) => {
+    const name = path.slice(path.lastIndexOf('/') + 1);
+    return name.endsWith('.wasm') && !scripts.some((script) => script.includes(name));
+  });
+}

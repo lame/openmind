@@ -1147,7 +1147,8 @@ function worldMethods(state: FakeState): World {
     },
     download: async (address) => await fakeDownload(state, address),
     knows_hybrid: () => state.knows_hybrid,
-    key_exchange: async () => await Promise.resolve(state.key_exchange),
+    key_exchange: async (address) =>
+      await Promise.resolve(URL.canParse(address) ? state.key_exchange : 'unknown'),
     read: (path) => fakeRead(state, path),
     write: (path, bytes) => {
       fakeWrite(state, path, bytes);
