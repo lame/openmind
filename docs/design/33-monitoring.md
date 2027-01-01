@@ -97,13 +97,13 @@ Then the installation writes to its owners by email when something needs a perso
 
 `deploy/monitoring` is often put on a server that does something else too ([#248](https://github.com/lame/openmind/issues/248)).
 
-- **Each program has a limit of its own,** for memory and processor. Together they may take 2 GB. No program gets more than half a processor, and when the processor is short, each gets only a small part of what another program gets. Loki, Tempo and Grafana are told their limit, because they don't ask for it themselves.
-- **The most goes to Tempo,** which keeps the traces. It gathers them in pieces of five minutes, because finishing a piece takes memory. With its usual half an hour and half the memory it was stopped again and again, at 50 requests a second. The collector refuses what comes in before it reaches its limit, and Openmind doesn't send again what was refused.
+- **Each program has a limit of its own,** for memory and processor. Together they may take 2 GB. No program gets more than half a processor, and when the processor is short, each gets only a small part of what another program gets. Loki, Tempo and Grafana are told their limit, because they don't ask for it themselves. The collector refuses what comes in before it reaches its limit, and Openmind doesn't send again what was refused.
+- **The most goes to Tempo,** which keeps the traces. It gathers them in pieces of five minutes, because finishing a piece takes memory. With its usual half an hour and half the memory it was stopped again and again, at 50 requests a second.
 - **The data lies** in volumes, or in a folder that `DATA` names, on any disk.
 - **As root inside, but without its rights.** In a folder of the operator's the programs could not write under their own users. So they run as root in their container, and may do nothing of what root may but read and write files.
 - **Docker and Podman** both run the same file. So it has no profiles, no default inside a default and no short names of images: the `podman-compose` of Ubuntu 24.04 does not know the first two, and Podman may refuse the third.
 
-**Tried on 2027-01-01,** with Docker and with Podman at the same time, on one computer with 4 processors: 50 made-up requests a second for 40 minutes, then 400 a second for 5, while someone had the dashboard open. That is about 240,000 requests for each. None was refused, and no program was stopped. Tempo took up to 718 MiB of its 768, the others less than half of theirs. Not tried: a whole day, a server with other work on it, and Podman without root.
+**Tried on 2027-01-01,** with Docker and with Podman at the same time, on one computer with 4 processors: 50 made-up requests a second for 40 minutes, then 400 a second for 5, while someone had the dashboard open. That is about 240,000 requests for each. None was refused, and no program was stopped. Tempo took up to 718 MiB of its 768, the others about half of theirs or less. Not tried: a whole day, a server with other work on it, and Podman without root.
 
 ## The dashboard
 
