@@ -113,19 +113,24 @@ pub fn at_box(request: &Request, root: &RootKey, now: Timestamp) -> Result<Optio
 
 /// The network of a visitor: the one in a good passed-on mark, or what Cloudflare says.
 pub fn network(request: &Request, root: Option<&RootKey>, now: Timestamp) -> Result<String> {
-    let fallback = request
-        .headers()
-        .get("CF-Connecting-IP")?
-        .unwrap_or_default();
-    let Some(root) = root else {
-        return Ok(fallback);
-    };
-    let Some(mark) = request.headers().get(PASSED_ON)? else {
-        return Ok(fallback);
+    if let Some(mark) = passed_on(request, root, now)? {
+        return Ok(mark.network);
+    }
+    let network = request.headers().get("CF-Connecting-IP")?;
+    Ok(network.unwrap_or_default())
+}
+
+/// The mark of the instance that a studio moved away from, if it is a good one.
+pub fn passed_on(
+    request: &Request,
+    root: Option<&RootKey>,
+    now: Timestamp,
+) -> Result<Option<PassedOn>> {
+    let Some((root, mark)) = root.zip(request.headers().get(PASSED_ON)?) else {
+        return Ok(None);
     };
     let method = request.method();
-    let found = PassedOn::read(root, method.as_ref(), &request.path(), &mark, now);
-    Ok(found.map_or(fallback, |mark| mark.network))
+    Ok(PassedOn::read(root, method.as_ref(), &request.path(), &mark, now).ok())
 }
 
 fn ours(cookie: &str) -> Option<String> {

@@ -8,7 +8,7 @@ use openmind_core::id::{Booking, Id, Person, Room, Session};
 use openmind_core::import::columns::Field;
 use openmind_core::import::record::{OutsideBooking, OutsideMembership, Record};
 use openmind_core::import::{ImportPart, NameKind, Trouble, TroubleKind, Verdict};
-use openmind_core::keys::{Purpose, token_hash};
+use openmind_core::keys::Purpose;
 use openmind_core::membership::{Agreement, MembershipState, Rhythm};
 use openmind_core::money::Cents;
 use openmind_core::pass::{PassSource, UsesLeft};
@@ -174,7 +174,7 @@ fn gift_card(row: &StagedRow, round: &Round<'_>) -> Looked<String> {
     let card = GiftCardRow {
         merchant: merchant.clone(),
         line: None,
-        code_hash: token_hash(code.reveal()),
+        code_hash: root.mark_text(Purpose::GiftCode, code.reveal()),
         code_sealed: sealed.map_err(|_| DbFault::TooLarge)?,
         amount: amount.ok_or(Trouble::missing(Field::Amount))?,
         last_day: row.record.day(Field::ExpiresOn),

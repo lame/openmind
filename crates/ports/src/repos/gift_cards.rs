@@ -36,6 +36,8 @@ pub trait GiftCardRepo {
     fn by_code(&self, code_hash: &str) -> Result<Option<GiftCardRow>, DbFault>;
     fn of_line(&self, line: &Id<OrderLine>) -> Result<Option<GiftCardRow>, DbFault>;
     fn sale_of(&self, card: &Id<GiftCard>) -> Result<Option<GiftCardSale>, DbFault>;
+    /// Whether a bank took back money that was paid for it, and that is not settled.
+    fn is_stopped(&self, card: &Id<GiftCard>) -> Result<bool, DbFault>;
     /// With who used it, if someone did.
     fn set_state(
         &self,

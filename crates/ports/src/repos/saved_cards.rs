@@ -1,5 +1,6 @@
 //! The cards that people let a merchant keep. Only the provider has their numbers.
 
+use jiff::Timestamp;
 use openmind_core::id::{Id, Merchant, PaymentMethod, Person};
 
 use crate::database::DbFault;
@@ -50,6 +51,12 @@ pub trait SavedCardRepo {
     fn keep_customer(&self, payer: &Payer, customer: &ProviderCustomer) -> Result<(), DbFault>;
     /// As if the provider had never known the person. Fails when a payment was made with a card.
     fn forget_customer(&self, payer: &Payer) -> Result<(), DbFault>;
+    /// The provider knows them at no merchant any more. What they paid stays.
+    fn forget_customers(&self, person: &Id<Person>) -> Result<(), DbFault>;
+    /// The provider said which cards they have.
+    fn note_read(&self, payer: &Payer, at: Timestamp) -> Result<(), DbFault>;
+    /// They may save one from now on, so what the provider said is old.
+    fn note_unread(&self, payer: &Payer) -> Result<(), DbFault>;
     /// The merchant has another account, which knows nobody and no card of the one before.
     fn forget_all(&self, merchant: &Id<Merchant>) -> Result<(), DbFault>;
 

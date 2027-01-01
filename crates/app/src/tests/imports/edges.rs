@@ -403,7 +403,9 @@ fn a_visit_without_a_readable_day_says_so_however_often_it_is_read() {
 fn a_client_we_had_put_away_is_back_with_what_they_have() {
     let moving = Moving::begin();
     moving.office.studio.script(
-        "INSERT INTO contact_points VALUES ('cnt_00000000090000000000000000',
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         VALUES ('cnt_00000000090000000000000000',
            'per_00000000020000000000000000', 'email', 'bo@example.com', 1, 1, 0);
          UPDATE people SET state = 'archived' WHERE person_id = 'per_00000000020000000000000000';",
     );

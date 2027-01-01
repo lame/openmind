@@ -1,6 +1,7 @@
 //! Gift cards: making one when it is paid, showing its code, and turning it into credit.
 
 use jiff::Timestamp;
+use jiff::civil::Date;
 use openmind_contract::gift_cards::{
     GetGiftCardCode, GiftCardCode, GiftCardInfo, GiftCardUsed, UseGiftCard, UseGiftCardForClient,
 };
@@ -12,7 +13,7 @@ use openmind_core::business::Business;
 use openmind_core::credit::CreditReason;
 use openmind_core::gift_card::{GiftCardState, GiftCode, code_from_elsewhere, state_on};
 use openmind_core::id::{Id, OrderLine, Person, Studio};
-use openmind_core::keys::{Purpose, token_hash};
+use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::money::Cents;
 use openmind_core::product::ProductTerms;
 use openmind_core::secret::Secret;
@@ -52,7 +53,7 @@ pub fn make(
         id,
         merchant: order.merchant.clone(),
         line: Some(line.id.clone()),
-        code_hash: token_hash(code.secret().reveal()),
+        code_hash: root.mark_text(Purpose::GiftCode, code.secret().reveal()),
         code_sealed: sealed.map_err(|_| DbFault::TooLarge)?,
         amount: line.total,
         last_day: terms.lasts.last_day(merchant.zone.day(ask.now)),
@@ -61,10 +62,19 @@ pub fn make(
     Ok(repos.gift_cards().add(&row, ask.now)?)
 }
 
+/// One whose money a bank took back is worth nothing, for as long as that lasts.
+fn state_in(card: &GiftCardRow, today: Date, repos: &dyn Repos) -> Result<GiftCardState, Stop> {
+    let state = state_on(card.state, card.last_day, today);
+    if state == GiftCardState::Active && repos.gift_cards().is_stopped(&card.id)? {
+        return Ok(GiftCardState::Void);
+    }
+    Ok(state)
+}
+
 /// How a card stands now, by the clock of its merchant.
 fn state_now(card: &GiftCardRow, repos: &dyn Repos, now: Timestamp) -> Result<GiftCardState, Stop> {
     let (merchant, _) = seller(&card.merchant, repos)?;
-    Ok(state_on(card.state, card.last_day, merchant.zone.day(now)))
+    state_in(card, merchant.zone.day(now), repos)
 }
 
 pub fn info(
@@ -75,8 +85,11 @@ pub fn info(
     let Some(card) = repos.gift_cards().of_line(line)? else {
         return Ok(None);
     };
+    let state = state_now(&card, repos, now)?;
     Ok(Some(GiftCardInfo {
-        state: state_now(&card, repos, now)?,
+        // One that was paid back is void by itself.
+        stopped: state == GiftCardState::Void && card.state == GiftCardState::Active,
+        state,
         gift_card_id: card.id,
         last_day: card.last_day,
     }))
@@ -177,10 +190,11 @@ fn typed_card(
     typed: &Token,
     studio: Option<&Id<Studio>>,
     repos: &dyn Repos,
+    root: &RootKey,
 ) -> Result<Option<GiftCardRow>, Stop> {
     let typed = typed.0.reveal();
     if let Ok(code) = typed.parse::<GiftCode>() {
-        let hash = token_hash(code.secret().reveal());
+        let hash = root.mark_text(Purpose::GiftCode, code.secret().reveal());
         if let Some(card) = repos.gift_cards().by_code(&hash)? {
             return Ok(Some(card));
         }
@@ -192,7 +206,8 @@ fn typed_card(
         return Ok(None);
     };
     let merchant = rules.merchant;
-    let hash = token_hash(code_from_elsewhere(&merchant, typed).reveal());
+    let code = code_from_elsewhere(&merchant, typed);
+    let hash = root.mark_text(Purpose::GiftCode, code.reveal());
     Ok(repos.gift_cards().by_code(&hash)?)
 }
 
@@ -205,7 +220,7 @@ fn turn_into_credit(
     ask: &Ask<'_>,
 ) -> Result<GiftCardUsed, Stop> {
     let unknown = || Stop::from(ProblemCode::UnknownGiftCard);
-    let card = typed_card(typed, studio, repos)?.ok_or_else(unknown)?;
+    let card = typed_card(typed, studio, repos, &ask.secrets.root)?.ok_or_else(unknown)?;
     let mut merchants = repos.books().merchants()?.into_iter();
     let merchant = merchants.find(|one| one.id == card.merchant);
     let merchant = merchant.ok_or_else(unknown)?;
@@ -217,7 +232,7 @@ fn turn_into_credit(
         return Err(unknown());
     }
     let today = merchant.zone.day(ask.now);
-    if state_on(card.state, card.last_day, today) != GiftCardState::Active {
+    if state_in(&card, today, repos)? != GiftCardState::Active {
         return Err(ProblemCode::GiftCardOver.into());
     }
     let used = GiftCardState::Used;

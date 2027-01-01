@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { createSecureContext, DEFAULT_MAX_VERSION } from 'node:tls';
 import { text } from 'node:stream/consumers';
 import { setTimeout as pause } from 'node:timers/promises';
 import { findChrome, openChrome } from './check/chrome.ts';
@@ -35,6 +36,16 @@ function reason(failure: unknown): string {
     return String(inner);
   }
   return 'code' in inner && typeof inner.code === 'string' ? inner.code : inner.message;
+}
+
+/** Node does it by itself from 22.20 and 24.5 on, with every address that can. */
+function knowsHybrid(): boolean {
+  try {
+    createSecureContext({ ecdhCurve: 'X25519MLKEM768' });
+    return DEFAULT_MAX_VERSION === 'TLSv1.3';
+  } catch {
+    return false;
+  }
 }
 
 async function ask(address: string, asked: Asked): Promise<Answer> {
@@ -212,6 +223,7 @@ export const real: World = {
   list,
   folders: folders(),
   join,
+  knowsHybrid,
   ask,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
   now: () => Date.now(),

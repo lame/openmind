@@ -13,7 +13,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, fee_agreements, fees_due, fee_products, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
-| Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
+| Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, settled_disputes, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_extras, pay_holds, pay_statements, pay_lines |
 | Messages | consents, returned_mail, suppressions, message_wishes, templates, campaigns, campaign_people, campaign_pictures, auto_emails, auto_email_offers, auto_email_pictures, auto_email_people, auto_email_promises, auto_email_answers, messages, threads, thread_posts |
 | Video and live | videos, video_products, video_people, video_usual, live_events, live_guests, live_gifts |
@@ -25,9 +25,9 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 | Agents and software | api_clients, api_grants, api_tokens, auth_codes, change_sets, webhook_targets |
 | Staff administration | shifts, time_entries, playbooks |
 | Board | board_settings, task_lanes, task_kinds, projects, tasks, task_log, board_emails, work_hours |
-| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails |
+| Growth and tracking | visits_web, plan_arrivals, attributions, referral_offers, referral_codes, referrals, report_emails, older_browsers, browser_days |
 | Import and export | imports, import_files, import_rows, import_names, split_passes, practice, practice_readings, old_notices, unheard_bookings, old_answers, old_answer_keys, past_visits, past_sales, exports |
-| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, support_access, schema_steps, schema_readers |
+| Engine room | effects, jobs, command_receipts, events, event_readers, erasures, backups, restores, support_access, schema_steps, schema_readers |
 
 ## Choices worth knowing
 

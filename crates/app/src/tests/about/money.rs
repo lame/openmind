@@ -2,14 +2,18 @@
 
 use openmind_contract::card_readers::{CheckReader, PayAtReader, StopReader};
 use openmind_contract::checkout::NoteMoneyReturned;
+use openmind_contract::credit::ChangeCredit;
 use openmind_contract::memberships::{
     EndMembership, FreezeMembership, KeepMembership, ResumeBilling, UnfreezeMembership, WaivePeriod,
 };
 use openmind_contract::passes::{
     ChangeVisits, EndPass, FreezePass, GivePass, SetPassEnd, UnfreezePass,
 };
-use openmind_contract::sales::{DropSale, GetOrder, LetBillGo, PaySale, RefundOrder};
+use openmind_contract::sales::{
+    DropSale, GetOrder, LetBillGo, PaySale, RefundOrder, SettleDispute,
+};
 use openmind_core::id::Pass;
+use openmind_core::money::Cents;
 
 use super::super::booking::{Desk, EVE, GUS};
 use super::super::*;
@@ -126,6 +130,17 @@ fn sales() -> Vec<Case> {
             order_id: id(number),
             ..RefundOrder::example()
         })));
+        cases.push(of_order(staff_command(&SettleDispute {
+            order_id: id(number),
+            ..SettleDispute::example()
+        })));
+    }
+    for (who, amount) in [(EVE, 500), (GUS, 500), (EVE, -500)] {
+        cases.push(staff_command(&ChangeCredit {
+            person_id: id(who),
+            amount: Cents::new(amount).unwrap(),
+            ..ChangeCredit::example()
+        }));
     }
     cases.push(staff_command(&LetBillGo { order_id: id(5) }));
     cases.push(staff_command(&NoteMoneyReturned {

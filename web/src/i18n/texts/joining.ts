@@ -13,7 +13,6 @@ const english: Obstacles = {
   same_membership: 'Both have the same membership. End one of the two first.',
   payment_under_way:
     'A payment, a refund or a new card is not finished yet. Try again in 15 minutes.',
-  both_have_cards: 'Both have a saved card. Remove one of the two first.',
   same_session: 'Both have a place in the same class or session. Cancel one of the two first.',
   same_course: 'Both are in the same course. Take one of the two out first.',
   same_request: 'Both wait for an answer to the same request. Answer one of the two first.',
@@ -30,7 +29,6 @@ const spanish: Obstacles = {
   same_membership: 'Las dos tienen la misma membresía. Termina una primero.',
   payment_under_way:
     'Un pago, un reembolso o una tarjeta nueva no ha terminado. Prueba otra vez en 15 minutos.',
-  both_have_cards: 'Las dos tienen una tarjeta guardada. Quita una primero.',
   same_session: 'Las dos tienen lugar en la misma clase o sesión. Cancela una primero.',
   same_course: 'Las dos están en el mismo curso. Saca una primero.',
   same_request: 'Las dos esperan respuesta a la misma solicitud. Responde una primero.',
@@ -59,6 +57,14 @@ export const joining = both(
     visits: 'Visits so far',
     passes: 'Passes',
     memberships: 'Memberships',
+    credit: 'Has credit',
+    card: 'Has a saved card',
+    cardGoes:
+      'The saved card of the record that goes is forgotten, so that nobody pays with the card of someone else. They can save it again.',
+    cardsGo:
+      'Every saved card is forgotten, because whoever signs in to the record that goes gets into this one. They can save a card again.',
+    forManager:
+      'One of them has a card, credit, a pass, a membership, a signed form or someone to look after, so a manager has to join them.',
     yes: 'Yes',
     no: 'No',
     swap: 'Keep the other one instead',
@@ -94,6 +100,14 @@ export const joining = both(
     visits: 'Visitas hasta hoy',
     passes: 'Pases',
     memberships: 'Membresías',
+    credit: 'Tiene saldo a favor',
+    card: 'Tiene una tarjeta guardada',
+    cardGoes:
+      'La tarjeta guardada de la ficha que desaparece se olvida, para que nadie pague con la tarjeta de otra persona. La puede guardar de nuevo.',
+    cardsGo:
+      'Se olvidan todas las tarjetas guardadas, porque quien entra con la ficha que desaparece entra ahora en esta. Puede guardar una tarjeta de nuevo.',
+    forManager:
+      'Una de las dos tiene una tarjeta, saldo, un pase, una membresía, un formulario firmado o alguien a quien cuida, así que las tiene que unir un gerente.',
     yes: 'Sí',
     no: 'No',
     swap: 'Mejor conservar la otra',

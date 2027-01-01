@@ -3,13 +3,15 @@
 
 pub mod at_reader;
 pub mod billing;
+pub mod disputes;
 pub mod lists;
 pub mod refund;
+pub mod rules;
 pub(crate) mod shelf;
 
 use jiff::SignedDuration;
 use openmind_contract::me::Done;
-use openmind_contract::problem::ProblemCode;
+use openmind_contract::problem::{Param, ProblemCode};
 use openmind_contract::sales::{
     DeskPayment, DeskTender, DropSale, OrderInfo, PaySale, SaleDiscount, SaleLine, StartSale,
 };
@@ -22,8 +24,8 @@ use openmind_core::measure::ORDER_PAID;
 use openmind_core::merchant::{KeepsBooks, LiveMerchant};
 use openmind_core::money::Cents;
 use openmind_core::order::{
-    Discount, Fulfilment, OrderAsk, OrderEvent, OrderRefusal, OrderState, PricedLine, price_order,
-    sold_at_desk,
+    Discount, Fulfilment, OrderAsk, OrderEvent, OrderRefusal, OrderState, PricedLine, PricedOrder,
+    price_order, sold_at_desk,
 };
 use openmind_core::pass::{PassSource, first_days};
 use openmind_core::split::Bps;
@@ -171,6 +173,27 @@ fn discount_of(
     }
 }
 
+/// The desk takes only so much off by itself. More is for who may give passes away.
+fn check_discount(
+    wanted: &StartSale,
+    priced: &PricedOrder,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
+    let rules = repos.places().rules(&wanted.studio_id)?;
+    let desk = rules.ok_or(ProblemCode::NotFound)?.desk;
+    let there = Scope::Studio(wanted.studio_id.clone());
+    if desk.allows(priced).map_err(|_| DbFault::TooLarge)?
+        || require(ask.actor, &Need::Can(Permission::PassesAdjust, there)).is_ok()
+    {
+        return Ok(());
+    }
+    let mut refusal = Refusal::wrong("discount");
+    let most = Param::Number(desk.discount_most.into());
+    refusal.params.insert("most_bps".to_owned(), most);
+    Err(refusal.into())
+}
+
 /// A whole discount on a pass or a membership gives it away, and that takes the right to give passes.
 /// Whoever made a code has said so already.
 fn check_gift(
@@ -243,6 +266,7 @@ pub fn work_out(
     let by = off.map_or(By::Hand, |off| off.by);
     if matches!(by, By::Hand) {
         check_gift(wanted, &picked, &priced.lines, ask)?;
+        check_discount(wanted, &priced, repos, ask)?;
     }
     let order = OrderRow {
         id: ask.new_id()?,
@@ -545,6 +569,8 @@ pub fn take_one(
         tender,
         amount,
         refunded: Cents::ZERO,
+        taken_back: Cents::ZERO,
+        stopped: false,
     };
     repos.orders().add_payment(order, &row, ask.now)?;
     if tender == Tender::Credit {

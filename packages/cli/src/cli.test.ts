@@ -217,6 +217,15 @@ it('tries a new token once when the old one was refused', async () => {
   expect(await computer.run('list-tags')).toBe(EXIT.done);
 });
 
+it('sends nothing from a computer that knows only the older connections', async () => {
+  const computer = await signedIn();
+  const before = computer.sent.length;
+  computer.knowsHybrid = false;
+  expect(await computer.run('list-tags')).toBe(EXIT.refused);
+  expect(computer.told).toMatchObject({ code: 'old_node' });
+  expect(computer.sent).toHaveLength(before);
+});
+
 it('says to sign in again when the person stopped it, and keeps it when nobody answers', async () => {
   const computer = await signedIn();
   computer.time += 60 * 60 * 1000;

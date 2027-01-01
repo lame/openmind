@@ -39,6 +39,10 @@ it('waits for its own browser, and lets go of a connection that was never used',
   await isClosed;
 });
 
+it('can make connections that withstand a quantum computer', () => {
+  expect(real.knowsHybrid()).toBe(true);
+});
+
 it('stops waiting for a browser that does not come', async () => {
   const listening = await real.listen('ours', 1);
   expect(await listening.answer).toBeNull();

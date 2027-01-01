@@ -330,6 +330,9 @@ impl Command for FreezePass {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let pass = own(&self.pass_id, repos, ask)?.facts;
+        if pass.stopped {
+            return Err(ProblemCode::NotOpen.into());
+        }
         let today = earliest_today(repos, ask.now)?;
         match state_shown(&pass, today) {
             // Sent twice.

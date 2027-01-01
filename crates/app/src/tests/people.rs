@@ -2,17 +2,20 @@
 
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, ContactAdded, ContactAddress, CreatePerson, GetPerson,
-    ListPeople, MakeMainContact, People, PersonCreated, PersonDetails, PersonRecord, RemoveContact,
-    RemoveGuardian, RestorePerson, SetGuardian,
+    LetClientIn, ListPeople, MakeMainContact, People, PersonCreated, PersonDetails, PersonRecord,
+    RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
 use openmind_contract::tags::{ArchiveTag, CreateTag, TagCreated, TagPerson, UntagPerson};
+use openmind_contract::team::{TakeRole, Team};
+use openmind_core::access::Role;
 use openmind_core::contact::Email;
-use openmind_core::id::Person;
+use openmind_core::id::{ContactPoint, Person};
 use openmind_ports::repos::Store;
 
 use super::office::{ANA, BO, CY, Office, wrong};
 use super::second_factor::read;
 use super::*;
+use crate::team::ListTeam;
 
 fn called(given: &str, family: &str) -> CreatePerson {
     CreatePerson {
@@ -70,7 +73,7 @@ impl Office {
         self.act(by, &add)
     }
 
-    fn signs_in(&self, email: &str) -> Option<Id<Person>> {
+    pub fn signs_in(&self, email: &str) -> Option<Id<Person>> {
         let email: Email = email.parse().unwrap();
         let mut found = None;
         let looked = self.studio.store.look(&mut |repos| {
@@ -292,4 +295,187 @@ fn a_tag_leaves_everyone_when_it_goes_and_its_name_is_free_again() {
     assert!(office.act(BO, &ArchiveTag { tag_id }).is_ok());
     assert_eq!(office.record(&put.person_id).tag_ids, []);
     assert!(office.act(BO, &CreateTag::example()).is_ok());
+}
+
+/// An imported client with a card, who never signed in.
+fn with_card(office: &Office) -> Id<Person> {
+    let person = office.joins(&CreatePerson {
+        email: Some("dee@example.com".to_owned()),
+        ..called("Dee", "Moss")
+    });
+    let customer = format!(
+        "INSERT INTO payment_customers (person_id, merchant_id, provider_customer) VALUES ('{person}', 'mer_00000000010000000000000000', 'cus_1');"
+    );
+    office.studio.script(customer.leak());
+    person
+}
+
+#[test]
+fn an_address_from_staff_does_not_open_an_account_with_a_card() {
+    let office = Office::desk();
+    let dee = with_card(&office);
+    assert!(office.reach(BO, &dee, "new@example.com").is_ok());
+    // The provider was not even asked yet which cards there are.
+    assert_eq!(office.signs_in("new@example.com"), None);
+    assert_eq!(office.signs_in("dee@example.com"), Some(dee.clone()));
+    let record = office.record(&dee);
+    let closed: Vec<_> = record.contacts.iter().map(|one| one.kept_closed).collect();
+    assert_eq!(closed, [false, true]);
+
+    // Not even once the address that was there before is gone.
+    let old = &record.contacts[0].contact_point_id;
+    assert!(office.act(BO, &without(&dee, old)).is_ok());
+    assert_eq!(office.signs_in("new@example.com"), None);
+}
+
+#[test]
+fn an_address_opens_once_the_provider_says_that_there_is_no_card() {
+    let office = Office::desk();
+    let dee = with_card(&office);
+    assert!(office.reach(BO, &dee, "new@example.com").is_ok());
+    let read = "UPDATE payment_customers SET read_at = 1";
+    office.studio.script(read);
+    assert_eq!(office.signs_in("new@example.com"), Some(dee));
+}
+
+fn without(person: &Id<Person>, contact: &Id<ContactPoint>) -> RemoveContact {
+    RemoveContact {
+        person_id: person.clone(),
+        contact_point_id: contact.clone(),
+    }
+}
+
+/// Someone with a card, whose old address signs them in, and a new one from the desk.
+fn moved_house(office: &Office) -> (Id<Person>, RemoveContact, LetClientIn) {
+    let dee = with_card(office);
+    let proves = "UPDATE contact_points SET sign_in = 1 WHERE value = 'dee@example.com'";
+    office.studio.script(proves);
+    assert!(office.reach(BO, &dee, "new@example.com").is_ok());
+    let mut ids = office.record(&dee).contacts.into_iter();
+    let mut next = || ids.next().unwrap().contact_point_id;
+    let remove = without(&dee, &next());
+    let let_in = LetClientIn {
+        person_id: dee.clone(),
+        contact_point_id: next(),
+    };
+    (dee, remove, let_in)
+}
+
+#[test]
+fn only_a_manager_changes_what_opens_an_account() {
+    let office = Office::desk();
+    let (_, remove, let_in) = moved_house(&office);
+    assert_eq!(code(office.act(BO, &remove)), Some(ProblemCode::NotAllowed));
+    assert_eq!(code(office.act(BO, &let_in)), Some(ProblemCode::NotAllowed));
+    // Whoever still gets in with the old one proves the new one themselves.
+    assert_eq!(
+        code(office.act(ANA, &let_in)),
+        Some(ProblemCode::WrongMoment)
+    );
+}
+
+#[test]
+fn a_manager_lets_someone_in_with_a_new_address() {
+    let office = Office::desk();
+    let (dee, remove, let_in) = moved_house(&office);
+    assert!(office.act(ANA, &remove).is_ok());
+    assert_eq!(office.signs_in("new@example.com"), None);
+    assert!(office.act(ANA, &let_in).is_ok());
+    assert_eq!(office.signs_in("new@example.com"), Some(dee.clone()));
+    assert!(!office.record(&dee).contacts[0].kept_closed);
+    let customers = "SELECT count(*) AS n FROM payment_customers";
+    assert_eq!(office.studio.count(customers), 0);
+    assert_eq!(told(&office, "let_in"), 1);
+}
+
+#[test]
+fn a_guardian_hears_that_they_look_after_someone_no_more() {
+    let office = Office::desk();
+    let child = office.joins(&called("Kit", "Fox"));
+    assert!(office.act(BO, &looks_after(CY, &child)).is_ok());
+    let remove = RemoveGuardian {
+        guardian_id: id(CY),
+        dependent_id: child,
+    };
+    assert!(office.act(BO, &remove).is_ok());
+    assert_eq!(told(&office, "looks_after_no_more"), 1);
+}
+
+#[test]
+fn a_new_address_opens_an_account_without_a_card() {
+    let office = Office::desk();
+    let kit = office.joins(&called("Kit", "Fox"));
+    assert!(office.reach(BO, &kit, "kit@example.com").is_ok());
+    assert_eq!(office.signs_in("kit@example.com"), Some(kit));
+}
+
+/// How many letters say this.
+fn told(office: &Office, notice: &str) -> i64 {
+    let count = format!(
+        "SELECT count(*) AS n FROM effects WHERE kind IN ('SendNotice', 'SendLastNotice')
+           AND effect_json LIKE '%\"{notice}\"%'"
+    );
+    office.studio.count(count.leak())
+}
+
+fn looks_after(guardian: u8, dependent: &Id<Person>) -> SetGuardian {
+    SetGuardian {
+        guardian_id: id(guardian),
+        dependent_id: dependent.clone(),
+        can_book: true,
+        can_pay: true,
+    }
+}
+
+#[test]
+fn nobody_at_the_desk_names_themselves_a_guardian() {
+    let office = Office::desk();
+    let child = office.joins(&called("Kit", "Fox"));
+    let refused = office.act(BO, &looks_after(BO, &child));
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    assert_eq!(told(&office, "guardian_set"), 0);
+    // An owner may, and could give themselves any right anyway.
+    assert!(office.act(ANA, &looks_after(ANA, &child)).is_ok());
+}
+
+#[test]
+fn everyone_in_a_family_hears_of_a_new_guardian() {
+    let office = Office::desk();
+    let child = office.joins(&CreatePerson {
+        email: Some("kit@example.com".to_owned()),
+        ..called("Kit", "Fox")
+    });
+    assert!(office.act(BO, &looks_after(CY, &child)).is_ok());
+    let count =
+        || ["guardian_set", "guardian_added", "looks_after"].map(|notice| told(&office, notice));
+    assert_eq!(count(), [1, 0, 1]);
+    assert!(office.act(ANA, &looks_after(ANA, &child)).is_ok());
+    assert_eq!(count(), [2, 1, 2]);
+}
+
+#[test]
+fn what_someone_was_let_do_as_staff_ends_with_their_last_role() {
+    let office = Office::desk();
+    let before = office.joins(&called("Kit", "Fox"));
+    let since = office.joins(&called("Lou", "Fox"));
+    assert!(office.act(BO, &looks_after(CY, &before)).is_ok());
+    for studio in [None, Some(1)] {
+        assert!(office.give(ANA, CY, Role::Instructor, studio).is_ok());
+    }
+    // A later change of what they may do does not make it a matter of their role.
+    assert!(office.act(BO, &looks_after(CY, &before)).is_ok());
+    assert!(office.act(BO, &looks_after(CY, &since)).is_ok());
+    let team: Team = read(office.look::<ListTeam>(ANA));
+    let cy = team.items.iter().find(|one| one.person_id == id(CY));
+    let guarded = || {
+        let dependents = office.record(&id(CY)).dependents.into_iter();
+        dependents.map(|one| one.given_name).collect::<Vec<_>>()
+    };
+    let mut left = [vec!["Kit", "Lou"], vec!["Kit"]].into_iter();
+    for role in &cy.unwrap().roles {
+        let role_grant_id = role.role_grant_id.clone();
+        assert!(office.act(ANA, &TakeRole { role_grant_id }).is_ok());
+        assert_eq!(guarded(), left.next().unwrap());
+    }
+    assert_eq!(told(&office, "looks_after_no_more"), 1);
 }

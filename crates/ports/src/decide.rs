@@ -38,6 +38,8 @@ pub struct About {
     pub guardians: Vec<Id<Person>>,
     /// Who pays for it.
     pub payers: Vec<Id<Person>>,
+    /// Who would get money or credit by it, and who may book for them.
+    pub gains: Vec<Id<Person>>,
     /// Who teaches it.
     pub leads: Vec<Id<Person>>,
     /// For what someone wrote down about a client.

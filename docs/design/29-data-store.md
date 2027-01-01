@@ -136,11 +136,11 @@ Two words first. PostgreSQL runs many transactions side by side. **`SERIALIZABLE
 
 ## The SQL
 
-**Two sets of migrations, one set of numbers.** Every step has a file for each kind. A test builds both and compares tables, columns, types, keys and indexes. `events` is the one difference it allows, because its number comes later (above). Of today's 93 steps, the PostgreSQL side gets one file that makes the tables as they are at that time.
+**Two sets of migrations, one set of numbers.** Every step has a file for each kind. A test builds both and compares tables, columns, types, keys and indexes. `events` is the one difference it allows, because its number comes later (above). For the steps that exist by then, the PostgreSQL side gets one file that makes the tables as they are at that time.
 
 **One text for a statement where it can be, two where it cannot.** A statement is written once in the part of SQL that both understand. The PostgreSQL side only numbers its placeholders. Where they differ, the repository names both texts next to each other. No layer translates SQL while running.
 
-Tried with today's code, all 232 tables, 185 indexes and the one view could be made after mechanical changes (foreign keys were left out of the trial). 12 triggers have to be written again. Of 1,596 different statements that our tests send:
+Tried with the code of `acc0d499`, all 232 tables, 185 indexes and the one view could be made after mechanical changes (foreign keys were left out of the trial). 12 triggers have to be written again. Of 1,596 different statements that our tests send:
 
 | | Statements | Share |
 |---|---|---|

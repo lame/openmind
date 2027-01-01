@@ -14,6 +14,8 @@ use crate::sign_in::Token;
 pub struct GiftCardInfo {
     pub gift_card_id: Id<GiftCard>,
     pub state: GiftCardState,
+    /// The bank of the buyer took the money back. It is `void` until that is settled.
+    pub stopped: bool,
     #[schemars(with = "Option<String>")]
     pub last_day: Option<Date>,
 }

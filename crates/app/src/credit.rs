@@ -1,5 +1,7 @@
 //! What a client has to spend: seeing it, giving some, and using it.
 
+use std::iter;
+
 use crate::lines::follows;
 use crate::sales::seller_in;
 use openmind_contract::credit::{
@@ -16,12 +18,14 @@ use openmind_core::id::{CreditMove, Id, Merchant, Payment, Person, Studio};
 use openmind_core::merchant::KeepsBooks;
 use openmind_core::money::Cents;
 use openmind_ports::database::DbFault;
+use openmind_ports::decide::About;
 use openmind_ports::repos::books::MerchantRow;
 use openmind_ports::repos::credit::CreditMoveRow;
 use openmind_ports::repos::orders::OrderRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::about;
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::books::{Happened, sums, write};
 use crate::form::Form;
 use crate::run::require;
@@ -86,6 +90,33 @@ pub fn moves_with(
         at: ask.now,
     };
     add(&row, repos, ask)
+}
+
+/// Whoever gets something, and who may book for them.
+pub fn gains<'a>(
+    people: impl Iterator<Item = &'a Id<Person>>,
+    repos: &dyn Repos,
+) -> Result<Vec<Id<Person>>, Stop> {
+    let mut all = Vec::new();
+    for person in people {
+        all.extend(about::of_owner(Some(person.clone()), repos)?.guardians);
+        all.push(person.clone());
+    }
+    Ok(all)
+}
+
+/// Whether an owner or an admin asks.
+pub fn administers(ask: &Ask<'_>) -> bool {
+    let administers = Need::Can(Permission::RolesEdit, Scope::Company);
+    ask.actor.meets(&administers).is_ok()
+}
+
+/// Nobody but an owner or an admin gives money to themselves, or to someone they book for.
+pub fn is_for_others(gains: &[Id<Person>], ask: &Ask<'_>) -> Result<(), Stop> {
+    if administers(ask) || !gains.contains(ask.person()?) {
+        return Ok(());
+    }
+    Err(ProblemCode::NotAllowed.into())
 }
 
 /// The studios of one merchant.
@@ -165,6 +196,7 @@ fn shown(
     });
     Ok(Some(CreditInfo {
         left: repos.credit().left(person, &merchant.id)?,
+        stopped: repos.credit().stopped(person, &merchant.id)?,
         followed: merchant.lines.follows(Business::Classes),
         studio_ids: studios_of(&merchant.id, repos)?,
         merchant_id: merchant.id,
@@ -246,11 +278,13 @@ impl Command for ChangeCredit {
         name: "change_credit",
         path: "/api/v1/money/credit",
         title: "Give a client credit",
-        description: "Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.",
+        description: "Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. It never becomes money again. Only an owner or an admin gives some to themselves. To pay back something that was bought, use a refund.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
     const RISK: Risk = Risk::Money;
+
+    const RULED_BY: RuledBy = RuledBy::There;
 
     fn example() -> Self {
         Self {
@@ -266,6 +300,14 @@ impl Command for ChangeCredit {
         Need::Strong(Box::new(Need::Can(Permission::MoneyRefund, there)))
     }
 
+    fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
+        let mut about = About::at(Scope::Studio(self.studio_id.clone()));
+        if self.amount > Cents::ZERO {
+            about.gains = gains(iter::once(&self.person_id), repos)?;
+        }
+        Ok(about)
+    }
+
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let (merchant, _) = till_of(&self.studio_id, repos)?;
         let (merchant, live) = seller_in(Business::Classes, &merchant.id, repos)?;
@@ -276,7 +318,11 @@ impl Command for ChangeCredit {
         if !is_here(&self.person_id, repos)? {
             return Err(Refusal::fields(&[("person_id", FieldCode::WrongForm)]).into());
         }
-        let left = repos.credit().left(&self.person_id, &merchant.id)?;
+        if self.amount > Cents::ZERO {
+            is_for_others(&gains(iter::once(&self.person_id), repos)?, ask)?;
+        }
+        // Also what stands still, so that what a bank took back for good can be written off.
+        let left = repos.credit().owed(&self.person_id, &merchant.id)?;
         if self.amount.negated() > left {
             return Err(too_much("amount", left));
         }

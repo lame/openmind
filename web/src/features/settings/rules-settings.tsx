@@ -9,6 +9,7 @@ import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { readSpan, SpanField, useSpanText } from '../../parts/span-field.tsx';
+import { DeskRules } from './desk-rules.tsx';
 import { SubstituteRules } from './substitute-rules.tsx';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
 
@@ -59,6 +60,7 @@ export function RulesSettings() {
 function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'] }) {
   const messages = useMessages();
   const texts = messages.rulesPage;
+  const me = useMe();
   const reading = useRead('/api/v1/studios/booking-rules', { studio_id });
   return (
     <Section title={name}>
@@ -93,6 +95,7 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
         )}
       </Shown>
       <SubstituteRules studioId={studio_id} name={name} />
+      {can(me, 'passes.adjust', studio_id) && <DeskRules studioId={studio_id} name={name} />}
     </Section>
   );
 }

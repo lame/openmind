@@ -9,7 +9,7 @@ use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::orders::{
     BookingPart, GivenBack, OrderLineRow, OrderRepo, OrderRow, PaidVisit, PaymentRow, RefundRow,
-    SoldLine,
+    SettledDispute, SoldLine,
 };
 use serde::Deserialize;
 
@@ -183,7 +183,11 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         self.0.rows(
             "SELECT payment_id, tender, amount_cents,
                (SELECT coalesce(sum(amount_cents), 0) FROM refunds AS r
-                WHERE r.payment_id = p.payment_id AND r.state <> 'failed') AS refunded
+                WHERE r.payment_id = p.payment_id AND r.state <> 'failed') AS refunded,
+               (SELECT max(-coalesce(sum(amount_cents), 0), 0) FROM balance_lines AS l
+                WHERE l.payment_id = p.payment_id AND l.kind = 'dispute') AS taken_back,
+               EXISTS (SELECT 1 FROM stopped_payments AS s
+                WHERE s.payment_id = p.payment_id) AS stopped
              FROM payments AS p WHERE order_id = ? AND state = 'succeeded' ORDER BY p.rowid",
             &[order.as_str().into()],
             |row| {
@@ -192,9 +196,45 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
                     tender: chosen(row, "tender")?,
                     amount: cents(row, "amount_cents")?,
                     refunded: cents(row, "refunded")?,
+                    taken_back: cents(row, "taken_back")?,
+                    stopped: row.int("stopped")? == 1,
                 })
             },
         )
+    }
+
+    fn still_booked(&self, order: &Id<Order>, now: Timestamp) -> Result<u32, DbFault> {
+        let found = self.0.rows(
+            "WITH bought AS (
+               SELECT entitlement_id FROM order_lines JOIN entitlements
+                 ON source = 'order' AND source_id = order_line_id WHERE order_id = ?1
+               UNION SELECT entitlement_id FROM order_lines JOIN billing_periods AS b
+                 USING (order_line_id) JOIN entitlements
+                 ON source = 'membership' AND source_id = b.membership_id || '/' || b.number
+               WHERE order_id = ?1)
+             SELECT count(DISTINCT b.booking_id) AS n FROM bought
+               JOIN entitlement_uses USING (entitlement_id) JOIN bookings AS b USING (booking_id)
+               JOIN sessions AS s USING (session_id)
+             WHERE b.state = 'booked' AND s.starts_at > ?2",
+            &[order.as_str().into(), at(now)],
+            |row| number(row, "n"),
+        )?;
+        Ok(first(found).unwrap_or(0))
+    }
+
+    fn settle_dispute(&self, settled: &SettledDispute, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO settled_disputes (payment_id, ever_taken_cents, reason, by_person_id, at)
+             SELECT payment_id, -sum(min(amount_cents, 0)), ?2, ?3, ?4 FROM balance_lines
+             WHERE payment_id = ?1 AND kind = 'dispute' GROUP BY payment_id",
+            &[
+                settled.payment.as_str().into(),
+                settled.reason.as_str().into(),
+                settled.by.as_str().into(),
+                at(now),
+            ],
+        )?;
+        Ok(())
     }
 
     fn refunds(&self, order: &Id<Order>) -> Result<Vec<GivenBack>, DbFault> {

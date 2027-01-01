@@ -240,6 +240,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/browsers/note": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Count this browser
+         * @description Counts one browser by its kind of connection, and by whether staff, a client or nobody signed in there. Nothing about the person or the browser is kept. Send it once a day from each browser: the same request again counts again.
+         */
+        readonly post: operations["note_browser"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/checkout/check": {
         readonly parameters: {
             readonly query?: never;
@@ -1555,6 +1575,8 @@ export interface components {
             };
             readonly product_id: string;
         };
+        /** @description How a browser reached us. */
+        readonly Connection: "post_quantum" | "older" | "unknown";
         readonly Courses: {
             readonly items: readonly components["schemas"]["PublicCourse"][];
             /** @description The studio's clock, which `day` and `time` are of. */
@@ -1590,12 +1612,14 @@ export interface components {
             readonly currency: string;
             /** @description The old system still keeps it, so it cannot be spent here yet. */
             readonly followed: boolean;
-            /** @description Whole cents: 1999 is 19.99 */
+            /** @description What they can spend. */
             readonly left: number;
             readonly merchant_id: string;
             readonly merchant_name: string;
             /** @description The last 50, the newest first. */
             readonly moves: readonly components["schemas"]["CreditMoveInfo"][];
+            /** @description What stands still besides, because a bank took back the money that it came from. */
+            readonly stopped: number;
             /** @description The studios where it can be spent. */
             readonly studio_ids: readonly string[];
             /** @description The clock of the merchant, such as `America/New_York`. */
@@ -1793,6 +1817,8 @@ export interface components {
             readonly gift_card_id: string;
             readonly last_day?: string | null;
             readonly state: components["schemas"]["GiftCardState"];
+            /** @description The bank of the buyer took the money back. It is `void` until that is settled. */
+            readonly stopped: boolean;
         };
         readonly GiftCardState: "active" | "used" | "void" | "expired";
         readonly Guardianship: {
@@ -1808,6 +1834,11 @@ export interface components {
         readonly Instance: {
             readonly api: components["schemas"]["ApiVersions"];
             readonly brand: components["schemas"]["Brand"];
+            /**
+             * @description How this browser reached the instance. With an `older` connection a client should be told to
+             *     update it, and whoever works here cannot sign in.
+             */
+            readonly connection: components["schemas"]["Connection"];
             /**
              * @description What this instance offers beyond the basics. An app hides what is not here, and ignores
              *     a word it does not know.
@@ -1997,6 +2028,8 @@ export interface components {
             /** @description `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it. */
             readonly source: string;
         };
+        /** @description Counts this browser, once a day. We see ourselves what connection it has and who signed in. */
+        readonly NoteBrowser: Record<string, never>;
         /** @description A visitor had on their screen what the flag gave them. */
         readonly NoteFlagSeen: {
             /** @description As it came with the value of the flag. */
@@ -2119,6 +2152,12 @@ export interface components {
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
+            /**
+             * Format: uint32
+             * @description How many visits to come use what a payment paid for that a bank took back. They stay until
+             *     someone cancels them.
+             */
+            readonly still_booked: number;
             readonly studio_id: string;
             /** @description Whole cents: 1999 is 19.99 */
             readonly subtotal: number;
@@ -2244,6 +2283,8 @@ export interface components {
             readonly of_membership: boolean;
             readonly pass_id: string;
             readonly state: components["schemas"]["PassState"];
+            /** @description The bank of whoever bought it took the money back. It pays for nothing until that is settled. */
+            readonly stopped: boolean;
             /** @description The last good day, once it is known. */
             readonly until?: string | null;
         };
@@ -2270,6 +2311,13 @@ export interface components {
             readonly payment_id: string;
             /** @description Also what is still on its way back. */
             readonly refunded: number;
+            /**
+             * @description What it paid for and is not used stands still, until the bank gives the money back or staff
+             *     settle it.
+             */
+            readonly stopped: boolean;
+            /** @description What the bank of the client took back. It cannot be paid back once more. */
+            readonly taken_back: number;
             readonly with: components["schemas"]["Tender"];
         };
         readonly PaymentState: ("starting" | "processing" | "cancelling" | "succeeded" | "failed" | "cancelled") | "needs_client" | "uncertain";
@@ -2294,7 +2342,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -3656,6 +3704,43 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_browser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["NoteBrowser"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

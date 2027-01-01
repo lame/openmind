@@ -23,6 +23,11 @@ pub struct CreditMoveRow {
 }
 
 pub trait CreditRepo {
+    /// All that the client is owed, also what stands still.
+    fn owed(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault>;
+    /// What of it stands still, because a bank took back the money that it came from.
+    fn stopped(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault>;
+    /// What they can spend.
     fn left(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault>;
     /// The newest first.
     fn moves(

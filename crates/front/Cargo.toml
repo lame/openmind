@@ -21,5 +21,6 @@ worker.workspace = true
 [lints]
 workspace = true
 
+# Why these: crates/api/Cargo.toml.
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = ["-O"]
+wasm-opt = ["-Oz", "--low-memory-unused", "--enable-gc"]

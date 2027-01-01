@@ -1,5 +1,6 @@
 //! Money that a merchant owes a client.
 
+use openmind_core::credit::{Moved, standing_still};
 use openmind_core::id::{Id, Merchant, Person};
 use openmind_core::money::Cents;
 use openmind_ports::database::{DbFault, Row, Sql};
@@ -23,14 +24,55 @@ fn moved(row: &dyn Row) -> Result<CreditMoveRow, DbFault> {
 }
 
 impl<S: Sql> CreditRepo for SqlRepos<'_, S> {
-    fn left(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
+    fn owed(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
         let found = self.0.rows(
-            "SELECT coalesce(sum(amount_cents), 0) AS left FROM credit_moves
+            "SELECT coalesce(sum(amount_cents), 0) AS owed FROM credit_moves
              WHERE person_id = ? AND merchant_id = ?",
             &[person.as_str().into(), merchant.as_str().into()],
-            |row| cents(row, "left"),
+            |row| cents(row, "owed"),
         )?;
         Ok(first(found).unwrap_or(Cents::ZERO))
+    }
+
+    fn stopped(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
+        // Of a refund that became credit, only what the client then had back twice.
+        let moves = self.0.rows(
+            "WITH twice AS (
+               SELECT s.payment_id, max(0, s.taken_cents - s.amount_cents
+                 + (SELECT coalesce(sum(r.amount_cents), 0) FROM refunds AS r
+                    WHERE r.payment_id = s.payment_id AND r.state <> 'failed')) AS twice_cents
+               FROM stopped_payments AS s)
+             SELECT c.amount_cents, c.reason, CASE c.reason
+                 WHEN 'refund' THEN coalesce((SELECT min(c.amount_cents, max(0, t.twice_cents
+                     - (SELECT coalesce(sum(b.amount_cents), 0) FROM credit_moves AS b
+                        WHERE b.person_id = c.person_id AND b.merchant_id = c.merchant_id
+                          AND b.payment_id = c.payment_id AND b.reason = 'refund'
+                          AND b.rowid < c.rowid)))
+                   FROM twice AS t WHERE t.payment_id = c.payment_id), 0)
+                 WHEN 'gift_card' THEN coalesce((SELECT min(c.amount_cents, sum(p.taken_cents))
+                   FROM stopped_payments AS p JOIN order_lines USING (order_id)
+                     JOIN gift_cards AS g USING (order_line_id)
+                   WHERE g.state = 'used' AND g.used_by_person_id = c.person_id
+                     AND g.merchant_id = c.merchant_id AND g.closed_at = c.at
+                     AND g.amount_cents = c.amount_cents), 0)
+                 ELSE 0 END AS doubtful_cents
+             FROM credit_moves AS c WHERE c.person_id = ? AND c.merchant_id = ? ORDER BY c.rowid",
+            &[person.as_str().into(), merchant.as_str().into()],
+            |row| {
+                Ok(Moved {
+                    amount: cents(row, "amount_cents")?,
+                    reason: chosen(row, "reason")?,
+                    doubtful: cents(row, "doubtful_cents")?,
+                })
+            },
+        )?;
+        standing_still(&moves).map_err(|_| DbFault::TooLarge)
+    }
+
+    fn left(&self, person: &Id<Person>, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
+        let owed = self.owed(person, merchant)?;
+        let left = owed.minus(self.stopped(person, merchant)?);
+        left.map_err(|_| DbFault::TooLarge)
     }
 
     fn moves(

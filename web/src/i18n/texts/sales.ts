@@ -22,6 +22,7 @@ export const sales = both(
     discount: (currency: string) => `Discount, in ${currency} or percent, or a code`,
     discountHint: (amount: string) =>
       `Such as ${amount} or 10%. Leave it empty for none. Without a code, only who may give passes away can take off all of the price of one.`,
+    mostOff: (percent: number) => `You can take off up to ${percent}%. More takes a manager.`,
     tip: (currency: string) => `Tip, in ${currency}`,
     workOut: 'Work out the total',
     change: 'Change something',
@@ -74,6 +75,13 @@ export const sales = both(
     older: 'Older ones',
     newest: 'The newest',
     payments: 'How it was paid',
+    takenBack: (price: string) => `Their bank took ${price} back`,
+    standsStill: 'What it paid for and is not used stands still until this is settled.',
+    stillBooked: (visits: number) =>
+      `Visits to come that it already paid for: ${visits}. They stay until you cancel them.`,
+    settle: 'Settle it',
+    settleWhy:
+      'Only if they made it good in another way. What they bought is good again at once. If the bank gives the money back, that happens by itself.',
     refunds: 'What was paid back',
     backOf: (what: string) => `Pay back: ${what}`,
     payBack: 'Pay back',
@@ -121,6 +129,8 @@ export const sales = both(
     discount: (currency) => `Descuento, en ${currency} o por ciento, o un código`,
     discountHint: (amount) =>
       `Por ejemplo ${amount} o 10%. Déjalo vacío si no hay. Sin un código, solo quien puede regalar pases puede descontar todo el precio de uno.`,
+    mostOff: (percent) =>
+      `Puedes descontar hasta un ${percent}%. Para más hace falta alguien de gestión.`,
     tip: (currency) => `Propina, en ${currency}`,
     workOut: 'Calcular el total',
     change: 'Cambiar algo',
@@ -173,6 +183,13 @@ export const sales = both(
     older: 'Anteriores',
     newest: 'Las más recientes',
     payments: 'Cómo se pagó',
+    takenBack: (price) => `Su banco recuperó ${price}`,
+    standsStill: 'Lo que se pagó con esto y no se ha usado queda en pausa hasta que se resuelva.',
+    stillBooked: (visits) =>
+      `Visitas próximas que ya pagó con esto: ${visits}. Se quedan hasta que las canceles.`,
+    settle: 'Darlo por resuelto',
+    settleWhy:
+      'Solo si ya lo pagó de otra manera. Lo que compró vuelve a servir enseguida. Si el banco devuelve el dinero, eso ocurre por sí solo.',
     refunds: 'Lo que se devolvió',
     backOf: (what) => `Devolver: ${what}`,
     payBack: 'Devolver',

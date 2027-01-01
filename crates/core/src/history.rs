@@ -37,6 +37,8 @@ pub enum HistoryKind {
     MembershipEnded,
     Bought,
     MoneyBack,
+    /// Staff said that they made good what their bank took back.
+    DisputeSettled,
     CreditChanged,
     SentBookingNews,
     SentReminder,

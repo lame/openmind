@@ -287,6 +287,7 @@ async function hire(
   const given = await owner.post('/api/v1/team/give-role', {
     person_id,
     role: { type: 'named', role },
+    email,
     ...(studio_id === undefined ? {} : { studio_id }),
   });
   const ip = nextIp(state);

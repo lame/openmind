@@ -11,6 +11,7 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `crates/adapters/src/stream.rs` | `clippy::cast_sign_loss` | The same |
 | `crates/cloud/src/cloudflare.rs` | `clippy::disallowed_methods` | The Cloudflare API client for the managed service sends its own calls |
 | `crates/contract/src/checkout.rs` | `clippy::struct_excessive_bools` | What the card form shows: a page reads each of them by its name |
+| `crates/contract/src/joining.rs` | `clippy::struct_excessive_bools` | What each of two records holds: a page shows each of them by its name |
 | `crates/contract/src/next.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/contract/src/payment_box.rs` | `clippy::struct_excessive_bools` | The same, for the payment box |
 | `crates/contract/src/problem.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
@@ -19,6 +20,8 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `crates/core/src/measure/judge.rs` | `clippy::float_arithmetic` | What the numbers of all visitors say about a test on a flag: averages and chances |
 | `crates/core/src/measure/numbers.rs` | `clippy::float_arithmetic` | The functions of statistics for it |
 | `crates/platform/src/ambient.rs` | `clippy::expect_used` | Without random bytes, keys could be guessed, so nothing may go on |
+| `crates/ports/src/repos/directory.rs` | `clippy::struct_excessive_bools` | What is known of an address: each is a column of its own |
+| `crates/ports/src/repos/joining.rs` | `clippy::struct_excessive_bools` | What a record holds: each is a question of its own |
 | `deploy/src/real.ts` | `no-restricted-globals` | The one place where a request leaves this computer |
 | `deploy/src/real.ts` | `no-restricted-syntax` | The one place where the clock is read |
 | `packages/cli/src/real.ts` | `no-restricted-globals` | The one place where the command line tool reaches the network |
