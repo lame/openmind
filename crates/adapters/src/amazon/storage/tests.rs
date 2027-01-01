@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use futures_executor::block_on;
+use openmind_core::ledger::{LedgerRule, RuleHolds};
 use openmind_ports::http::NoAnswer;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::http::{Reply, Reports, SameByte, ScriptedHttp, answer};
@@ -264,4 +265,128 @@ fn a_file_that_could_not_be_marked_is_a_fault_although_it_says_200() {
         let (there, _) = storage([answer(200, body)]);
         assert!(block_on(there.replaced(&some)).is_err(), "{body}");
     }
+}
+
+const WRITINGS: &str = "<ListVersionsResult><Version><Key>tries/1/a</Key><VersionId>v1</VersionId>\
+    <LastModified>2027-01-05T15:00:00.000Z</LastModified></Version>\
+    <DeleteMarker><Key>tries/1/a</Key><VersionId>m1</VersionId></DeleteMarker></ListVersionsResult>";
+const CLEARS: &str = "<LifecycleConfiguration>\
+    <Rule><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><NoncurrentVersionExpiration>\
+    <NoncurrentDays>90</NoncurrentDays></NoncurrentVersionExpiration></Rule>\
+    <Rule><Filter><Prefix/></Filter><Status>Enabled</Status><Expiration>\
+    <ExpiredObjectDeleteMarker>true</ExpiredObjectDeleteMarker></Expiration></Rule>\
+    </LifecycleConfiguration>";
+const BYTES: &str = "Only to see whether the rules of this bucket hold.";
+
+fn no() -> Reply {
+    answer(403, "<Error><Code>AccessDenied</Code></Error>")
+}
+
+/// What a bucket answers that has every rule, in the order in which we ask.
+fn good() -> Vec<Reply> {
+    vec![
+        answer(200, ""),
+        answer(200, BYTES),
+        no(),
+        no(),
+        no(),
+        no(),
+        answer(200, "<DeleteResult></DeleteResult>"),
+        answer(404, ""),
+        answer(200, WRITINGS),
+        answer(200, BYTES),
+        answer(200, WRITINGS),
+        no(),
+        answer(200, CLEARS),
+    ]
+}
+
+fn tried(replies: Vec<Reply>) -> (Vec<(LedgerRule, RuleHolds)>, Vec<Request>) {
+    let (storage, http) = storage(replies);
+    let rules = block_on(storage.tries("1"));
+    let sent = http.sent().into_iter().map(|(request, _)| request);
+    let rules = rules.into_iter().map(|one| (one.rule, one.holds));
+    (rules.collect(), sent.collect())
+}
+
+fn others_than_yes(replies: Vec<Reply>) -> Vec<(LedgerRule, RuleHolds)> {
+    let (mut rules, _) = tried(replies);
+    rules.retain(|(_, holds)| *holds != RuleHolds::Yes);
+    rules
+}
+
+#[test]
+fn each_rule_is_tried_with_what_it_forbids() {
+    let (rules, sent) = tried(good());
+    assert_eq!(rules.len(), 7);
+    assert_eq!(others_than_yes(good()), []);
+    let has = |at: usize, name: &str| sent[at].headers.iter().any(|(other, _)| *other == name);
+    let lock = "x-amz-object-lock-mode";
+    // A name without the promise to write it once, a file without a lock, and a lock for too long.
+    assert_eq!((has(2, "if-none-match"), has(2, lock)), (false, true));
+    assert_eq!((has(3, "if-none-match"), has(3, lock)), (true, false));
+    let until = header(&sent[4], "x-amz-object-lock-retain-until-date");
+    assert_eq!(until, "2027-04-15T15:00:00Z");
+    assert!(sent[5].url.as_str().ends_with("/tries/1/a?retention="));
+    assert!(sent[11].url.as_str().ends_with("/tries/1/a?versionId=m1"));
+}
+
+/// A good bucket, but for one answer.
+fn with(at: usize, reply: Reply) -> Vec<(LedgerRule, RuleHolds)> {
+    let mut replies = good();
+    replies[at] = reply;
+    others_than_yes(replies)
+}
+
+#[test]
+fn a_bucket_that_allows_it_or_gives_no_answer_is_told_apart() {
+    let (is_no, unknown) = (RuleHolds::No, RuleHolds::Unknown);
+    let went = || answer(200, "");
+    assert_eq!(with(2, went()), [(LedgerRule::EachNameOnce, is_no)]);
+    assert_eq!(with(3, went()), [(LedgerRule::OnlyLocked, is_no)]);
+    assert_eq!(with(4, went()), [(LedgerRule::NoLongerLock, is_no)]);
+    assert_eq!(with(5, went()), [(LedgerRule::NoLongerLock, is_no)]);
+    assert_eq!(
+        with(4, answer(400, "")),
+        [(LedgerRule::NoLongerLock, unknown)]
+    );
+    assert_eq!(with(9, answer(200, "")), [(LedgerRule::MarkedStays, is_no)]);
+    assert_eq!(
+        with(11, answer(204, "")),
+        [(LedgerRule::NothingRemoved, is_no)]
+    );
+    let later = LedgerRule::MarkedGoesLater;
+    assert_eq!(with(12, no()), [(later, unknown)]);
+    assert_eq!(with(12, answer(404, "")), [(later, is_no)]);
+}
+
+#[test]
+fn a_rule_that_clears_too_much_or_too_little_is_no_rule() {
+    let wrong = [(LedgerRule::MarkedGoesLater, RuleHolds::No)];
+    for (one, other) in [
+        ("<NoncurrentDays>90", "<NoncurrentDays>365"),
+        ("true", "false"),
+        ("Enabled", "Disabled"),
+        ("<Prefix></Prefix>", "<Prefix>gen_</Prefix>"),
+        (
+            "<Filter>",
+            "<Transition><Days>1</Days></Transition><Filter>",
+        ),
+        (
+            "<ExpiredObjectDeleteMarker>",
+            "<Days>30</Days><ExpiredObjectDeleteMarker>",
+        ),
+    ] {
+        let text = CLEARS.replacen(one, other, 1);
+        assert_eq!(with(12, answer(200, &text)), wrong, "{other}");
+    }
+}
+
+/// Everything would be refused then, and that would look like good rules.
+#[test]
+fn a_key_that_may_do_nothing_proves_no_rule() {
+    assert_eq!(
+        tried(vec![no()]).0,
+        [(LedgerRule::TakesFiles, RuleHolds::Unknown)]
+    );
 }

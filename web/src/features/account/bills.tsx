@@ -9,7 +9,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
 
-/** Private sessions that were had and are not paid yet. */
+/** Private sessions and classes that were had and are not paid yet, and fees. */
 export function Bills() {
   const texts = useMessages().ownedPage;
   return (

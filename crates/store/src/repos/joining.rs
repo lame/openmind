@@ -200,6 +200,9 @@ pub(super) const MOVES: &[&str] = &[
     "DELETE FROM reminder_wishes WHERE person_id = ?2",
     "UPDATE OR IGNORE message_wishes SET person_id = ?1 WHERE person_id = ?2",
     "DELETE FROM message_wishes WHERE person_id = ?2",
+    "INSERT INTO favorites (person_id, keys_json, changed_at)
+     SELECT ?1, keys_json, changed_at FROM favorites WHERE person_id = ?2 ON CONFLICT DO NOTHING",
+    "DELETE FROM favorites WHERE person_id = ?2 AND person_id <> ?1",
     "UPDATE message_wishes SET set_by = ?1 WHERE set_by = ?2",
     "UPDATE auto_email_people SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE OR IGNORE plan_arrivals SET person_id = ?1 WHERE person_id = ?2",

@@ -5,6 +5,7 @@ import { dateText, dayText, timeText, weekOf } from '../../domain/days.ts';
 import { lengthText } from '../../domain/hours.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { type Asked, useAsked } from '../../parts/asked.ts';
 import { LongTextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
@@ -96,11 +97,20 @@ function Earlier({ weeks, go }: { weeks: Card['earlier']; go: Around['go'] }) {
 /** The lines, and what can be added to them. */
 function Written({ mayWrite, ...writing }: Writing & { mayWrite: boolean }) {
   const texts = useMessages().timePage;
+  const asked = useAsked('add');
   return (
     <>
+      {asked.isAsked && writing.card.week.state === 'approved' && (
+        <Note urgent>{texts.addNone}</Note>
+      )}
       {mayWrite && (
         <Row>
-          <Write {...writing} label={texts.add} line={{ day: firstDay(writing.card) }} />
+          <Write
+            {...writing}
+            label={texts.add}
+            line={{ day: firstDay(writing.card) }}
+            asked={asked}
+          />
         </Row>
       )}
       <Lines {...writing} mayWrite={mayWrite} />
@@ -147,15 +157,21 @@ function Write({
   line,
   task = null,
   title = null,
+  asked,
 }: Writing & {
   label: string;
   said?: string;
+  asked?: Asked;
   line: TimeLine;
   task?: string | null;
   title?: string | null;
 }) {
   return (
-    <OpenForm label={label} {...(said === undefined ? {} : { said })}>
+    <OpenForm
+      label={label}
+      {...(said === undefined ? {} : { said })}
+      {...(asked === undefined ? {} : { asked })}
+    >
       {(close, cancel) => (
         <TimeForm
           studioId={studioId}

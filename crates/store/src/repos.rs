@@ -32,6 +32,7 @@ use openmind_ports::repos::expenses::ExpenseRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
+use openmind_ports::repos::favorites::FavoriteRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::fees::FeeRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
@@ -126,6 +127,7 @@ mod expenses;
 mod experiments;
 mod exports;
 mod factors;
+mod favorites;
 mod feeds;
 mod fees;
 mod flag_plans;
@@ -287,6 +289,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn expenses(&self) -> &dyn ExpenseRepo {
+        self
+    }
+    fn favorites(&self) -> &dyn FavoriteRepo {
         self
     }
 

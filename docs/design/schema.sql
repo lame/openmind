@@ -3192,6 +3192,14 @@ CREATE TABLE service_troubles (
   rests_until INTEGER NOT NULL              -- before that, nothing else is sent there
 ) STRICT;
 
+-- Where this instance was last worked at, such as https://studio.example. What is sent when nobody asks
+-- for anything, such as a reminder, needs it for its links. One line, or none until an owner does
+-- something there.
+CREATE TABLE own_address (
+  one INTEGER PRIMARY KEY CHECK (one = 1),
+  origin TEXT NOT NULL
+) STRICT;
+
 -- Timed work inside the instance. The object's one alarm is set to the earliest due time.
 CREATE TABLE jobs (
   job TEXT PRIMARY KEY,                     -- JobName, closed set in code
@@ -3371,3 +3379,10 @@ FROM (SELECT payment_id, -sum(amount_cents) AS taken_cents,
 WHERE d.taken_cents > 0
   AND d.ever_taken_cents > coalesce((SELECT max(s.ever_taken_cents) FROM settled_disputes AS s
                                      WHERE s.payment_id = p.payment_id), 0);
+
+-- What someone chose for their own home page. Without a row they see the start for their role.
+CREATE TABLE favorites (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  keys_json TEXT NOT NULL,                  -- [Slug], in their order. Empty: they want none
+  changed_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;

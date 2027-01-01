@@ -265,12 +265,25 @@ async fn keep_copy(tools: Tools<'_>, ask: &Ask<'_>, id: &Id<Backup>) -> Result<(
         name: &place(id),
     };
     let with = (tools.copier, tools.breath);
-    let (manifest, bytes) = write_copy(with, folder, seal, &|| ask.random(), |_| {}).await?;
+    let company = company_of(tools.store)?;
+    let name = |manifest: &mut Manifest| manifest.company.clone_from(&company);
+    let (manifest, bytes) = write_copy(with, folder, seal, &|| ask.random(), name).await?;
     tools.store.change(&mut |repos| {
         repos.backups().checked(&manifest, bytes)?;
         Ok(Ending::Keep)
     })?;
     Ok(())
+}
+
+/// `None` before the set-up.
+pub(crate) fn company_of(store: &dyn Store) -> Result<Option<String>, DbFault> {
+    let mut company = None;
+    store.look(&mut |repos| {
+        let repo = repos.company();
+        company = repo.get()?.map(|_| repo.id()).transpose()?;
+        Ok(())
+    })?;
+    Ok(company)
 }
 
 /// Where the parts of a copy are.
@@ -335,6 +348,7 @@ pub(crate) async fn write_copy(
         tables: sent.tally.finish()?,
         until: sent.until,
         is_rebuilt: false,
+        company: None,
     };
     change(&mut manifest);
     let arrived = bring((&folder, breath), seal, sent.parts, &mut |feed| {

@@ -90,7 +90,13 @@ pub struct OfficeSession {
     pub cancelled_reason: Option<String>,
     /// How many have a place, in the room and online.
     pub booked: u32,
+    /// Of these, how many places are only kept for a while: until they are paid, or until whoever
+    /// waited takes one.
+    pub kept: u32,
     pub waiting: u32,
+    /// Whether clients get an email if it is changed or cancelled now: the business is live, and it is
+    /// not over.
+    pub clients_are_told: bool,
     pub series_id: Option<Id<Series>>,
     pub course_run_id: Option<Id<CourseRun>>,
     /// Set for a private session. It is moved with `move_appointment_for_client`.

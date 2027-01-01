@@ -40,6 +40,8 @@ mod campaigns;
 mod cards;
 mod cash;
 mod change_sets;
+mod changing;
+mod class_bills;
 mod clips;
 mod courses;
 mod credit;
@@ -51,6 +53,7 @@ mod erasing;
 mod expenses;
 mod experiments;
 mod exports;
+mod favorites;
 mod feeds;
 mod flag_plans;
 mod flag_tests;
@@ -64,6 +67,7 @@ mod imports;
 mod joining;
 mod ledger;
 mod ledger_care;
+mod ledger_files;
 mod levels;
 mod linked;
 mod links;
@@ -725,11 +729,15 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("refuse_changes", ProblemCode::NotFound),
     ("get_booking_options", ProblemCode::NotFound),
     ("get_fee_terms", ProblemCode::NotFound),
+    ("get_late_cost", ProblemCode::NotFound),
     ("book_session", ProblemCode::NotFound),
     ("cancel_booking", ProblemCode::NotFound),
+    ("list_classes_to_change_to", ProblemCode::NotFound),
+    ("change_class", ProblemCode::NotFound),
     ("get_roster", ProblemCode::NotFound),
     ("book_for_client", ProblemCode::NotFound),
     ("cancel_for_client", ProblemCode::NotFound),
+    ("change_class_for_client", ProblemCode::NotFound),
     ("check_in", ProblemCode::NotFound),
     ("undo_check_in", ProblemCode::NotFound),
     ("mark_no_show", ProblemCode::NotFound),

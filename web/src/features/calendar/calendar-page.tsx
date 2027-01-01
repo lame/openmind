@@ -4,6 +4,7 @@ import { useRead } from '../../api/hooks.ts';
 import { timeText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { useAsked } from '../../parts/asked.ts';
 import { useOffer } from '../../parts/company.ts';
 import { can, useMe } from '../../parts/me.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
@@ -48,7 +49,12 @@ function Weeks({
   const me = useMe();
   // Someone who works in one studio is not shown the calendar of another.
   const own = studios.filter(({ studio_id }) => can(me, 'schedule.view', studio_id));
-  const { studio, today, days } = useWeek(own, place);
+  // Without a choice, one that they also plan.
+  const planned = studios.find(({ studio_id }) => can(me, 'schedule.edit', studio_id));
+  const { studio, today, days } = useWeek(own, {
+    ...place,
+    studio: place.studio ?? planned?.studio_id,
+  });
   return studio === undefined ? null : (
     <OfficeWeek
       studios={own}
@@ -117,6 +123,7 @@ function OfficeWeek({
 function PlanNew({ studio, today, days }: Week) {
   const texts = useMessages().schedulePage;
   const [isOpen, setIsOpen] = useState(false);
+  const asked = useAsked('add');
   return (
     <>
       <Button
@@ -126,12 +133,13 @@ function PlanNew({ studio, today, days }: Week) {
       >
         {texts.plan}
       </Button>
-      {isOpen && (
+      {(isOpen || asked.isAsked) && (
         <NewDialog
           studio={studio}
           day={days.includes(today) ? today : (days[0] ?? today)}
           onClose={() => {
             setIsOpen(false);
+            asked.onClosed();
           }}
         />
       )}

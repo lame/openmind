@@ -26,9 +26,17 @@ pub(crate) struct Header<'a> {
     pub company: &'a str,
     pub locale: &'a Locale,
     pub now: Timestamp,
+    /// Where our pages are. `None` if nobody knows it yet, and then an email has no links.
+    pub address: Option<&'a str>,
 }
 
 impl Header<'_> {
+    /// "Your bookings: `https://studio.example/bookings`".
+    pub(crate) fn link(&self, (english, spanish): (&str, &str), path: &str) -> Option<String> {
+        let address = self.address?;
+        Some(format!("{}: {address}{path}", self.say(english, spanish)))
+    }
+
     pub(crate) fn say(&self, english: &str, spanish: &str) -> String {
         let words = match language(self.locale) {
             Language::English => english,
@@ -268,8 +276,29 @@ fn subject(told: &[Told], header: &Header<'_>) -> String {
     format!("{news} {}", header.company)
 }
 
+/// Where to go from here. An email to one person is rarely about both.
+fn links(told: &[Told], asks_for_form: bool, header: &Header<'_>) -> Vec<String> {
+    let first = |audience| told.iter().find(|one| one.0 == audience);
+    let form = asks_for_form.then(|| {
+        header.say(
+            "There is still a form to fill in before you come. You find it with your bookings.",
+            "Todavía falta rellenar un formulario antes de venir. Lo encuentras con tus reservas.",
+        )
+    });
+    let bookings = first(Audience::Client)
+        .and_then(|_| header.link(("Your bookings", "Tus reservas"), "/bookings"));
+    let calendar = first(Audience::Instructor).and_then(|(_, _, visit)| {
+        let studio = &visit.place.studio;
+        let day = studio.time_zone.day(visit.starts_at);
+        let page = format!("/calendar?studio={}&day={day}", studio.id);
+        header.link(("Your calendar", "Tu calendario"), &page)
+    });
+    let links = [form, bookings, calendar].into_iter().flatten();
+    links.collect()
+}
+
 /// One email for all of it. What is of one kind stands together.
-pub(crate) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
+pub(crate) fn letter(told: &[Told], asks_for_form: bool, header: &Header<'_>) -> Letter {
     let mut parts = Vec::new();
     let mut last = String::new();
     let mut coming = told.iter().skip(1);
@@ -291,6 +320,10 @@ pub(crate) fn letter(told: &[Told], header: &Header<'_>) -> Letter {
             .is_some_and(|next| next.1 == *about && self::rule(next, header) == rule);
         lines.extend(rule.filter(|_| !is_said_later));
         parts.push(lines.join("\n"));
+    }
+    let links = links(told, asks_for_form, header);
+    if !links.is_empty() {
+        parts.push(links.join("\n"));
     }
     header.letter(subject(told, header), &parts)
 }

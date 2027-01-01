@@ -243,10 +243,13 @@ function Losing({
 /** Open for as long as it is on the screen. */
 export function Dialog({
   title,
+  isChanged = false,
   onClose,
   children,
 }: {
   title: string;
+  /** Something was changed that no field of it shows, so Escape asks first. */
+  isChanged?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -279,7 +282,7 @@ export function Dialog({
           return;
         }
         event.preventDefault();
-        if (losing === null && hasTyped(event.currentTarget)) {
+        if (losing === null && (isChanged || hasTyped(event.currentTarget))) {
           setLosing(document.activeElement);
         } else {
           setLosing(null);

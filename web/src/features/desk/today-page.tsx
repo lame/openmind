@@ -137,7 +137,7 @@ function Line({
   const { nameOf } = useOffer();
   const { nameOf: nameOfOption } = useOfficeOptions();
   const { nameOf: nameOfStaff } = useStaff(studio.studio_id);
-  const { plan, booked, waiting, state } = session;
+  const { plan, booked, kept, waiting, state } = session;
   const title = `${timeText(session.when.time, language)} ${
     nameOfOption(session.appointment_option_id) ?? nameOf(session.service_id)
   }`;
@@ -145,7 +145,8 @@ function Line({
     state === 'cancelled' && messages.schedulePage.cancelled,
     nameOfStaff(plan.instructor_id),
     studio.rooms.find(({ room_id }) => room_id === plan.room_id)?.name,
-    texts.booked(booked, plan.capacity + plan.online_capacity),
+    texts.booked(booked - kept, plan.capacity + plan.online_capacity),
+    kept > 0 && texts.kept(kept),
     waiting > 0 && texts.waiting(waiting),
   ];
   return (

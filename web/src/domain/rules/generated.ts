@@ -716,6 +716,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "ChangeClass": {
+   "is": "fields",
+   "of": {
+    "agrees_to_fees": {
+     "is": "shared",
+     "name": "AgreedFees"
+    }
+   }
+  },
   "ChangeCompany": {
    "is": "fields",
    "of": {
@@ -4423,6 +4432,18 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "SetMyFavorites": {
+   "is": "fields",
+   "of": {
+    "keys": {
+     "is": "list",
+     "of": {
+      "is": "kind",
+      "kind": "slug"
+     }
+    }
+   }
+  },
   "SetMyReminders": {
    "is": "fields",
    "of": {
@@ -5347,6 +5368,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "SetUpBoard"
   },
+  "/api/v1/bookings/change": {
+   "is": "shared",
+   "name": "ChangeClass"
+  },
   "/api/v1/bookings/create": {
    "is": "shared",
    "name": "BookSession"
@@ -5706,6 +5731,10 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/me/erase": {
    "is": "shared",
    "name": "EraseMe"
+  },
+  "/api/v1/me/favorites/set": {
+   "is": "shared",
+   "name": "SetMyFavorites"
   },
   "/api/v1/me/forms/sign": {
    "is": "shared",

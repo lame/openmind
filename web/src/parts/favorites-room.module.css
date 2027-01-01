@@ -1,0 +1,11 @@
+/* The heading, and as many lines of tiles as a role begins with. */
+.room {
+  min-height: 15.5rem;
+  margin: 0 0 calc(var(--gap) * 1.5);
+}
+
+@media (width >= 44rem) {
+  .room {
+    min-height: 11rem;
+  }
+}

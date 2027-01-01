@@ -24,6 +24,7 @@ pub mod erasing;
 pub mod expenses;
 pub mod experiments;
 pub mod exports;
+pub mod favorites;
 pub mod feeds;
 pub mod flag_tests;
 pub mod flags;

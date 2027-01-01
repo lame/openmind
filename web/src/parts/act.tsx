@@ -4,6 +4,7 @@ import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
+import type { Asked } from './asked.ts';
 import { Failed, Form } from './form.tsx';
 import type { Check } from './live-check.ts';
 import { found, useRules } from './use-rules.ts';
@@ -140,6 +141,7 @@ export function OpenForm({
   said,
   title = said ?? label,
   isShow = false,
+  asked,
   children,
 }: {
   label: string;
@@ -147,6 +149,8 @@ export function OpenForm({
   title?: string;
   /** It shows something, so there is nothing to cancel, only to close. */
   isShow?: boolean;
+  /** From `useAsked`, where a link may open it too. */
+  asked?: Asked;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
 }) {
@@ -154,6 +158,7 @@ export function OpenForm({
   const [isOpen, setIsOpen] = useState(false);
   const close = () => {
     setIsOpen(false);
+    asked?.onClosed();
   };
   const cancel = (
     <Button quiet onPress={close}>
@@ -171,7 +176,7 @@ export function OpenForm({
       >
         {label}
       </Button>
-      {isOpen && (
+      {(isOpen || asked?.isAsked === true) && (
         <Dialog title={title} onClose={close}>
           {children(close, cancel)}
         </Dialog>

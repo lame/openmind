@@ -32,6 +32,7 @@ pub mod erasing;
 pub mod expenses;
 pub mod exports;
 mod family;
+mod favorites;
 mod fees;
 pub mod flags;
 mod form;

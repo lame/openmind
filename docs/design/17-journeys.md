@@ -24,6 +24,8 @@ One product, not a set of tools. Each person sees one home, in their words, with
 
 **Main menu:** Today · Calendar · Clients · Marketing · Site · Money · Team · Settings. A role sees only what it uses. A front desk sees Today, Calendar, Clients. An instructor sees Today, My classes, My pay.
 
+**Favorites:** the home page of everyone who works here begins with the actions and pages that they use most. Each role starts with six, and each person changes them.
+
 ## Owner
 
 | Moment | What happens |

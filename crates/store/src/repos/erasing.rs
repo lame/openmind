@@ -337,6 +337,7 @@ pub(super) const ERASES: &[&str] = &[
     "DELETE FROM api_grants WHERE person_id = ?1",
     "DELETE FROM consents WHERE person_id = ?1",
     "DELETE FROM message_wishes WHERE person_id = ?1",
+    "DELETE FROM favorites WHERE person_id = ?1",
     "DELETE FROM reminder_wishes WHERE person_id = ?1",
     "DELETE FROM person_tags WHERE person_id = ?1",
     "DELETE FROM person_levels WHERE person_id = ?1",

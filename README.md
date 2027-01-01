@@ -60,6 +60,7 @@ npm run board                  # the progress towards v0.1, at http://127.0.0.1:
 npm run gen                    # after a change to an action: API description, web types, agent tools
 node tools/gates/check-sql.ts  # does PostgreSQL understand our SQL too? It starts one itself; nothing to install
 npm run test:worker            # only the tests inside Cloudflare's runtime
+npm run setup:amazon           # once: a local copy of Amazon, for one of them. Without it that one is left out
 npm run test:browser           # in real browsers. First: npx playwright install chromium webkit firefox
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
 npm run check:packages         # is a package on a public list of vulnerabilities? needs `cargo install cargo-audit --version 0.23.0 --locked`

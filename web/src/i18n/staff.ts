@@ -29,6 +29,7 @@ import { testsPage } from './texts/tests.ts';
 import { time } from './texts/time.ts';
 import { variables } from './texts/variables.ts';
 import { exports } from './texts/export.ts';
+import { favorites } from './texts/favorites.ts';
 import { groupsPage } from './texts/groups.ts';
 import { practice } from './texts/practice.ts';
 import { readers } from './texts/readers.ts';
@@ -72,6 +73,7 @@ export const staff = (language: AppLanguage) => ({
   productsPage: products[language],
   substitutesPage: substitutes[language],
   exportPage: exports[language],
+  favorites: favorites[language],
   groupsPage: groupsPage[language],
   practicePage: practice[language],
   readerPage: readers[language],

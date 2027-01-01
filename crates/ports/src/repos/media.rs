@@ -108,6 +108,15 @@ pub struct MediaRow {
     pub version: u32,
 }
 
+/// An uploaded file as the bucket has to have it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stored {
+    pub file: Id<StoredFile>,
+    pub parts: u32,
+    /// Everything in it is in the database too, as of a file of an import that was read.
+    pub was_read: bool,
+}
+
 pub trait MediaRepo {
     /// The newest first, without the removed ones.
     fn list(&self) -> Result<Vec<MediaRow>, DbFault>;
@@ -131,4 +140,9 @@ pub trait MediaRepo {
     /// Whether an email that was approved shows it.
     fn goes_out(&self, media: &Id<MediaItem>) -> Result<bool, DbFault>;
     fn remove(&self, media: &Id<MediaItem>, at: Timestamp) -> Result<(), DbFault>;
+    /// Every uploaded file that has to be in the bucket, also those of an import, and how many of
+    /// its parts are there. Not those that were removed.
+    fn stored(&self) -> Result<Vec<Stored>, DbFault>;
+    /// The same for one file. `None` if it does not have to be there.
+    fn stored_one(&self, file: &Id<StoredFile>) -> Result<Option<Stored>, DbFault>;
 }

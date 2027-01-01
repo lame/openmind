@@ -26,6 +26,8 @@ renew_recovery_codes: open.signed_in step.strong pages.ours people.only risk.ser
 remove_authenticator: open.signed_in step.strong pages.ours people.only risk.serious
 get_me: open.signed_in pages.ours people.only
 update_me: open.signed_in people.only
+get_my_favorites: open.signed_in pages.ours people.only
+set_my_favorites: open.signed_in pages.ours people.only
 list_sessions: open.signed_in pages.ours people.only
 end_session: open.signed_in pages.ours people.only risk.serious
 sign_out_elsewhere: open.signed_in pages.ours people.only risk.serious
@@ -400,8 +402,11 @@ change_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 end_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 get_booking_options: by.about of.owner of.family hidden scope.my_schedule
 get_fee_terms: by.about of.owner of.family hidden scope.my_schedule
+get_late_cost: at.bookings.edit pages.ours scope.read_people
 book_session: by.about of.owner of.family hidden scope.book_for_me
 cancel_booking: by.about of.owner of.family hidden scope.book_for_me
+list_classes_to_change_to: by.about of.owner of.family hidden scope.my_schedule
+change_class: by.about of.owner of.family hidden scope.book_for_me
 get_my_family: open.signed_in scope.my_schedule
 get_my_reminders: by.about of.owner of.family hidden scope.my_schedule
 set_my_reminders: by.about of.owner of.family hidden people.only
@@ -410,6 +415,7 @@ list_my_passes: by.about of.owner of.family hidden scope.my_schedule
 get_roster: by.about pages.ours scope.read_people
 book_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 cancel_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
+change_class_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 check_in: by.about pages.ours scope.book_for_people
 undo_check_in: by.about pages.ours scope.book_for_people
 mark_no_show: by.about pages.ours scope.book_for_people

@@ -326,6 +326,7 @@ const ABOUT_IT: &[&str] = &[
     "import_rows",
     "imports",
     "jobs",
+    "own_address",
 ];
 
 fn of_the_studio(mut all: BTreeMap<String, Vec<String>>) -> BTreeMap<String, Vec<String>> {

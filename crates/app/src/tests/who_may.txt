@@ -297,6 +297,7 @@ agents: proposes with BookForPeople
   leave_course *
   book_for_client *
   cancel_for_client *
+  change_class_for_client *
   forgive_booking *
   use_pass *
   book_appointment_for_client *
@@ -307,6 +308,7 @@ sign-in: usual
 agents: with ReadPeople
   get_live_guests *
   list_course_people *
+  get_late_cost *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual
@@ -833,6 +835,8 @@ agents: never
   list_passkeys
   get_me *
   update_me
+  get_my_favorites
+  set_my_favorites
   list_sessions
   end_session *
   sign_out_elsewhere
@@ -888,6 +892,7 @@ sign-in: usual
 agents: with BookForMe
   book_session *
   cancel_booking *
+  change_class *
   book_appointment *
   move_appointment *
   request_appointment *
@@ -907,6 +912,7 @@ sign-in: usual
 agents: with MySchedule
   get_booking_options *
   get_fee_terms
+  list_classes_to_change_to *
   get_my_family
   get_my_reminders
   list_my_bookings

@@ -161,6 +161,11 @@ Until a line has changed over, it *follows*: in a merchant that is live, the rul
 - When a seat opens, the first in line is booked or offered it, by studio policy. After the cancellation deadline they are always asked first, because they could not give it back for free. An offer lasts `offer_minutes`, but never past the moment booking closes or the last `quiet_minutes` begin. Then nobody is moved, and whoever comes first can book. When the class or the rules move, open offers are shortened to match.
 - Whoever joins the line says how they pay (a pass, or at the desk when staff add them), and that still counts when their turn comes.
 - A waitlisted person's pass, and whether they are free, is checked again when a place opens for them, never while it is still full. If it no longer works, they are skipped and told why.
+- **Changing to another class** is a cancel and a booking in one transaction, by the rules of both. If the new class can't be booked, the old one stays as it was. The first in line gets the place that it leaves, as after any cancel.
+  - It is paid in the same way: by the same pass, or by another of theirs if that one is of no use there. Who was to pay at the desk still does. It never turns into a place that has to be paid first.
+  - Until the last moment to cancel for free it costs nothing. After that, giving up the old class costs what a late cancel costs, and the page says so first. Staff can let it pass.
+  - Clients change within one studio, and never to a class that they have already. A private session is moved, not changed.
+- What was cancelled late stays among the bookings, for the client and for staff, with what it cost. It goes once the same class is booked again, or staff let it pass.
 - Who cancels late and then books the same class again pays once: the first visit is given back.
 - When the studio cancels a class, whoever had cancelled late gets the visit back too.
 - A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.
@@ -168,6 +173,12 @@ Until a line has changed over, it *follows*: in a merchant that is live, the rul
   - Who pays a fee gets the visit back. The studio chooses whether everyone pays it, or only who has a pass without a limit; for the others the visit is used up. Who has to pay a deposit pays no fee besides.
   - It is made a day after the session ends (`fees_due`), so the desk can let it pass before. If they come after all, take the place again, or the studio cancels, there is none, and one that was paid goes back.
   - A saved card pays it by itself only if that person said yes to at least this amount when booking (`fee_agreements`), and only on our own pages: a page of a website or an assistant could say yes without them. It is tried once. Otherwise it is a bill.
+- **Someone came to a class and never paid.** Where clients may book without a pass and pay when they come, or the desk booked them that way, they get a bill when the visit is settled, a day after the class ends. Until then the desk can take the money, or a pass.
+  - A class has no price of its own. What counts is the cheapest single visit (`drop_in`) on sale for it, at the price of the moment of booking, or of the day of the bill if it had none then. Their first visit has the price for new clients. If none is sold for that class, or it costs nothing, there is no bill. So a single visit for 0 that covers only the free classes keeps them free where another one covers every class, also for who had booked before it was on sale. Then the list of the class goes on saying that the visit is to be paid.
+  - A pass that they got since and that covers the class pays first, also one that the desk sold them the next morning, which then counts as if it had begun on the day of the class. A gift or a period of a membership that began later does not. The desk can do the same by hand, also once there is a bill. Who joined the course that the class is a part of gets no bill for one day of it.
+  - Who did not come gets none: for that there is the fee. Where a studio checks nobody in, whoever booked counts as there.
+  - The bill is the same as for a private session (section 18): the payer finds it in their account, the desk among the open bills, staff can let go of it, and it is income of that day. The studio chooses whether it goes out by email, with the two reminders, or not (`unpaid_class`). By email is the standard.
+  - A booking that came with an import gets none, because nobody knows whether it was paid in the old system. Once it is changed to another class, that holds for the new one too, and no pass pays for it by itself.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
 ### Courses

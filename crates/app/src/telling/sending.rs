@@ -1,7 +1,7 @@
 //! Turns the news that waits into one email, right before it is sent.
 
-use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
 use openmind_core::booking::BookingState;
@@ -31,6 +31,7 @@ pub(crate) struct Recipient {
     pub company: String,
     pub locale: Locale,
     mailbox: Mailbox,
+    address: Option<String>,
 }
 
 impl Recipient {
@@ -40,6 +41,7 @@ impl Recipient {
             company: &self.company,
             locale: &self.locale,
             now,
+            address: self.address.as_deref(),
         }
     }
 
@@ -85,6 +87,7 @@ pub(crate) fn recipient(
                 company: company.name,
                 locale: locale.unwrap_or(company.default_locale),
                 mailbox,
+                address: repos.company().address()?,
             }));
         }
     }
@@ -209,7 +212,7 @@ pub(crate) fn news(
     }
     sort(&mut told);
     beside.text_of_visits(&told, &recipient.person, repos)?;
-    Ok(sent(&told, recipient, now))
+    sent(&told, recipient, repos, now)
 }
 
 /// The booking as it is now, if its studio is still live.
@@ -230,16 +233,36 @@ fn sort(told: &mut [Told]) {
     told.sort_by_key(|(audience, about, visit)| (*audience, order(*about), visit.starts_at));
 }
 
-fn sent(told: &[Told], recipient: Recipient, now: Timestamp) -> Option<OutgoingMessage> {
+/// Whether one of those who come has yet to fill in a form for what they have booked.
+fn asks_for_form(told: &[Told], repos: &dyn Repos, now: Timestamp) -> Result<bool, DbFault> {
+    let coming = told.iter().filter(|(audience, about, _)| {
+        *audience == Audience::Client && (goes_on(*about) || *about == About::Reminder)
+    });
+    let who: BTreeSet<_> = coming.map(|(_, _, visit)| &visit.client).collect();
+    for person in who {
+        if !repos.forms().asked_of(person, now)?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn sent(
+    told: &[Told],
+    recipient: Recipient,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Option<OutgoingMessage>, DbFault> {
     if told.is_empty() {
-        return None;
+        return Ok(None);
     }
     let booked = told
         .iter()
         .filter(|(audience, about, _)| *audience == Audience::Client && goes_on(*about));
     let file = calendar::file(booked.map(|(_, _, visit)| visit), now);
-    let letter = letter(told, &recipient.header(now));
-    Some(recipient.message(letter, file))
+    let asks = asks_for_form(told, repos, now)?;
+    let letter = letter(told, asks, &recipient.header(now));
+    Ok(Some(recipient.message(letter, file)))
 }
 
 /// What is lost comes first.
@@ -302,5 +325,5 @@ pub(crate) fn reminder(
     let told = is_so.then_some((Audience::Client, About::Reminder, visit));
     let told: Vec<_> = told.into_iter().collect();
     beside.text_of_visits(&told, &recipient.person, repos)?;
-    Ok(sent(&told, recipient, now))
+    sent(&told, recipient, repos, now)
 }

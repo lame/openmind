@@ -68,6 +68,8 @@ fn fee_of(row: &BookingRow, place: &Place, repos: &dyn Repos) -> Result<Option<L
 #[derive(Clone, Debug)]
 pub(crate) struct Visit {
     pub booking: Id<Booking>,
+    /// Who comes.
+    pub client: Id<Person>,
     pub state: BookingState,
     /// Goes up when the session changes.
     pub edition: u32,
@@ -285,6 +287,7 @@ pub(crate) fn visit(
         row.state == BookingState::LateCancelled && repos.passes().used_by(&row.id)?.is_some();
     Ok(Some(Visit {
         booking: row.id.clone(),
+        client: row.person.clone(),
         state: row.state,
         edition: session.version,
         starts_at: session.slot.starts_at,

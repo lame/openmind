@@ -6,6 +6,7 @@ export const AMOUNTS: Readonly<Record<string, readonly string[]>> = {
   book_appointment: ['late_cancel', 'no_show'],
   book_session: ['late_cancel', 'no_show'],
   change_appointment_option: ['amount'],
+  change_class: ['late_cancel', 'no_show'],
   change_credit: ['amount'],
   change_discount: ['amount'],
   change_product: ['choices', 'least', 'most', 'sign_up_fee'],

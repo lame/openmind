@@ -123,6 +123,8 @@ it('writes an offer in two languages, and leaves out one without a name', async 
   await press('Guardar');
   await isClosed();
   await press('Agregar algo que ofreces');
+  // One place is usual for a private session, and ten for a class.
+  await type('Qué es', 'appointment');
   await type('Nombre · inglés', 'Private hour');
   await press('Guardar');
   await isClosed();
@@ -132,7 +134,7 @@ it('writes an offer in two languages, and leaves out one without a name', async 
     version: 2,
     copy: { en: { name: 'Slow Flow' }, es: { name: 'Flujo lento' } },
   });
-  expect(made).toMatchObject({ kind: 'class', minutes: 60 });
+  expect(made).toMatchObject({ kind: 'appointment', minutes: 60, default_capacity: 1 });
   expect(made).toHaveProperty('copy', {
     en: { name: 'Private hour', summary: '', description: '' },
   });

@@ -70,6 +70,7 @@ pub mod expenses;
 pub mod experiments;
 pub mod exports;
 pub mod factors;
+pub mod favorites;
 pub mod feeds;
 pub mod fees;
 pub mod flag_plans;
@@ -155,6 +156,7 @@ use expenses::ExpenseRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use exports::ExportRepo;
 use factors::FactorRepo;
+use favorites::FavoriteRepo;
 use feeds::FeedRepo;
 use fees::FeeRepo;
 use flag_plans::FlagPlanRepo;
@@ -264,6 +266,7 @@ pub trait Repos {
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
     fn expenses(&self) -> &dyn ExpenseRepo;
+    fn favorites(&self) -> &dyn FavoriteRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn credit(&self) -> &dyn CreditRepo;
     fn gift_cards(&self) -> &dyn GiftCardRepo;
@@ -376,6 +379,10 @@ pub trait CompanyRepo {
     /// The clock of what belongs to no studio: that of the first merchant.
     fn time_zone(&self) -> Result<Zone, DbFault>;
     fn has_studio(&self, studio: &Id<Studio>) -> Result<bool, DbFault>;
+    /// Where its pages are, such as `https://studio.example`, for what is sent when nobody asks.
+    /// `None` until an owner or an admin changed something there.
+    fn address(&self) -> Result<Option<String>, DbFault>;
+    fn set_address(&self, origin: &str) -> Result<(), DbFault>;
     /// Writes only if the version is still `company.version`, and adds one to it.
     fn change(&self, company: &Company) -> Result<Saved, DbFault>;
 }

@@ -1,4 +1,5 @@
 import type { Messages } from '../i18n/messages.ts';
+import type { Does } from './asked.ts';
 import { can, canFor, type Me, type Permission } from './me.ts';
 import { SEES_SALES } from './rights.ts';
 
@@ -38,6 +39,8 @@ interface Facts {
   readonly kind: 'page' | 'action';
   readonly group: Group;
   readonly to: string;
+  /** What the address says more, such as what the page opens at once. */
+  readonly search?: { readonly do: Does; readonly view?: 'card' };
   readonly name: (messages: Messages) => string;
   /** It only decides what to show. The server asks again. */
   readonly may: May;
@@ -418,7 +421,47 @@ const PAGES = [
   },
 ] as const satisfies readonly Omit<Facts, 'kind'>[];
 
-type Listed = (typeof PAGES | typeof SETTINGS | typeof MARKETING)[number];
+/** What someone can begin from anywhere. The page that it is on opens it at once. */
+const ACTIONS = [
+  {
+    key: 'add-class',
+    group: 'schedule',
+    under: 'calendar',
+    to: '/calendar',
+    search: { do: 'add' },
+    name: ({ schedulePage }) => schedulePage.plan,
+    may: needs('schedule.edit'),
+  },
+  {
+    key: 'add-hours',
+    group: 'team',
+    under: 'hours',
+    to: '/hours',
+    search: { view: 'card', do: 'add' },
+    name: ({ favorites }) => favorites.addHours,
+    may: needs('tasks.edit'),
+  },
+  {
+    key: 'add-task',
+    group: 'team',
+    under: 'tasks',
+    to: '/board',
+    search: { do: 'add' },
+    name: ({ boardPage }) => boardPage.addTask,
+    may: needs('tasks.edit'),
+  },
+  {
+    key: 'add-post',
+    group: 'marketing',
+    under: 'marketing',
+    to: '/marketing',
+    search: { do: 'add' },
+    name: ({ marketingPage }) => marketingPage.write,
+    may: needs('marketing.edit'),
+  },
+] as const satisfies readonly Omit<Facts, 'kind'>[];
+
+type Listed = (typeof PAGES | typeof ACTIONS | typeof SETTINGS | typeof MARKETING)[number];
 
 export interface Destination extends Facts {
   readonly key: Listed['key'];
@@ -427,12 +470,13 @@ export interface Destination extends Facts {
 }
 
 /**
- * Every page that someone goes to by itself, in the order of the menu. What leads to pages is made
- * from it: the menu, the tabs of the settings and of marketing, and the favorites. A page that needs
- * to know which one, such as a client or a sale, is not here.
+ * Every page that someone goes to by itself, and what they can begin from anywhere, in the order of
+ * the menu. What leads to pages is made from it: the menu, the tabs of the settings and of marketing,
+ * and the favorites. A page that needs to know which one, such as a client or a sale, is not here.
  */
 export const DESTINATIONS: readonly Destination[] = [
   ...PAGES.map((one) => ({ kind: 'page' as const, ...one })),
+  ...ACTIONS.map((one) => ({ kind: 'action' as const, ...one })),
   ...SETTINGS.map((one) => ({
     kind: 'page' as const,
     group: 'settings' as const,
@@ -454,7 +498,7 @@ export const destinationsFor = (me: Who, has: Has | undefined): readonly Destina
 
 /** The details of a page that this person may see. */
 export const under = (key: Destination['key'], me: Who): readonly Destination[] =>
-  DESTINATIONS.filter((one) => one.under === key && one.may(me, undefined));
+  DESTINATIONS.filter((one) => one.kind === 'page' && one.under === key && one.may(me, undefined));
 
 const isAt = (pathname: string, { to }: Destination): boolean =>
   pathname === to || pathname.startsWith(`${to}/`);

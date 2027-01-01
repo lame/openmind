@@ -87,6 +87,10 @@ After each action everything on the screen is read again, and its button is busy
 
 `parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the tabs of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
 
+**An action can be opened by its address.** `?do=add` opens the form that the page is for, such as a new task on the board. `useAsked('add')` of `parts/asked.ts` says so, and `OpenForm` takes it. Closing the form takes it out of the address. In the list such an entry has the kind `action`, and `under` names its page.
+
+**Favorites.** Everyone who works here has some of that list on the home page (`parts/favorites.tsx`), and can add, remove and order them. The server keeps only the keys, for each person and not for the computer. It does not know what they mean, so a key never changes. Whoever chose nothing sees the start of their role (`parts/own-favorites.ts`), which may get better with each release. What someone may not use now is not shown and not lost: it is there again once they may.
+
 ## Three areas, one app
 
 | Area | For | Notes |
@@ -102,7 +106,7 @@ After each action everything on the screen is read again, and its button is busy
 - **One Openmind app in each store.** The first screen asks for the studio: scan a code, tap a link, or type the studio code. The app then takes that studio's name, colour and logo. A person can add several studios.
 - **The app's screens are inside the app,** not loaded from the instance. This is safer in review, starts fast, and is why the version rules in section 6 exist.
 - **Studio codes** are looked up at our directory. A self-hosted instance can register there for free, after proving its domain with a DNS record, or be reached by its address without us. The app shows the studio's domain before it is added, and we can remove a false one at once.
-- **Links** in emails go to the instance's website. "Open in the app" uses `go.<our domain>/<studio code>/...`, because a store app can only claim links of domains named inside it, and it cannot name every self-hosted domain.
+- **Links** in emails go to the instance's website, at the address where an owner last worked ([decisions](../decisions.md#messages-and-marketing)). "Open in the app" uses `go.<our domain>/<studio code>/...`, because a store app can only claim links of domains named inside it, and it cannot name every self-hosted domain.
 - **Sign-in on phones is an emailed code.** Passkeys need the same domain claim, so on phones they work only for studios on our domain. In browsers they work everywhere.
 - **Digital sales** follow `sale_route` (section 2). An in-app purchase in a shared app would pay the app's owner, us, not the studio. That is a second reason to sell digital items on the web.
 - **Branded apps** later: the same project built with a company's name and keys, and published from the company's own developer account, as Apple asks for template apps.

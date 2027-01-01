@@ -244,6 +244,8 @@ fn asked(row: &RequestRow, facts: &Facts, header: &Header<'_>) -> (String, Vec<S
         "Responde en Openmind antes del",
     );
     parts.push(sentence(&format!("{answer} {}", facts.until)));
+    let page = format!("/private?studio={}", row.studio);
+    parts.extend(header.link(("Private sessions", "Sesiones privadas"), &page));
     (subject, parts)
 }
 
@@ -273,6 +275,7 @@ fn offered(row: &RequestRow, facts: &Facts, header: &Header<'_>) -> (String, Vec
     let take = header.say("Say yes in your account.", "Acéptala en tu cuenta.");
     let kept = sentence(&format!("{kept} {}", facts.until));
     parts.push(format!("{kept} {take}"));
+    parts.extend(header.link(("Your bookings", "Tus reservas"), "/bookings"));
     (format!("{offer}: {time}"), parts)
 }
 
@@ -292,5 +295,6 @@ fn declined(row: &RequestRow, facts: &Facts, header: &Header<'_>) -> (String, Ve
         "You can ask for another time in your account.",
         "Puedes pedir otra hora en tu cuenta.",
     ));
+    parts.extend(header.link(("Your bookings", "Tus reservas"), "/bookings"));
     (format!("{no}: {}", facts.what), parts)
 }

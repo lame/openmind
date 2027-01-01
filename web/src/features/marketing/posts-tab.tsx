@@ -5,6 +5,7 @@ import { useAllPosts } from '../../api/hooks.ts';
 import { dayIn, dayText, onClock, timeText, weekOf } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
+import { useAsked } from '../../parts/asked.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { WeekSteps } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -70,6 +71,7 @@ function Posts({
   const { timeZone } = usePlatform();
   const [opened, setOpened] = useState<Post>();
   const waiting = useWaiting();
+  const asked = useAsked('add');
   const toCard = useCard(zone);
   const all = [...calendar.posts, ...waiting.flatMap(({ reading }) => known(reading) ?? [])];
   return (
@@ -84,7 +86,7 @@ function Posts({
         empty={texts.nothingDay}
         controls={
           <WeekSteps first={days[0] ?? ''} onGo={onGo}>
-            <OpenForm label={texts.write}>
+            <OpenForm label={texts.write} asked={asked}>
               {(close, cancel) => <WriteForm cancel={cancel} onDone={close} />}
             </OpenForm>
           </WeekSteps>

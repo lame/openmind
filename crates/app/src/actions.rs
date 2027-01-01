@@ -25,10 +25,10 @@ use openmind_contract::board::{
     SetMyBoardEmails, SetUpBoard,
 };
 use openmind_contract::bookings::{
-    BookForClient, BookSession, CancelBooking, CancelForClient, CheckIn, ForgiveBooking,
-    GetBookingOptions, GetBookingRules, GetFeeTerms, GetRoster, GoLive, ListClientBookings,
-    ListClientPasses, ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn,
-    UsePass,
+    BookForClient, BookSession, CancelBooking, CancelForClient, ChangeClass, ChangeClassForClient,
+    CheckIn, ForgiveBooking, GetBookingOptions, GetBookingRules, GetFeeTerms, GetLateCost,
+    GetRoster, GoLive, ListClassesToChangeTo, ListClientBookings, ListClientPasses, ListMyBookings,
+    ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
 };
 use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
@@ -66,6 +66,7 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
+use openmind_contract::favorites::{GetMyFavorites, SetMyFavorites};
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
 use openmind_contract::flag_tests::{
     ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, NoteFlagSeen, StartFlagTest,
@@ -379,8 +380,11 @@ fn agents(visitor: &mut impl Visit) {
 fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetBookingOptions>();
     visitor.query::<GetFeeTerms>();
+    visitor.query::<GetLateCost>();
     visitor.command::<BookSession>();
     visitor.command::<CancelBooking>();
+    visitor.query::<ListClassesToChangeTo>();
+    visitor.command::<ChangeClass>();
     visitor.query::<GetMyFamily>();
     visitor.query::<GetMyReminders>();
     visitor.command::<SetMyReminders>();
@@ -389,6 +393,7 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<GetRoster>();
     visitor.command::<BookForClient>();
     visitor.command::<CancelForClient>();
+    visitor.command::<ChangeClassForClient>();
     visitor.command::<CheckIn>();
     visitor.command::<UndoCheckIn>();
     visitor.command::<MarkNoShow>();
@@ -542,6 +547,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<RemoveAuthenticator>();
     visitor.query::<GetMe>();
     visitor.command::<UpdateMe>();
+    visitor.query::<GetMyFavorites>();
+    visitor.command::<SetMyFavorites>();
     visitor.query::<ListSessions>();
     visitor.command::<EndSession>();
     visitor.command::<SignOutElsewhere>();

@@ -1,10 +1,14 @@
 import { Link } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
+import { FavoritesRoom } from '../../parts/favorites-room.tsx';
 import type { Entry } from '../../parts/known.tsx';
+import { useMe } from '../../parts/me.ts';
 import { NotLiveYet } from '../../parts/not-live.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import type { Place } from '../../parts/week-of-studio.tsx';
+import { Guard } from '../../ui/not-loaded.tsx';
 import { Note, Onward, Page } from '../../ui/page.tsx';
 import { PublicCourses } from './public-courses.tsx';
 import { PublicWeek } from './public-week.tsx';
@@ -33,6 +37,7 @@ export function HomePage({
   return outcome?.type === 'ok' ? (
     <Page title={outcome.value.name}>
       <NotLiveYet />
+      <AtWork />
       <ToPrivate />
       <PublicWeek place={place} entry={entry} onGo={onGo} />
       <PublicCourses />
@@ -42,6 +47,23 @@ export function HomePage({
       <Shown reading={instance}>{() => null}</Shown>
     </Page>
   );
+}
+
+/** Clients never load it. */
+const Favorites = lazy(async () => ({
+  default: (await import('../../parts/favorites.tsx')).Favorites,
+}));
+
+/** What someone who works here uses most. Without it, the page goes on as it is. */
+function AtWork() {
+  const isAtWork = (useMe()?.permissions.length ?? 0) > 0;
+  return isAtWork ? (
+    <Guard instead={() => null}>
+      <Suspense fallback={<FavoritesRoom />}>
+        <Favorites />
+      </Suspense>
+    </Guard>
+  ) : null;
 }
 
 /** Only where there is something private to book, in a studio that is open. */

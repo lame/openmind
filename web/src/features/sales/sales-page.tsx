@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -9,6 +10,7 @@ import { SEES_SALES } from '../../parts/rights.ts';
 
 /** As many as the server sends at once. */
 const PAGE = 50;
+const PAGE_OWED = 100;
 
 export interface SalesPlace {
   readonly studio?: string | undefined;
@@ -16,7 +18,7 @@ export interface SalesPlace {
   readonly below?: number | undefined;
 }
 
-/** What members owe, and what was sold, the newest first. */
+/** What clients owe, and what was sold, the newest first. */
 export function SalesPage({
   place,
   onGo,
@@ -44,7 +46,7 @@ export function SalesPage({
                 {drawer}
               </Link>
             </Row>
-            {place.below === undefined && <Owed studioId={studio_id} />}
+            {place.below === undefined && <Owed key={studio_id} studioId={studio_id} />}
             <Sold
               studioId={studio_id}
               below={place.below}
@@ -61,12 +63,37 @@ export function SalesPage({
 
 function Owed({ studioId }: { studioId: string }) {
   const texts = useMessages().salesPage;
+  const [above, setAbove] = useState<number>();
+  const asked = { studio_id: studioId, ...(above !== undefined && { above }) };
+  const reading = useRead('/api/v1/desk/owed', asked);
   return (
-    <Shown isQuiet reading={useRead('/api/v1/desk/owed', { studio_id: studioId })}>
+    <Shown isQuiet reading={reading}>
       {({ items }) =>
-        items.length > 0 && (
+        (items.length > 0 || above !== undefined) && (
           <Section title={texts.owed}>
             <OrderList orders={items} />
+            <Row>
+              {above !== undefined && (
+                <Button
+                  quiet
+                  onPress={() => {
+                    setAbove(undefined);
+                  }}
+                >
+                  {texts.oldest}
+                </Button>
+              )}
+              {items.length === PAGE_OWED && (
+                <Button
+                  quiet
+                  onPress={() => {
+                    setAbove(items.at(-1)?.number);
+                  }}
+                >
+                  {texts.newer}
+                </Button>
+              )}
+            </Row>
           </Section>
         )
       }
