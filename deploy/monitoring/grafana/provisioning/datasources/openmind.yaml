@@ -1,0 +1,43 @@
+apiVersion: 1
+datasources:
+  - {
+      name: Numbers,
+      uid: numbers,
+      type: prometheus,
+      url: "http://prometheus:9090",
+      isDefault: true,
+      jsonData: { timeInterval: 30s },
+    }
+  - name: Traces
+    uid: traces
+    type: tempo
+    url: http://tempo:3200
+    jsonData:
+      tracesToLogsV2:
+        {
+          datasourceUid: faults,
+          customQuery: true,
+          query: '{service_namespace="openmind"} | trace_id = "$${__span.traceId}"',
+        }
+  - name: Faults
+    uid: faults
+    type: loki
+    url: http://loki:3100
+    jsonData:
+      derivedFields:
+        [
+          {
+            name: The request,
+            matcherType: label,
+            matcherRegex: trace_id,
+            datasourceUid: traces,
+            url: "$${__value.raw}",
+          },
+        ]
+  - {
+      name: Alerts,
+      uid: alerts,
+      type: alertmanager,
+      url: "http://alertmanager:9093",
+      jsonData: { implementation: prometheus },
+    }

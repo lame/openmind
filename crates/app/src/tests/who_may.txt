@@ -683,6 +683,7 @@ agents: never
   set_text_limit *
   list_programs
   remove_program *
+  get_health
   list_backups
   compare_backup *
   list_variables

@@ -97,7 +97,26 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     finish(outside, broken)
 }
 
-/// The same for connected apps, in a run beside the other one. No app waits for another here: what is
+/// Runs what is due for so long, and answers whether that was enough. What is left stays due, so that
+/// a service that answers slowly does not keep everything else waiting.
+pub async fn run_some(outside: Outside<'_>, most: SignedDuration) -> Result<bool, DbFault> {
+    let until = after(outside.clock.now(), most);
+    let mut broken = None;
+    loop {
+        let claimed = claim(outside, Lanes::AllOthers)?;
+        if claimed.is_empty() {
+            return broken.map_or(Ok(true), Err);
+        }
+        for effect in claimed {
+            broken = run_one(outside, &effect).await.err().or(broken);
+        }
+        if outside.clock.now() >= until {
+            return broken.map_or(Ok(false), Err);
+        }
+    }
+}
+
+/// The same as [`run_due`] for connected apps, in a run beside the other one. No app waits for another here: what is
 /// taken at once is always for different ones.
 pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     sending_news::plan(outside)?;

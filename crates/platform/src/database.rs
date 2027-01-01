@@ -1,6 +1,7 @@
 //! [`Database`] over the Durable Object's own `SQLite`. `tests/worker` runs the same tests on it
 //! as on rusqlite.
 
+use crate::recording;
 use openmind_ports::database::{
     ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table, check_values,
 };
@@ -43,6 +44,7 @@ impl Statements {
         keep: Keep,
     ) -> Result<T, E> {
         let mut answer = None;
+        let before = recording::rows();
         let closed = self.storage.transaction_sync(|| {
             let result = work(self);
             let commit = keep == Keep::Changes && result.is_ok();
@@ -52,6 +54,7 @@ impl Statements {
             }
             Err(worker::Error::RustError("undo".to_owned()))
         });
+        recording::note(|work| work.transacted(before));
         let answer = answer.unwrap_or(Err(DbFault::Unavailable.into()))?;
         match (keep, closed) {
             (Keep::Changes, Err(error)) => Err(fault(&error).into()),
@@ -86,6 +89,12 @@ impl Statements {
     }
 }
 
+/// Counts a statement that is done.
+fn ran(cursor: &SqlCursor) {
+    let count = |rows: usize| u64::try_from(rows).unwrap_or(0);
+    recording::note(|work| work.ran(count(cursor.rows_read()), count(cursor.rows_written())));
+}
+
 fn bound(value: &SqlValue) -> SqlStorageValue {
     match value {
         SqlValue::Null => SqlStorageValue::Null,
@@ -113,13 +122,14 @@ impl Statements {
                 values: &values,
             })?;
         }
+        ran(&cursor);
         Ok(())
     }
 }
 
 impl Sql for Statements {
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault> {
-        self.start(sql, values)?;
+        ran(&self.start(sql, values)?);
         // The cursor's own count includes the entries of each index.
         let counts = self.rows("SELECT changes() AS n", &[], |row| row.int("n"))?;
         let count = counts.first().ok_or(DbFault::Unavailable)?;
@@ -138,6 +148,10 @@ impl Sql for Statements {
             Ok(())
         })?;
         Ok(all)
+    }
+
+    fn size_bytes(&self) -> Result<u64, DbFault> {
+        u64::try_from(self.sql.database_size()).map_err(|_| DbFault::TooLarge)
     }
 
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {

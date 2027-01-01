@@ -62,6 +62,7 @@ pub mod passes;
 pub mod pay;
 pub mod payouts;
 pub mod people;
+pub mod pieces;
 pub mod places;
 mod plan;
 pub mod prices;
@@ -91,6 +92,7 @@ pub mod upkeep;
 pub mod variables;
 mod version;
 pub mod videos;
+pub mod watch;
 pub mod webhooks;
 mod words;
 

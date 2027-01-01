@@ -1672,6 +1672,7 @@ dependencies = [
  "futures-util",
  "getrandom",
  "jiff 1.1.1",
+ "openmind-core",
  "openmind-ports",
  "worker",
 ]

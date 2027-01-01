@@ -95,7 +95,7 @@ fn runs_jobs(shop: &Shop) {
         ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
     };
     studio.script("DELETE FROM jobs;");
-    assert!(crate::jobs::run_due(&studio.store, &ask).is_ok());
+    assert!(crate::jobs::run_at_once(&studio.store, &ask).is_ok());
 }
 
 /// A day of 24 hours, in which we look at what is due a few times.

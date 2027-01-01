@@ -15,7 +15,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 use super::multipart::{self, Part};
-use super::{Cloudflare, Reply};
+use super::{Cloudflare, Monitoring, Reply};
 use crate::operation::Release;
 use crate::package::{
     Migration, Observability, Package, RateLimit, RunWorkerFirst, SimpleLimit, WorkerSettings,
@@ -70,6 +70,8 @@ enum Binding<'a> {
     },
     #[serde(rename = "plain_text")]
     PlainText { name: &'static str, text: &'a str },
+    #[serde(rename = "secret_text")]
+    SecretText { name: &'static str, text: &'a str },
 }
 
 #[derive(Serialize)]
@@ -160,7 +162,10 @@ impl Cloudflare<'_> {
             package.manifest.worker.migrations.as_deref(),
             tag_now.as_deref(),
         );
-        let bindings = bindings(&package.manifest.worker, instance, release)?;
+        let mut bindings = bindings(&package.manifest.worker, instance, release)?;
+        if let Some(monitoring) = &self.account.monitoring {
+            add_monitoring(&mut bindings, monitoring, instance);
+        }
         let jwt = self.upload_assets(&instance.script, &package).await?;
         let metadata = metadata(instance, &package, bindings, migrations, &jwt)?;
         let form = script_form(self.entropy, &metadata, &package)?;
@@ -372,6 +377,33 @@ fn bindings<'a>(
         text: release.as_str(),
     });
     Ok(list)
+}
+
+/// Under the name of its Worker, so that an alert says which instance it is about.
+fn add_monitoring<'a>(
+    list: &mut Vec<Binding<'a>>,
+    monitoring: &'a Monitoring,
+    instance: &'a Instance,
+) {
+    list.extend([
+        Binding::PlainText {
+            name: "OTEL_EXPORTER_OTLP_ENDPOINT",
+            text: &monitoring.endpoint,
+        },
+        Binding::PlainText {
+            name: "OTEL_SERVICE_NAME",
+            text: &instance.script,
+        },
+    ]);
+    list.extend(
+        monitoring
+            .headers
+            .iter()
+            .map(|headers| Binding::SecretText {
+                name: "OTEL_EXPORTER_OTLP_HEADERS",
+                text: headers.reveal(),
+            }),
+    );
 }
 
 fn metadata<'a>(

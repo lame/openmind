@@ -1,5 +1,7 @@
 //! What reports count. Nothing of it is stored: it is counted from the bookings when someone asks.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff::civil::{Date, Time};
 use openmind_core::id::{Id, Person, Service, Studio};
@@ -58,6 +60,17 @@ pub struct Brought {
     pub late_cancels: u32,
 }
 
+impl Brought {
+    #[must_use]
+    pub fn plus(self, more: Self) -> Self {
+        Self {
+            visits: self.visits.saturating_add(more.visits),
+            no_shows: self.no_shows.saturating_add(more.no_shows),
+            late_cancels: self.late_cancels.saturating_add(more.late_cancels),
+        }
+    }
+}
+
 /// Which people of a report.
 #[derive(Clone, Copy, Debug)]
 pub struct Behind<'a> {
@@ -68,6 +81,16 @@ pub struct Behind<'a> {
     /// The last one of the page before.
     pub after: Option<(Date, &'a Id<Person>)>,
     pub most: u32,
+    /// Only for passes.
+    pub holders: Holders<'a>,
+}
+
+/// Some of those who ever had a pass, so that a few can be read at a time. `None` has no end there.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Holders<'a> {
+    /// The last one of those before.
+    pub after: Option<&'a Id<Person>>,
+    pub until: Option<&'a Id<Person>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,13 +102,29 @@ pub struct BehindRow {
     pub on_day: Date,
 }
 
+/// Where some of them end, by id, and how many passes they have.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HoldersUntil {
+    pub person: Id<Person>,
+    pub passes: u32,
+}
+
 pub trait ReportRepo {
+    /// How much there is to read on each day, in sessions. Days with nothing may be missing.
+    fn busy_days(&self, studios: &[Id<Studio>], days: Days)
+    -> Result<BTreeMap<Date, u32>, DbFault>;
+    /// The next people with about so many passes together. `None` if nobody is left.
+    fn some_holders(
+        &self,
+        after: Option<&Id<Person>>,
+        passes: u32,
+    ) -> Result<Option<HoldersUntil>, DbFault>;
     fn attendance(&self, asked: Asked<'_>) -> Result<Vec<AttendanceRow>, DbFault>;
     fn brought(&self, asked: Asked<'_>) -> Result<Brought, DbFault>;
     fn first_visits(&self, asked: Asked<'_>) -> Result<Vec<FirstVisitRow>, DbFault>;
     fn members(&self, asked: Asked<'_>) -> Result<Members, DbFault>;
     /// Clients whose last pass was over in these days, with nothing that lasted longer.
-    fn without_a_pass(&self, asked: Asked<'_>) -> Result<u32, DbFault>;
+    fn without_a_pass(&self, asked: Asked<'_>, holders: Holders<'_>) -> Result<u32, DbFault>;
     /// The latest day first.
     fn people(&self, asked: Asked<'_>, behind: Behind<'_>) -> Result<Vec<BehindRow>, DbFault>;
 }

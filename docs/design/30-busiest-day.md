@@ -10,7 +10,7 @@ Booking for the next week opens at noon, and hundreds of people want the same fe
 2. **Nobody paid twice,** among 240 who bought a pass online and 240 at the desk in each run, though each step of paying was sent twice at once. Our own list and that of the made-up provider of cards agree.
 3. **Up to 1,000 people who come within a minute are served quickly:** 95 of 100 bookings take less than a fifth of a second. At 1,200 it is at the edge, and from 1,500 on people wait seconds. Nothing is lost then.
 4. **How much is stored makes hardly any difference to a booking.** With 4.5 times the bookings it was as fast.
-5. **Long reports and backups are what hurts.** Nobody gets an answer meanwhile: for 4 to 11 seconds in a large studio, and up to 13 in a company of 20 studios.
+5. **Long reports and backups are what hurts.** Nobody got an answer meanwhile: for 4 to 11 seconds in a large studio, and up to 13 in a company of 20 studios. Since then reports are read in short parts, and nobody waits for them any more ([section 32](32-slow-work.md#what-it-is-now)).
 6. **Backups end far too early.** A large studio cannot be backed up any more after about 110,000 bookings, which is nine months ([#108](https://github.com/lame/openmind/issues/108)).
 
 **So is SQLite fast enough in the long run?** For booking, yes, and a PostgreSQL elsewhere would be slower ([section 29](29-data-store.md)). Long reports and backups are not good enough for a large studio. Both can be mended without another database. What cannot be mended that way is the room: a company of 20 studios fills its 10 GB in less than three years.
@@ -19,7 +19,7 @@ Booking for the next week opens at noon, and hundreds of people want the same fe
 
 **1,000 people within a minute, half of them in the first 12 seconds, for one company.** In the test, that is about four people for each of 240 places. A company that expects more needs something in front, such as a waiting room, or classes that open at different hours.
 
-Long reports and backups do not keep to that limit today. They are mended first ([#108](https://github.com/lame/openmind/issues/108) and [#214](https://github.com/lame/openmind/issues/214)).
+Backups do not keep to that limit today and are mended next ([#108](https://github.com/lame/openmind/issues/108)). Long reports were mended after this measurement ([#214](https://github.com/lame/openmind/issues/214)): [section 32](32-slow-work.md#what-it-is-now) has their new times.
 
 ## Who is made up
 

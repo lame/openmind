@@ -1,0 +1,327 @@
+//! How long each action and each job holds the database. Everyone else waits meanwhile, so none may
+//! take long, also at a large studio (`docs/design/32-slow-work.md`).
+//!
+//! Steps of `SQLite` are counted, because a clock says something else on each computer. The same
+//! studio is made in two sizes. What grows between them grows on up to a large one.
+
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+
+use openmind_contract::reports::ListReportPeople;
+use openmind_core::access::OwnWork;
+use openmind_core::report::PeopleBehind;
+use openmind_ports::database::SqlValue;
+use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::{Ending, Store, Work};
+use schemars::JsonSchema;
+use serde::Serialize;
+use serde_json::Value;
+
+use super::*;
+use crate::actions::{Visit, visit};
+use crate::jobs::run_at_once;
+use crate::pieces::{AT_ONCE, Pieces};
+
+/// Bookings of a large studio after some years.
+const LARGE: u64 = 300_000;
+/// The sessions of the two that are counted, with seven bookings each.
+const SESSIONS: [i64; 2] = [2_000, 4_000];
+const OF_EACH: u64 = 7;
+/// A piece of a report is this much smaller here, as the studio is.
+const SMALLER: u32 = 20;
+/// At most about 90 ms on the computers this was measured on, and two to three times as long on the
+/// platform.
+const MOST: u64 = 1_000_000;
+/// What takes longer today, and how long it may. The work for it is in issue #229. This list only gets
+/// shorter: what has become quick is taken out.
+const LONGER: [(&str, u64); 5] = [
+    ("CheckBooks", 32_000_000),
+    ("count_auto_email", 10_000_000),
+    ("report_people, Visits", 3_100_000),
+    ("list_expenses", 3_000_000),
+    ("ForgetArrivals", 2_100_000),
+];
+/// How many actions find something to do here. The others end early, and nothing is known of them. This
+/// only goes up.
+const ANSWERED: usize = 241;
+
+#[test]
+fn nothing_holds_the_database_for_long() {
+    let [small, large] = SESSIONS.map(held);
+    let answered = large.values().filter(|held| held.is_answered);
+    let answered = answered.count();
+    assert!(answered >= ANSWERED, "{answered} find something to do");
+    for (name, large) in &large {
+        let steps = at_a_large_one([small[name], *large]);
+        let longer = LONGER.iter().find(|(longer, _)| longer == name);
+        if let Some((_, most)) = longer {
+            assert!(steps > MOST, "{name} is quick now, take it out: {steps}");
+            assert!(steps <= *most, "{name} got longer: {steps} steps");
+        } else {
+            assert!(steps <= MOST, "{name} holds up everyone: {steps} steps");
+        }
+    }
+    assert!(LONGER.iter().all(|(name, _)| large.contains_key(*name)));
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Held {
+    /// The longest time in one go.
+    steps: u64,
+    in_pieces: bool,
+    is_answered: bool,
+}
+
+/// What it takes at a large studio, in a straight line from the two.
+fn at_a_large_one([small, large]: [Held; 2]) -> u64 {
+    let [few, many] =
+        SESSIONS.map(|sessions| u64::try_from(sessions).unwrap().saturating_mul(OF_EACH));
+    let grows = large.steps.saturating_sub(small.steps);
+    let with = |bookings: u64| {
+        let steps = grows.saturating_mul(bookings);
+        steps.checked_div(many.saturating_sub(few)).unwrap()
+    };
+    let fixed = small.steps.saturating_sub(with(few));
+    let times = if large.in_pieces { SMALLER } else { 1 };
+    fixed
+        .saturating_mul(u64::from(times))
+        .saturating_add(with(LARGE))
+}
+
+/// Counts the steps of each transaction.
+struct Watched<'a> {
+    store: &'a SqlStore<Sqlite>,
+    longest: Cell<u64>,
+}
+
+impl Watched<'_> {
+    fn count(&self, work: impl FnOnce() -> Result<(), DbFault>) -> Result<(), DbFault> {
+        let before = self.store.0.steps();
+        let went = work();
+        let took = self.store.0.steps().saturating_sub(before);
+        self.longest.set(self.longest.get().max(took));
+        went
+    }
+}
+
+impl Store for Watched<'_> {
+    fn change(&self, work: Work<'_, Ending>) -> Result<(), DbFault> {
+        self.count(|| self.store.change(work))
+    }
+
+    fn look(&self, work: Work<'_, ()>) -> Result<(), DbFault> {
+        self.count(|| self.store.look(work))
+    }
+}
+
+fn now() -> Timestamp {
+    "2027-01-01T05:00:00Z".parse().unwrap()
+}
+
+fn studio(sessions: i64) -> Studio {
+    let studio = Studio::empty();
+    let made = studio.store.0.transact(|tx| {
+        tx.script(
+            "PRAGMA defer_foreign_keys = ON;
+             CREATE TEMP TABLE size (sessions INTEGER, people INTEGER, now INTEGER) STRICT;",
+        )?;
+        let size = [sessions, sessions / 10, now().as_millisecond()].map(SqlValue::Int);
+        tx.run("INSERT INTO size VALUES (?, ?, ?)", &size)?;
+        tx.script(include_str!("holding/studio.sql"))
+    });
+    made.unwrap();
+    // Its books have only what is counted here.
+    studio.is_spoiled.set(true);
+    studio
+}
+
+fn held(sessions: i64) -> BTreeMap<String, Held> {
+    let studio = studio(sessions);
+    let mut all = Actions {
+        studio: &studio,
+        ids: things(&studio),
+        found: RefCell::default(),
+    };
+    visit(&mut all);
+    for number in [PeopleBehind::Visits, PeopleBehind::PassEnded] {
+        let example = ListReportPeople {
+            number,
+            ..ListReportPeople::example()
+        };
+        all.ask(&format!("report_people, {number:?}"), &example);
+    }
+    let mut found = all.found.into_inner();
+    for job in JobName::INSIDE {
+        found.insert(format!("{job:?}"), runs(job, &studio));
+    }
+    found
+}
+
+/// One of each kind that is there, by the beginning of its id. The bookings are of the next session.
+const THINGS: [&str; 11] = [
+    "SELECT merchant_id AS id FROM merchants",
+    "SELECT min(studio_id) AS id FROM studios",
+    "SELECT service_id AS id FROM services",
+    "SELECT min(product_id) AS id FROM products",
+    "SELECT min(session_id) AS id FROM sessions WHERE state = 'open'
+       AND studio_id = (SELECT min(studio_id) FROM studios)",
+    "SELECT min(booking_id) AS id FROM bookings WHERE session_id = ?",
+    "SELECT min(person_id) AS id FROM bookings WHERE session_id = ?",
+    "SELECT max(entitlement_id) AS id FROM entitlements",
+    "SELECT max(order_id) AS id FROM orders",
+    "SELECT min(membership_id) AS id FROM memberships",
+    "SELECT import_id AS id FROM imports",
+];
+
+fn things(studio: &Studio) -> BTreeMap<String, String> {
+    let mut all = BTreeMap::new();
+    for sql in THINGS {
+        let next = all.get("ses_").map(String::as_str);
+        let given: &[SqlValue] = if sql.contains('?') {
+            &[next.into()]
+        } else {
+            &[]
+        };
+        let id = studio
+            .store
+            .0
+            .look(|tx| tx.rows(sql, given, |row| row.text("id")));
+        let id: Result<Vec<String>, DbFault> = id;
+        let id = id.unwrap().remove(0);
+        all.insert(id[..4].to_owned(), id);
+    }
+    all
+}
+
+struct Actions<'a> {
+    studio: &'a Studio,
+    ids: BTreeMap<String, String>,
+    found: RefCell<BTreeMap<String, Held>>,
+}
+
+impl Actions<'_> {
+    /// The example, about things that are there and about a whole year.
+    fn input(&self, example: &impl Serialize) -> String {
+        let mut input = serde_json::to_value(example).unwrap();
+        self.about("", &mut input);
+        input.to_string()
+    }
+
+    fn about(&self, field: &str, value: &mut Value) {
+        match value {
+            Value::String(text) if text.len() == 30 => {
+                if let Some(id) = self.ids.get(&text[..4]) {
+                    text.clone_from(id);
+                }
+            }
+            Value::String(text) if text.len() == 10 && field == "from" => {
+                "2026-01-01".clone_into(text);
+            }
+            Value::String(text) if text.len() == 10 && field == "until" => {
+                "2026-12-31".clone_into(text);
+            }
+            Value::Array(all) => all.iter_mut().for_each(|one| self.about(field, one)),
+            Value::Object(all) => all
+                .iter_mut()
+                .for_each(|(field, one)| self.about(field, one)),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
+        }
+    }
+
+    fn ask<Q: Query>(&self, name: &str, query: &Q) {
+        let input = self.input(query);
+        self.watch(name, |store, ask| {
+            let sent = Sent {
+                input: Input::Json(&input),
+                idempotency_key: None,
+            };
+            answer::<Q>(store, ask, sent)
+        });
+    }
+
+    fn watch(&self, name: &str, act: impl Fn(&Watched<'_>, &Ask<'_>) -> Outcome) {
+        let pieces = Pieces::of(AT_ONCE / SMALLER);
+        let watched = Watched {
+            store: &self.studio.store,
+            longest: Cell::default(),
+        };
+        let actor = Actor::Person {
+            id: "per_0000000001000000000000000a".parse().unwrap(),
+            roles: vec![RoleAt {
+                role: HeldRole::Named(Role::Owner),
+                at: Scope::Company,
+            }],
+            strength: Strength::Strong,
+            held_back: Vec::new(),
+        };
+        let ask = Ask {
+            now: now(),
+            pieces: Some(&pieces),
+            ..self.studio.ask(&actor)
+        };
+        let mut held = Held::default();
+        held.is_answered = loop {
+            let outcome = act(&watched, &ask);
+            if !pieces.go_on() {
+                break outcome.is_ok();
+            }
+            held.in_pieces = true;
+        };
+        held.steps = watched.longest.get();
+        self.found.borrow_mut().insert(name.to_owned(), held);
+    }
+}
+
+impl Visit for Actions<'_> {
+    fn query<Q: Query<Answer: JsonSchema> + JsonSchema>(&mut self) {
+        self.ask(Q::FACTS.name, &Q::example());
+    }
+
+    fn command<C: Command<Done: JsonSchema> + JsonSchema>(&mut self) {
+        let input = self.input(&C::example());
+        self.watch(C::FACTS.name, |store, ask| preview::<C>(store, ask, &input));
+    }
+}
+
+/// The longest step of a job, until it has nothing more to do.
+fn runs(job: JobName, studio: &Studio) -> Held {
+    // Only this one is due.
+    let set = studio.store.0.transact(|tx| {
+        tx.run("DELETE FROM jobs", &[])?;
+        for other in JobName::INSIDE.into_iter().filter(|other| *other != job) {
+            let name = serde_json::to_value(other).unwrap();
+            let name = name.as_str().unwrap();
+            let sql = "INSERT INTO jobs (job, next_at) VALUES (?, 9000000000000)";
+            tx.run(sql, &[name.into()])?;
+        }
+        Ok::<_, DbFault>(())
+    });
+    set.unwrap();
+    let watched = Watched {
+        store: &studio.store,
+        longest: Cell::default(),
+    };
+    let actor = Actor::Job(OwnWork::TimedJobs);
+    let mut at = now();
+    for _ in 0..40 {
+        let ask = Ask {
+            now: at,
+            ..studio.ask(&actor)
+        };
+        let next = run_at_once(&watched, &ask).unwrap();
+        if next.duration_since(at).as_secs() > 10 {
+            break;
+        }
+        at = next;
+    }
+    let failed = studio.store.0.look(|tx| {
+        let sql = "SELECT job FROM jobs WHERE faults_in_a_row > 0";
+        tx.rows(sql, &[], |row| row.text("job"))
+    });
+    let failed: Result<Vec<String>, DbFault> = failed;
+    assert_eq!(failed.unwrap(), Vec::<String>::new(), "no job fails here");
+    Held {
+        steps: watched.longest.get(),
+        ..Held::default()
+    }
+}

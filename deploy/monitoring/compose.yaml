@@ -1,0 +1,83 @@
+# A receiver for Openmind's measurements, with dashboards and alerts, on a computer of your own.
+# docs/guide/monitoring.md has the steps. Anything else that takes OpenTelemetry over HTTP works too.
+name: openmind-monitoring
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.140.0
+    command: ["--config=/etc/openmind/collector.yaml"]
+    environment:
+      RECEIVER_KEY: ${RECEIVER_KEY:?a long random key, which Openmind sends with its measurements}
+      SITES: ${SITES:?the addresses to look at from outside, such as [https://book.example.com/api/health]}
+    volumes: ["./collector.yaml:/etc/openmind/collector.yaml:ro"]
+    # Only this computer. Something in front of it has to speak HTTPS: the tunnel below, or your own.
+    ports: ["127.0.0.1:${RECEIVER_PORT:-4318}:4318"]
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.retention.time=${KEEP_NUMBERS:-180d}
+      - --web.enable-otlp-receiver
+      - --web.external-url=${DASHBOARD_URL:-http://localhost:3000}
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./rules:/etc/prometheus/rules:ro
+      - prometheus:/prometheus
+    restart: unless-stopped
+  alertmanager:
+    image: prom/alertmanager:v0.29.0
+    # So that it can read the passwords in `settings` while nobody else on this computer may.
+    user: "0"
+    command: ["--config.file=/etc/alertmanager/alertmanager.yaml", "--storage.path=/alertmanager"]
+    volumes:
+      # alertmanager.yaml is copied from the example. Who is told is yours to say, and stays out of git.
+      - ./settings:/etc/alertmanager:ro
+      - alertmanager:/alertmanager
+    restart: unless-stopped
+  tempo:
+    image: grafana/tempo:2.9.0
+    command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
+    environment:
+      KEEP_TRACES: ${KEEP_TRACES:-336h}
+    volumes: ["./tempo.yaml:/etc/tempo.yaml:ro", "tempo:/var/tempo"]
+    restart: unless-stopped
+  loki:
+    image: grafana/loki:3.6.0
+    # Its own user may not write to a new volume.
+    user: "0"
+    command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
+    environment:
+      KEEP_FAULTS: ${KEEP_FAULTS:-720h}
+    volumes: ["./loki.yaml:/etc/loki/loki.yaml:ro", "loki:/loki"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${DASHBOARD_PASSWORD:?a password for the dashboards}
+      GF_SERVER_ROOT_URL: ${DASHBOARD_URL:-http://localhost:3000}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/openmind/overview.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/openmind:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:${DASHBOARD_PORT:-3000}:3000"]
+    restart: unless-stopped
+  # `docker compose --profile tunnel up -d`: Cloudflare Tunnel leads an address of yours to
+  # http://collector:4318, with no open port here.
+  tunnel:
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2025.11.1
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+      # Refuses a connection that is not post-quantum.
+      TUNNEL_POST_QUANTUM: "true"
+    restart: unless-stopped
+volumes:
+  prometheus:
+  alertmanager:
+  tempo:
+  loki:
+  grafana:

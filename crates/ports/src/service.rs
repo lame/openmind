@@ -47,6 +47,8 @@ pub enum Service {
     Webhook,
     /// The other side of a move, asked whether it is there.
     MoveOther,
+    /// Whoever watches over the installation.
+    Telemetry,
 }
 
 /// What was asked, such as `stripe.create_payment`. Each adapter has a closed list.
@@ -66,6 +68,19 @@ pub enum FaultKind {
     NotFound,
     /// An answer we do not understand. It is never taken for an empty one.
     ChangedFormat,
+}
+
+impl FaultKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::SignIn => "sign_in",
+            Self::RateLimited => "rate_limited",
+            Self::Down => "down",
+            Self::Refused => "refused",
+            Self::NotFound => "not_found",
+            Self::ChangedFormat => "changed_format",
+        }
+    }
 }
 
 /// A provider's own short code, such as `card_declined`.
@@ -109,6 +124,16 @@ impl fmt::Display for ServiceFault {
 }
 
 impl std::error::Error for ServiceFault {}
+impl openmind_core::telemetry::Plain for ServiceFault {
+    /// Without the code: it is short, but the other service chose it.
+    fn words(&self) -> String {
+        let without = Self {
+            code: None,
+            ..self.clone()
+        };
+        without.to_string()
+    }
+}
 
 /// What we know after a write. "Maybe" must be settled by reading back.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -161,6 +186,21 @@ mod tests {
         for text in ["", "ana@example.com", "No such customer", &"x".repeat(65)] {
             assert_eq!(SafeCode::read(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn what_another_service_chose_stays_here() {
+        let fault = ServiceFault {
+            service: Service::Webhook,
+            step: Step("websites.tell"),
+            kind: FaultKind::Refused,
+            status: Some(402),
+            code: SafeCode::read("13055550147"),
+            retry_after: None,
+        };
+        assert!(fault.to_string().ends_with("402 13055550147"));
+        let words = openmind_core::telemetry::Plain::words(&fault);
+        assert_eq!(words, "Webhook websites.tell: Refused 402");
     }
 }
 

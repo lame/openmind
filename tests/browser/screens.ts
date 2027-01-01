@@ -121,6 +121,7 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
     settings('export', 'Take along'),
     settings('variables', 'Variables and secrets'),
     settings('backups', 'Backups'),
+    settings('health', 'System health'),
   ],
 };
 

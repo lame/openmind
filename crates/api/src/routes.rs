@@ -1,5 +1,6 @@
 //! From a request to an action of `openmind-app`, and back.
 
+use crate::breath;
 use crate::caller::cookie;
 use crate::made_up_cards::MadeUpCards;
 use crate::settings;
@@ -18,6 +19,7 @@ use openmind_app::imports::files;
 use openmind_app::imports::heard;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
+use openmind_app::pieces::Pieces;
 use openmind_app::run::{check_page, failed};
 use openmind_app::sign_in::openid::server;
 use openmind_app::texts::mine::hear_answer;
@@ -29,8 +31,8 @@ use openmind_core::access::Actor;
 use openmind_core::sign_in::after;
 use openmind_core::variable::Variable;
 use openmind_made_up::stripe::{LANDS_AFTER, TypedIn};
-use openmind_platform::ambient::IDS;
-use openmind_ports::ambient::IdSource;
+use openmind_platform::ambient::{IDS, WorkerClock};
+use openmind_ports::ambient::{Clock, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::messages::{MailNews, SignedNews};
 use openmind_ports::old_system::OldSystems;
@@ -94,7 +96,7 @@ pub async fn act(
         },
         idempotency_key: idempotency_key.as_deref(),
     };
-    let outcome = (action.run)(store, &ask, sent);
+    let outcome = in_pieces(&ask, |ask| (action.run)(store, ask, sent)).await;
     let may_be_kept = action.facts.path == feeds::ADDRESS && outcome.is_ok();
     let response = respond(outcome)?;
     if may_be_kept {
@@ -104,6 +106,23 @@ pub async fn act(
         response.headers().set("Cache-Control", keep)?;
     }
     Ok(response)
+}
+
+/// Asks again until everything is read, and lets others in between. A change is made at once.
+async fn in_pieces<T>(ask: &Ask<'_>, work: impl Fn(&Ask<'_>) -> T) -> T {
+    let pieces = Pieces::default();
+    let ask = Ask {
+        pieces: Some(&pieces),
+        ..*ask
+    };
+    let mut since = WorkerClock.now();
+    loop {
+        let answer = work(&ask);
+        if !pieces.go_on() {
+            return answer;
+        }
+        since = breath::take(since).await;
+    }
 }
 
 /// The addresses at which a program learns how to sign in. `None` if it is another one.
@@ -135,7 +154,7 @@ async fn oauth(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Result
     match reply {
         Ok(reply) => json(reply.status, reply.body.to_string()),
         Err(fault) => {
-            worker::console_error!("oauth: {fault}");
+            crate::trouble::log("oauth", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -212,7 +231,7 @@ async fn openid(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Resul
 }
 
 fn openid_fault(fault: &DbFault) -> Result<Response> {
-    worker::console_error!("openid: {fault}");
+    crate::trouble::log("openid", fault);
     problem(ProblemCode::Unavailable)
 }
 
@@ -271,7 +290,7 @@ pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
         name: name.as_deref(),
         body: &body,
     };
-    let reply = mcp::reply(store, ask, post);
+    let reply = in_pieces(ask, |ask| mcp::reply(store, ask, post)).await;
     match reply.body {
         None => Ok(Response::empty()?.with_status(reply.status)),
         Some(body) => json(reply.status, body),
@@ -310,7 +329,7 @@ pub fn follow(
     let address = match links::follow(store, code, now) {
         Ok(address) => address.unwrap_or_else(|| "/".to_owned()),
         Err(fault) => {
-            worker::console_error!("short link: {fault}");
+            crate::trouble::log("short link", &fault);
             return problem(ProblemCode::Unavailable);
         }
     };
@@ -332,7 +351,7 @@ pub fn stop_marketing(store: &dyn Store, ask: &Ask<'_>, token: &str) -> Result<R
         Ok(true) => Response::empty(),
         Ok(false) => problem(ProblemCode::NotFound),
         Err(fault) => {
-            worker::console_error!("stop emails: {fault}");
+            crate::trouble::log("stop emails", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -351,7 +370,7 @@ pub fn box_rules(store: &dyn Store) -> Result<Response> {
     let policy = match box_page::content_policy(store) {
         Ok(policy) => policy,
         Err(fault) => {
-            worker::console_error!("payment box: {fault}");
+            crate::trouble::log("payment box", &fault);
             return problem(ProblemCode::Unavailable);
         }
     };
@@ -389,7 +408,7 @@ pub async fn news(
         Ok(News::NotGenuine) => problem(ProblemCode::NotAllowed),
         Ok(News::NobodyHere) => problem(ProblemCode::NotFound),
         Err(fault) => {
-            worker::console_error!("news: {fault}");
+            crate::trouble::log("news", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -415,7 +434,7 @@ pub async fn old_answers(
         Ok(AnswerNews::NotAllowed) => problem(ProblemCode::NotAllowed),
         Ok(AnswerNews::Unreadable) => problem(ProblemCode::UnreadableRequest),
         Err(fault) => {
-            worker::console_error!("old answers: {fault}");
+            crate::trouble::log("old answers", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -433,7 +452,7 @@ pub async fn old_news(
             Ok(true) => Response::empty(),
             Ok(false) => problem(ProblemCode::NotFound),
             Err(fault) => {
-                worker::console_error!("old news: {fault}");
+                crate::trouble::log("old news", &fault);
                 problem(ProblemCode::Unavailable)
             }
         };
@@ -453,7 +472,7 @@ pub async fn old_news(
         Ok(News::NotGenuine) => problem(ProblemCode::NotAllowed),
         Ok(News::NobodyHere) => problem(ProblemCode::NotFound),
         Err(fault) => {
-            worker::console_error!("old news: {fault}");
+            crate::trouble::log("old news", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -496,13 +515,14 @@ async fn from_amazon(
     match heard.map_err(|_| ProblemCode::NotAllowed)? {
         Heard::News(news) => Ok(news),
         Heard::CannotAnswer => {
-            worker::console_error!("mail news: a topic asks, and its region or token is not known");
+            let why = "a topic asks, and its region or token is not known";
+            crate::trouble::log("mail news", &why);
             Err(ProblemCode::UnreadableRequest)
         }
         Heard::MayICall(topic) => match settings::say_yes(env, &topic).await {
             Ok(()) => Ok(MailNews::Other),
             Err(fault) => {
-                worker::console_error!("mail news: {fault}");
+                crate::trouble::log("mail news", &fault);
                 Err(ProblemCode::Unavailable)
             }
         },
@@ -534,7 +554,7 @@ pub async fn mail_news(
     match returned::hear(store, ask, &news) {
         Ok(()) => Response::empty(),
         Err(fault) => {
-            worker::console_error!("mail news: {fault}");
+            crate::trouble::log("mail news", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -562,7 +582,7 @@ pub async fn answered(
         }
         Ok(false) => problem(ProblemCode::NotFound),
         Err(fault) => {
-            worker::console_error!("answers: {fault}");
+            crate::trouble::log("answers", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -596,8 +616,9 @@ pub fn respond(outcome: Outcome) -> Result<Response> {
         }
         Err(Failed { problem, cause }) => {
             if let Some(cause) = cause {
-                worker::console_error!("{}: {cause}", problem.reference);
+                crate::trouble::log_known(&problem.reference, &cause);
             }
+            crate::trouble::answers(problem.code);
             (problem.status, serde_json::to_string(&problem)?)
         }
     };
@@ -642,7 +663,7 @@ async fn answer_bank(cards: &MadeUpCards, mut request: Request) -> Result<Respon
     match cards.bank_checks(&secret, good) {
         Ok(()) => json(200, "{}".to_owned()),
         Err(fault) => {
-            worker::console_error!("the bank of a try-out: {fault}");
+            crate::trouble::log("the bank of a try-out", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -661,7 +682,7 @@ async fn card_typed(
     let typed = match cards.types_in(&secret, card) {
         Ok(typed) => typed,
         Err(fault) => {
-            worker::console_error!("a card typed in a try-out: {fault}");
+            crate::trouble::log("a card typed in a try-out", &fault);
             return problem(ProblemCode::Unavailable);
         }
     };
@@ -674,7 +695,7 @@ async fn card_typed(
                 let wait = LANDS_AFTER.saturating_add(1);
                 let at = after(ask.now, jiff::SignedDuration::from_secs(wait));
                 if let Err(fault) = try_out::has_news(store, &ours, at, ask) {
-                    worker::console_error!("the news of a try-out: {fault}");
+                    crate::trouble::log("the news of a try-out", &fault);
                     return problem(ProblemCode::Unavailable);
                 }
             }
@@ -700,7 +721,7 @@ fn try_out_mail(store: &impl Store, request: &Request) -> Result<Response> {
             Ok(response)
         }
         Err(fault) => {
-            worker::console_error!("mail of a try-out: {fault}");
+            crate::trouble::log("mail of a try-out", &fault);
             problem(ProblemCode::Unavailable)
         }
     }
@@ -716,7 +737,7 @@ async fn fill_try_out(store: &impl Store, ask: &Ask<'_>, mut request: Request) -
         Err(NotFilled::NotEmpty) => problem(ProblemCode::AlreadySetUp),
         Err(NotFilled::Unreadable) => problem(ProblemCode::UnreadableRequest),
         Err(NotFilled::Db(fault)) => {
-            worker::console_error!("filling a try-out: {fault}");
+            crate::trouble::log("filling a try-out", &fault);
             problem(ProblemCode::Unavailable)
         }
     }

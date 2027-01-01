@@ -41,7 +41,7 @@ enum Money {
 }
 
 impl Money {
-    fn read(money: &Wanted, visits: &Wanted, repos: &dyn Repos) -> Result<Self, DbFault> {
+    fn read(money: &Wanted<'_>, visits: &Wanted<'_>, repos: &dyn Repos) -> Result<Self, DbFault> {
         let report = match sales::report(money, repos) {
             Err(Stop::Refused(why)) if why.code == ProblemCode::TwoCurrencies => {
                 return Ok(Self::TwoCurrencies);
@@ -253,7 +253,11 @@ pub(crate) fn letter(
         held_back: Vec::new(),
         strength: Strength::Usual,
     };
-    let reader = Reader { actor: &actor, now };
+    let reader = Reader {
+        actor: &actor,
+        now,
+        pieces: None,
+    };
     let Some(numbers) = Numbers::read(&row, days, repos, reader)? else {
         return Ok(None);
     };

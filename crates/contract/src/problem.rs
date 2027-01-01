@@ -219,6 +219,15 @@ pub enum ProblemCode {
 }
 
 impl ProblemCode {
+    /// Whether the installation does what it should when it answers this, although its status says
+    /// that it can't do anything now.
+    pub fn is_expected(self) -> bool {
+        matches!(
+            self,
+            Self::NotSetUp | Self::Moving | Self::StudioReadOnly | Self::StudioClosed
+        )
+    }
+
     #[expect(clippy::too_many_lines, reason = "a list with one line for each code")]
     pub fn status(self) -> u16 {
         match self {
