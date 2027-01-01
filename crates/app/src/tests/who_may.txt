@@ -20,6 +20,7 @@ people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookk
 sign-in: again, with all factors
 agents: never
   refund_order *
+  settle_dispute *
   note_money_returned *
 
 people: Owner Admin Manager Bookkeeper; of the studio: Owner Admin Manager Bookkeeper; of another: Owner Admin Manager Bookkeeper
@@ -307,6 +308,11 @@ agents: with ReadPeople
   get_live_guests *
   list_course_people *
 
+people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
+sign-in: usual
+agents: with ReadStudio
+  get_desk_rules
+
 people: Owner Admin Manager Marketer; of the studio: Owner Admin Manager Marketer; of another: Owner Admin Manager Marketer
 sign-in: usual
 agents: never
@@ -496,6 +502,7 @@ agents: never
   give_back_week
   set_hour_limits
   set_pay_period
+  set_desk_rules
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -604,6 +611,7 @@ agents: with ReadStudio
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
+  set_older_clients
   change_company
   connect_card_account
   disconnect_card_account *
@@ -657,13 +665,6 @@ agents: never
   cut_over *
 
 people: Owner Admin; of the studio: nobody; of another: nobody
-sign-in: again, with all factors
-agents: proposes with EditPeople
-  add_contact
-  remove_contact *
-  make_main_contact *
-
-people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
   list_sign_in_providers
@@ -707,14 +708,27 @@ agents: with ReadPeople
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
+  get_browser_use
   get_company
   list_sites
   list_webhooks
 
 people: Owner; of the studio: nobody; of another: nobody
+sign-in: again
+agents: never
+  let_client_in *
+
+people: Owner; of the studio: nobody; of another: nobody
 sign-in: again, with all factors
 agents: never
   take_role
+
+people: Owner; of the studio: nobody; of another: nobody
+sign-in: again, with all factors
+agents: proposes with EditPeople
+  add_contact
+  remove_contact *
+  make_main_contact *
 
 people: Owner; of the studio: nobody; of another: nobody
 sign-in: usual
@@ -725,6 +739,7 @@ agents: never
 people: anyone
 sign-in: usual
 agents: never
+  note_browser
   set_up
   start_email_sign_in
   finish_email_sign_in

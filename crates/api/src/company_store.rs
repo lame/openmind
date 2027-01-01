@@ -31,6 +31,7 @@ use openmind_app::live;
 use openmind_app::marketing::links::FOLDER;
 use openmind_app::marketing::returned;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
+use openmind_app::older_browsers;
 use openmind_app::restore::{RestoreFault, Restoring, restore};
 use openmind_app::sign_in::on_site::{self, caller_from};
 use openmind_app::sign_in::{Caller, caller};
@@ -63,6 +64,7 @@ use worker::{
 };
 
 use crate::caller::{self, Brought, read};
+use crate::connection;
 use crate::files;
 use crate::made_up_cards::MadeUpCards;
 use crate::public;
@@ -635,6 +637,11 @@ impl CompanyStore {
             Err(code) => return public::refused(&request, routes::problem(code)?),
         };
         let ask = with.ask(&who, now, &origin);
+        if connection::matters(&request)
+            && let Err(code) = older_browsers::check(store, &ask)
+        {
+            return connection::refuse(&request, code);
+        }
         let readers = public::readers_of(&request)?;
         if request.method() == Method::Options {
             return public::may_call(readers, &ask);
@@ -909,9 +916,17 @@ fn who_asks(
         },
     };
     let at_box = caller::at_box(request, &secrets.root, now)?;
-    let who = who.map(|who| Caller { at_box, ..who });
-    Ok(who.map_err(|fault| {
-        worker::console_error!("sign-in: {fault}");
-        ProblemCode::Unavailable
+    let who = match who {
+        Ok(who) => who,
+        Err(fault) => {
+            worker::console_error!("sign-in: {fault}");
+            return Ok(Err(ProblemCode::Unavailable));
+        }
+    };
+    let connection = connection::of(request, &who.actor, (&secrets.root, now))?;
+    Ok(Ok(Caller {
+        at_box,
+        connection,
+        ..who
     }))
 }

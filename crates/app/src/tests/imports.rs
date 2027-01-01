@@ -14,12 +14,15 @@ use openmind_contract::imports::{
 use openmind_contract::sign_in::Token;
 use openmind_core::access::OwnWork;
 use openmind_core::backup::Line;
+use openmind_core::gift_card::code_from_elsewhere;
 use openmind_core::id::{Import, Person, StoredFile};
 use openmind_core::import::columns::Field;
 use openmind_core::import::plan::{ImportState, Layout, Measure};
+use openmind_core::import::record::Record;
 use openmind_core::import::{
     ImportPart, ImportSource, NameDecision, NameKind, PastOutcome, TroubleKind,
 };
+use openmind_core::keys::token_hash;
 use openmind_ports::backups::Copier as _;
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::Store;
@@ -738,7 +741,9 @@ fn a_row_that_cannot_be_read_is_named_and_the_others_come() {
 fn a_client_we_know_is_linked_and_stays_after_an_undo() {
     let moving = Moving::begin();
     moving.office.studio.script(
-        "INSERT INTO contact_points VALUES ('cnt_00000000090000000000000000',
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         VALUES ('cnt_00000000090000000000000000',
            'per_00000000020000000000000000', 'email', 'bo@example.com', 1, 1, 0);",
     );
     let text = "Client ID,First Name,Last Name,Email,Birth Date\n\
@@ -769,6 +774,24 @@ fn what_staff_changed_here_is_not_overwritten() {
     let people = moving.words("people");
     assert!(people.contains("Evelyn") && people.contains("Flora") && !people.contains("Eva"));
     let changed_here = (TroubleKind::ChangedHere, Field::GivenName);
+    assert_eq!(found(&moving.rows(ImportPart::People)), [changed_here]);
+}
+
+/// An import does not say how someone who works here is reached, and so who signs in as them.
+#[test]
+fn an_import_leaves_the_addresses_of_the_team_alone() {
+    let moving = Moving::applied();
+    let addresses = "SELECT count(*) AS n FROM contact_points WHERE value = 'eva@new.example'";
+    moving.office.studio.script(
+        "INSERT INTO role_grants (role_grant_id, person_id, role, granted_at)
+         SELECT 'rol_00000000090000000000000000', person_id, 'manager', 0 FROM people
+         WHERE given_name = 'Eve'",
+    );
+    let text = PEOPLE.replace("eve@example.com", "eva@new.example");
+    assert_ne!(text, PEOPLE);
+    moving.catches_up(ImportPart::People, &text);
+    assert_eq!(moving.counts(addresses), 0);
+    let changed_here = (TroubleKind::ChangedHere, Field::Email);
     assert_eq!(found(&moving.rows(ImportPart::People)), [changed_here]);
 }
 
@@ -950,6 +973,16 @@ fn what_the_old_system_said_is_forgotten_two_months_after_the_move() {
     assert!(rows.contains("\"100\"") && !rows.contains("eve@example.com"));
     // The code of a gift card is as good as money.
     assert!(!rows.contains("ABC"));
+    // It can be short, so no plain sum of it stays either: anyone could try all codes.
+    let mut card = Record::default();
+    card.set(Field::GiftCode, "ABC-123".to_owned());
+    let plain = card.outside_id(ImportPart::GiftCards);
+    assert!(rows.contains("gift_cards") && !rows.contains(&plain));
+    card.set(Field::Amount, "5000".to_owned());
+    assert!(!rows.contains(&card.hash()));
+    let cards = moving.words("gift_cards");
+    let sum = token_hash(code_from_elsewhere(&id(1), "ABC-123").reveal());
+    assert!(cards.contains("mer_") && !cards.contains(&sum));
     assert_eq!(moving.words("import_files"), "");
 }
 

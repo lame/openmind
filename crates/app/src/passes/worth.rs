@@ -99,10 +99,13 @@ pub fn earliest_today(repos: &dyn Repos, now: Timestamp) -> Result<Date, DbFault
 }
 
 /// How a pass looks to people. One that is over still says it is active for a short while, so that
-/// the desk can set the last visit right, but nobody can book with it.
+/// the desk can set the last visit right, but nobody can book with it. One whose money a bank took
+/// back stands still.
 pub fn state_shown(pass: &PassFacts, today: Date) -> PassState {
     if pass.state == PassState::Active && is_over(pass.window, today) {
         PassState::Expired
+    } else if pass.state == PassState::Active && pass.stopped {
+        PassState::Paused
     } else {
         pass.state
     }

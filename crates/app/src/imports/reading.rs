@@ -10,6 +10,7 @@ use openmind_core::import::plan::{Fetched, Head, Layout, Step, value_left};
 use openmind_core::import::record::Record;
 use openmind_core::import::translate::{Reading, Translated, translate};
 use openmind_core::import::{ImportPart, Trouble, TroubleKind, Verdict};
+use openmind_core::keys::{Purpose, RootKey};
 use openmind_ports::database::DbFault;
 use openmind_ports::files::Files;
 use openmind_ports::repos::imports::{Again, ImportFileRow, ImportRow, KeptRow, Outside, ReadRow};
@@ -261,16 +262,28 @@ fn can_be_two(part: ImportPart, id: &str) -> bool {
     part == ImportPart::PastSales || (part == ImportPart::Passes && id.starts_with('~'))
 }
 
+/// Its name and what tells a change, which both stay after the rest is forgotten. The code of a gift
+/// card is money and can be short, so nobody may find it out from them by trying.
+fn marks(part: ImportPart, record: &Record, root: &RootKey) -> (String, String) {
+    let (id, hash) = (record.outside_id(part), record.hash());
+    if part != ImportPart::GiftCards {
+        return (id, hash);
+    }
+    let mark = |text: &str| root.mark_text(Purpose::GiftCode, text);
+    (format!("~{}", mark(&id)), mark(&hash))
+}
+
 /// A row as it is kept.
-pub(super) fn read_row(part: ImportPart, row: Translated) -> ReadRow {
+pub(super) fn read_row(part: ImportPart, row: Translated, root: &RootKey) -> ReadRow {
     let is_usable = row.is_usable();
     let Translated { record, troubles } = row;
+    let (outside_id, hash) = marks(part, &record, root);
     ReadRow {
         part,
-        outside_id: record.outside_id(part),
+        outside_id,
         other_name: record.other_name(part),
         who: record.who(part).map(str::to_owned),
-        hash: record.hash(),
+        hash,
         sort: record.sort(part),
         record,
         troubles,
@@ -284,7 +297,7 @@ pub(super) fn read_row(part: ImportPart, row: Translated) -> ReadRow {
 }
 
 fn keep_row(part: ImportPart, row: Translated, round: &Round<'_>) -> Result<(), DbFault> {
-    let mut new = read_row(part, row);
+    let mut new = read_row(part, row, &round.ask.secrets.root);
     let imports = round.repos.imports();
     let import = round.import;
     let first = new.outside_id.clone();

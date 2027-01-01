@@ -79,6 +79,16 @@ forbid (
 when { principal.scopes.contains("draft") }
 unless { resource has proposed_by && resource.proposed_by == principal };
 
+// Nobody but an owner or an admin gives money or credit to themselves, or to someone they book for.
+@id("money.others")
+forbid (
+  principal is Person,
+  action in [Action::"change_credit", Action::"refund_order", Action::"settle_dispute"],
+  resource
+)
+when { resource.gains.contains(principal) }
+unless { principal.holds["roles.edit"].contains(Place::"company") };
+
 // The code of a gift card is money. Only the buyer sees it, and the desk that sold it.
 @id("gift-cards.buyer")
 permit (principal is Person, action == Action::"get_gift_card_code", resource)

@@ -12,15 +12,16 @@ use openmind_core::booking::BookingState;
 use openmind_core::business::Business;
 use openmind_core::campaign::CampaignState;
 use openmind_core::card_account::AccountState;
+use openmind_core::connection::OlderClients;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
     ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun,
     CustomRole, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import, LiveEvent,
-    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Person,
-    PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site, SiteSession,
-    SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task, Video,
+    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Payment,
+    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
+    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task, Video,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -89,6 +90,7 @@ pub mod news;
 pub mod notes;
 pub mod old_answers;
 pub mod old_notices;
+pub mod older_browsers;
 pub mod online;
 pub mod openid;
 pub mod orders;
@@ -171,6 +173,7 @@ use news::NewsRepo;
 use notes::NoteRepo;
 use old_answers::OldAnswerRepo;
 use old_notices::OldNoticeRepo;
+use older_browsers::OlderBrowserRepo;
 use online::LiveRepo;
 use openid::OpenIdRepo;
 use orders::OrderRepo;
@@ -261,6 +264,7 @@ pub trait Repos {
     fn campaigns(&self) -> &dyn CampaignRepo;
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
+    fn older_browsers(&self) -> &dyn OlderBrowserRepo;
     fn referrals(&self) -> &dyn ReferralRepo;
     fn fees(&self) -> &dyn FeeRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
@@ -644,6 +648,11 @@ pub enum DomainEvent {
         order: Id<Order>,
         refund: Id<Refund>,
     },
+    /// Staff say that a client made good what their bank took back.
+    DisputeSettled {
+        order: Id<Order>,
+        payment: Id<Payment>,
+    },
     AppointmentOptionChanged {
         option: Id<AppointmentOption>,
     },
@@ -686,6 +695,10 @@ pub enum DomainEvent {
     /// What a client gets for bringing a friend.
     ReferralOfferChanged {
         merchant: Id<Merchant>,
+    },
+    /// Whether they are warned or refused, when a quantum computer could open their connection later.
+    OlderClientsSet {
+        clients: OlderClients,
     },
     /// They have a code to pass on.
     StartedReferring {
@@ -919,7 +932,8 @@ impl DomainEvent {
             export export: ExportStarted;
             session session: SessionPlanned | SessionChanged | SessionOpened | SessionCancelled;
             booking booking: BookingMoved;
-            order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed;
+            order order: OrderPaid | OrderSentBack | OrderRefunded | RefundFailed
+                | DisputeSettled;
             membership membership: MembershipChanged;
             pass pass: PassUsed | PassUseReturned | PassUseFinal | PassUseUndone | PassExtended
                 | PassChanged;
@@ -954,7 +968,8 @@ impl DomainEvent {
                 | SignedInOnSite | SiteSessionEnded;
         }, company: CompanyFounded | CompanyChanged | ClientLevelsChanged | TagsChanged | BoardChanged
             | ProgramsChanged | BackupsChanged | SignInProviderSet | SignInProviderRemoved
-            | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged | MoveChanged)
+            | VariableChanged | TestKeyChanged | WebhooksChanged | VideosChanged | MoveChanged
+            | OlderClientsSet)
     }
 }
 

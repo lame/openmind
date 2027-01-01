@@ -268,12 +268,13 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **Each pack is a line of its own,** also when someone buys three. So each pass can be paid back by itself.
 - The price is the one for the person who gets the pass. For someone without a name it is the one everybody pays.
 - **Someone new has a price for new clients once.** If they buy three, the other two cost what everyone pays. If they paid for something else after the sale was started, it has to be started again. So it does when the client was archived meanwhile.
-- A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk can give a smaller discount by itself, and the sale says who sold it.
+- A discount can take the whole price away. For a pass that takes the right to give passes, because it is a gift. The desk gives a smaller discount by itself, up to a part of the price of what is sold that the studio sets: 20% to begin with, 0% to 100% in the settings (`DeskPolicy`). More takes the right to give passes. Gift cards are never discounted, so they do not count. The sale says who sold it.
 - **A discount code can be used by clients who pay by card and by staff at the desk.** It takes off a part or an amount, and may have a first and a last moment, a limit for all sales and one for each client. It has at least one letter, so the desk never takes one for an amount. Capitals do not matter.
 - **Whoever made the code decided what it gives away.** So staff need no right to give passes for it, even when it takes the whole price. It can be used for anything that is sold. A sale that is given up does not count as a use, but one that is paid back does. Of a membership only the first payment is cheaper.
 - **When a code leaves nothing to pay, a client alone gets one thing with it, and no membership.** Otherwise one use could empty the shop, or begin a membership without a card for its next period. The desk can still do both.
 - Rentals are sold in their own way, because they need more than money. How someone joins a course or a membership is told elsewhere on this page.
 - **A refund is for one line or for the tip, and goes with one payment.** It needs a reason and a strong sign-in. If the pass ends with it, no coming booking may have a place with it. What a client is owed goes back in a pause as well.
+- **Nobody but an owner or an admin gives money or credit to themselves:** not for what they bought, not for what was bought for them, and not for someone they may book for. The same holds for giving credit and for settling a dispute. Taking credit away from oneself is allowed. This stops the direct way only. Credit for somebody else, and what they do with it, is for the people who read the history and the books.
 - **Money that came by card goes back through Stripe, and counts as gone from that moment.** So nobody can pay it back twice while it is on its way. Money that came in another way, or that staff hand back in cash, is only noted.
 - **When a refund does not arrive, its money is the studio's again.** The books say so from that day, and the pass or the membership is worth what it was. One that ended stays ended: then the money is income, and the next refund takes from it.
 - **Who sold it bears the refund.** Another owner in the franchise keeps what they are owed for visits at their studio. When all the money goes back, the seller's income from classes is lower by those visits, which were given for nothing.
@@ -281,7 +282,7 @@ We run the billing calendar ourselves and use the payment provider only to charg
 
 ### Credit and gift cards
 
-- **Credit is money that a merchant owes a client, for them to spend there.** It comes from a refund, from a gift card, or from staff who give some. Each change is a row, and their sum never goes below zero. Another owner in the franchise does not take it, because the money is not with them.
+- **Credit is money that a merchant owes a client, for them to spend there.** It comes from a refund, from a gift card, or from staff who give some. Each change is a row, and their sum never goes below zero. **It never becomes money again,** because staff can give it for nothing: what was paid with credit goes back as credit only. A check, or money noted as paid elsewhere, goes back in the same way or as credit, because nobody here saw it; only an owner or an admin can hand out cash for it. Another owner in the franchise does not take it, because the money is not with them.
 - **Credit pays for anything at the desk,** also for a part of it. On the web, the client says so before they buy, and it pays for anything but a membership, which needs a card for its next periods anyway.
 - A card is never asked for only a few cents next to credit, because Stripe takes no such payment. Credit pays a little less then.
 - **On the web, credit that is not enough is taken when the card has paid the rest.** So nobody loses credit to a payment that never comes. If the credit was spent meanwhile, the card money goes back.
@@ -290,6 +291,14 @@ We run the billing calendar ourselves and use the payment provider only to charg
 - **Its code has 16 letters and digits, and whoever has it can use it.** The buyer can see the code again, and so can the desk if it was sold there. Of one bought on the web, staff never see it. It is stored sealed, with a hash to find it. Trying codes has the same limit as signing in.
 - **A gift card that nobody used can be paid back, as a whole.** From that moment its code does nothing. If two payments paid it, each gives back its part. If the money does not arrive, the card is good again.
 - After its last day, by the clock of the merchant, it cannot be used or paid back. What was paid for it is then breakage. Some places have laws about how long a gift card must last, so how long is the merchant's choice.
+
+### When a bank takes a payment back
+
+- **What it paid for and is not used stands still.** A pass or a period of a membership pays for no new booking, a gift card cannot be used, and credit that came from it cannot be spent. Staff and the client see why. Nothing is stored about it: it follows from the lines of the balance (the view `stopped_payments`), so when the bank gives the money back, all of it is good again by itself. A deposit is the exception: if the session was cancelled while the bank had the money, a person has to pay it back once it is here again.
+- **What was taken back does not go back a second time.** It lowers what can still be refunded, as money or as credit.
+- **Of credit, only what is still there stands still,** and of a gift card only as much as the bank took. Spending takes the other credit first. When staff take credit away, what stands still goes first, so it can be written off for good, and what comes later is not touched. What was bought with it before stays, and so do bookings that were made, and the membership itself. A person decides about those, and the sale shows how many visits to come it paid for.
+- **Staff can settle it,** when the client paid in another way: whoever may pay money back says so with a reason. Then it counts again until the bank takes more. This moves no money, and the history of the client shows it.
+- After a restore, a settlement made since the copy is gone. Then things stand still again, which is the safe side, and staff settle it once more.
 
 ### Money and the books
 

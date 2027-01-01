@@ -1,6 +1,6 @@
 # Work plan
 
-The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-30.
+The epics, the finish line of v0.1, the order, and how to take up work. As of 2026-12-31.
 
 - **Each open piece of work is one [issue](https://github.com/lame/openmind/issues),** and its state is only there: branch,
   next step, traps, when it is done. This file links to the issues and does not repeat them.
@@ -42,7 +42,7 @@ was seen to work for real.
 | 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. Built, also what brings it the bookings and cancels. Not tried with a real studio | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
 | 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Whoever has added one is asked at each sign-in, but nobody has to add one. **To build** | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. **To build** | [#117](https://github.com/lame/openmind/issues/117) |
-| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Only single changes were reviewed | [#118](https://github.com/lame/openmind/issues/118) |
+| 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | No. Both halves are reviewed, but for the second factor of [#116](https://github.com/lame/openmind/issues/116), and fixes are being made | [#118](https://github.com/lame/openmind/issues/118) |
 
 The tests in `tests/worker/journeys` play line 4 and parts of line 5 (a card taken, money paid back) through the real Worker, in a studio where cards and mail are made up.
 They find mistakes early, and they answer none of these lines.
@@ -50,7 +50,8 @@ They find mistakes early, and they answer none of these lines.
 The [progress board](../tools/board) counts the first words of "Today", so keep them exact: "Yes" is proven, "No. Built" is built
 and not proven, and anything else is not built. Being built and being proven each give half of a line.
 
-So two things are still to build (8 and 9), and one to make (a signed release). The rest is to try for real and to mend what that
+So two things are still to build (8 and 9), and one to make (a signed release). Beside these lines, support for a PostgreSQL hosted
+elsewhere is to be built before v0.1, as Ryan chose on 2026-12-31. The rest is to try for real and to mend what that
 shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
@@ -61,6 +62,7 @@ shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/mil
 | Second factor for all staff (part of step 5) | v0.1 | Someone who never added one can work with a code by email alone. Then their mailbox opens the list of clients |
 | Deleting a client's data | v0.1 | A request can come on the first day, and there is no way around it by hand. Laws often give about a month to do it |
 | Requests that reach both systems | v0.1 | Ryan wants the first studio to practise this way. The old system stays the real one, and Openmind only works out its own answer ([#170](https://github.com/lame/openmind/issues/170), [#128](https://github.com/lame/openmind/issues/128)) |
+| Records in a PostgreSQL hosted elsewhere ([#193](https://github.com/lame/openmind/issues/193)) | v0.1 | Ryan chose it on 2026-12-31. It moves v0.1 later. SQLite stays the standard. Companies that we host come later with it |
 | A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
 | Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
 | Emails that send themselves, text messages | Later | Confirmations and reminders by email are enough to run a day. A studio that has such emails now can keep its present tool for them |
@@ -74,12 +76,13 @@ nothing until someone enters a key or turns them on. The guide has to say which 
 
 The first studio is chosen.
 
-**Only Ryan can decide:**
+**Only Ryan can do.** The steps are in the issues, to be ticked there:
 
-1. Does the first studio's owner agree to a rehearsal with its real data?
-2. When to open the accounts that v0.1 can't do without: Cloudflare with a domain, and Stripe.
-
-Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has to [make it](ci-and-releases.md#the-key).
+1. Open an account at Cloudflare for a test studio, with a domain ([#131](https://github.com/lame/openmind/issues/131)).
+2. Open a Stripe sandbox and make a restricted key ([#110](https://github.com/lame/openmind/issues/110)).
+3. [Make the key](ci-and-releases.md#the-key) that signs releases ([#130](https://github.com/lame/openmind/issues/130)).
+4. Have two phones and four email addresses at hand for the day that is played through ([#109](https://github.com/lame/openmind/issues/109)).
+5. Get the yes of the first studio's owner to the rehearsal in writing, and the studio's export ([#125](https://github.com/lame/openmind/issues/125)). The owner and Ryan have agreed to it.
 
 ## The epics
 
@@ -90,7 +93,7 @@ Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has
 | 2 | [Money](#2-money) | Sell, charge, pay back, and keep books that are right. | Built, not proven | **v0.1, without the card reader** | [#95](https://github.com/lame/openmind/issues/95) |
 | 3 | [Access](#3-access) | The right people, and their assistants, may do the right things. | In progress | **v0.1 in part** | [#96](https://github.com/lame/openmind/issues/96) |
 | 4 | [Moving in](#4-moving-in) | Leave Mindbody or Arketa without losing anything. | Built, not proven | **v0.1** | [#97](https://github.com/lame/openmind/issues/97) |
-| 5 | [Hosting it yourself](#5-hosting-it-yourself) | Install, upgrade and restore without writing code. | Built, not proven | **v0.1, without the deploy button** | [#98](https://github.com/lame/openmind/issues/98) |
+| 5 | [Hosting it yourself](#5-hosting-it-yourself) | Install, upgrade and restore without writing code. | In progress: PostgreSQL is to be built, the rest is built and not proven | **v0.1, without the deploy button** | [#98](https://github.com/lame/openmind/issues/98) |
 | 6 | [Studios' own websites](#6-studios-own-websites) | Book and pay on the studio's own site, built by its agent. | Mostly built | Later | [#99](https://github.com/lame/openmind/issues/99) |
 | 7 | [Team and back office](#7-team-and-back-office) | Tasks, hours, pay, reports, and files for the accountant. | Mostly built | Later. What is built comes along | [#100](https://github.com/lame/openmind/issues/100) |
 | 8 | [Reaching clients](#8-reaching-clients) | Emails, texts, posts, offers and tests. | Half built | Later. Emails about bookings are in epic 1 | [#101](https://github.com/lame/openmind/issues/101) |
@@ -102,10 +105,13 @@ Decided on 2026-12-31: where the key that signs releases is kept. Ryan still has
 
 ## The order
 
-Points 1, 3 and 6 were decided. The rest of the order is a proposal.
+Points 1, 3 and 6 were decided, and that PostgreSQL comes before v0.1. The rest of the order is a proposal.
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
+   Then a PostgreSQL hosted elsewhere, in this order: the check of new SQL ([#199](https://github.com/lame/openmind/issues/199)), the trial at Cloudflare ([#200](https://github.com/lame/openmind/issues/200), waits for an account),
+   tables and statements ([#201](https://github.com/lame/openmind/issues/201)), the booking promises ([#202](https://github.com/lame/openmind/issues/202)), backup and restore ([#203](https://github.com/lame/openmind/issues/203)), then set-up ([#204](https://github.com/lame/openmind/issues/204)) and
+   moving between the two ([#205](https://github.com/lame/openmind/issues/205)). The check comes before other features, because it gets harder with each.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -122,10 +128,11 @@ Points 1, 3 and 6 were decided. The rest of the order is a proposal.
 
 **Done:** Checks on each commit, the database and its migrations, one client for all outside calls, one list of
 actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
-([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
+([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45), all of it gone through again, and old browsers of staff refused, in [#187](https://github.com/lame/openmind/issues/187)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
 the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
 ([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. A page
-that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)). Packages are compared with the
+that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)). A smaller Worker, and what
+its size limit is for ([#191](https://github.com/lame/openmind/issues/191)). Packages are compared with the
 public lists of known vulnerabilities ([#206](https://github.com/lame/openmind/issues/206)).
 
 **Open:**
@@ -216,7 +223,7 @@ client's data is written down and what was missing is mended ([#181](https://git
 
 ### 5. Hosting it yourself
 
-**Done:** The installer, upgrade, going back, doctor, backup, restore over live data, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
+**Done:** The installer, upgrade, going back, doctor, backup, restore over live data with today’s money and access kept, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
 The small repository behind a deploy button, and the page that makes its secrets ([#173](https://github.com/lame/openmind/pull/173)).
 
 **For v0.1:**
@@ -224,12 +231,13 @@ The small repository behind a deploy button, and the page that makes its secrets
 - [#130](https://github.com/lame/openmind/issues/130) v0.1: make the first signed release
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
+- [#193](https://github.com/lame/openmind/issues/193) v0.1: keep the records in a PostgreSQL hosted elsewhere. Designed, not built. Its pieces, in order: [#199](https://github.com/lame/openmind/issues/199), [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
 
 **Later:**
 
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
 
-**Design:** [9](design/09-hosting.md)
+**Design:** [9](design/09-hosting.md), [29](design/29-data-store.md)
 
 ### 6. Studios' own websites
 
@@ -351,8 +359,8 @@ Issues that can't go on yet are marked [waiting](https://github.com/lame/openmin
 - **Accounts for Openmind** at Cloudflare (with a domain), Stripe, npm, and later Resend or Amazon SES, Twilio, Google,
   Apple, Mailchimp and Meta. Ryan chose on 2026-12-25 to go on without them for a time. v0.1 can't be reached without
   the first three.
-- **A studio's real export,** with its owner's yes.
-- **Ryan's decisions,** listed with the finish line above.
+- **A studio's real export,** with its owner's yes in writing.
+- **What only Ryan can do,** listed with the finish line above.
 
 ## Not proven
 
@@ -383,7 +391,11 @@ Each piece of work takes a range, so that two never use the same number.
 | 0170 to 0174 | Marketing emails | 0170 |
 | 0180 to 0184 | Deleting a client's data | |
 | 0185 to 0189 | What the old system and Openmind answer, side by side | 0185, 0186 |
-| 0190 to 0194 | Securing what holds a client's data | None needed, free again |
-| **From 0195** | **The next work. Write your range here** | |
+| 0190 to 0194 | Old browsers and cryptography | 0190 |
+| 0195 to 0199 | Second factor for all staff | |
+| 0200 to 0204 | What stays of today after a restore | 0200 |
+| 0205 to 0209 | Who gets in to a client's account, and guardians who work here | 0205 |
+| 0210 to 0214 | Disputed payments | 0210 |
+| **From 0215** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

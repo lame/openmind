@@ -17,7 +17,7 @@ pub enum GiftCardState {
     Active,
     /// It became the credit of someone.
     Used,
-    /// It was paid back.
+    /// It was paid back, or the bank of the buyer took the money back.
     Void,
     /// Nobody used it in time.
     Expired,

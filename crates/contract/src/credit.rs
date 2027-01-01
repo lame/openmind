@@ -35,7 +35,10 @@ pub struct CreditInfo {
     pub currency: String,
     /// The clock of the merchant, such as `America/New_York`.
     pub time_zone: String,
+    /// What they can spend.
     pub left: Cents,
+    /// What stands still besides, because a bank took back the money that it came from.
+    pub stopped: Cents,
     /// The old system still keeps it, so it cannot be spent here yet.
     pub followed: bool,
     /// The last 50, the newest first.

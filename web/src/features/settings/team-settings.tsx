@@ -36,7 +36,13 @@ export function TeamSettings() {
           <Section title={texts.team}>
             <Shown reading={team}>{({ items }) => <Members members={items} />}</Shown>
             <OpenForm label={texts.giveRole}>
-              {(close, cancel) => <GiveRole roles={roles} onDone={close} cancel={cancel} />}
+              {(close, cancel) => (
+                <Shown reading={team}>
+                  {({ items }) => (
+                    <GiveRole roles={roles} members={items} onDone={close} cancel={cancel} />
+                  )}
+                </Shown>
+              )}
             </OpenForm>
           </Section>
           <Section title={texts.ownRoles}>
@@ -96,16 +102,19 @@ function Members({ members }: { members: readonly Member[] }) {
 
 function GiveRole({
   roles,
+  members,
   onDone,
   cancel,
 }: {
   roles: Roles;
+  members: readonly Member[];
   onDone: () => void;
   cancel: ReactNode;
 }) {
   const texts = useMessages().settingsPage;
   const studios = useStudios();
   const [person, setPerson] = useState<Schemas['PersonLine']>();
+  const [role, setRole] = useState('instructor');
   if (person === undefined) {
     return (
       <>
@@ -114,6 +123,9 @@ function GiveRole({
       </>
     );
   }
+  const held = members.find(({ person_id }) => person_id === person.person_id)?.roles ?? [];
+  const isOwner = held.some(({ held: { role } }) => role.type === 'named' && role.role === 'owner');
+  const takesEmail = held.length === 0 || (role === 'owner' && !isOwner);
   return (
     <ActForm
       path="/api/v1/team/give-role"
@@ -121,6 +133,7 @@ function GiveRole({
         person_id: person.person_id,
         role: readRole(typed.text('role'), roles),
         studio_id: typed.maybe('studio_id'),
+        email: takesEmail ? typed.text('email') : null,
       })}
       submit={texts.giveRole}
       onDone={onDone}
@@ -130,12 +143,22 @@ function GiveRole({
       <SelectField
         name="role"
         label={texts.role}
-        value="instructor"
+        value={role}
+        onPick={setRole}
         choices={[
           ...roles.named.map(({ role }) => [role, texts.roles[role]] as const),
           ...roles.custom.map(({ custom_role_id, name }) => [custom_role_id, name] as const),
         ]}
       />
+      {takesEmail && (
+        <TextField
+          name="email"
+          type="email"
+          required
+          label={texts.workEmail}
+          hint={texts.workEmailHint}
+        />
+      )}
       <SelectField
         name="studio_id"
         label={texts.where}

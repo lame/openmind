@@ -9,7 +9,9 @@ use openmind_core::import::record::Record;
 use openmind_core::import::{Trouble, TroubleKind};
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::directory::{ContactRow, Details, DirectoryRow, Presence, Reach};
+use openmind_ports::repos::directory::{
+    ContactRow, Details, DirectoryRow, Presence, Reach, Written,
+};
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::tags::TagRow;
 
@@ -158,6 +160,13 @@ fn reach(
     let directory = round.repos.directory();
     let contacts = directory.contacts(person)?;
     let has = |reach: &Reach| contacts.iter().find(|one| one.reach == *reach);
+    if !round.repos.people().roles(person)?.is_empty() {
+        // Only who gives roles changes how someone who works here is reached.
+        if new.as_ref().is_some_and(|new| has(new).is_none()) {
+            notes.push(Trouble::of(TroubleKind::ChangedHere, field));
+        }
+        return Ok(());
+    }
     match (old.as_ref(), old.as_ref().and_then(has)) {
         // Whoever signs in with it keeps it.
         (Some(_), Some(one)) if !one.signs_in => directory.remove_contact(person, one)?,
@@ -166,9 +175,15 @@ fn reach(
         }
         (None, _) => {}
     }
+    // One that changed over there since is like one that staff changed here.
+    let written = if *before == Record::default() {
+        Written::WithRecord
+    } else {
+        Written::Later
+    };
     match new {
         Some(new) if has(&new).is_none() => {
-            directory.add_contact(person, &round.ask.new_id()?, &new)
+            directory.add_contact(person, &round.ask.new_id()?, &new, written)
         }
         Some(_) | None => Ok(()),
     }

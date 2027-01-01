@@ -20,7 +20,7 @@ const credit = {
 const bought = (id: string, state: string) => ({
   order_line_id: `line_${id}`,
   total: 5_000,
-  gift_card: { gift_card_id: id, state, last_day: '2028-01-05' },
+  gift_card: { gift_card_id: id, state, stopped: false, last_day: '2028-01-05' },
 });
 const home = {
   '/api/v1/me': ana,

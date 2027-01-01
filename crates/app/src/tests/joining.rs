@@ -64,11 +64,11 @@ fn all_that_one_had_is_the_others() {
     assert_eq!(before.obstacles, []);
     assert_eq!((before.keep.coming, before.other.coming), (1, 1));
 
-    assert!(join(&desk, CY).is_ok());
+    assert!(join(&desk, ANA).is_ok());
     let bookings: Bookings = desk.bookings(EVE);
     assert_eq!(bookings.coming.len(), 2);
     assert_eq!(desk.passes(EVE).len(), 2);
-    assert_eq!(code(join(&desk, CY)), Some(ProblemCode::NotFound));
+    assert_eq!(code(join(&desk, ANA)), Some(ProblemCode::NotFound));
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn what_stands_in_the_way_is_said() {
         Obstacle::SameSession,
     ];
     assert_eq!(found, expected);
-    assert_eq!(code(join(&desk, CY)), Some(ProblemCode::CannotJoin));
+    assert_eq!(code(join(&desk, ANA)), Some(ProblemCode::CannotJoin));
 }
 
 #[test]
@@ -305,4 +305,125 @@ fn whoever_is_kept_out_stays_out_and_takes_no_colleague_along() {
     let kept_out = "SELECT count(*) AS n FROM sign_in_blocks
         WHERE person_id = 'per_00000000050000000000000000'";
     assert_eq!(office.studio.count(kept_out), 1);
+}
+
+const CARD_OF_FLO: &str = "
+INSERT INTO payment_methods (payment_method_id, person_id, merchant_id, provider_ref, kind, brand,
+  last4, expires, is_default, state)
+VALUES ('pmt_00000000010000000000000000', 'per_00000000060000000000000000',
+  'mer_00000000010000000000000000', 'pm_1', 'card', 'visa', '4242', '2030-01', 1, 'usable');
+INSERT INTO payment_customers (person_id, merchant_id, provider_customer) VALUES
+  ('per_00000000060000000000000000', 'mer_00000000010000000000000000', 'cus_1');";
+const CREDIT_OF_FLO: &str = "
+INSERT INTO credit_moves (move_id, merchant_id, person_id, amount_cents, reason, note, at)
+VALUES ('crm_00000000010000000000000000', 'mer_00000000010000000000000000',
+  'per_00000000060000000000000000', 500, 'given', '', 0);";
+const USABLE: &str = "SELECT count(*) AS n FROM payment_methods WHERE state = 'usable'";
+const KNOWN: &str = "SELECT count(*) AS n FROM payment_customers";
+
+/// What someone would take over by it is for a manager to look at, whichever of the two has it.
+#[test]
+fn the_desk_alone_joins_only_what_holds_nothing_of_worth() {
+    for script in [CARD_OF_FLO, CREDIT_OF_FLO] {
+        let desk = Desk::open();
+        desk.classes.office.studio.script(script);
+        assert!(compared(&desk).takes_manager);
+        let other_way = JoinRecords {
+            keep_id: id(FLO),
+            other_id: id(EVE),
+        };
+        for refused in [join(&desk, CY), desk.act(CY, &other_way)] {
+            assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+        }
+        assert!(join(&desk, ANA).is_ok());
+        // Nobody gave the credit, so the books have nothing about it.
+        desk.classes.office.studio.is_spoiled.set(true);
+    }
+    let desk = Desk::open();
+    assert!(!compared(&desk).takes_manager);
+    desk.give_pass(EVE, 5);
+    assert_eq!(code(join(&desk, CY)), Some(ProblemCode::NotAllowed));
+}
+
+#[test]
+fn a_card_stays_only_where_nobody_new_gets_in() {
+    let by = |keep, other, signs_in: Option<&str>| {
+        let desk = Desk::open();
+        let studio = &desk.classes.office.studio;
+        studio.script(CARD_OF_FLO);
+        if let Some(who) = signs_in {
+            let key =
+                format!("INSERT INTO passkeys VALUES ('key', '{who}', 'key', 0, 'Phone', 0, NULL)");
+            studio.script(key.leak());
+        }
+        let join = JoinRecords {
+            keep_id: id(keep),
+            other_id: id(other),
+        };
+        assert!(desk.act(ANA, &join).is_ok());
+        assert_eq!(studio.count(USABLE), studio.count(KNOWN));
+        let removes = "SELECT count(*) AS n FROM effects WHERE kind = 'RemoveCard'";
+        assert_eq!(studio.count(removes), 1 - studio.count(USABLE));
+        studio.count(USABLE)
+    };
+    let (eve, flo) = (id::<Person>(EVE).to_string(), id::<Person>(FLO).to_string());
+    assert_eq!(by(EVE, FLO, None), 0);
+    assert_eq!(by(EVE, FLO, Some(&flo)), 0);
+    assert_eq!(by(FLO, EVE, None), 1);
+    assert_eq!(by(FLO, EVE, Some(&flo)), 1);
+    assert_eq!(by(FLO, EVE, Some(&eve)), 0);
+}
+
+#[test]
+fn every_address_of_both_is_told() {
+    let desk = Desk::open();
+    let studio = &desk.classes.office.studio;
+    studio.script(ADDRESSES);
+    assert!(join(&desk, CY).is_ok());
+    let told = "SELECT count(*) AS n FROM effects
+        WHERE kind = 'SendLastNotice' AND effect_json LIKE '%records_joined%'";
+    assert_eq!(studio.count(told), 2);
+}
+
+/// The address of the one that goes opens the one that stays only once there is no card in it.
+#[test]
+fn an_address_that_comes_along_does_not_open_a_card() {
+    let desk = Desk::open();
+    let studio = &desk.classes.office.studio;
+    studio.script(CARD_OF_FLO);
+    studio.script(ADDRESSES);
+    studio.script("UPDATE contact_points SET sign_in = 0");
+    let other_way = JoinRecords {
+        keep_id: id(FLO),
+        other_id: id(EVE),
+    };
+    studio.script(
+        "UPDATE contact_points SET value = 'else@example.com'
+         WHERE contact_point_id = 'cnt_00000000910000000000000000'",
+    );
+    assert!(desk.act(ANA, &other_way).is_ok());
+    let hers = record(&desk.classes.office, FLO);
+    let closed: Vec<_> = hers.contacts.iter().filter(|one| one.kept_closed).collect();
+    assert_eq!(closed.len(), 1);
+    assert_eq!(desk.classes.office.signs_in("else@example.com"), None);
+    assert_eq!(
+        desk.classes.office.signs_in("flo@example.com"),
+        Some(id(FLO))
+    );
+}
+
+/// Whoever signs in as a parent gets to what they said for their child.
+#[test]
+fn a_parent_is_joined_by_a_manager() {
+    let desk = Desk::open();
+    let looks_after = SetGuardian {
+        guardian_id: id(FLO),
+        dependent_id: id(GUS),
+        can_book: true,
+        can_pay: false,
+    };
+    assert!(desk.act(CY, &looks_after).is_ok());
+    assert!(compared(&desk).takes_manager);
+    assert_eq!(code(join(&desk, CY)), Some(ProblemCode::NotAllowed));
+    assert!(join(&desk, ANA).is_ok());
 }

@@ -8,6 +8,7 @@ use openmind_contract::team::RoleChoice;
 use openmind_core::sign_in::Client;
 use openmind_ports::ambient::Clock;
 use openmind_ports::messages::{MailNews, Reached};
+use openmind_ports::repos::Store;
 use openmind_ports::service::FaultKind;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::files::MemoryFiles;
@@ -214,6 +215,54 @@ fn without_a_long_set_up_code_nobody_can_set_up() {
     }
 }
 
+fn waits(desk: &Desk) -> bool {
+    let email = "late@example.com".parse().unwrap();
+    let mut waits = false;
+    let looked = desk.studio.store.look(&mut |repos| {
+        waits = repos.people().waits_for_studio(&email)?;
+        Ok(())
+    });
+    looked.unwrap();
+    waits
+}
+
+/// They would find an empty account, and the address would be taken for their own.
+#[test]
+fn an_address_that_waits_for_the_studio_begins_no_second_account() {
+    let desk = Desk::open();
+    desk.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000020000000000000000', 'Bo', 'Eng', 'active', 0, 0);
+         INSERT INTO contact_points (contact_point_id, person_id, kind, value, added_later)
+         VALUES ('cnt_00000000910000000000000000', 'per_00000000020000000000000000', 'email',
+           'late@example.com', 1);
+         INSERT INTO payment_customers (person_id, merchant_id, provider_customer)
+         VALUES ('per_00000000020000000000000000', 'mer_00000000010000000000000000', 'cus_1');",
+    );
+    let people = desk.studio.count("SELECT count(*) AS n FROM people");
+    let sent = desk.start("late@example.com").unwrap();
+    let refused = desk.finish(&sent, &desk.code(), Client::Ios);
+    assert_eq!(code(refused), Some(ProblemCode::SignInBlocked));
+    assert_eq!(
+        desk.studio.count("SELECT count(*) AS n FROM people"),
+        people
+    );
+    // Someone who has another way in does not stand in the way of whoever reads this.
+    let other_way = "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in)
+        VALUES ('cnt_00000000920000000000000000', 'per_00000000020000000000000000', 'email',
+          'bo@example.com', 1)";
+    assert!(waits(&desk));
+    desk.studio.script(other_way);
+    assert!(!waits(&desk));
+    desk.studio
+        .script("DELETE FROM contact_points WHERE sign_in = 1");
+    // Once they are let in, the same address opens their own.
+    desk.studio
+        .script("UPDATE contact_points SET added_later = 0");
+    let me = desk.me(&desk.sign_in("late@example.com")).unwrap();
+    assert_eq!(me.person_id, id(2));
+}
+
 #[test]
 fn someone_new_signs_in_with_the_code_of_the_email() {
     let desk = Desk::open();
@@ -281,7 +330,7 @@ fn an_address_that_a_family_shares_signs_in_the_parent() {
         "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at) VALUES
            ('per_00000000020000000000000000', 'Kit', 'Lee', 'active', 1, 1),
            ('per_00000000030000000000000000', 'Lou', 'Lee', 'active', 2, 2);
-         INSERT INTO guardianships VALUES
+         INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay) VALUES
            ('per_00000000030000000000000000', 'per_00000000020000000000000000', 1, 1);
          INSERT INTO contact_points (contact_point_id, person_id, kind, value) VALUES
            ('cnt_1', 'per_00000000020000000000000000', 'email', 'lee@example.com'),

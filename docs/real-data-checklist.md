@@ -52,7 +52,9 @@ and clients sign in.
 - [ ] It has an address at a domain of the account, not one at `workers.dev`.
 - [ ] No test deployments, no preview addresses, and no other Worker with this bucket or database.
 - [ ] `openmind-host doctor` says `ok` for the bucket: "it has no public address". It warns that emails cannot go out.
-      That is right here.
+      That is right here. It also says `ok` for "withstand quantum computers". If it says `wrong` there, turn on TLS 1.3 as it tells you.
+- [ ] Whoever opens it uses an up-to-date browser. Openmind refuses staff with an old one, because a quantum computer could
+      open its connections later. Try it once with an old one, or with a browser where the new exchange is turned off.
 - [ ] In the dashboard, the Worker's **Observability** shows traces off and no export of logs to another service.
 - [ ] **Cloudflare Access** stands before the whole address, for the named people only, as an application for the *hostname*
       and not for the Worker, because of the live updates **(not tried)**. Only `/api/upkeep/*` is let through without it,
