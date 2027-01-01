@@ -154,6 +154,26 @@ describe('create', () => {
     expect(fake.deployCount()).toBe(1);
   });
 
+  it('does not take an address for free when nobody can say so', async () => {
+    const release = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(release, { hears_no_names: true });
+    expect(await run(createArgs(['--domain', 'book.example.com']), fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('No name server can be asked');
+    expect(fake.deployCount()).toBe(0);
+    expect(fake.buckets()).toEqual([]);
+  });
+
+  it('takes --take-address only with a domain, and a domain in capitals for the same', async () => {
+    const release = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(release, { taken: ['book.example.com'] });
+    expect(await run(createArgs(['--take-address']), fake)).toBe(2);
+    expect(fake.lines.join('\n')).toContain('needs the address after --domain');
+    const args = createArgs(['--domain', 'book.example.com', '--take-address']);
+    expect(await run(args, fake)).toBe(0);
+    expect(await run(createArgs(['--domain', 'Book.Example.com']), fake)).toBe(0);
+    expect(fake.deployCount()).toBe(1);
+  });
+
   it('ends in the same state after a cut off at each outside call, and sets the root secret once', async () => {
     const release = makeRelease({ version: '1.2.3', schema_version: 4 });
     const baseline = fakeFor(release);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Budget } from './budget.ts';
 
 const stops = (why: string): never => {
@@ -25,6 +25,21 @@ describe('the most that a load test may ask', () => {
     expect(() => {
       budget.spend();
     }).toThrow('it ran for 1 minutes');
+  });
+
+  it('stops when an answer never comes', () => {
+    vi.useFakeTimers();
+    const why: string[] = [];
+    const said = (text: string): never => {
+      why.push(text);
+      throw new Error(text);
+    };
+    new Budget({ requests: 9, minutes: 1 }, () => 0, said).watch();
+    vi.advanceTimersByTime(59_999);
+    expect(why).toEqual([]);
+    expect(() => vi.advanceTimersByTime(1)).toThrow('1 minutes');
+    expect(why).toEqual([expect.stringContaining('it ran for 1 minutes')]);
+    vi.useRealTimers();
   });
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('takes no limit of %s', (requests) => {

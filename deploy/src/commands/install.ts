@@ -59,19 +59,43 @@ export function printRecoverySheet(
   world.say('--- End of recovery sheet ---');
 }
 
+/** Said when a new address did not answer in time. `again` is the command that goes on. */
+export function notYet(address: string, again: string): string {
+  return `The instance does not answer at ${httpBase(address)} yet. A new address can take a while. If it opens on a phone without Wi-Fi, all is well, and only your network still remembers that there was nothing, for up to half an hour. Run npx openmind-host ${again} again after that.`;
+}
+
+const LOOK = 'Choose another address, or look at Cloudflare under DNS what it is for.';
+export const TAKE_IT =
+  'If you want Openmind there instead, run the same command again with --take-address.';
+/** A studio that moves still works at its old address, until the last step. */
+export const NEVER_THE_OLD_ONE =
+  'Never take the address where the old studio still works: it would be gone before the move. Only if nothing needs this address any more, run the same command again with --take-address.';
+
 /**
  * Wrangler replaces what is at a domain without a question when no person sits at it: the record, and also
  * the domain of another Worker. So a domain that leads somewhere is taken only when a person says so.
+ * An Openmind that is repaired goes to the address it had, without this.
  */
-export async function checkDomain(ctx: InstallContext, now: WorkerNow): Promise<void> {
+export async function checkDomain(
+  ctx: InstallContext,
+  now: WorkerNow,
+  otherwise: string,
+): Promise<void> {
   const { domain, take_address: isWanted } = ctx.options;
   const isOurs = now.kind === 'openmind' && now.hosted.domain === domain;
   if (domain === undefined || isWanted || isOurs) {
     return;
   }
-  if (await ctx.world.leads_somewhere(domain)) {
+  ctx.world.say(`Looking whether the address ${domain} is free.`);
+  const use = await ctx.world.leads_somewhere(domain);
+  if (use === 'taken') {
     throw new Stopped(
-      `The address ${domain} leads somewhere already, and installing would replace that. Nothing was changed. Choose another address, or look at Cloudflare under DNS what it is for. If you want Openmind there instead, run the same command again with --take-address.`,
+      `The address ${domain} leads somewhere already, and installing would replace that. Nothing was changed. ${LOOK} ${otherwise}`,
+    );
+  }
+  if (use === 'unknown') {
+    throw new Stopped(
+      `No name server can be asked from here whether the address ${domain} is in use, and installing would replace what is there. Nothing was changed. Try from another network, or look at Cloudflare under DNS. If nothing is there, run the same command again with --take-address.`,
     );
   }
 }

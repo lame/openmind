@@ -49,6 +49,8 @@ export interface FakeOptions {
   readonly typed?: readonly string[];
   /** Host names that lead somewhere already. */
   readonly taken?: readonly string[];
+  /** No name server can be asked from here. */
+  readonly hears_no_names?: boolean;
 }
 
 /** What the fake knows about one release's database steps. */
@@ -196,6 +198,7 @@ interface FakeState {
   readonly askCalls: FakeAsk[];
   readonly typed: string[];
   readonly taken: ReadonlySet<string>;
+  readonly hears_no_names: boolean;
 }
 
 /** The made-up Cloudflare that tests drive without any network or Wrangler. */
@@ -1127,7 +1130,10 @@ function worldMethods(state: FakeState): World {
   return {
     wrangler: async (args, more) => await fakeWrangler(state, args, more),
     ask: async (address, request) => await fakeAsk(state, address, request),
-    leads_somewhere: async (host) => await Promise.resolve(state.taken.has(host)),
+    leads_somewhere: async (host) => {
+      const use = state.taken.has(host) ? 'taken' : 'free';
+      return await Promise.resolve(state.hears_no_names ? 'unknown' : use);
+    },
     download: async (address) => await fakeDownload(state, address),
     knows_hybrid: () => state.knows_hybrid,
     key_exchange: async () => await Promise.resolve(state.key_exchange),
@@ -1512,6 +1518,7 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     askCalls: [],
     typed: [...(options?.typed ?? [])],
     taken: new Set(options?.taken),
+    hears_no_names: options?.hears_no_names ?? false,
   };
   return {
     ...worldMethods(state),

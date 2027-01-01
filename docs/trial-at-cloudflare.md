@@ -17,6 +17,7 @@ done. What broke gets an issue of its own. The studio is made up. **No real clie
 | A Worker with two kinds of Durable Objects, where the database is | `openmind` |
 | A bucket, for pictures, backups and short-lived keys of the installer | `openmind-files` |
 | The custom domain, with its DNS record and certificate | the address after `--domain` |
+| For step 8 only, the same again without a domain | `openmind-load`, `openmind-load-files` |
 
 The limits on requests have the numbers 1001 to 1005. Cloudflare counts them for the whole account, so another
 Worker there with one of these numbers would share the count.
@@ -37,10 +38,18 @@ Worker there with one of these numbers would share the count.
    *Done when* the three numbers are those of the backup, and `tools/open-backup` opens it with the root secret alone.
 7. **Upgrade.** Install a second release, `go-back`, and `upgrade` again. Then read the database at the bookmark
    from before the upgrade. *Done when* the three numbers stayed the same each time.
-8. **The busiest day,** in an installation of its own, named `openmind-load`, with `TRY_OUT` set, which keeps its
-   emails and sends none. It needs a yes of its own from whoever pays, because Cloudflare bills by use and has no
-   limit that stops one Worker alone. The test [ends by itself](design/30-busiest-day.md#to-run-it-again) after so
-   many requests or minutes. Begin with `--people 200 --only opens`, look at the use in the dashboard, and only then go on.
+8. **The busiest day,** in an installation of its own, which keeps its emails and sends none. It needs a yes of its own
+   from whoever pays, because Cloudflare bills by use and has no limit that stops one Worker alone.
+   `create --name openmind-load`, then set the variable `TRY_OUT` to `yes` in the dashboard **before** anybody opens the
+   set-up page: later it is refused. The test does the set-up itself. It [ends by itself](design/30-busiest-day.md#to-run-it-again)
+   after so many requests or minutes.
+
+   ```bash
+   SETUP_CODE=… npm run load:rush -- --at https://… --people 200 --only opens --requests 5000 --minutes 10
+   ```
+
+   Look at the use in the dashboard, and only then go on, with `--people 600` and then `1000`. Each run needs a new, empty
+   installation. It shares the limits 1001 to 1005 with `openmind`, so nobody should use that one meanwhile.
    *Done when* the times are in section 30.
 9. **Phones.** The whole day again, on an iPhone and an Android phone.
 

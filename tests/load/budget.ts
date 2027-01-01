@@ -27,6 +27,13 @@ export class Budget {
     this.#began = now();
   }
 
+  /** Ends the run when the time is over, also while nothing more is asked because an answer never comes. */
+  watch(): void {
+    setTimeout(() => {
+      this.#tooLong();
+    }, this.#most.minutes * 60_000).unref();
+  }
+
   get asked(): number {
     return this.#asked;
   }
@@ -37,8 +44,14 @@ export class Budget {
       this.#over(`it has asked ${String(this.#asked)} times, the most that was allowed`);
     }
     if (this.#now() - this.#began >= this.#most.minutes * 60_000) {
-      this.#over(`it ran for ${String(this.#most.minutes)} minutes, the longest that was allowed`);
+      this.#tooLong();
     }
     this.#asked += 1;
+  }
+
+  #tooLong(): never {
+    return this.#over(
+      `it ran for ${String(this.#most.minutes)} minutes, the longest that was allowed`,
+    );
   }
 }

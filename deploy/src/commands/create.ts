@@ -2,7 +2,7 @@ import { currentWorker, ensureBucket, putSecrets, resolveAccount } from '../clou
 import { withDoor, type Door, type InstanceState } from '../door.ts';
 import { releaseFile } from '../release-source.ts';
 import { isRootSecret, makeRootSecret, makeSetupCode } from '../secrets.ts';
-import { httpBase, setUpAddress } from '../settings.ts';
+import { setUpAddress } from '../settings.ts';
 import { Stopped } from '../stopped.ts';
 import type { World } from '../world.ts';
 import { notOpenmind, workerRef } from './common.ts';
@@ -12,6 +12,8 @@ import {
   checkState,
   FIRST_ANSWER_MS,
   installed,
+  notYet,
+  TAKE_IT,
   type InstallContext,
   type InstallOptions,
   type Installed,
@@ -69,9 +71,7 @@ async function finishCreate(ctx: InstallContext, door: Door, done: Installed): P
   const { world, ref } = ctx;
   const { state } = await door.wait(FIRST_ANSWER_MS, () => true);
   if (state === null) {
-    throw new Stopped(
-      `The instance does not answer at ${httpBase(done.hosted.address)} yet. A new address can take a while. Run npx openmind-host create again in a few minutes.`,
-    );
+    throw new Stopped(notYet(done.hosted.address, 'create'));
   }
   checkState(state);
   if (state.is_set_up === true) {
@@ -114,7 +114,7 @@ export async function create(world: World, options: CreateOptions): Promise<numb
   if (now.kind === 'foreign') {
     throw notOpenmind(ref.name);
   }
-  await checkDomain(ctx, now);
+  await checkDomain(ctx, now, TAKE_IT);
   const bucket = bucketOf(ctx, now);
   await ensureBucket(world, ref, bucket);
   const first = await installed(ctx, now);

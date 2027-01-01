@@ -125,7 +125,8 @@ const SETTERS: Readonly<Record<string, (raw: Raw, value: string) => void>> = {
     raw.account = value;
   },
   '--domain': (raw, value) => {
-    raw.domain = value;
+    // Cloudflare keeps it so, and it is compared with what is kept.
+    raw.domain = value.toLowerCase();
   },
   '--release': (raw, value) => {
     raw.release = value;
@@ -271,6 +272,9 @@ function valueProblem(raw: Raw, command: CommandName): string | null {
   }
   if (raw.domain !== undefined && !DOMAIN.test(raw.domain)) {
     return `The domain ${raw.domain} is not a host name. Give a host name such as book.example.com after --domain.`;
+  }
+  if (raw.take_address && raw.domain === undefined) {
+    return '--take-address needs the address after --domain. Run with --help to see the options.';
   }
   return flagProblem(raw, command);
 }

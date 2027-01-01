@@ -1,3 +1,4 @@
+import type { Use } from './leads-somewhere.ts';
 import type { KeyExchange } from './key-exchange.ts';
 import type { Files } from './tar.ts';
 
@@ -40,8 +41,8 @@ export interface AskAnswer {
 export interface World {
   wrangler(args: readonly string[], more?: WranglerMore): Promise<Ran>;
   ask(address: string, request: AskRequest): Promise<AskAnswer | null>;
-  /** Whether a host name leads to some address already. False when nobody can tell. */
-  leads_somewhere(host: string): Promise<boolean>;
+  /** Whether a host name leads to some address already. */
+  leads_somewhere(host: string): Promise<Use>;
   download(address: string): Promise<Uint8Array | null>;
   /** Whether connections from here can withstand a quantum computer. */
   knows_hybrid(): boolean;

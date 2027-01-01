@@ -21,6 +21,8 @@ import {
   checkState,
   FIRST_ANSWER_MS,
   installed,
+  NEVER_THE_OLD_ONE,
+  notYet,
   type InstallContext,
   type Installed,
   printRecoverySheet,
@@ -188,9 +190,7 @@ async function afterInstall(
   const ownBase = httpBase(address);
   const { state } = await door.wait(FIRST_ANSWER_MS, () => true);
   if (state === null) {
-    throw new Stopped(
-      `The instance does not answer at ${ownBase} yet. Run npx openmind-host move-in again in a few minutes.`,
-    );
+    throw new Stopped(notYet(address, 'move-in'));
   }
   checkState(state);
   if (state.moving?.side === 'new') {
@@ -300,7 +300,7 @@ export async function moveIn(world: World, options: MoveInOptions): Promise<numb
   if (now.kind === 'foreign') {
     throw notOpenmind(ref.name);
   }
-  await checkDomain(ctx, now);
+  await checkDomain(ctx, now, NEVER_THE_OLD_ONE);
   const bucket = bucketOf(ctx, now);
   await ensureBucket(world, ref, bucket);
   const first = await installed(ctx, now);

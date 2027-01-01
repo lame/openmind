@@ -187,7 +187,7 @@ You need:
    npx openmind-host move-in --domain book.yourstudio.com
    ```
 
-   Leave `--domain …` away if you have none.
+   Leave `--domain …` away if you have none. Do not give the address where the old studio works now: it would be gone before the move. The installer stops if the address leads somewhere already.
 3. When the installer asks, paste the ticket. It is never shown again or kept.
 4. The installer prints a **recovery sheet**. It holds the same root secret as before the move, with the new address. Keep it somewhere safe.
 5. When it asks, give the address that emails will come from, or leave the line empty if the studio sends none. That domain has to be set up for sending in this Cloudflare account. The owner who made the ticket gets a test email with a code.

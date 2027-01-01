@@ -11,7 +11,6 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { lookup } from 'node:dns/promises';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { createRequire } from 'node:module';
@@ -21,6 +20,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { isFields, isList, parseJson } from './json.ts';
 import { keyExchangeOf, knowsHybrid } from './key-exchange.ts';
+import { leadsSomewhere, realNames } from './leads-somewhere.ts';
 import { Stopped } from './stopped.ts';
 import type { Files } from './tar.ts';
 import type { AskAnswer, AskRequest, Ran, World, WranglerMore } from './world.ts';
@@ -107,15 +107,6 @@ async function askRequest(address: string, request: AskRequest): Promise<AskAnsw
     });
     asked.end(request.body);
   });
-}
-
-async function leadsSomewhere(host: string): Promise<boolean> {
-  try {
-    await lookup(host);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function downloadFile(address: string): Promise<Uint8Array | null> {
@@ -467,7 +458,7 @@ async function waitFor(ms: number): Promise<void> {
 export const realWorld: World = {
   wrangler: runWrangler,
   ask: askRequest,
-  leads_somewhere: leadsSomewhere,
+  leads_somewhere: async (host) => await leadsSomewhere(realNames, host),
   download: downloadFile,
   knows_hybrid: () => knowsHybrid(),
   key_exchange: async (address) => await keyExchangeOf(address),
