@@ -268,6 +268,7 @@ test('a marketer writes a post and an email, and a manager approves both', async
   await hands.press(button(page, 'Approve and send: Winter news'));
   await check('approving an email');
   await hands.press(inDialog(page, 'Approve and send'));
+  await expect(page.getByRole('dialog')).toBeHidden();
   cast.mails.expect(email, 'Winter workshop', 'Hello Yara, come in.');
   await expect.poll(() => cast.mails.missing(), { timeout: 30_000 }).toEqual([]);
 });

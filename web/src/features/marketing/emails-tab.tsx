@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { onClock } from '../../domain/days.ts';
@@ -227,9 +227,12 @@ function LettersOf({ email }: { email: Email }) {
   );
 }
 
-function Reach({ email: { campaign_id } }: { email: Email }) {
+const useReach = ({ campaign_id }: Email) =>
+  useRead('/api/v1/marketing/campaigns/audience', { campaign_id });
+
+function Reach({ email }: { email: Email }) {
   const texts = useMessages().emailsPage;
-  const reading = useRead('/api/v1/marketing/campaigns/audience', { campaign_id });
+  const reading = useReach(email);
   return (
     <Shown reading={reading}>
       {({ people, agreed, emails }) => (
@@ -245,6 +248,24 @@ function Reach({ email: { campaign_id } }: { email: Email }) {
 
 const MARKS = { send_at: ['day'] };
 
+/** What was read for it. Whatever comes later pushes the button away from under the finger. */
+function useIsComplete(email: Email): boolean {
+  const isCounted = useReach(email).outcome !== undefined;
+  const hasMedia = useRead('/api/v1/marketing/media').outcome !== undefined;
+  return isCounted && (email.pictures.length === 0 || hasMedia);
+}
+
+/** Takes the keyboard along when what it was on made room for this. */
+function Arrived({ children }: { children: ReactNode }) {
+  const around = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      around.current?.querySelector<HTMLElement>('select, input')?.focus();
+    }
+  }, []);
+  return <div ref={around}>{children}</div>;
+}
+
 function SendIt({ email, zone, close, cancel }: Doing) {
   const texts = useMessages().emailsPage;
   const { now } = usePlatform();
@@ -252,6 +273,7 @@ function SendIt({ email, zone, close, cancel }: Doing) {
   const [usual] = useState(() =>
     onClock(zone, email.send_at ?? new Date(now().getTime() + 24 * 60 * 60 * 1000)),
   );
+  const isComplete = useIsComplete(email);
   const pictureLacks = usePictureLacks(email.pictures);
   if (pictureLacks.length > 0) {
     return (
@@ -261,22 +283,33 @@ function SendIt({ email, zone, close, cancel }: Doing) {
       </>
     );
   }
+  if (!isComplete) {
+    return (
+      <>
+        <LettersOf email={email} />
+        <Reach email={email} />
+        <Row>{cancel}</Row>
+      </>
+    );
+  }
   return (
-    <ActForm
-      path="/api/v1/marketing/campaigns/schedule"
-      submit={isDraft ? texts.send : texts.move}
-      marks={MARKS}
-      read={(typed) => {
-        const when = readWhen(typed, zone, usual);
-        return { ...idOf(email), send_at: when?.type === 'at' ? when.at : null };
-      }}
-      onDone={close}
-      more={cancel}
-    >
-      <LettersOf email={email} />
-      <Reach email={email} />
-      <WhenFields choices={isDraft ? ['now', 'at'] : ['at', 'now']} usual={usual} />
-    </ActForm>
+    <Arrived>
+      <ActForm
+        path="/api/v1/marketing/campaigns/schedule"
+        submit={isDraft ? texts.send : texts.move}
+        marks={MARKS}
+        read={(typed) => {
+          const when = readWhen(typed, zone, usual);
+          return { ...idOf(email), send_at: when?.type === 'at' ? when.at : null };
+        }}
+        onDone={close}
+        more={cancel}
+      >
+        <LettersOf email={email} />
+        <Reach email={email} />
+        <WhenFields choices={isDraft ? ['now', 'at'] : ['at', 'now']} usual={usual} />
+      </ActForm>
+    </Arrived>
   );
 }
 
