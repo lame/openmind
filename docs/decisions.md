@@ -38,8 +38,10 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
 | 2026-12-31 | Staff with a browser whose connection a quantum computer could open later are refused. Clients are warned and can go on. The share of such browsers is counted, so that clients can be refused later: a setting, not a change of the code | [10](design/10-security-privacy.md#old-browsers) |
 | 2026-12-31 | The design allows for a choice of data store, with a PostgreSQL hosted elsewhere as one | Doubt that SQLite is fast enough in the long run. [29](design/29-data-store.md), [#193](https://github.com/lame/openmind/issues/193) |
-| 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it. A whole day on it is line 11 of the finish line | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-finish-line-for-v01) |
-| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report or a backup makes everybody wait today. When each part is built is not decided yet. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
+| 2026-12-31 | PostgreSQL support is built after v0.1. Only the check of new SQL comes before | Replaces a choice from earlier that day to build all of it first, with a line of its own in the finish line. Instead, backups of large databases and long reports are mended first. [plan.md](plan.md#the-finish-line-for-v01) |
+| 2026-12-31 | We plan nothing against an outage of Cloudflare itself | Most of the internet is down with it |
+| 2026-12-31 | Monitoring with OpenTelemetry, alerts and dashboards is part of v0.1, and no slow task may hold up a studio | [#220](https://github.com/lame/openmind/issues/220), [#214](https://github.com/lame/openmind/issues/214) |
+| 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. When the copy is built is not decided yet. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
 
 ## Chosen while building, open to change
 
@@ -56,6 +58,7 @@ to change **before** the first studio.
 - A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
 - A course is joined as a whole. Cancelling one pays nothing back by itself.
 - Reminders go 24 hours before, and each person can change it.
+- For one company, 1,000 people who come within a minute must be served quickly. More may wait ([30](design/30-busiest-day.md)).
 - Instructors that the studio does not show by name are never named to clients.
 - A search for a substitute is for classes, workshops and courses, never for a private session.
 
@@ -103,6 +106,22 @@ to change **before** the first studio.
 - A Google address that Google does not run itself begins no account and opens none. The person takes the emailed code.
 - Programs that act for a person stop with the first second factor, when staff sign the person out, and when staff take the second factor away.
   Signing out the other devices oneself leaves them running.
+- Changing to another authenticator app signs out everything else. Programs go on.
+- When a colleague's second factor is taken away, only a code to their main email is left to sign in with. A client keeps the other ways.
+- Whoever works here adds or removes no address, and links no other service, before they have a second factor.
+
+### Signing in
+
+- Whoever holds a role is only a client until the sign-in has shown two factors. It holds for everyone who works here, not only
+  for those who handle money.
+- Programs count a person's roles only while that person has a second factor, and the first one ends every program let in before.
+  Only a sign-in with both factors lets a program in for someone who works here.
+- The email with the studio's numbers goes only to someone who has a second factor. Reminders and news of a flag go to all
+  staff, because they open nothing.
+- The last second factor of someone who works here can't be removed, only replaced.
+- After the set-up, the owner has a day to add the first second factor. Without email there is no other way back in.
+- Joining numbers ([#121](https://github.com/lame/openmind/issues/121)) come later, as a second check when someone new adds the first
+  factor. The person is also told by email.
 
 ### Team
 
@@ -144,9 +163,17 @@ to change **before** the first studio.
 
 - Nothing is recorded. Guests come in with microphone and camera off. Their names are deleted after 90 days.
 - A new video is for nobody until staff choose, also after a restore.
+- Erasing a client needs an owner or admin, a strong sign-in and the typed name, and first everything open has to be settled. Never an agent. The books stay and point to a record without a name.
+- Who was erased is written into the bucket too, as an id with keyed hashes, and stays there for good. Otherwise a restore of an old backup, or an import, could bring them back.
+- A signed waiver is erased with the client. A studio that must keep it prints it first, and the screen says so.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
+- No step of a release runs before a way back to before it is in the bucket. There is no exception, also not with `--without-backup`:
+  that word is about a backup, which a broken database can't give, and a bookmark takes no time.
+- When the steps of a release fail, nothing is answered until the release before is back. An earlier plan was to answer reads from the
+  old shape. It would have meant that each release can read two shapes everywhere, for a case that the installer ends within minutes.
+- A new column on a table that grows with the years is a table beside it, because SQLite reads the whole table to add one.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
   Cloudflare, a small server beside the database runs the same rules.
@@ -168,5 +195,6 @@ to change **before** the first studio.
 - New SQL is checked with PGlite, a PostgreSQL that `npm install` brings, so no computer needs one of its own for it. To see SQL that
   macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
+- The standard for accessibility is the guide of `modern-web-guidance` (Ryan, 2026-12-31). Where it names no level, WCAG 2.2 AA.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

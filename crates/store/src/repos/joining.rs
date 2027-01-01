@@ -8,7 +8,7 @@ use openmind_ports::repos::joining::{DoubleRow, Holdings, JoiningRepo};
 
 use super::SqlRepos;
 use super::saved_cards::may_have_card;
-use crate::columns::{at, chosen, first, number, parsed, time};
+use crate::columns::{at, first, marked, number, parsed, time};
 
 /// Whether `$who` can come in by themselves. A password alone does not count: it goes with an email.
 macro_rules! signs_in {
@@ -67,48 +67,55 @@ const HOLDINGS: &str = concat!(
      FROM people AS p WHERE p.person_id = ?1"
 );
 
-const OBSTACLES: &str = concat!(
-    "SELECT 'works_here' AS what WHERE EXISTS (SELECT 1 FROM role_grants WHERE person_id = ?2)
+const OBSTACLES: [(&str, Obstacle); 9] = [
+    ("works_here", Obstacle::WorksHere),
+    ("family", Obstacle::Family),
+    ("both_sign_in", Obstacle::BothSignIn),
+    ("same_membership", Obstacle::SameMembership),
+    ("payment_under_way", Obstacle::PaymentUnderWay),
+    ("same_session", Obstacle::SameSession),
+    ("same_course", Obstacle::SameCourse),
+    ("same_request", Obstacle::SameRequest),
+    ("kept_out", Obstacle::KeptOut),
+];
+
+/// One column for each, because Cloudflare joins at most five selects in one statement.
+const COMPARED: &str = concat!(
+    "SELECT (EXISTS (SELECT 1 FROM role_grants WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM staff_profiles WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM session_staff WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM appointment_staff WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM service_teachers WHERE person_id = ?2)
        OR EXISTS (SELECT 1 FROM pay_agreements WHERE person_id = ?2)
-       OR EXISTS (SELECT 1 FROM pay_extras WHERE person_id = ?2)
-     UNION ALL
-     SELECT 'family' WHERE EXISTS (SELECT 1 FROM guardianships
-       WHERE (guardian_id = ?1 AND dependent_id = ?2) OR (guardian_id = ?2 AND dependent_id = ?1))
-     UNION ALL
-     SELECT 'both_sign_in' WHERE ",
+       OR EXISTS (SELECT 1 FROM pay_extras WHERE person_id = ?2)) AS works_here,
+       (EXISTS (SELECT 1 FROM guardianships
+       WHERE (guardian_id = ?1 AND dependent_id = ?2) OR (guardian_id = ?2 AND dependent_id = ?1))) AS family,
+       (",
     signs_in!("?1"),
     " AND ",
     signs_in!("?2"),
-    " UNION ALL
-     SELECT 'same_membership' WHERE EXISTS (SELECT 1 FROM memberships AS mine
+    ") AS both_sign_in,
+       (EXISTS (SELECT 1 FROM memberships AS mine
        JOIN memberships AS theirs USING (product_id)
        WHERE mine.person_id = ?1 AND mine.state <> 'ended'
-         AND theirs.person_id = ?2 AND theirs.state <> 'ended')
-     UNION ALL
-     SELECT 'payment_under_way' WHERE ",
+         AND theirs.person_id = ?2 AND theirs.state <> 'ended')) AS same_membership,
+       ",
     under_way!("?1, ?2"),
-    " UNION ALL
-     SELECT 'same_session' WHERE EXISTS (SELECT 1 FROM bookings AS mine
+    " AS payment_under_way,
+       (EXISTS (SELECT 1 FROM bookings AS mine
        JOIN bookings AS theirs USING (session_id)
        WHERE mine.person_id = ?1 AND mine.state NOT IN ('cancelled', 'late_cancelled')
-         AND theirs.person_id = ?2 AND theirs.state NOT IN ('cancelled', 'late_cancelled'))
-     UNION ALL
-     SELECT 'same_course' WHERE EXISTS (SELECT 1 FROM course_enrolments AS mine
+         AND theirs.person_id = ?2 AND theirs.state NOT IN ('cancelled', 'late_cancelled'))) AS same_session,
+       (EXISTS (SELECT 1 FROM course_enrolments AS mine
        JOIN course_enrolments AS theirs USING (course_run_id)
        WHERE mine.person_id = ?1 AND mine.state <> 'cancelled'
-         AND theirs.person_id = ?2 AND theirs.state <> 'cancelled')
-     UNION ALL
-     SELECT 'same_request' WHERE EXISTS (SELECT 1 FROM appointment_requests AS mine
+         AND theirs.person_id = ?2 AND theirs.state <> 'cancelled')) AS same_course,
+       (EXISTS (SELECT 1 FROM appointment_requests AS mine
        JOIN appointment_requests AS theirs USING (appointment_option_id, studio_id)
        WHERE mine.person_id = ?1 AND mine.state IN ('new', 'offered')
-         AND theirs.person_id = ?2 AND theirs.state IN ('new', 'offered'))
-     UNION ALL
-     SELECT 'kept_out' WHERE EXISTS (SELECT 1 FROM sign_in_blocks WHERE person_id IN (?1, ?2))
-       AND EXISTS (SELECT 1 FROM role_grants WHERE person_id = ?1 AND revoked_at IS NULL)"
+         AND theirs.person_id = ?2 AND theirs.state IN ('new', 'offered'))) AS same_request,
+       (EXISTS (SELECT 1 FROM sign_in_blocks WHERE person_id IN (?1, ?2))
+       AND EXISTS (SELECT 1 FROM role_grants WHERE person_id = ?1 AND revoked_at IS NULL)) AS kept_out"
 );
 
 /// What moves, in this order: ?1 stays, ?2 goes into it. Where only one of the two can stand, it
@@ -315,7 +322,10 @@ impl<S: Sql> JoiningRepo for SqlRepos<'_, S> {
 
     fn obstacles(&self, keep: &Id<Person>, other: &Id<Person>) -> Result<Vec<Obstacle>, DbFault> {
         let pair = [keep.as_str().into(), other.as_str().into()];
-        self.0.rows(OBSTACLES, &pair, |row| chosen(row, "what"))
+        let found = self
+            .0
+            .rows(COMPARED, &pair, |row| marked(row, &OBSTACLES))?;
+        Ok(found.into_iter().flatten().collect())
     }
 
     fn has_joined(&self, person: &Id<Person>) -> Result<bool, DbFault> {

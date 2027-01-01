@@ -17,6 +17,8 @@ pre-commit:
       run: node tools/gates/check-exceptions.ts
     - name: typed fields
       run: node tools/gates/check-fields.ts
+    - name: safe upgrades
+      run: node tools/gates/check-steps.ts
     - name: secrets
       run: npx --no-install secretlint --secretlintignore .gitignore {staged_files}
     - name: types

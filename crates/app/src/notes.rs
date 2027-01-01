@@ -24,7 +24,6 @@ use crate::run::require;
 
 /// So long after a visit an instructor still has to do with a client.
 pub const DAY: SignedDuration = SignedDuration::from_hours(24);
-const LONGEST_NOTE: usize = 2000;
 /// Nobody reads more about one client.
 const MOST_NOTES: u32 = 500;
 
@@ -77,7 +76,7 @@ fn info(row: NoteRow, reader: Reader, ask: &Ask<'_>) -> Result<NoteInfo, Stop> {
         can_change: may_change(&row, reader, ask)?,
         note_id: row.id,
         content: NoteContent {
-            text: row.body,
+            text: row.body.into(),
             audience: row.audience,
             sensitive: row.sensitive,
             pinned: row.pinned,
@@ -142,8 +141,7 @@ impl Query for ListNotes {
 
 fn checked(content: &NoteContent) -> Result<String, Refusal> {
     let mut form = Form::default();
-    let text = form.lines("content.text", &content.text, LONGEST_NOTE);
-    form.must_be_there("content.text", &text);
+    let text = form.words("content.text", &content.text);
     form.finish()?;
     Ok(text)
 }
@@ -156,7 +154,7 @@ fn note_change(person: Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<D
 
 fn example_content() -> NoteContent {
     NoteContent {
-        text: "Likes a place near the door".to_owned(),
+        text: "Likes a place near the door".into(),
         audience: Audience::AllStaff,
         sensitive: false,
         pinned: true,

@@ -90,7 +90,7 @@ impl<'a> Tab<'a> {
 
     fn start(&self, email: &str) -> Result<CodeSent, Failed> {
         let start = StartSiteSignIn {
-            email: email.to_owned(),
+            email: email.into(),
             language: None,
         };
         let answer = self.act(&start)?;
@@ -146,7 +146,7 @@ impl<'a> Tab<'a> {
 fn with_code(sent: &CodeSent, code: &str) -> FinishSiteSignIn {
     FinishSiteSignIn::Code {
         challenge_id: sent.challenge_id.clone(),
-        code: code.to_owned(),
+        code: code.into(),
     }
 }
 
@@ -631,7 +631,8 @@ fn a_bad_script_gets_what_a_website_may_have_and_nothing_else() {
             'ana@example.com', 1, 1, 0);",
     );
     let own = desk.sign_in("ana@example.com");
-    assert_eq!(desk.me(&own).unwrap().roles.len(), 1);
+    let me = desk.me(&own).unwrap();
+    assert!(me.needs_second_factor && me.roles.is_empty());
     let mut tab = Tab::at(&desk, NEAR);
     tab.sign_in("ana@example.com");
     let own_pages = |tab: &Tab<'_>| {

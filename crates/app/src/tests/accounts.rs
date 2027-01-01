@@ -57,6 +57,7 @@ impl Desk {
         let actor = Actor::Person {
             id: id(person),
             roles,
+            held_back: Vec::new(),
             strength,
         };
         let ask = Ask {
@@ -97,7 +98,9 @@ impl Desk {
         let own: MyEmails = read(self.read::<ListMyEmails>(Some(session)));
         let own = own.items.into_iter();
         own.filter_map(|contact| match contact.address {
-            ContactAddress::Email { email } => Some((email, contact.signs_in, contact.main)),
+            ContactAddress::Email { email } => {
+                Some((email.into_typed(), contact.signs_in, contact.main))
+            }
             ContactAddress::Phone { .. } => None,
         })
         .collect()
@@ -106,7 +109,7 @@ impl Desk {
     fn email_id(&self, session: &str, wanted: &str) -> Id<ContactPoint> {
         let own: MyEmails = read(self.read::<ListMyEmails>(Some(session)));
         let found = own.items.into_iter().find(
-            |contact| matches!(&contact.address, ContactAddress::Email { email } if email == wanted),
+            |contact| matches!(&contact.address, ContactAddress::Email { email } if email.as_typed() == wanted),
         );
         found.unwrap().contact_point_id
     }
@@ -123,7 +126,7 @@ impl Desk {
         let sent: CodeSent = read(self.starts(session, email));
         let finish = FinishMyEmail {
             challenge_id: sent.challenge_id,
-            code: self.code(),
+            code: self.code().into(),
         };
         self.act(Some(session), &finish)
     }
@@ -343,7 +346,7 @@ fn an_address_counts_once_it_is_proven() {
     let finish = |session: &str, typed: &str| {
         let finish = FinishMyEmail {
             challenge_id: sent.challenge_id.clone(),
-            code: typed.to_owned(),
+            code: typed.into(),
         };
         desk.act(Some(session), &finish)
     };

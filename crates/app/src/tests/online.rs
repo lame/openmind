@@ -136,7 +136,10 @@ impl Studio {
             "INSERT OR IGNORE INTO contact_points
                (contact_point_id, person_id, kind, value, sign_in, is_primary)
              SELECT 'cnt_' || substr(person_id, 5), person_id, 'email',
-               lower(given_name) || '@example.com', 1, 1 FROM people",
+               lower(given_name) || '@example.com', 1, 1 FROM people;
+             INSERT OR IGNORE INTO authenticators
+               (person_id, secret_sealed, last_step, confirmed_at)
+             SELECT person_id, 'sealed', 0, 0 FROM role_grants",
         );
         inner.secrets.variables = live_values(&inner.store, &inner.secrets.root).unwrap();
         studio

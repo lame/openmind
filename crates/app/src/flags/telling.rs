@@ -115,6 +115,7 @@ pub fn letter(
     let who = Actor::Person {
         id: person.clone(),
         roles: repos.people().roles(person)?,
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     let flag = repos.flags().flag(&test.flag)?;

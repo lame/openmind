@@ -125,6 +125,10 @@ fn execute_ready(
     ask: &Ask<'_>,
     key: Option<&str>,
 ) -> Outcome {
+    let ask = &Ask {
+        pieces: None,
+        ..*ask
+    };
     let run_it = || {
         let once = Once::of(command, ask, key)?;
         change(store, Ending::Keep, &|repos| {
@@ -250,6 +254,7 @@ fn permit(verdict: Result<(), Denied>) -> Result<(), Stop> {
         Err(Denied::SignIn) => ProblemCode::NeedsSignIn,
         Err(Denied::FreshSignIn) => ProblemCode::NeedsFreshSignIn,
         Err(Denied::StrongSignIn) => ProblemCode::NeedsStrongSignIn,
+        Err(Denied::SecondFactor) => ProblemCode::NeedsSecondFactor,
         Err(Denied::NotAllowed) => ProblemCode::NotAllowed,
         Err(Denied::PersonOnly) => ProblemCode::NeedsPerson,
     };

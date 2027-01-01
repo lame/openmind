@@ -1,4 +1,12 @@
-'use strict';
+import {
+  checkWords,
+  daySignature,
+  dayTimeLabel,
+  groupByMinute,
+  last24,
+  sinceLabel,
+  stripV01,
+} from './day.js';
 
 const STATE_WORDS = {
   done: 'done',
@@ -20,6 +28,10 @@ let openEpics = loadOpen();
 let othersOpen = false;
 let timelineMeta = null;
 let timelineNodes = null;
+let howOpen = false;
+let finishedMoreOpen = false;
+let newIssuesOpen = false;
+let lastDayKey = null;
 
 const tooltip = document.getElementById('tooltip');
 
@@ -145,6 +157,7 @@ function updateBoard() {
       lastKey = null;
       timelineMeta = null;
       timelineNodes = null;
+      lastDayKey = null;
     }
     return;
   }
@@ -154,7 +167,42 @@ function updateBoard() {
     renderSections(board);
     return;
   }
-  updateNow(Date.now());
+  const nowMs = Date.now();
+  updateNow(nowMs);
+  updateDay(nowMs);
+}
+
+function updateDay(nowMs) {
+  const board = current.board;
+  if (!board) {
+    return;
+  }
+  const signature = daySignature(board, nowMs);
+  if (signature === lastDayKey) {
+    return;
+  }
+  const sections = document.getElementById('sections');
+  const oldPanel = sections.querySelector('.day-panel');
+  if (!oldPanel) {
+    lastDayKey = signature;
+    return;
+  }
+  const oldMore = oldPanel.querySelector('details.more');
+  if (oldMore) {
+    finishedMoreOpen = oldMore.open;
+  }
+  const oldNew = oldPanel.querySelector('details.new-issues');
+  if (oldNew) {
+    newIssuesOpen = oldNew.open;
+  }
+  const focusKey = focusKeyOf(document.activeElement);
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  const panel = dayPanel(board, nowMs);
+  oldPanel.replaceWith(panel);
+  window.scrollTo(scrollX, scrollY);
+  restoreFocus(sections, focusKey);
+  lastDayKey = signature;
 }
 
 function updateNow(nowMs) {
@@ -206,6 +254,18 @@ function restoreFocus(root, key) {
 
 function renderSections(board) {
   const sections = document.getElementById('sections');
+  const oldHow = sections.querySelector('details.how');
+  if (oldHow) {
+    howOpen = oldHow.open;
+  }
+  const oldMore = sections.querySelector('details.more');
+  if (oldMore) {
+    finishedMoreOpen = oldMore.open;
+  }
+  const oldNew = sections.querySelector('details.new-issues');
+  if (oldNew) {
+    newIssuesOpen = oldNew.open;
+  }
   const focusKey = focusKeyOf(document.activeElement);
   const oldTimeline = sections.querySelector('.timeline-scroll');
   // At first the newest days, at the right end.
@@ -213,15 +273,19 @@ function renderSections(board) {
   const scrollX = window.scrollX;
   const scrollY = window.scrollY;
   tooltip.hidden = true;
+  const nowMs = Date.now();
   const fragment = document.createDocumentFragment();
   fragment.appendChild(progressPanel(board));
+  fragment.appendChild(dayPanel(board, nowMs));
   if (board.problems && board.problems.length > 0) {
     fragment.appendChild(problemsPanel(board));
   }
-  fragment.appendChild(timelinePanel(board, Date.now()));
+  fragment.appendChild(timelinePanel(board, nowMs));
   fragment.appendChild(checksPanel(board));
+  fragment.appendChild(allPanel(board));
   fragment.appendChild(footerPanel(board));
   sections.replaceChildren(fragment);
+  lastDayKey = daySignature(board, nowMs);
   layoutTimeline();
   const newTimeline = sections.querySelector('.timeline-scroll');
   if (newTimeline) {
@@ -267,23 +331,62 @@ function progressPanel(board) {
   counts.appendChild(el('div', null, `proven ${board.proven} of ${board.total}`));
   summary.appendChild(counts);
   panel.appendChild(summary);
+  panel.appendChild(progressNote(board));
   panel.appendChild(checksBar(board));
   const legend = el('div', 'legend');
   legend.appendChild(legendItem('swatch-built', 'built: it passes its tests'));
   legend.appendChild(legendItem('swatch-proven', 'proven: seen to work for real'));
+  legend.appendChild(legendItem('swatch-active', 'being worked on now'));
   panel.appendChild(legend);
-  panel.appendChild(
-    el(
-      'p',
-      'dim',
-      `How it is counted: the finish line in the plan has ${board.total} checks. Each gives half a point when its software is built and half when it has worked for real, with real accounts.`,
-    ),
-  );
-  panel.appendChild(tiles(board));
+  panel.appendChild(howDetails(board));
   return panel;
 }
 
+function progressNote(board) {
+  const first = 'It moves only when a whole check is done.';
+  const next = board.pointsNext || 0;
+  if (next === 0) {
+    return el('p', 'dim move-note', first);
+  }
+  const perCheck = board.total > 0 ? Math.floor(100 / (2 * board.total)) : 0;
+  const more =
+    next === 1
+      ? `1 check that is not built yet is being worked on now. It adds at least ${perCheck}%.`
+      : `${next} checks that are not built yet are being worked on now. Each adds at least ${perCheck}%.`;
+  return el('p', 'dim move-note', `${first} ${more}`);
+}
+
+function howDetails(board) {
+  const details = el('details', 'how');
+  details.open = howOpen;
+  details.addEventListener('toggle', () => {
+    howOpen = details.open;
+  });
+  const summary = el('summary', null, 'How it is counted');
+  summary.dataset.key = 'how-toggle';
+  details.appendChild(summary);
+  details.appendChild(
+    el(
+      'p',
+      'dim',
+      `The finish line in the plan has ${board.total} checks. Each gives half a point when its software is built and half when it has worked for real, with real accounts.`,
+    ),
+  );
+  return details;
+}
+
+function activeCheckNumbers(board) {
+  const numbers = new Set();
+  for (const piece of board.active || []) {
+    for (const number of piece.checks || []) {
+      numbers.add(number);
+    }
+  }
+  return numbers;
+}
+
 function checksBar(board) {
+  const active = activeCheckNumbers(board);
   const bar = el('div', 'checks-bar');
   for (const check of board.checks) {
     const segment = el('div', 'check-seg');
@@ -292,6 +395,9 @@ function checksBar(board) {
     halves.appendChild(el('div', check.proven ? 'half half-proven on' : 'half half-proven'));
     segment.appendChild(halves);
     segment.appendChild(el('div', 'check-num', String(check.n)));
+    if (active.has(check.n) && !check.proven) {
+      segment.appendChild(el('div', 'check-active'));
+    }
     bar.appendChild(segment);
   }
   return bar;
@@ -304,17 +410,222 @@ function legendItem(swatchClass, text) {
   return item;
 }
 
-function tiles(board) {
-  const wrap = el('div', 'tiles');
-  wrap.appendChild(el('h3', null, 'Not part of the percentage'));
+function allPanel(board) {
+  const panel = el('section', 'panel');
+  panel.appendChild(el('h2', null, 'In all'));
   const row = el('div', 'tile-row');
   row.appendChild(tile('v0.1 issues closed', `${board.pieces.done} of ${board.pieces.total}`));
   row.appendChild(tile('Pull requests merged', String(board.merged)));
   const median =
     board.medianHours === null ? 'no merges yet' : `median ${board.medianHours.toFixed(1)} h`;
   row.appendChild(tile('From opening to merge', median));
-  wrap.appendChild(row);
-  return wrap;
+  panel.appendChild(row);
+  return panel;
+}
+
+function dayTile(value, label) {
+  const node = el('div', 'day-tile');
+  node.appendChild(el('div', 'day-tile-value', value));
+  node.appendChild(el('div', 'day-tile-label', label));
+  return node;
+}
+
+function dayPanel(board, nowMs) {
+  const panel = el('section', 'panel day-panel');
+  panel.appendChild(el('h2', null, 'Last 24 hours'));
+  const active = board.active || [];
+  const finishedAll = board.finished || [];
+  const finished = last24(finishedAll, nowMs);
+  const newIssues = last24(board.opened, nowMs);
+  const started = last24(board.started, nowMs).length;
+  const tilesRow = el('div', 'day-tiles');
+  tilesRow.appendChild(dayTile(String(finished.length), 'finished'));
+  tilesRow.appendChild(dayTile(String(started), 'started'));
+  tilesRow.appendChild(dayTile(String(newIssues.length), 'new issues'));
+  panel.appendChild(tilesRow);
+  const lists = el('div', 'day-lists');
+  lists.appendChild(finishedColumn(finishedAll, finished, nowMs));
+  lists.appendChild(activeColumn(active, nowMs));
+  panel.appendChild(lists);
+  panel.appendChild(newIssuesSection(newIssues));
+  return panel;
+}
+
+function activeColumn(active, nowMs) {
+  const column = el('div', 'day-col');
+  const heading = el('h3');
+  heading.appendChild(el('span', null, 'Being worked on now'));
+  heading.appendChild(el('span', 'count', String(active.length)));
+  column.appendChild(heading);
+  const list = el('div', 'work-list');
+  for (const piece of active) {
+    list.appendChild(activeRow(piece, nowMs));
+  }
+  column.appendChild(list);
+  return column;
+}
+
+function activeRow(piece, nowMs) {
+  const row = el('div', 'work-row');
+  row.appendChild(el('span', `status-dot ${piece.state === 'review' ? 'review' : 'building'}`));
+  const body = el('div', 'row-body');
+  const titleLine = el('div', 'row-title');
+  titleLine.appendChild(el('span', 'row-title-text', stripV01(piece.title)));
+  const checks = piece.checks || [];
+  if (piece.v01 || checks.length > 0) {
+    titleLine.appendChild(el('span', 'pill', 'v0.1'));
+  }
+  body.appendChild(titleLine);
+  const meta = el('div', 'row-meta');
+  const parts = [];
+  const words = checkWords(checks);
+  if (words) {
+    parts.push(words);
+  }
+  if (piece.epic) {
+    parts.push(piece.epic);
+  }
+  const when = sinceLabel(Date.parse(piece.at), nowMs);
+  parts.push(piece.state === 'review' ? `in review, begun ${when}` : `being built since ${when}`);
+  meta.appendChild(document.createTextNode(`${parts.join(' · ')} · `));
+  meta.appendChild(
+    externalLink(
+      piece.url,
+      `#${piece.number}`,
+      'row-num',
+      `link-day-active-${piece.kind}-${piece.number}`,
+    ),
+  );
+  body.appendChild(meta);
+  row.appendChild(body);
+  return row;
+}
+
+function finishedColumn(allFinished, finished, nowMs) {
+  const column = el('div', 'day-col');
+  const heading = el('h3');
+  heading.appendChild(el('span', null, 'Finished'));
+  heading.appendChild(el('span', 'count', String(finished.length)));
+  column.appendChild(heading);
+  if (finished.length === 0) {
+    const last = allFinished[0];
+    const text = last
+      ? `Nothing was finished in the last 24 hours. The last was ${stripV01(last.title)}, ${dayTimeLabel(Date.parse(last.at), nowMs)}.`
+      : 'Nothing was finished in the last 24 hours.';
+    column.appendChild(el('p', 'empty-note', text));
+    return column;
+  }
+  const entries = [];
+  for (const group of groupByMinute(finished)) {
+    const label = dayTimeLabel(Date.parse(group.at), nowMs);
+    for (const piece of group.pieces) {
+      entries.push({ piece, label });
+    }
+  }
+  const first = entries.slice(0, 8);
+  const rest = entries.slice(8);
+  const list = el('div', 'work-list');
+  appendFinishedEntries(list, first);
+  column.appendChild(list);
+  if (rest.length > 0) {
+    const details = el('details', 'more');
+    details.open = finishedMoreOpen;
+    details.addEventListener('toggle', () => {
+      finishedMoreOpen = details.open;
+    });
+    const summary = el('summary', null, `Show ${rest.length} more`);
+    summary.dataset.key = 'finished-more-toggle';
+    details.appendChild(summary);
+    const more = el('div', 'work-list');
+    appendFinishedEntries(more, rest);
+    details.appendChild(more);
+    column.appendChild(details);
+  }
+  return column;
+}
+
+function appendFinishedEntries(container, entries) {
+  let current = null;
+  for (const entry of entries) {
+    if (entry.label !== current) {
+      current = entry.label;
+      container.appendChild(el('div', 'group-label', entry.label));
+    }
+    container.appendChild(finishedRow(entry.piece));
+  }
+}
+
+function finishedRow(piece) {
+  const row = el('div', 'work-row');
+  row.appendChild(el('span', 'check-mark', '✓'));
+  const body = el('div', 'row-body');
+  const titleLine = el('div', 'row-title');
+  titleLine.appendChild(el('span', 'row-title-text', stripV01(piece.title)));
+  if (piece.v01) {
+    titleLine.appendChild(el('span', 'pill', 'v0.1'));
+  }
+  body.appendChild(titleLine);
+  const meta = el('div', 'row-meta');
+  if (piece.epic) {
+    meta.appendChild(document.createTextNode(`${piece.epic} · `));
+  }
+  meta.appendChild(
+    externalLink(
+      piece.url,
+      `#${piece.number}`,
+      'row-num',
+      `link-day-finished-${piece.kind}-${piece.number}`,
+    ),
+  );
+  body.appendChild(meta);
+  row.appendChild(body);
+  return row;
+}
+
+function newIssuesSection(newIssues) {
+  const details = el('details', 'new-issues');
+  details.open = newIssuesOpen;
+  details.addEventListener('toggle', () => {
+    newIssuesOpen = details.open;
+  });
+  const summary = el('summary');
+  summary.dataset.key = 'new-issues-toggle';
+  summary.appendChild(el('span', null, 'New issues'));
+  summary.appendChild(el('span', 'count', String(newIssues.length)));
+  details.appendChild(summary);
+  const list = el('div', 'work-list');
+  for (const piece of newIssues) {
+    list.appendChild(newIssueRow(piece));
+  }
+  details.appendChild(list);
+  return details;
+}
+
+function newIssueRow(piece) {
+  const row = el('div', 'work-row');
+  row.appendChild(el('span', 'status-dot grey'));
+  const body = el('div', 'row-body');
+  const titleLine = el('div', 'row-title');
+  titleLine.appendChild(el('span', 'row-title-text', stripV01(piece.title)));
+  if (piece.v01) {
+    titleLine.appendChild(el('span', 'pill', 'v0.1'));
+  }
+  body.appendChild(titleLine);
+  const meta = el('div', 'row-meta');
+  if (piece.epic) {
+    meta.appendChild(document.createTextNode(`${piece.epic} · `));
+  }
+  meta.appendChild(
+    externalLink(
+      piece.url,
+      `#${piece.number}`,
+      'row-num',
+      `link-day-new-${piece.kind}-${piece.number}`,
+    ),
+  );
+  body.appendChild(meta);
+  row.appendChild(body);
+  return row;
 }
 
 function tile(label, value) {
@@ -759,12 +1070,17 @@ function itemTooltip(item, board, nowMs) {
   const lines = [];
   lines.push(`#${item.number} ${item.title}`);
   lines.push(STATE_WORDS[item.state] || item.state);
-  const lasted = durationText(Math.max(0, endMs - startMs));
-  lines.push(
-    item.end
-      ? `From ${formatLocal(startMs)} to ${formatLocal(endMs)} (${lasted})`
-      : `Open since ${formatLocal(startMs)} (${lasted})`,
-  );
+  if (item.end) {
+    const lasted = durationText(Math.max(0, endMs - startMs));
+    lines.push(`From ${formatLocal(startMs)} to ${formatLocal(endMs)} (${lasted})`);
+  } else if (item.state === 'building' || item.state === 'review') {
+    const begun = durationText(Math.max(0, nowMs - startMs));
+    lines.push(`Begun ${formatLocal(startMs)} (${begun})`);
+  } else {
+    const openedMs = Date.parse(item.opened);
+    const openFor = durationText(Math.max(0, nowMs - openedMs));
+    lines.push(`Open since ${formatLocal(openedMs)} (${openFor})`);
+  }
   const estimate = estimateFor(item, board, nowMs);
   if (estimate) {
     if (estimate.past) {
@@ -921,6 +1237,8 @@ setInterval(() => {
 }, 30000);
 setInterval(() => {
   if (current.board) {
-    updateNow(Date.now());
+    const nowMs = Date.now();
+    updateNow(nowMs);
+    updateDay(nowMs);
   }
 }, 60000);

@@ -1,5 +1,6 @@
 //! The Worker: requests in, actions of `openmind-app`, answers out.
 
+mod breath;
 mod caller;
 mod company_store;
 mod connection;

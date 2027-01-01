@@ -7,7 +7,7 @@ use std::fmt;
 use jiff::Timestamp;
 use openmind_ports::ambient::Clock;
 use openmind_ports::database::{Database, DbFault};
-use openmind_store::migrations::{Migration, migrate_from};
+use openmind_store::migrations::{Before, Migration, upgrade_from};
 use serde::Serialize;
 
 use crate::operation::{Kind, Operation, Release};
@@ -66,8 +66,9 @@ pub const STEPS: &[Migration] = &[
     },
 ];
 
-/// The oldest step a release may still read is the first one. There are three steps today.
-pub const READABLE_FROM: i64 = 1;
+/// The fewest steps a release must know to work with this database. The third one made `operations`
+/// anew with another rule for what may not be there twice, and a release from before it would break that.
+pub const READABLE_FROM: i64 = 3;
 
 #[derive(Debug)]
 pub struct Book<D> {
@@ -90,8 +91,9 @@ pub fn open<D: Database>(
     database: D,
     domain: &str,
     now: Timestamp,
+    before: Before,
 ) -> Result<Book<D>, MigrateFault> {
-    migrate_from(&database, STEPS, now, READABLE_FROM)?;
+    upgrade_from(&database, (STEPS, READABLE_FROM), now, before)?;
     Ok(Book {
         database,
         domain: domain.to_owned(),

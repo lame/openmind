@@ -118,7 +118,8 @@ impl<S: Sql> TextRepo for SqlRepos<'_, S> {
         self.0.run(
             "INSERT INTO texts (effect_id, person_id, merchant_id, kind, month, parts, state,
                outside_id, at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
+             WHERE NOT EXISTS (SELECT 1 FROM erasures WHERE person_id = ?2)
              ON CONFLICT (effect_id) DO UPDATE SET state = excluded.state,
                outside_id = excluded.outside_id",
             &[
@@ -129,6 +130,18 @@ impl<S: Sql> TextRepo for SqlRepos<'_, S> {
                 row.month.as_str().into(),
                 i64::from(row.parts).into(),
                 word(&row.state)?,
+                row.outside_id.as_deref().into(),
+                at(row.at),
+            ],
+        )?;
+        self.0.run(
+            "INSERT INTO erasure_errands (person_id, service, place, reference, made_at)
+             SELECT ?1, 'twilio', ?2, ?3, ?4
+             WHERE ?3 IS NOT NULL AND EXISTS (SELECT 1 FROM erasures WHERE person_id = ?1)
+             ON CONFLICT DO NOTHING",
+            &[
+                row.person.as_str().into(),
+                row.merchant.as_str().into(),
                 row.outside_id.as_deref().into(),
                 at(row.at),
             ],
@@ -234,5 +247,116 @@ impl<S: Sql> TextRepo for SqlRepos<'_, S> {
             ],
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use openmind_core::id::{EffectRow, Id, Merchant, Person};
+    use openmind_core::texting::{TextKind, TextState};
+    use openmind_ports::database::{Database as _, DbFault, Sql as _};
+    use openmind_ports::repos::Repos;
+    use openmind_ports::repos::texts::TextRow;
+    use openmind_testkit::sqlite::Sqlite;
+
+    use crate::migrations::{ALL, migrate};
+    use crate::repos::SqlRepos;
+
+    const STORED: &str = "
+INSERT INTO merchants VALUES
+  ('mer_00000000010000000000000000', 'Harbour', 'USD', 'UTC', 'none', 'setup', NULL, 0);
+INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at) VALUES
+  ('per_00000000050000000000000000', 'Eve', 'Hill', 'erased', 0, 0),
+  ('per_00000000060000000000000000', 'Flo', 'Ives', 'active', 0, 0);
+INSERT INTO erasures (person_id, called, erased_at) VALUES
+  ('per_00000000050000000000000000', 'Erased client', 0);
+";
+
+    fn row(effect: &str, person: &str, outside_id: Option<&str>) -> TextRow {
+        TextRow {
+            effect: effect.parse::<Id<EffectRow>>().unwrap(),
+            person: person.parse::<Id<Person>>().unwrap(),
+            merchant: "mer_00000000010000000000000000"
+                .parse::<Id<Merchant>>()
+                .unwrap(),
+            kind: TextKind::Welcome,
+            month: "2027-01".to_owned(),
+            parts: 1,
+            state: TextState::Sent,
+            outside_id: outside_id.map(str::to_owned),
+            at: "2027-01-05T14:00:00Z".parse().unwrap(),
+        }
+    }
+
+    fn texts(database: &Sqlite) -> Vec<String> {
+        database
+            .look(|tx| {
+                tx.rows(
+                    "SELECT effect_id FROM texts ORDER BY effect_id",
+                    &[],
+                    |row| row.text("effect_id"),
+                )
+            })
+            .unwrap()
+    }
+
+    fn errands(database: &Sqlite) -> Vec<(String, String, String, i64)> {
+        database
+            .look(|tx| {
+                tx.rows(
+                    "SELECT service, place, reference, made_at FROM erasure_errands",
+                    &[],
+                    |row| {
+                        Ok((
+                            row.text("service")?,
+                            row.text("place")?,
+                            row.text("reference")?,
+                            row.int("made_at")?,
+                        ))
+                    },
+                )
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn a_text_for_an_erased_person_leaves_an_errand_instead() {
+        let database = Sqlite::new().unwrap();
+        migrate(&database, ALL, jiff::Timestamp::UNIX_EPOCH).unwrap();
+        database.transact(|tx| tx.script(STORED)).unwrap();
+        let erased = row(
+            "eff_00000000950000000000000000",
+            "per_00000000050000000000000000",
+            Some("SM1"),
+        );
+        let unset = row(
+            "eff_00000000960000000000000000",
+            "per_00000000050000000000000000",
+            None,
+        );
+        let alive = row(
+            "eff_00000000970000000000000000",
+            "per_00000000060000000000000000",
+            Some("SM2"),
+        );
+        database
+            .transact(|tx| {
+                let repos = SqlRepos(tx);
+                repos.texts().keep_text(&erased)?;
+                repos.texts().keep_text(&unset)?;
+                repos.texts().keep_text(&alive)?;
+                Ok::<(), DbFault>(())
+            })
+            .unwrap();
+        assert_eq!(texts(&database), ["eff_00000000970000000000000000"]);
+        assert_eq!(
+            errands(&database),
+            [(
+                "twilio".to_owned(),
+                "mer_00000000010000000000000000".to_owned(),
+                "SM1".to_owned(),
+                1_799_157_600_000_i64,
+            )]
+        );
     }
 }

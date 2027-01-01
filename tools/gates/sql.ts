@@ -36,7 +36,8 @@ const inSql = (text: string, change: (sql: string) => string) =>
 const withoutComments = (text: string) =>
   text.replace(QUOTED, (part) => (/^(?:--|\/\*)/.test(part) ? ' ' : part)).trim();
 
-const ENDS = /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|;|\b(?:CREATE TRIGGER|CASE|END)\b/gi;
+const ENDS =
+  /--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'|"(?:[^"]|"")*"|;|\b(?:CREATE TRIGGER|CASE|END)\b/gi;
 
 /** The single statements. A trigger of SQLite has others inside, until its own END. */
 export function apart(script: string): string[] {

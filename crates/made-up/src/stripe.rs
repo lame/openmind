@@ -1357,6 +1357,28 @@ impl FakeStripe {
         })
     }
 
+    fn remove_customer(&self, id: &str) -> Outcome {
+        let mut customers = self.customers.borrow_mut();
+        let Some(at) = customers.iter().position(|one| one == id) else {
+            return Err(missing());
+        };
+        customers.remove(at);
+        drop(customers);
+        for card in self.cards.borrow_mut().iter_mut() {
+            if card.customer.as_deref() == Some(id) {
+                card.customer = None;
+            }
+        }
+        Ok(json!({ "id": id, "object": "customer", "deleted": true }))
+    }
+
+    fn delete(&self, steps: &[&str]) -> Outcome {
+        match steps {
+            ["customers", id] => self.remove_customer(id),
+            _ => Err(missing()),
+        }
+    }
+
     fn post(&self, steps: &[&str], form: &Fields) -> Outcome {
         form.only(match steps {
             ["payment_intents"] => CREATE,
@@ -1439,7 +1461,8 @@ impl FakeStripe {
         match request.method {
             Method::Post => self.post(&steps, &form),
             Method::Get => self.get(&steps, &Fields::read(query).ok_or_else(unreadable)?),
-            Method::Put | Method::Patch | Method::Delete => Err(missing()),
+            Method::Delete => self.delete(&steps),
+            Method::Put | Method::Patch => Err(missing()),
         }
     }
 

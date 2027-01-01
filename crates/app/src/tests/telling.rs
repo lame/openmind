@@ -68,7 +68,7 @@ pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox,
         now,
         ..office.studio.ask(&actor)
     };
-    jobs::run_due(&office.studio.store, &ask).unwrap();
+    jobs::run_at_once(&office.studio.store, &ask).unwrap();
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now),
@@ -551,7 +551,7 @@ fn an_address_that_staff_add_or_remove_is_told_to_the_old_one() {
     let add = |person: u8, email: &str| AddContact {
         person_id: id(person),
         address: ContactAddress::Email {
-            email: email.to_owned(),
+            email: email.into(),
         },
     };
     let added: ContactAdded = read(desk.act(ANA, &add(EVE, &email)));
@@ -634,7 +634,7 @@ fn mail_that_waits_for_a_paused_studio_holds_up_no_other_mail() {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "new@example.com".to_owned(),
+            email: "new@example.com".into(),
         },
     };
     assert!(desk.act(ANA, &add).is_ok());
@@ -654,7 +654,7 @@ fn nobody_takes_over_a_mailbox_in_silence() {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "thief@example.com".to_owned(),
+            email: "thief@example.com".into(),
         },
     };
     let added: ContactAdded = read(desk.act(ANA, &add));
@@ -887,7 +887,7 @@ fn a_notice_after_a_booking() -> (Desk, Timestamp) {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "new@example.com".to_owned(),
+            email: "new@example.com".into(),
         },
     };
     assert!(desk.act(ANA, &add).is_ok());

@@ -103,6 +103,17 @@ pub fn word<T: Serialize>(chosen: &T) -> Read<SqlValue> {
     }
 }
 
+/// What a row marks with a 1, of these columns.
+pub fn marked<T: Copy>(row: &dyn Row, columns: &[(&'static str, T)]) -> Result<Vec<T>, DbFault> {
+    let mut found = Vec::new();
+    for (column, what) in columns {
+        if row.int(column)? == 1 {
+            found.push(*what);
+        }
+    }
+    Ok(found)
+}
+
 pub fn first<T>(rows: Vec<T>) -> Option<T> {
     rows.into_iter().next()
 }

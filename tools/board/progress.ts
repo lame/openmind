@@ -14,6 +14,7 @@ export interface Item {
   readonly v01: boolean;
   readonly start: string;
   readonly end: string | null;
+  readonly opened: string;
   readonly estimated: boolean;
   readonly pulls: readonly number[];
 }
@@ -51,6 +52,24 @@ export interface CheckRow extends Check {
   readonly links: readonly CheckLink[];
 }
 
+/** One thing that was finished, opened or is being worked on. The page picks the last day. */
+export interface Piece {
+  readonly kind: 'issue' | 'pull';
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+  readonly at: string;
+  readonly v01: boolean;
+  readonly epic: string | null;
+}
+
+/** One thing being worked on now. */
+export interface ActivePiece extends Piece {
+  readonly state: 'building' | 'review';
+  readonly pulls: readonly number[];
+  readonly checks: readonly number[];
+}
+
 /** Everything the page shows, at one time. */
 export interface Board {
   readonly repo: string;
@@ -68,6 +87,11 @@ export interface Board {
   readonly epics: readonly EpicRow[];
   readonly others: readonly Item[];
   readonly problems: readonly string[];
+  readonly finished: readonly Piece[];
+  readonly opened: readonly Piece[];
+  readonly active: readonly ActivePiece[];
+  readonly started: readonly Piece[];
+  readonly pointsNext: number;
 }
 
 /** What the board is made from. */
@@ -125,6 +149,13 @@ function pullBelongsTo(pull: Pull, issue: Issue): boolean {
   return pull.state === 'open' && issue.trusted && containsWord(issue.body, pull.branch);
 }
 
+function pullNamesIssue(pull: Pull, issue: Issue): boolean {
+  if (pull.closes.includes(issue.number)) {
+    return true;
+  }
+  return issue.trusted && containsWord(issue.body, pull.branch);
+}
+
 function belongingPulls(issue: Issue, pulls: readonly Pull[]): readonly Pull[] {
   return pulls.filter((pull) => pullBelongsTo(pull, issue));
 }
@@ -167,14 +198,25 @@ function isEstimated(issue: Issue, state: State, v01: boolean, ctx: Context): bo
   return state === 'building' || state === 'review' || state === 'todo';
 }
 
+function issueStart(issue: Issue, belonging: readonly Pull[]): string {
+  const starts: string[] = [];
+  if (issue.started !== null) {
+    starts.push(issue.started);
+  }
+  for (const pull of belonging) {
+    starts.push(pull.opened);
+  }
+  const raw = starts.length === 0 ? issue.opened : earliest(starts);
+  const end = issue.closedAt;
+  return end !== null && time(end) < time(raw) ? end : raw;
+}
+
 function issueItem(issue: Issue, ctx: Context): Item {
   const belonging = belongingPulls(issue, ctx.pulls);
   const openPulls = belonging.filter((pull) => pull.state === 'open');
   const state = issueState(issue, openPulls);
-  const rawStart =
-    belonging.length === 0 ? issue.opened : earliest(belonging.map((pull) => pull.opened));
+  const start = issueStart(issue, belonging);
   const end = issue.closedAt;
-  const start = end !== null && time(end) < time(rawStart) ? end : rawStart;
   const v01 = issue.milestone === 'v0.1';
   return {
     kind: 'issue',
@@ -185,6 +227,7 @@ function issueItem(issue: Issue, ctx: Context): Item {
     v01,
     start,
     end,
+    opened: issue.opened,
     estimated: isEstimated(issue, state, v01, ctx),
     pulls: belonging.map((pull) => pull.number).sort((a, b) => a - b),
   };
@@ -200,6 +243,7 @@ function pullItem(pull: Pull, state: State): Item {
     v01: false,
     start: pull.opened,
     end: pull.mergedAt,
+    opened: pull.opened,
     estimated: false,
     pulls: [],
   };
@@ -454,6 +498,310 @@ function countPieces(issues: readonly Issue[]): { readonly done: number; readonl
   return { done: pieces.filter((issue) => issue.closed).length, total: pieces.length };
 }
 
+function batchNumbers(pulls: readonly Pull[]): ReadonlySet<number> {
+  // Two limits: a batch inside a batch counts as a piece, and a batch is known only
+  // by GitHub's own title of the merge commit.
+  const merged = pulls.filter((pull) => pull.state === 'merged' && pull.merge !== null);
+  const batches = new Set<number>();
+  for (const pull of merged) {
+    const merge = pull.merge;
+    if (merge === null) {
+      continue;
+    }
+    if (merge.by !== pull.number) {
+      continue;
+    }
+    const shared = merged.some(
+      (other) => other.number !== pull.number && other.merge?.commit === merge.commit,
+    );
+    if (shared) {
+      batches.add(pull.number);
+    }
+  }
+  return batches;
+}
+
+function issueEpicName(issue: Issue, epics: readonly PlanEpic[]): string | null {
+  return epics[epicIndex(issue, epics)]?.name ?? null;
+}
+
+function finishedTogether(issue: Issue, pull: Pull): boolean {
+  if (issue.closedAt === null || pull.mergedAt === null) {
+    return false;
+  }
+  return Math.abs(time(issue.closedAt) - time(pull.mergedAt)) <= HOUR_MS;
+}
+
+function mergedPullReplacesIssue(pull: Pull, issue: Issue): boolean {
+  const closedAt = issue.closedAt;
+  if (closedAt === null || !finishedTogether(issue, pull)) {
+    return false;
+  }
+  if (pull.closes.includes(issue.number)) {
+    return true;
+  }
+  return (
+    issue.trusted && containsWord(issue.body, pull.branch) && time(pull.opened) < time(closedAt)
+  );
+}
+
+function mergedPullNamesIssue(pull: Pull, issue: Issue): boolean {
+  if (pull.closes.includes(issue.number)) {
+    return true;
+  }
+  if (issue.closedAt === null || pull.mergedAt === null) {
+    return false;
+  }
+  return (
+    issue.trusted &&
+    containsWord(issue.body, pull.branch) &&
+    finishedTogether(issue, pull) &&
+    time(pull.opened) < time(issue.closedAt)
+  );
+}
+
+function pullEpicName(
+  pull: Pull,
+  epics: readonly PlanEpic[],
+  issues: readonly Issue[],
+): string | null {
+  const planned = epics.find((epic) => epic.pulls.includes(pull.number));
+  if (planned !== undefined) {
+    return planned.name;
+  }
+  for (const issue of issues) {
+    if (issue.labels.includes('epic') || issue.notPlanned) {
+      continue;
+    }
+    const matched =
+      pull.state === 'merged' ? mergedPullNamesIssue(pull, issue) : pullNamesIssue(pull, issue);
+    if (!matched) {
+      continue;
+    }
+    const name = issueEpicName(issue, epics);
+    if (name !== null) {
+      return name;
+    }
+  }
+  return null;
+}
+
+function issuePiece(issue: Issue, at: string, epics: readonly PlanEpic[]): Piece {
+  return {
+    kind: 'issue',
+    number: issue.number,
+    title: issue.title,
+    url: issue.url,
+    at,
+    v01: issue.milestone === 'v0.1',
+    epic: issueEpicName(issue, epics),
+  };
+}
+
+function pullPiece(
+  pull: Pull,
+  at: string,
+  epics: readonly PlanEpic[],
+  issues: readonly Issue[],
+): Piece {
+  return {
+    kind: 'pull',
+    number: pull.number,
+    title: pull.title,
+    url: pull.url,
+    at,
+    v01: false,
+    epic: pullEpicName(pull, epics, issues),
+  };
+}
+
+function sortNewestPieces(pieces: readonly Piece[]): readonly Piece[] {
+  return [...pieces].sort((a, b) => time(b.at) - time(a.at) || a.number - b.number);
+}
+
+function makeFinished(ctx: Context, epics: readonly PlanEpic[]): readonly Piece[] {
+  const batches = batchNumbers(ctx.pulls);
+  const closed: Issue[] = [];
+  const pieces: Piece[] = [];
+  for (const issue of ctx.usableIssues) {
+    if (!issue.closed || issue.labels.includes('epic') || issue.closedAt === null) {
+      continue;
+    }
+    closed.push(issue);
+    pieces.push(issuePiece(issue, issue.closedAt, epics));
+  }
+  for (const pull of ctx.pulls) {
+    if (pull.state !== 'merged' || pull.mergedAt === null || batches.has(pull.number)) {
+      continue;
+    }
+    if (closed.some((issue) => mergedPullReplacesIssue(pull, issue))) {
+      continue;
+    }
+    pieces.push(pullPiece(pull, pull.mergedAt, epics, ctx.usableIssues));
+  }
+  return sortNewestPieces(pieces);
+}
+
+function makeOpened(ctx: Context, epics: readonly PlanEpic[]): readonly Piece[] {
+  const pieces: Piece[] = [];
+  for (const issue of ctx.usableIssues) {
+    if (issue.labels.includes('epic') || !issue.trusted) {
+      continue;
+    }
+    pieces.push(issuePiece(issue, issue.opened, epics));
+  }
+  return sortNewestPieces(pieces);
+}
+
+function checksForIssue(checks: readonly CheckRow[], number: number): readonly number[] {
+  return checks
+    .filter((check) => !check.proven && check.issues.includes(number))
+    .map((check) => check.n)
+    .sort((a, b) => a - b);
+}
+
+function activeOrder(a: ActivePiece, b: ActivePiece): number {
+  if (a.checks.length > 0 !== b.checks.length > 0) {
+    return a.checks.length > 0 ? -1 : 1;
+  }
+  if (a.checks.length > 0) {
+    const lowA = a.checks[0] ?? 0;
+    const lowB = b.checks[0] ?? 0;
+    if (lowA !== lowB) {
+      return lowA - lowB;
+    }
+  }
+  if (a.v01 !== b.v01) {
+    return a.v01 ? -1 : 1;
+  }
+  return time(b.at) - time(a.at) || a.number - b.number;
+}
+
+function makeActive(
+  ctx: Context,
+  epics: readonly PlanEpic[],
+  checks: readonly CheckRow[],
+): readonly ActivePiece[] {
+  const pieces: ActivePiece[] = [];
+  for (const entry of issueItems(ctx)) {
+    const issue = entry.issue;
+    const item = entry.item;
+    if (item.state !== 'building' && item.state !== 'review') {
+      continue;
+    }
+    pieces.push({
+      kind: 'issue',
+      number: issue.number,
+      title: issue.title,
+      url: issue.url,
+      at: item.start,
+      v01: item.v01,
+      epic: issueEpicName(issue, epics),
+      state: item.state,
+      pulls: item.pulls,
+      checks: checksForIssue(checks, issue.number),
+    });
+  }
+  for (const pull of ctx.pulls) {
+    if (pull.state !== 'open') {
+      continue;
+    }
+    if (ctx.usableIssues.some((issue) => ownsOpenPull(issue) && pullBelongsTo(pull, issue))) {
+      continue;
+    }
+    const state = pull.draft ? 'building' : 'review';
+    pieces.push({
+      kind: 'pull',
+      number: pull.number,
+      title: pull.title,
+      url: pull.url,
+      at: pull.opened,
+      v01: false,
+      epic: pullEpicName(pull, epics, ctx.usableIssues),
+      state,
+      pulls: [],
+      checks: [],
+    });
+  }
+  return pieces.sort(activeOrder);
+}
+
+function startedIssuePieces(ctx: Context, epics: readonly PlanEpic[]): readonly Piece[] {
+  const pieces: Piece[] = [];
+  for (const entry of issueItems(ctx)) {
+    const issue = entry.issue;
+    const item = entry.item;
+    if (item.state !== 'done' && item.state !== 'building' && item.state !== 'review') {
+      continue;
+    }
+    if (issue.started === null && item.pulls.length === 0) {
+      continue;
+    }
+    pieces.push(issuePiece(issue, item.start, epics));
+  }
+  return pieces;
+}
+
+function addStartedPulls(
+  pieces: Map<string, Piece>,
+  list: readonly Piece[],
+  pulls: ReadonlyMap<number, Pull>,
+): void {
+  for (const piece of list) {
+    if (piece.kind !== 'pull') {
+      continue;
+    }
+    const key = `pull:${piece.number}`;
+    if (pieces.has(key)) {
+      continue;
+    }
+    const pull = pulls.get(piece.number);
+    if (pull === undefined) {
+      continue;
+    }
+    pieces.set(key, {
+      kind: 'pull',
+      number: piece.number,
+      title: piece.title,
+      url: piece.url,
+      at: pull.opened,
+      v01: piece.v01,
+      epic: piece.epic,
+    });
+  }
+}
+
+function makeStarted(
+  ctx: Context,
+  epics: readonly PlanEpic[],
+  finished: readonly Piece[],
+  active: readonly ActivePiece[],
+): readonly Piece[] {
+  const pieces = new Map<string, Piece>();
+  for (const piece of startedIssuePieces(ctx, epics)) {
+    pieces.set(`issue:${piece.number}`, piece);
+  }
+  const pulls = new Map<number, Pull>();
+  for (const pull of ctx.pulls) {
+    pulls.set(pull.number, pull);
+  }
+  addStartedPulls(pieces, finished, pulls);
+  addStartedPulls(pieces, active, pulls);
+  return sortNewestPieces([...pieces.values()]);
+}
+
+function countPointsNext(active: readonly ActivePiece[], checks: readonly CheckRow[]): number {
+  const numbers = new Set<number>();
+  for (const piece of active) {
+    if (piece.kind === 'issue') {
+      numbers.add(piece.number);
+    }
+  }
+  return checks.filter(
+    (check) => !check.built && check.issues.some((number) => numbers.has(number)),
+  ).length;
+}
+
 /** Makes the whole board from the plan and the GitHub data, at the given time. */
 export function makeBoard(source: Source, now: Date): Board {
   const mergedPulls = source.pulls.filter((pull) => pull.state === 'merged');
@@ -467,6 +815,10 @@ export function makeBoard(source: Source, now: Date): Board {
   const proven = checks.filter((check) => check.proven).length;
   const total = checks.length;
   const rows = makeEpics(source.plan.epics, ctx);
+  const active = makeActive(ctx, source.plan.epics, checks);
+  const finished = makeFinished(ctx, source.plan.epics);
+  const opened = makeOpened(ctx, source.plan.epics);
+  const started = makeStarted(ctx, source.plan.epics, finished, active);
   return {
     repo: source.repo,
     readAt: now.toISOString(),
@@ -482,5 +834,10 @@ export function makeBoard(source: Source, now: Date): Board {
     epics: rows.epics,
     others: rows.others,
     problems: [...source.plan.problems, ...checkProblems],
+    finished,
+    opened,
+    active,
+    started,
+    pointsNext: countPointsNext(active, checks),
   };
 }

@@ -22,6 +22,7 @@ import { MovedPage, MovingPage } from './moved-page.tsx';
 import { useCountedBrowser } from './counted-browser.ts';
 import { OlderBrowserLine, OlderBrowserPage } from './older-browser.tsx';
 import { useStandingStill } from './standing.ts';
+import { NeedsSecond, useStaffSide } from './staff-side.tsx';
 import style from './shell.module.css';
 
 /** Leads to what someone proposed, while it waits for an answer. */
@@ -196,7 +197,7 @@ const isMovingFailure = (failure: Failure | undefined): boolean =>
 function Bar({ instance }: { instance: Instance }) {
   const messages = useMessages();
   return (
-    <>
+    <header>
       <SkipMenu />
       {instance.features.includes('try_out') && <TryOut />}
       <Links
@@ -212,7 +213,7 @@ function Bar({ instance }: { instance: Instance }) {
       >
         <Menu />
       </Links>
-    </>
+    </header>
   );
 }
 
@@ -234,14 +235,23 @@ function Frame({
 }) {
   const messages = useMessages();
   const navigate = useNavigate();
+  const { pathname, searchStr } = useLocation();
   const instance = instanceOf(outcome);
   return (
     <Branded color={instance?.brand.color}>
       <WordsProvider value={messages.words}>
         <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
-          <AskAgain toAccount={() => void navigate({ to: '/account' })}>
+          <AskAgain
+            toSecond={() => {
+              void navigate({
+                to: '/staff-side',
+                search: { to: `${pathname}${searchStr}` },
+              });
+            }}
+          >
             {instance !== undefined && <Bar instance={instance} />}
             {instance?.connection === 'older' && <OlderBrowserLine />}
+            <NeedsSecond />
             {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
             <Suspense fallback={<p role="status">{messages.loading}</p>}>
               <Outlet />
@@ -260,6 +270,7 @@ const isForAnyBrowser = (path: string): boolean => /^\/(stop|pause)\//.test(path
 export function Shell() {
   useLiveUpdates();
   useArrival();
+  useStaffSide();
   // It is read again with everything else, so it speaks for all.
   const { outcome, isOld, failure, again } = useRead('/api/instance');
   const isRefused = outcome?.type === 'problem' && outcome.problem.code === 'old_connection';

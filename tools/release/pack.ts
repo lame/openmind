@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { experimental_readRawConfig } from 'wrangler';
@@ -11,6 +12,8 @@ import {
 } from '../../deploy/src/manifest.ts';
 import { MANIFEST } from '../../deploy/src/release.ts';
 import type { Files } from '../../deploy/src/tar.ts';
+import { notWrittenDown } from '../gates/steps.ts';
+import { DATABASES, stepsIn } from '../upgrades/steps.ts';
 import { SETTINGS, schemaVersion, sha256Hex, workerSettings } from './parts.ts';
 
 interface PackArgs {
@@ -156,10 +159,27 @@ function writeFolder(folder: string, manifest: Uint8Array, files: Files): void {
   }
 }
 
+/** From now on, databases in use may have seen these steps, so the hooks must know them. */
+function checkSteps(): void {
+  for (const { what, list, released } of DATABASES) {
+    const [problem] = notWrittenDown(stepsIn(list), readFileSync(released, 'utf8'));
+    const committed = spawnSync('git', ['diff', '--quiet', 'HEAD', '--', released]);
+    if (problem === undefined && committed.status !== 0) {
+      throw new BrokenRelease(`Commit ${released} first, so that the hooks protect these steps.`);
+    }
+    if (problem !== undefined) {
+      throw new BrokenRelease(
+        `The database of ${what}: ${problem}. Run npm run release:steps, and commit what it writes.`,
+      );
+    }
+  }
+}
+
 function pack(args: readonly string[]): void {
   const options = parseArgs(args);
   const root = resolve(import.meta.dirname, '../..');
   const notes = readFileSync(options.notesFile, 'utf8').trim();
+  checkSteps();
   const migrationsFolder = join(root, 'crates/store/migrations');
   const migrationsRs = readFileSync(join(root, 'crates/store/src/migrations.rs'), 'utf8');
   const schema = schemaVersion(readdirSync(migrationsFolder), migrationsRs);

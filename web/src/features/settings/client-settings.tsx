@@ -4,9 +4,10 @@ import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { TextField } from '../../parts/form.tsx';
-import { can, useMe } from '../../parts/me.ts';
+import { can, canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { ErasedClients } from './erased-clients.tsx';
 
 type Tag = Schemas['TagInfo'];
 type Level = Schemas['ClientLevelInfo'];
@@ -23,6 +24,7 @@ export function ClientSettings() {
         <Shown reading={useRead('/api/v1/tags')}>{({ items }) => <Tags tags={items} />}</Shown>
       </Section>
       {can(me, 'company.edit') && <LevelSettings />}
+      {canFor(me, 'company.edit', null) && <ErasedClients />}
     </>
   );
 }

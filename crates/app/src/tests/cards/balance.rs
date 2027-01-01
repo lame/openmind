@@ -23,7 +23,7 @@ impl Shop {
             ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
         studio.script("DELETE FROM jobs;");
-        crate::jobs::run_due(&studio.store, &ask).unwrap();
+        crate::jobs::run_at_once(&studio.store, &ask).unwrap();
     }
 
     /// It is a quarter of an hour later, and the balance is read.

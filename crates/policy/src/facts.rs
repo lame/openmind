@@ -24,6 +24,8 @@ pub struct Now {
 pub struct Caller {
     pub id: EntityUid,
     pub facts: Entity,
+    /// For an agent, its person, with the roles and held-back flag that person has.
+    pub person: Option<Entity>,
 }
 
 impl Caller {
@@ -31,60 +33,80 @@ impl Caller {
         Self {
             id: id.clone(),
             facts: Entity::with_uid(id.clone()),
+            person: None,
         }
     }
 
     pub fn person(
         id: &Id<Person>,
         roles: &[RoleAt],
+        held_back: bool,
         about: &About,
         names: &Names,
     ) -> Result<Self, Broken> {
         let id = names.person(id.as_str());
-        let held = names.permissions.iter().map(|(permission, name)| {
-            let places = held_at(*permission, roles, about);
-            (name.clone(), places_of(&places, names))
-        });
-        let holds = Value::new_record(held).map_err(broken)?;
-        let listed = |is_held: &dyn Fn(Permission) -> bool| {
-            let held = names.permissions.iter().filter(|(one, _)| is_held(*one));
-            Value::new_set(held.map(|(_, name)| Value::new_string(name.clone())))
-        };
-        let holds_at = |permission: Permission, place: &Scope| {
-            let mut roles = roles.iter();
-            roles.any(|held| held.gives(permission, place))
-        };
-        let best = best_place(about, &holds_at);
-        let there = listed(&|permission| best.is_some_and(|place| holds_at(permission, place)));
-        let company = listed(&|permission| holds_at(permission, &Scope::Company));
-        let anywhere = listed(&|permission| roles.iter().any(|held| held.role.holds(permission)));
-        let facts = [
-            ("holds".to_owned(), holds),
-            ("there".to_owned(), there),
-            ("company".to_owned(), company),
-            ("anywhere".to_owned(), anywhere),
-            ("gives_it".to_owned(), Value::new_bool(gives(roles, about))),
-        ];
-        let facts = Entity::new(id.clone(), facts.into_iter().collect(), HashSet::new());
-        let facts = facts.map_err(broken)?;
-        Ok(Self { id, facts })
+        let facts = person_facts(&id, roles, held_back, about, names)?;
+        Ok(Self {
+            id,
+            facts,
+            person: None,
+        })
     }
 
     pub fn agent(
         grant: &str,
-        person: &Id<Person>,
+        owner: Caller,
         scopes: &[ApiScope],
         names: &Names,
     ) -> Result<Self, Broken> {
         let id = names.agent(grant);
         let scopes = scopes.iter().map(text).collect::<Result<Vec<_>, _>>()?;
         let scopes = Value::new_set(scopes.into_iter().map(Value::new_string));
-        let person = Value::new_entity_uid(names.person(person.as_str()));
+        let person = Value::new_entity_uid(owner.id.clone());
         let facts = [("scopes".to_owned(), scopes), ("person".to_owned(), person)];
         let facts = Entity::new(id.clone(), facts.into_iter().collect(), HashSet::new());
         let facts = facts.map_err(broken)?;
-        Ok(Self { id, facts })
+        Ok(Self {
+            id,
+            facts,
+            person: Some(owner.facts),
+        })
     }
+}
+
+fn person_facts(
+    id: &EntityUid,
+    roles: &[RoleAt],
+    held_back: bool,
+    about: &About,
+    names: &Names,
+) -> Result<Entity, Broken> {
+    let held = names.permissions.iter().map(|(permission, name)| {
+        let places = held_at(*permission, roles, about);
+        (name.clone(), places_of(&places, names))
+    });
+    let holds = Value::new_record(held).map_err(broken)?;
+    let listed = |is_held: &dyn Fn(Permission) -> bool| {
+        let held = names.permissions.iter().filter(|(one, _)| is_held(*one));
+        Value::new_set(held.map(|(_, name)| Value::new_string(name.clone())))
+    };
+    let holds_at = |permission: Permission, place: &Scope| {
+        let mut roles = roles.iter();
+        roles.any(|held| held.gives(permission, place))
+    };
+    let best = best_place(about, &holds_at);
+    let there = listed(&|permission| best.is_some_and(|place| holds_at(permission, place)));
+    let company = listed(&|permission| holds_at(permission, &Scope::Company));
+    let anywhere = listed(&|permission| roles.iter().any(|held| held.role.holds(permission)));
+    let facts = [
+        ("holds".to_owned(), holds),
+        ("there".to_owned(), there),
+        ("company".to_owned(), company),
+        ("anywhere".to_owned(), anywhere),
+        ("gives_it".to_owned(), Value::new_bool(gives(roles, about))),
+        ("held_back".to_owned(), Value::new_bool(held_back)),
+    ];
+    Entity::new(id.clone(), facts.into_iter().collect(), HashSet::new()).map_err(broken)
 }
 
 /// Where someone holds a permission. A role for the whole company is written out as the company

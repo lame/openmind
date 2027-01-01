@@ -1,7 +1,11 @@
 //! Passwords: which ones are good enough, and how one is kept.
 
+use std::borrow::Cow;
+
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
 use crate::keys::same;
 use crate::secret::Secret;
@@ -60,6 +64,30 @@ pub enum WeakPassword {
     TooShort,
     TooLong,
     WellKnown,
+}
+
+/// For the description of a field that sets a password. What few letters or digits alone are worth,
+/// the web app says while someone types. Only the server knows the well-known ones.
+#[derive(Debug)]
+pub struct NewPassword;
+
+impl JsonSchema for NewPassword {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "NewPassword".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "type": "string",
+            "minLength": SHORTEST,
+            "maxLength": LONGEST,
+            "x-typed": "password",
+        })
+    }
 }
 
 /// Length counts, and signs do not: rules about signs make people choose worse ones.

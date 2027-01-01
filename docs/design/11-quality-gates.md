@@ -22,6 +22,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 12 | Money stays exact: in Rust no number with parts outside a short list of statistics, and no bare number for an amount (an `amount` without a sign counts units of use); in SQL whole amounts, strict tables, and no calculation with parts. The rule `openmind/exact-money` of ESLint (gate 4) does the same for TypeScript | `check-exact-money` | always |
 | 13 | Every field of a request says what fits in it, and every form tells people while they type, or it is listed | `check-fields` | always |
 | 14 | Each step and each statement of the store is understood by PostgreSQL too, or has a second text, or is on the list of older ones, which only gets shorter ([section 29](29-data-store.md#the-check-of-new-sql)) | `check-sql` | Rust or SQL changed |
+| 15 | No step of a database, and no setting of a Worker that keeps one, that could lose data, hold everyone up or make an upgrade fail, unless it is listed with the reason. A step that went out with a release stays as it was | `check-steps` ([the list and the safe ways](../risky-steps.md)) | always |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 
@@ -29,9 +30,28 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 
 `tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that a good one passes every gate, and that each kind of bad commit is refused, by the gate meant for it and for the right reason. For a bad commit only that gate runs. The gates that run tests get one crate and one test file to run there: running all the tests inside a test of the hooks proved nothing more, and took most of an hour. A new gate needs a bad commit here too. Only `clippy for wasm` has none, because it is `clippy` once more for another machine.
 
-**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests. Known vulnerabilities in packages are checked there too, because the lists are on the network and change by themselves; a merge does not wait for that check.
+**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines with accessibility (below), speed budgets, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests. Known vulnerabilities in packages are checked there too, because the lists are on the network and change by themselves; a merge does not wait for that check.
 
 `--no-verify` is not used. CI is required to merge, and it checks everything again.
+
+## Browsers and accessibility
+
+`npm run test:browser` plays the journeys of `tests/browser` in Chromium, WebKit and Firefox, each in the size of a computer and of a phone. The studio is a try-out one, in the real Worker on this machine, so cards and mail are made up. It is served over https, because Safari's engine keeps no secure cookie otherwise.
+
+The standard is the accessibility guide of `modern-web-guidance`, as Ryan asked. Where it names no level, it is **WCAG 2.2 AA**. Each screen on the way is checked, and one that breaks a rule fails the run:
+
+| What | How | Where |
+|---|---|---|
+| Names, labels, contrast, headings, landmarks, language, size of what one clicks (24 pixels) | `axe-core`, its rules for A, AA and best practice, with light and with dark colours | everywhere |
+| The keyboard alone | One journey with nothing but Tab (there and back), letters and Enter: each control it uses is reached by Tab, gets a mark that was not there before, and is on the screen with nothing over it. Escape closes a dialog, and the focus goes back | computer |
+| What a finger touches is 44 pixels high and wide, but for a link within a sentence | Measured | phone |
+| Neither the page nor a dialog is wider than 320 pixels | Measured | phone |
+
+**What it can't show:** what is cut off inside a box that hides the rest, how a screen reader sounds, whether the words are clear, and a real phone. WebKit on Linux is Safari's engine, and not Safari. Apple Pay, passkeys and the form of Stripe are not in it. The screens of staff are not either, but for Today.
+
+Write a test with what a person reads, such as `getByRole('button', { name: 'Book' })`. Then it also proves that the name is there.
+
+`@playwright/test` is pinned. A new version brings new browsers, so it is a change of its own.
 
 ## Rust settings
 
@@ -122,7 +142,7 @@ Type assertions are banned, with one exempt file for brands. `eslint-disable` ne
 | **Contracts** | Each port | One suite, run on the fake and on the adapter against recorded, made-up answers: success, sign-in refused, rate limit, lost answer, changed format, short list. Asserts that `Never` writes are sent once |
 | **Store and app** | Commands, jobs, effects | Real SQLite through `rusqlite`, the same SQL as in production, fake outside. A small scheduler stops at each await point and "crashes" there, then checks nothing is lost or doubled |
 | **Worker** | `api` | The compiled wasm in `workerd` through Miniflare: sign-in, booking, checkout with a fake Stripe, alarm, WebSocket, migration, backup and restore |
-| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker |
+| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker (`tests/browser`) |
 | **Sites** | `packages` | Each example of the guide: sign in, book, buy, cancel, from a same-site and a cross-site address, in the engines of Chrome, Safari and Firefox. Every route is called with a site session, and only those on a checked-in list answer. A made-up bad script on the page tries what section 16 says it cannot do |
 | **Agents** | `/mcp` | The official MCP conformance tests; each tool's example; a scripted agent that tries what it may not do, and reads a client message with orders in it |
 | **Compile-fail** | Types | `trybuild`: mixing ids, waiting inside a transaction, or building an unbalanced entry must not compile |

@@ -18,6 +18,7 @@ pub enum HistoryKind {
     FormSigned,
     Archived,
     Restored,
+    Erased,
     /// Another record of the same person was joined with this one.
     RecordsJoined,
     Booked,

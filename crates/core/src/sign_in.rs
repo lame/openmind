@@ -4,7 +4,7 @@ use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::access::Strength;
+use crate::access::{RoleAt, Strength};
 use crate::id::{Challenge, Id};
 use crate::keys::{Purpose, RootKey, same};
 
@@ -26,6 +26,10 @@ pub const CODES_WITHIN: SignedDuration = SignedDuration::from_hours(1);
 /// Without use.
 pub const SESSION_LASTS: SignedDuration = SignedDuration::from_hours(30 * 24);
 pub const STRONG_LASTS: SignedDuration = SignedDuration::from_mins(10);
+/// How long whoever set up a new instance may add their first second factor without signing in
+/// again. Until an email service is connected, no code could reach them, and nobody can connect one
+/// before that factor is there.
+pub const SET_UP_LASTS: SignedDuration = SignedDuration::from_hours(24);
 /// How often the last use of a session is written down.
 pub const SEEN_EVERY: SignedDuration = SignedDuration::from_hours(1);
 
@@ -51,6 +55,32 @@ pub enum Proof {
     Passkey,
     Authenticator,
     RecoveryCode,
+}
+
+/// How many factors a sign-in showed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Factors {
+    One,
+    Two,
+}
+
+impl Proof {
+    /// How many factors this way of proving who someone is shows.
+    pub fn factors(self) -> Factors {
+        match self {
+            Self::Passkey | Self::Authenticator | Self::RecoveryCode => Factors::Two,
+            Self::EmailCode | Self::Password | Self::Outside => Factors::One,
+        }
+    }
+}
+
+/// Splits the roles a person holds into those that count and those held back by a sign-in with one
+/// factor.
+pub fn counting(roles: Vec<RoleAt>, shown: Factors) -> (Vec<RoleAt>, Vec<RoleAt>) {
+    match shown {
+        Factors::Two => (roles, Vec::new()),
+        Factors::One => (Vec::new(), roles),
+    }
 }
 
 /// Whether someone is one of the studio's people or a client.
@@ -142,10 +172,9 @@ pub fn strength(
     if strong_until.is_none_or(|until| until <= now) {
         return Strength::Usual;
     }
-    match (proof, works) {
-        (Proof::Passkey | Proof::Authenticator | Proof::RecoveryCode, _)
-        | (Proof::EmailCode | Proof::Password | Proof::Outside, Works::No) => Strength::Strong,
-        (Proof::EmailCode | Proof::Password | Proof::Outside, Works::Here) => Strength::Fresh,
+    match (proof.factors(), works) {
+        (Factors::Two, _) | (Factors::One, Works::No) => Strength::Strong,
+        (Factors::One, Works::Here) => Strength::Fresh,
     }
 }
 
@@ -248,5 +277,33 @@ mod tests {
             assert_eq!(strength(works, proof, Some(until), until), Strength::Usual);
             assert_eq!(strength(works, proof, None, NOW), Strength::Usual);
         }
+    }
+
+    #[test]
+    fn every_way_of_proving_who_someone_is_shows_one_or_two_factors() {
+        for (proof, expected) in [
+            (Proof::EmailCode, Factors::One),
+            (Proof::Password, Factors::One),
+            (Proof::Outside, Factors::One),
+            (Proof::Passkey, Factors::Two),
+            (Proof::Authenticator, Factors::Two),
+            (Proof::RecoveryCode, Factors::Two),
+        ] {
+            assert_eq!(proof.factors(), expected, "{proof:?}");
+        }
+    }
+
+    #[test]
+    fn roles_count_only_with_two_factors() {
+        use crate::access::{HeldRole, Role, RoleAt, Scope};
+        let roles = vec![RoleAt {
+            role: HeldRole::Named(Role::Owner),
+            at: Scope::Company,
+        }];
+        assert_eq!(
+            counting(roles.clone(), Factors::Two),
+            (roles.clone(), vec![])
+        );
+        assert_eq!(counting(roles.clone(), Factors::One), (vec![], roles));
     }
 }

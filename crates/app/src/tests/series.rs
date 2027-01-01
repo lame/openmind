@@ -15,7 +15,7 @@ use super::office::{ANA, BO, CY, wrong};
 use super::schedule::{Classes, day_of};
 use super::second_factor::read;
 use super::*;
-use crate::jobs::run_due;
+use crate::jobs::run_at_once;
 
 fn changed(series: &Id<Series>, from: &str, days: &[Day], plan: Plan) -> ChangeSeries {
     ChangeSeries {
@@ -67,7 +67,7 @@ impl Classes {
             now: self.office.now,
             ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
-        run_due(&studio.store, &ask).unwrap()
+        run_at_once(&studio.store, &ask).unwrap()
     }
 }
 

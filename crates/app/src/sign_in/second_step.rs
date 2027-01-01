@@ -104,7 +104,7 @@ impl Command for FinishSecondStep {
         Self {
             challenge_id: Id::example(1),
             proof: SecondProof::Authenticator {
-                code: "123456".to_owned(),
+                code: "123456".into(),
             },
             client: Client::Web,
         }
@@ -135,7 +135,7 @@ impl Command for FinishSecondStep {
             ways_changed(repos, ask, &person, Notice::RecoveryCodeUsed)?;
         }
         match challenge.data.session {
-            None => start_session(repos, ask, person, (self.client, proof)),
+            None => start_session(repos, ask, person, (self.client, proof), STRONG_LASTS),
             Some(session) => {
                 let until = after(ask.now, STRONG_LASTS);
                 repos.sign_in().strengthen(&session, proof, until)?;
@@ -176,11 +176,11 @@ fn proven(
             (owner.as_ref() == Some(person), Proof::Passkey)
         }
         SecondProof::Authenticator { code } => (
-            authenticator::shows(person, code, repos, ask)?,
+            authenticator::shows(person, code.as_typed(), repos, ask)?,
             Proof::Authenticator,
         ),
         SecondProof::RecoveryCode { code } => {
-            let is_right = recovery::shows(person, code, repos, ask)?;
+            let is_right = recovery::shows(person, code.as_typed(), repos, ask)?;
             (is_right, Proof::RecoveryCode)
         }
     };

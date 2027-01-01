@@ -47,6 +47,7 @@ mod deposits;
 mod desk;
 mod discounts;
 mod due;
+mod erasing;
 mod expenses;
 mod experiments;
 mod exports;
@@ -57,6 +58,7 @@ mod flags;
 mod forms;
 mod gift_cards;
 mod history;
+mod holding;
 mod homes;
 mod imports;
 mod joining;
@@ -159,6 +161,7 @@ fn owner(number: u8) -> Actor {
     Actor::Person {
         id: id(number),
         roles: owns_all(),
+        held_back: Vec::new(),
         strength: Strength::Strong,
     }
 }
@@ -247,6 +250,7 @@ impl Studio {
             secrets: &self.secrets,
             sends_marketing: true,
             outside: None,
+            pieces: None,
         }
     }
 
@@ -402,6 +406,7 @@ fn an_agent_needs_the_grant_and_never_does_what_only_a_person_may() {
     let agent = |scopes: &[ApiScope]| Actor::Agent {
         person: id(1),
         roles: owns_all(),
+        held_back: Vec::new(),
         grant: id(1),
         scopes: scopes.to_vec(),
     };

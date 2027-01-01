@@ -13,8 +13,9 @@ use openmind_ports::repos::sites::SiteRow;
 use super::second_factor::read;
 use super::*;
 use crate::action::Page;
-use crate::jobs::run_due;
+use crate::jobs::run_at_once;
 use crate::me::GetMe;
+use crate::pieces::Pieces;
 
 /// A studio with Ana, its owner, and with Bo and Cy, who hold no role yet.
 pub struct Office {
@@ -59,6 +60,7 @@ impl Office {
         Actor::Person {
             id: id(number),
             roles,
+            held_back: Vec::new(),
             strength: Strength::Strong,
         }
     }
@@ -136,7 +138,7 @@ impl Office {
             now: self.now,
             ..self.studio.ask(&actor)
         };
-        run_due(&self.studio.store, &ask).unwrap();
+        run_at_once(&self.studio.store, &ask).unwrap();
     }
 
     pub fn look<Q: Query>(&self, person: u8) -> Outcome {
@@ -151,6 +153,30 @@ impl Office {
             ..self.studio.ask(&actor)
         };
         answer::<Q>(&self.studio.store, &ask, sent)
+    }
+
+    /// The same in pieces of this size, and in how many rounds it was read.
+    pub fn ask_in_pieces<Q: Query>(
+        &self,
+        person: u8,
+        sent: Sent<'_>,
+        at_once: u32,
+    ) -> (Outcome, usize) {
+        let actor = self.person(person);
+        let pieces = Pieces::of(at_once);
+        let ask = Ask {
+            now: self.now,
+            pieces: Some(&pieces),
+            ..self.studio.ask(&actor)
+        };
+        let mut rounds = 1;
+        loop {
+            let outcome = answer::<Q>(&self.studio.store, &ask, sent);
+            if !pieces.go_on() {
+                return (outcome, rounds);
+            }
+            rounds = rounds.saturating_add(1);
+        }
     }
 
     pub fn me(&self, person: u8) -> Me {

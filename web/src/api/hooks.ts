@@ -1,4 +1,4 @@
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useState } from 'react';
 import type {
   ActAnswer,
@@ -159,6 +159,9 @@ export type Confirm = (needs: Confirming) => Promise<boolean>;
 export const Confirmation = createContext<Confirm>(() => Promise.resolve(false));
 export const ConfirmProvider = Confirmation.Provider;
 
+/** Whether anything on the screen is being read. An action ends only after that. */
+export const useIsReading = (): boolean => useIsFetching() > 0;
+
 export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (outcome.type !== 'problem') {
     return null;
@@ -167,7 +170,7 @@ export function needed(outcome: Outcome<unknown>): Confirming | null {
   if (code === 'needs_fresh_sign_in') {
     return 'fresh';
   }
-  return code === 'needs_strong_sign_in' ? 'strong' : null;
+  return code === 'needs_strong_sign_in' || code === 'needs_second_factor' ? 'strong' : null;
 }
 
 type Progress = (sent: number) => void;
@@ -213,7 +216,7 @@ export const useSendTable = (importId: string) =>
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>
   failure.type === 'offline' ||
-  ['changed_meanwhile', 'wrong_moment', 'not_found'].includes(failure.problem.code);
+  ['changed_meanwhile', 'wrong_moment', 'not_found', 'not_settled'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
   readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
@@ -236,6 +239,10 @@ function lostIn(queries: QueryClient): Map<string, string> {
 
 /** Where one comes in and goes out. */
 const SIGNING = '/api/v1/auth/';
+
+/** Calls that end the session too, like erasing one's own record. */
+const endsSession = (path: string): boolean =>
+  path.startsWith(SIGNING) || path === '/api/v1/me/erase';
 
 /** One button's worth of change. After it, everything on the screen is read again. */
 export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
@@ -260,7 +267,7 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
       lost.delete(text);
     }
     if (outcome.type === 'ok') {
-      if (path.startsWith(SIGNING)) {
+      if (endsSession(path)) {
         forget(queries);
       }
       await queries.invalidateQueries();

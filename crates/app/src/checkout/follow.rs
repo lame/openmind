@@ -618,6 +618,7 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
         secrets: outside.secrets,
         sends_marketing: outside.messages.takes_marketing(),
         outside: None,
+        pieces: None,
     }
 }
 

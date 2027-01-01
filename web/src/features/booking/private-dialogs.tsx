@@ -13,7 +13,7 @@ import { LongTextField, TextField } from '../../parts/form.tsx';
 import { PayWhatIsDue } from '../../parts/offers.tsx';
 import { useInstructors } from '../../parts/instructors.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
-import { Button, Dialog, Note, Row, Stack } from '../../ui/page.tsx';
+import { Button, Dialog, Note, Onward, Row, Stack } from '../../ui/page.tsx';
 import type { FreeTime } from './free-times.tsx';
 import { type Option, useOptionNames } from './options.ts';
 
@@ -100,9 +100,9 @@ function Asked({
         ) : (
           <>
             <CameOf done={done} studioId={studio.studio_id} />
-            <p>
+            <Onward>
               <Link to="/bookings">{texts.toBookings}</Link>
-            </p>
+            </Onward>
           </>
         )}
         <Row>

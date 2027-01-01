@@ -30,6 +30,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::checkout::robots::Seen;
+use crate::pieces::Pieces;
 
 /// What the installer gave this instance.
 #[derive(Clone, Debug)]
@@ -138,6 +139,8 @@ pub struct Ask<'a> {
     pub sends_marketing: bool,
     /// What another service said, asked before the change began.
     pub outside: Option<&'a Said>,
+    /// Where a question keeps what it read, when it may be asked again. A change is made in one go.
+    pub pieces: Option<&'a Pieces>,
 }
 
 impl Ask<'_> {
@@ -180,6 +183,15 @@ impl Ask<'_> {
             ..ProblemCode::OnOurPagesOnly.into()
         }
         .into()
+    }
+
+    /// For what someone who works here sees or does about their work without a permission of its
+    /// own.
+    pub fn check_not_held_back(&self) -> Result<(), Stop> {
+        if self.actor.is_held_back() {
+            return Err(ProblemCode::NeedsSecondFactor.into());
+        }
+        Ok(())
     }
 
     /// Refuses a website where the studio lets nobody pay.

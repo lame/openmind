@@ -1,0 +1,46 @@
+# Booking, paying and signing in, in the engines of Chrome, Safari and Firefox, and whether everybody can
+# use those screens. See docs/ci-and-releases.md.
+#
+# Not one of the six checks that `main` requires. It runs with them, so once for each batch. The label
+# `browser tests` starts it for a draft too, which is otherwise left alone. Any other label starts nothing.
+name: Browsers
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+permissions:
+  contents: read
+env:
+  NODE_VERSION: "22.24.0"
+  WORKER_BUILD: "0.10.0" # the same version as in crates/api/wrangler.jsonc
+jobs:
+  browser-tests:
+    name: browser-tests
+    if: ${{ github.event.action == 'labeled' && github.event.label.name == 'browser tests' || github.event.action != 'labeled' && !github.event.pull_request.draft }}
+    # Here and not above: there, a label that starts nothing would still end a run that is going on.
+    concurrency:
+      group: browsers-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/bin/worker-build
+            ~/.cargo/bin/worker-codegen
+            ~/.cargo/.crates.toml
+            ~/.cargo/.crates2.json
+            target
+          key: browser-tests-${{ env.WORKER_BUILD }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: npm ci
+      - run: cargo install -q worker-build@$WORKER_BUILD --locked
+      - run: npx playwright install --with-deps --only-shell chromium webkit firefox
+      - run: npm run test:browser

@@ -1,9 +1,11 @@
 //! Puts an old copy in the place of what is there now, and holds back what may have been done since.
 
+use std::collections::BTreeSet;
+
 use jiff::{SignedDuration, Timestamp};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::backup::Manifest;
-use openmind_core::id::{Connection, EffectRow, Id};
+use openmind_core::id::{Connection, EffectRow, Id, Person};
 use openmind_core::moving::{NewSide, NewState};
 use openmind_core::sign_in::after;
 use openmind_ports::backups::{
@@ -11,12 +13,14 @@ use openmind_ports::backups::{
 };
 use openmind_ports::database::{Database, DbFault, Dropped, Sql, SqlValue};
 use openmind_ports::effects::Effect;
+use openmind_ports::repos::Repos;
+use openmind_ports::repos::erasing::{Erasure, PersonErasure};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::moves::{KeptNo, MoveRepo, MoveStood};
 use openmind_ports::two_texts;
 
 use crate::backup::{Filling, restore, tables};
-use crate::columns::{as_json, at, first, number, word};
+use crate::columns::{as_json, at, first, json, number, parsed, time, word};
 use crate::migrations::{self, MigrateFault};
 use crate::repos::SqlStore;
 use crate::repos::{STANDS_STILL, SqlRepos};
@@ -248,7 +252,9 @@ fn take_all_away(tx: &impl Sql) -> Result<(), DbFault> {
 fn plain(fault: MigrateFault) -> DbFault {
     match fault {
         MigrateFault::Db(fault) | MigrateFault::Failed { fault, .. } => fault,
-        MigrateFault::NewerDatabase { .. } | MigrateFault::ChangedStep { .. } => DbFault::Corrupt {
+        MigrateFault::NewerDatabase { .. }
+        | MigrateFault::ChangedStep { .. }
+        | MigrateFault::NeedsWayBack => DbFault::Corrupt {
             column: "schema_version",
         },
     }
@@ -521,6 +527,15 @@ fn store_arrived(tx: &impl Sql, moved: MovedHere, now: Timestamp) -> Result<(), 
     Ok(())
 }
 
+/// A job without a row is due at once.
+fn note_erased_soon(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.run(
+        "DELETE FROM jobs WHERE job = ?",
+        &[word(&JobName::NoteErased)?],
+    )?;
+    Ok(())
+}
+
 fn clear_running_jobs(tx: &impl Sql) -> Result<(), DbFault> {
     tx.run(
         "UPDATE jobs SET running_until = NULL,
@@ -531,12 +546,41 @@ fn clear_running_jobs(tx: &impl Sql) -> Result<(), DbFault> {
     Ok(())
 }
 
+/// Each person once, the notes of the bucket first and then what the copy has.
+fn apply_erasures(tx: &impl Sql, notes: &[PersonErasure], now: Timestamp) -> Result<(), DbFault> {
+    let rows = tx.rows(
+        "SELECT e.person_id, e.called, e.erased_at,
+           (SELECT json_group_array(mark) FROM erased_marks
+             WHERE person_id = e.person_id) AS marks
+         FROM erasures AS e ORDER BY e.person_id",
+        &[],
+        |row| {
+            Ok((
+                parsed::<Id<Person>>(row, "person_id")?,
+                Erasure {
+                    called: row.text("called")?,
+                    now: time(row, "erased_at")?,
+                    marks: json(row, "marks")?,
+                },
+            ))
+        },
+    )?;
+    let mut seen = BTreeSet::new();
+    let all: Vec<PersonErasure> = notes
+        .iter()
+        .cloned()
+        .chain(rows)
+        .filter(|(person, _)| seen.insert(person.clone()))
+        .collect();
+    SqlRepos(tx).erasing().again(&all, now)
+}
+
 fn after_accident(
     database: &impl Database,
     tx: &impl Sql,
     (manifest, size_bytes): (&Manifest, u64),
     now: Timestamp,
-    (stood, feed): (MoveStood, Feed<'_>),
+    (stood, erased, feed): (MoveStood, &[PersonErasure], Feed<'_>),
 ) -> Result<Replaced, ReplaceFault> {
     let current = crate::repos::SqlRepos(tx).current()?;
     if MoveStood::of(current.as_ref()) != stood {
@@ -570,6 +614,8 @@ fn after_accident(
     end_sessions(tx, now)?;
     pause_servers(tx, now)?;
     stop_jobs(tx)?;
+    apply_erasures(tx, erased, now)?;
+    note_erased_soon(tx)?;
     Ok(Replaced {
         memberships_held,
         knows_today,
@@ -587,6 +633,8 @@ fn after_move(
     take_all_away(tx)?;
     restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
     migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+    tx.run("UPDATE erasures SET kept_at = NULL", &[])?;
+    note_erased_soon(tx)?;
     tx.run("DELETE FROM test_key", &[])?;
     end_sessions(tx, now)?;
     let new_address = moved.new_side.address.clone();
@@ -750,14 +798,18 @@ impl<D: Database> Replacer for SqlStore<D> {
         replacement: Replacement<'_>,
     ) -> Result<Replaced, ReplaceFault> {
         let database = &self.0;
-        let Replacement { how, feed } = replacement;
+        let Replacement { how, erased, feed } = replacement;
         // Everything in it is one transaction, also what has one of its own inside.
         database.transact(|tx| {
             Filling::check_later(tx)?;
             match how {
-                How::AfterAccident(stood) => {
-                    after_accident(database, tx, (manifest, size_bytes), now, (stood, feed))
-                }
+                How::AfterAccident(stood) => after_accident(
+                    database,
+                    tx,
+                    (manifest, size_bytes),
+                    now,
+                    (stood, erased, feed),
+                ),
                 How::Move(moved) => {
                     after_move(database, tx, (manifest, size_bytes), now, (*moved, feed))
                         .map_err(ReplaceFault::from)

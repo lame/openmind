@@ -5,6 +5,7 @@ import { compareVersions, type Manifest } from '../manifest.ts';
 import { loadRelease } from '../release-source.ts';
 import type { Release } from '../release.ts';
 import { Stopped } from '../stopped.ts';
+import { wayBackWords } from '../way-back.ts';
 import type { World } from '../world.ts';
 import {
   addressFor,
@@ -120,6 +121,15 @@ async function deployed(ctx: UpgradeContext): Promise<string | null> {
   }
 }
 
+/** Only said when this release has changed the database, also if it does not work after that. */
+async function sayWayBack({ world, door, before }: UpgradeContext): Promise<void> {
+  const wayBack = (await stateNow(door))?.way_back ?? null;
+  const words = wayBackWords(wayBack, world.now());
+  if (words !== null && wayBack?.at_ms !== before?.way_back?.at_ms) {
+    world.say(words);
+  }
+}
+
 async function deployAndCheck(ctx: UpgradeContext): Promise<number> {
   const { manifest } = ctx.release;
   const fault = await deployed(ctx);
@@ -134,8 +144,10 @@ async function deployAndCheck(ctx: UpgradeContext): Promise<number> {
   });
   if (health.kind === 'healthy') {
     ctx.world.say(`The instance is now running release ${manifest.version}.`);
+    await sayWayBack(ctx);
     return 0;
   }
+  await sayWayBack(ctx);
   await recover(ctx, reasonOf(health, manifest.version));
   return 1;
 }

@@ -22,7 +22,7 @@ const CHECKED: u8 = 0x05;
 const HOLDS_KEY: u8 = 0x40;
 
 /// A phone with one passkey, that finds its owner's face each time.
-struct Device {
+pub(super) struct Device {
     key: SigningKey,
     id: Vec<u8>,
     origin: &'static str,
@@ -33,7 +33,7 @@ fn text(bytes: &[u8]) -> String {
 }
 
 impl Device {
-    fn number(number: u8) -> Self {
+    pub(super) fn number(number: u8) -> Self {
         Self {
             key: SigningKey::from_slice(&[number; 32]).unwrap(),
             id: vec![number; 20],
@@ -57,7 +57,7 @@ impl Device {
         let key = key.to_public_key_der().unwrap();
         FinishPasskey {
             challenge_id: started.challenge_id.clone(),
-            label: "Bea's phone".to_owned(),
+            label: "Bea's phone".into(),
             client_data: text(&self.client_data("webauthn.create", &started.challenge)),
             authenticator_data: text(&data),
             public_key: Some(text(key.as_bytes())),
@@ -80,12 +80,12 @@ impl Device {
 }
 
 impl Desk {
-    fn add_passkey(&self, session: &str, device: &Device) -> Outcome {
+    pub(super) fn add_passkey(&self, session: &str, device: &Device) -> Outcome {
         let started = read(self.act(Some(session), &StartPasskey {}));
         self.act(Some(session), &device.make(&started))
     }
 
-    fn passkeys(&self, session: &str) -> Passkeys {
+    pub(super) fn passkeys(&self, session: &str) -> Passkeys {
         read(self.read::<ListPasskeys>(Some(session)))
     }
 

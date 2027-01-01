@@ -3,13 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::Timestamp;
-use openmind_core::books::{Check, SourceKind, after_restore};
-use openmind_core::id::{Id, Person, id_text};
-use openmind_core::merchant::KeepsBooks;
+use openmind_core::id::{Id, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
-use openmind_ports::repos::Repos;
-use openmind_ports::repos::books::{EntryRow, Source};
 
+use crate::level::{Turn, compare_books, level_books};
 use crate::repos::SqlRepos;
 
 mod access;
@@ -215,8 +212,9 @@ const RETURNED: Carry = Carry {
 
 /// How each person signs in is as today: a key of a stolen phone stays away. This comes first and
 /// clears it, and the next ones write it.
+/// Not of who was erased: what the copy has under their addresses is found by those at the end.
 const PEOPLE: Carry = Carry {
-    read: "SELECT person_id FROM people",
+    read: "SELECT person_id FROM people WHERE person_id NOT IN (SELECT person_id FROM erasures)",
     columns: &[Text("person_id")],
     write: &[
         "DELETE FROM passwords WHERE person_id = ?1",
@@ -565,7 +563,7 @@ const PERIODS: Carry = Carry {
 };
 
 /// The order matters: people before how they sign in, memberships before their periods.
-const CARRIES: [&Carry; 36] = [
+const CARRIES: [&Carry; 39] = [
     &BACKUPS,
     &RESTORES,
     &REFUSALS,
@@ -602,6 +600,9 @@ const CARRIES: [&Carry; 36] = [
     &MEMBERSHIPS,
     &PERIODS,
     &BILLS,
+    &ERASURES,
+    &ERASED_MARKS,
+    &ERASURE_ERRANDS,
 ];
 
 /// A bill that was paid or let go since is let go in the copy, so that nobody pays it again. One
@@ -615,6 +616,38 @@ const BILLS: Carry = Carry {
          WHERE order_id = ?1 AND state = 'awaiting_payment' AND NOT EXISTS (
            SELECT 1 FROM payments AS p WHERE p.order_id = orders.order_id AND p.state IN
              ('starting', 'needs_client', 'processing', 'cancelling', 'uncertain'))"],
+};
+
+/// Who was erased stays erased. Its note in the bucket is written once more.
+const ERASURES: Carry = Carry {
+    read: "SELECT person_id, called, erased_at FROM erasures",
+    columns: &[Text("person_id"), Text("called"), Int("erased_at")],
+    write: &[
+        "INSERT INTO erasures (person_id, called, erased_at) VALUES (?1, ?2, ?3)
+         ON CONFLICT DO NOTHING",
+    ],
+};
+
+const ERASED_MARKS: Carry = Carry {
+    read: "SELECT mark, person_id FROM erased_marks",
+    columns: &[Text("mark"), Text("person_id")],
+    write: &["INSERT INTO erased_marks (mark, person_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING"],
+};
+
+/// What other companies still have of them, and the files that wait to go.
+const ERASURE_ERRANDS: Carry = Carry {
+    read: "SELECT person_id, service, place, reference, made_at FROM erasure_errands",
+    columns: &[
+        Text("person_id"),
+        Text("service"),
+        Text("place"),
+        Text("reference"),
+        Int("made_at"),
+    ],
+    write: &[
+        "INSERT INTO erasure_errands (person_id, service, place, reference, made_at)
+         VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT DO NOTHING",
+    ],
 };
 
 fn all() -> impl Iterator<Item = &'static Carry> {
@@ -673,53 +706,6 @@ fn write_words(tx: &impl Sql, before: &BTreeMap<String, String>) -> Result<(), D
     Ok(())
 }
 
-type Compared = (KeepsBooks, Vec<Check>);
-
-/// What each merchant's books say next to the rest.
-fn compare_books(tx: &impl Sql) -> Result<Vec<Compared>, DbFault> {
-    let repos = SqlRepos(tx);
-    let merchants = repos.books().merchants()?;
-    let merchants = merchants
-        .into_iter()
-        .filter_map(|row| KeepsBooks::check(row.id, row.zone, row.state));
-    merchants
-        .map(|merchant| {
-            let checks = repos.books().compare(merchant.id())?;
-            Ok((merchant, checks))
-        })
-        .collect()
-}
-
-/// One entry for each merchant, for what came over without its other half.
-fn level_books(tx: &impl Sql, before: &[Compared], now: Timestamp) -> Result<(), DbFault> {
-    let made = u64::try_from(now.as_millisecond()).map_err(|_| DbFault::TooLarge)?;
-    let after = compare_books(tx)?;
-    for (place, ((merchant, then), (_, checks))) in (0_u8..=u8::MAX).zip(before.iter().zip(&after))
-    {
-        let entry = after_restore(then, checks).map_err(|_| DbFault::TooLarge)?;
-        if let Some(entry) = entry {
-            let id = id_text("jrn", made, [place; 10]);
-            let row = EntryRow {
-                id: id
-                    .parse()
-                    .map_err(|_| DbFault::Corrupt { column: "entry_id" })?,
-                merchant: merchant.id().clone(),
-                studio: None,
-                on_day: merchant.zone().day(now),
-                source: Source {
-                    kind: SourceKind::Restore,
-                    id,
-                },
-                revision: 1,
-                reverses: None,
-                entry,
-            };
-            SqlRepos(tx).books().write(&row, now)?;
-        }
-    }
-    Ok(())
-}
-
 impl Today {
     /// `None` when this instance was not set up, so it knows nothing.
     pub(super) fn read(tx: &impl Sql, copy_made_at: i64) -> Result<Option<Self>, DbFault> {
@@ -758,7 +744,7 @@ impl Today {
             carry.put(tx, rows)?;
         }
         write_words(tx, &people)?;
-        level_books(tx, &books, now)?;
+        level_books(tx, &books, (now, Turn::Carried))?;
         // It was no longer true when its time came. Its row would keep the next one away.
         tx.run(
             "DELETE FROM auto_email_people WHERE state = 'queued' AND auto_email_id IN (

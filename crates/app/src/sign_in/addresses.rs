@@ -1,5 +1,6 @@
 //! The email addresses that a person keeps themselves. Each is proven with a code before it counts,
-//! and the main address before hears of every change.
+//! and the main address before hears of every change. Whoever works here shows a second factor first:
+//! an address that someone else added with the mailbox alone would stay.
 
 use openmind_contract::accounts::{
     FinishMyEmail, MakeMyMainEmail, MyEmails, RemoveMyEmail, RemoveMyService, SignOutElsewhere,
@@ -114,7 +115,7 @@ impl Command for StartMyEmail {
     fn example() -> Self {
         Self {
             email: "ana.diaz@example.com".into(),
-            language: Some("en".to_owned()),
+            language: Some("en".into()),
         }
     }
 
@@ -123,9 +124,10 @@ impl Command for StartMyEmail {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CodeSent, Stop> {
+        ask.check_not_held_back()?;
         let person = ask.person()?;
         let typed = StartEmailSignIn {
-            email: self.email.as_typed().to_owned(),
+            email: self.email.clone(),
             language: self.language.clone(),
         };
         let (email, language) = read_address(&typed, repos)?;
@@ -200,7 +202,7 @@ impl Command for FinishMyEmail {
     fn example() -> Self {
         Self {
             challenge_id: Id::example(1),
-            code: "0123 4567".to_owned(),
+            code: "0123 4567".into(),
         }
     }
 
@@ -209,6 +211,7 @@ impl Command for FinishMyEmail {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        ask.check_not_held_back()?;
         let person = ask.person()?;
         let challenge = repos
             .sign_in()
@@ -218,7 +221,7 @@ impl Command for FinishMyEmail {
         let root = &ask.secrets.root;
         match check_code(
             &code(root, &challenge.id),
-            &self.code,
+            self.code.as_typed(),
             challenge.facts,
             ask.now,
         ) {
@@ -280,6 +283,7 @@ impl Command for MakeMyMainEmail {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        ask.check_not_held_back()?;
         let person = ask.person()?;
         let rows = emails_of(person, repos)?;
         let row = own(&self.contact_point_id, &rows)?;
@@ -317,6 +321,7 @@ impl Command for RemoveMyEmail {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        ask.check_not_held_back()?;
         let person = ask.person()?;
         let rows = emails_of(person, repos)?;
         let row = own(&self.contact_point_id, &rows)?;

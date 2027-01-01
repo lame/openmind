@@ -4,15 +4,21 @@
 //! counts as a visit from `?4` on, a day after the end, because only a studio that marks nobody
 //! leaves it so. `?5` is now, and only what is over counts.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use openmind_core::booking::TO_SET_RIGHT;
-use openmind_core::id::Id;
-use openmind_core::report::{AttendanceCounts, COMES_BACK_WITHIN, FirstVisitCounts, PeopleBehind};
+use openmind_core::id::{Id, Person, Studio};
+use openmind_core::report::{
+    AttendanceCounts, COMES_BACK_WITHIN, Days, FirstVisitCounts, PeopleBehind,
+};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::reports::{
-    Asked, AttendanceRow, Behind, BehindRow, Brought, FirstVisitRow, Members, ReportRepo,
+    Asked, AttendanceRow, Behind, BehindRow, Brought, FirstVisitRow, Holders, HoldersUntil,
+    Members, ReportRepo,
 };
+use openmind_ports::two_texts;
 
 use super::SqlRepos;
 use crate::columns::{as_json, at, first, maybe_parsed, number, parsed};
@@ -21,13 +27,25 @@ macro_rules! here {
     ($table:literal) => {
         concat!($table, ".studio_id IN (SELECT value FROM json_each(?1))")
     };
+    ($table:literal, there) => {
+        concat!(
+            $table,
+            ".studio_id IN (SELECT json_array_elements_text(?1::json))"
+        )
+    };
 }
 
-/// Whether the booking `b` of the session `s` was a visit.
+/// Whether the booking `b` of the session `s` was a visit. It says which states a session is not in:
+/// asked for those it is in, SQLite reads all sessions there ever were by their state, and not the few
+/// of these days.
 macro_rules! came {
     () => {
         "(s.ends_at <= iif(b.state = 'attended', ?5, ?4) AND b.state IN ('attended', 'booked')
-           AND s.state IN ('open', 'finished'))"
+           AND s.state NOT IN ('draft', 'cancelled'))"
+    };
+    (there) => {
+        "((s.ends_at <= ?4 OR (b.state = 'attended' AND s.ends_at <= ?5))
+           AND b.state IN ('attended', 'booked') AND s.state NOT IN ('draft', 'cancelled'))"
     };
 }
 
@@ -58,7 +76,8 @@ macro_rules! late {
     };
 }
 
-const ATTENDANCE: &str = concat!(
+const ATTENDANCE: &str = two_texts!(
+    sqlite: concat!(
     "WITH held AS (
        SELECT s.service_id, ",
     lead!(),
@@ -77,7 +96,7 @@ const ATTENDANCE: &str = concat!(
        FROM sessions AS s
        WHERE ",
     here!("s"),
-    " AND s.local_on BETWEEN ?2 AND ?3 AND s.state IN ('open', 'finished', 'cancelled')
+    " AND s.local_on BETWEEN ?2 AND ?3 AND s.state <> 'draft'
          AND s.ends_at <= ?5)
      SELECT service_id, instructor_id, month, weekday, local_time,
        sum(NOT is_private AND NOT is_off) AS classes,
@@ -90,6 +109,40 @@ const ATTENDANCE: &str = concat!(
      FROM held WHERE NOT (is_private AND is_off AND late_cancels = 0)
      GROUP BY service_id, instructor_id, month, weekday, local_time
      ORDER BY service_id, instructor_id, month, weekday, local_time"
+),
+    postgres: concat!(
+        "WITH held AS (
+       SELECT s.service_id, ",
+        lead!(),
+        " AS instructor_id, substr(s.local_on, 1, 7) || '-01' AS month,
+         extract(isodow FROM s.local_on::date)::bigint - 1 AS weekday, s.local_time,
+         s.appointment_option_id IS NOT NULL AS is_private, s.state = 'cancelled' AS is_off,
+         s.capacity + s.online_capacity AS places, ",
+        bookings!(came!(there)),
+        " AS visits, ",
+        bookings!("b.state = 'no_show' AND s.state <> 'cancelled'"),
+        " AS no_shows, ",
+        bookings!(late!()),
+        " AS late_cancels, ",
+        bookings!("b.state = 'booked' AND s.ends_at > ?4 AND s.state <> 'cancelled'"),
+        " AS not_marked
+       FROM sessions AS s
+       WHERE ",
+        here!("s", there),
+        " AND s.local_on BETWEEN ?2 AND ?3 AND s.state <> 'draft' AND s.ends_at <= ?5)
+     SELECT service_id, instructor_id, month, weekday, local_time,
+       count(*) FILTER (WHERE NOT is_private AND NOT is_off) AS classes,
+       count(*) FILTER (WHERE is_private AND NOT is_off) AS private_sessions,
+       coalesce(sum(places) FILTER (WHERE NOT (is_private OR is_off)), 0)::bigint AS places,
+       coalesce(sum(visits) FILTER (WHERE NOT is_private), 0)::bigint AS class_visits,
+       coalesce(sum(visits) FILTER (WHERE is_private), 0)::bigint AS private_visits,
+       sum(no_shows)::bigint AS no_shows, sum(late_cancels)::bigint AS late_cancels,
+       sum(not_marked)::bigint AS not_marked,
+       count(*) FILTER (WHERE is_off AND NOT is_private) AS called_off
+     FROM held WHERE NOT (is_private AND is_off AND late_cancels = 0)
+     GROUP BY service_id, instructor_id, month, weekday, local_time
+     ORDER BY service_id, instructor_id, month, weekday, local_time"
+    ),
 );
 
 /// `CROSS JOIN` makes SQLite begin with the few imports, not with the visits of all of them.
@@ -156,12 +209,76 @@ macro_rules! first_visits {
     };
 }
 
-const FIRST_VISITS: &str = concat!(
-    first_visits!(),
-    "SELECT service_id, instructor_id, count(*) AS new_clients,
+/// The same. PostgreSQL needs to be told which row of a group is meant: the first visit.
+macro_rules! first_visits_there {
+    () => {
+        concat!(
+            "WITH began AS MATERIALIZED (
+               SELECT DISTINCT ON (person_id) person_id, on_day, service_id, instructor_id,
+                 is_brought, on_day || local_time AS moment
+               FROM (
+                 SELECT b.person_id, s.local_on AS on_day, s.local_time, s.service_id, ",
+            lead!(),
+            " AS instructor_id, 0 AS is_brought
+                 FROM sessions AS s JOIN bookings AS b USING (session_id)
+                 WHERE ",
+            here!("s", there),
+            " AND s.local_on BETWEEN ?2 AND ?3 AND ",
+            came!(there),
+            "    UNION ALL
+                 SELECT v.person_id, v.on_day, '', NULL, NULL, 1
+                 FROM imports AS i JOIN past_visits AS v USING (import_id)
+                 WHERE ",
+            here!("i", there),
+            " AND v.on_day BETWEEN ?2 AND ?3 AND v.outcome IN ('attended', 'unknown')) AS held
+               ORDER BY person_id, on_day || local_time),
+             until AS (
+               SELECT began.*, to_char(on_day::date + ?6::interval, 'YYYY-MM-DD') AS last_chance
+               FROM began),
+             counted AS (
+               SELECT until.*,
+                 EXISTS (
+                   SELECT 1 FROM bookings AS b JOIN sessions AS s USING (session_id)
+                   WHERE b.person_id = until.person_id AND ",
+            came!(there),
+            "        AND s.local_on > until.on_day AND s.local_on <= until.last_chance)
+                 OR EXISTS (
+                   SELECT 1 FROM past_visits AS v
+                   WHERE v.person_id = until.person_id AND v.outcome IN ('attended', 'unknown')
+                     AND v.on_day > until.on_day AND v.on_day <= until.last_chance)
+                   AS came_back
+               FROM until
+               WHERE NOT EXISTS (
+                   SELECT 1 FROM bookings AS b JOIN sessions AS s USING (session_id)
+                   WHERE b.person_id = until.person_id AND ",
+            came!(there),
+            "        AND s.local_on || s.local_time < until.moment)
+                 AND NOT EXISTS (
+                   SELECT 1 FROM past_visits AS v
+                   WHERE v.person_id = until.person_id AND v.outcome IN ('attended', 'unknown')
+                     AND v.on_day < until.moment)),
+             news AS (
+               SELECT *, NOT came_back AND last_chance >= ?7 AS still_open FROM counted) "
+        )
+    };
+}
+
+const FIRST_VISITS: &str = two_texts!(
+    sqlite: concat!(
+        first_visits!(),
+        "SELECT service_id, instructor_id, count(*) AS new_clients,
        sum(came_back) AS came_back, sum(still_open) AS still_open
      FROM news GROUP BY service_id, instructor_id, is_brought
      ORDER BY service_id, instructor_id"
+    ),
+    postgres: concat!(
+        first_visits_there!(),
+        "SELECT service_id, instructor_id, count(*) AS new_clients,
+       count(*) FILTER (WHERE came_back) AS came_back,
+       count(*) FILTER (WHERE still_open) AS still_open
+     FROM news GROUP BY service_id, instructor_id, is_brought
+     ORDER BY service_id, instructor_id"
+    ),
 );
 
 /// Whether a membership ever ran.
@@ -253,7 +370,8 @@ macro_rules! used {
 }
 
 /// Passes with the day they were over, `on_day`, and whether they can still be used. `?4` is today,
-/// and `?5` is how far the clock is ahead of UTC, for visits that staff took off by hand. The day is
+/// and `?5` is how far the clock is ahead of UTC, for visits that staff took off by hand. Only the
+/// passes of people after `?6`, up to `?7`. The day is
 /// missing where a pass came here with no visits left. The last good day is that of
 /// `openmind_core::pass::Window::until`. The made-up year in the tests holds the two together.
 /// Without `MATERIALIZED`, SQLite would look up the visits of each pass again for every column.
@@ -275,6 +393,7 @@ macro_rules! passes {
                        AND u.reason = 'adjustment' AND u.uses > 0), '')), NULL) AS emptied
                FROM entitlements AS e JOIN products AS p USING (product_id)
                WHERE e.state <> 'void' AND p.kind NOT IN ('drop_in', 'membership')
+                 AND e.person_id > ?6 AND e.person_id <= ?7
                  AND (e.expires_on IS NULL OR e.expires_on >= ?2)),
              lasting AS MATERIALIZED (
                SELECT *, CASE
@@ -297,14 +416,54 @@ macro_rules! passes {
     };
 }
 
+/// The same for `PostgreSQL`, whose months end on their last day by themselves.
+macro_rules! passes_there {
+    () => {
+        concat!(
+            "WITH spent AS MATERIALIZED (
+               SELECT e.*, p.kind, p.terms_json::jsonb #>> '{valid,lasts,type}' AS lasts,
+                 p.terms_json::jsonb #>> '{valid,lasts,count}' AS span,
+                 CASE WHEN e.starts_on IS NULL THEN ",
+            used!("min"),
+            " END AS first_used,
+                 CASE WHEN e.uses_granted <= (SELECT coalesce(sum(u.uses), 0)
+                     FROM entitlement_uses AS u WHERE u.entitlement_id = e.entitlement_id)
+                   THEN greatest(coalesce(",
+            used!("max"),
+            ", ''), coalesce((SELECT to_char(to_timestamp((max(u.at) + ?5) / 1000)
+                       AT TIME ZONE 'UTC', 'YYYY-MM-DD')
+                     FROM entitlement_uses AS u WHERE u.entitlement_id = e.entitlement_id
+                       AND u.reason = 'adjustment' AND u.uses > 0), '')) END AS emptied
+               FROM entitlements AS e JOIN products AS p USING (product_id)
+               WHERE e.state <> 'void' AND p.kind NOT IN ('drop_in', 'membership')
+                 AND e.person_id > ?6 AND e.person_id <= ?7
+                 AND (e.expires_on IS NULL OR e.expires_on >= ?2)),
+             lasting AS MATERIALIZED (
+               SELECT *, CASE
+                   WHEN state = 'paused' THEN NULL
+                   WHEN starts_on IS NOT NULL THEN expires_on
+                   WHEN lasts IN ('days', 'months')
+                     THEN to_char(first_used::date + (span || ' ' || lasts)::interval, 'YYYY-MM-DD')
+                 END AS last_day
+               FROM spent),
+             known AS MATERIALIZED (
+               SELECT person_id, merchant_id, entitlement_id, source, source_id, kind,
+                 CASE WHEN emptied <> '' THEN least(coalesce(last_day, '9999-12-31'), emptied)
+                   WHEN emptied IS NULL AND last_day < ?4 THEN last_day END AS on_day,
+                 emptied IS NULL AND coalesce(last_day >= ?4, true) AS is_open
+               FROM lasting)"
+        )
+    };
+}
+
 /// The clients whose pack was over in these days, with no membership or other pass that lasted
 /// longer. A single visit is no pass. It counts for the studio of its last visit. One that was never
 /// used counts for the studio that sold it or brought it over, else for that of the client, else for
 /// all of its seller.
 macro_rules! pass_ended {
-    () => {
+    ($passes:expr, $import:literal, $wanted:expr) => {
         concat!(
-            passes!(),
+            $passes,
             ",
              gone AS MATERIALIZED (
                SELECT done.* FROM known AS done
@@ -325,25 +484,103 @@ macro_rules! pass_ended {
                  (SELECT o.studio_id FROM order_lines JOIN orders AS o USING (order_id)
                   WHERE gone.source = 'order' AND order_line_id = gone.source_id),
                  (SELECT i.studio_id FROM imports AS i WHERE gone.source = 'import'
-                    AND i.import_id = substr(gone.source_id, 1, instr(gone.source_id, '/') - 1)),
+                    AND i.import_id = ",
+            $import,
+            "),
                  (SELECT home_studio_id FROM people WHERE person_id = gone.person_id)) AS studio_id
                FROM gone),
+             wanted AS (",
+            $wanted,
+            "),
              lost AS (
                SELECT person_id, on_day FROM placed
-               WHERE ",
-            here!("placed"),
-            "    OR (studio_id IS NULL AND merchant_id IN (
-                   SELECT t.merchant_id FROM studios AS t WHERE ",
-            here!("t"),
-            "))) "
+               WHERE studio_id IN (SELECT studio_id FROM wanted)
+                 OR (studio_id IS NULL AND merchant_id IN (
+                   SELECT t.merchant_id FROM studios AS t
+                   WHERE t.studio_id IN (SELECT studio_id FROM wanted)))) "
         )
     };
 }
 
-const WITHOUT_A_PASS: &str = concat!(
-    pass_ended!(),
-    "SELECT count(DISTINCT person_id) AS people FROM lost"
+macro_rules! studios_here {
+    () => {
+        "SELECT value AS studio_id FROM json_each(?1)"
+    };
+}
+
+macro_rules! studios_there {
+    () => {
+        "SELECT json_array_elements_text(?1::json) AS studio_id"
+    };
+}
+
+macro_rules! ended_here {
+    () => {
+        pass_ended!(
+            passes!(),
+            "substr(gone.source_id, 1, instr(gone.source_id, '/') - 1)",
+            studios_here!()
+        )
+    };
+}
+
+macro_rules! ended_there {
+    () => {
+        pass_ended!(
+            passes_there!(),
+            "split_part(gone.source_id, '/', 1)",
+            studios_there!()
+        )
+    };
+}
+
+const WITHOUT_A_PASS: &str = two_texts!(
+    sqlite: concat!(
+        ended_here!(),
+        "SELECT count(DISTINCT person_id) AS people FROM lost"
+    ),
+    postgres: concat!(
+        ended_there!(),
+        "SELECT count(DISTINCT person_id) AS people FROM lost"
+    ),
 );
+
+/// One row for each day with sessions or with visits from before. Eight of those are read as fast as
+/// one session with its bookings.
+macro_rules! busy_days {
+    ($wanted:expr, $join:literal) => {
+        concat!(
+            "WITH wanted AS (",
+            $wanted,
+            ")
+             SELECT on_day, sum(size) AS size FROM (
+               SELECT local_on AS on_day, count(*) AS size FROM sessions
+               WHERE studio_id IN (SELECT studio_id FROM wanted) AND local_on BETWEEN ?2 AND ?3
+               GROUP BY local_on
+               UNION ALL
+               SELECT v.on_day, (count(*) + 7) / 8 AS size
+               FROM imports AS i ",
+            $join,
+            " past_visits AS v ON v.import_id = i.import_id
+               WHERE i.studio_id IN (SELECT studio_id FROM wanted) AND v.on_day BETWEEN ?2 AND ?3
+               GROUP BY v.on_day) AS days
+             GROUP BY on_day"
+        )
+    };
+}
+
+const BUSY_DAYS: &str = two_texts!(
+    sqlite: busy_days!(studios_here!(), "CROSS JOIN"),
+    postgres: busy_days!(studios_there!(), "JOIN"),
+);
+
+const SOME_HOLDERS: &str = "
+    SELECT max(person_id) AS last, count(*) AS passes FROM (
+      SELECT person_id FROM entitlements WHERE person_id > ? ORDER BY person_id LIMIT ?) AS held";
+
+/// Before and after every id.
+const FIRST: &str = "";
+const LAST: &str = "z";
 
 /// One page of people, from a statement with their id, how often, and the day.
 macro_rules! page {
@@ -371,36 +608,87 @@ macro_rules! of_sessions {
     ($which:expr) => {
         page!(
             "",
-            concat!(
-                "SELECT b.person_id, s.local_on AS on_day
-                 FROM sessions AS s JOIN bookings AS b USING (session_id)
-                 WHERE ",
-                here!("s"),
-                " AND s.local_on BETWEEN ?2 AND ?3 AND s.ends_at <= ?5 AND (?6 IS NULL OR s.service_id = ?6)
-                   AND (?7 IS NULL OR ",
-                lead!(),
-                " = ?7) AND ?4 IS NOT NULL AND ",
-                $which
-            ),
+            visited!($which, here!("s"), "?4", "?6", "?7"),
             "?8",
+            "?9",
+            "?10"
+        )
+    };
+    ($which:expr, there) => {
+        page!(
+            "",
+            visited!(
+                $which,
+                here!("s", there),
+                "?4::bigint",
+                "?6::text",
+                "?7::text"
+            ),
+            "?8::text",
             "?9",
             "?10"
         )
     };
 }
 
+macro_rules! visited {
+    ($which:expr, $here:expr, $settled:literal, $service:literal, $instructor:literal) => {
+        concat!(
+            "SELECT b.person_id, s.local_on AS on_day
+                 FROM sessions AS s JOIN bookings AS b USING (session_id)
+                 WHERE ",
+            $here,
+            " AND s.local_on BETWEEN ?2 AND ?3 AND s.ends_at <= ?5 AND (",
+            $service,
+            " IS NULL OR s.service_id = ?6)
+                   AND (",
+            $instructor,
+            " IS NULL OR ",
+            lead!(),
+            " = ?7) AND ",
+            $settled,
+            " IS NOT NULL AND ",
+            $which
+        )
+    };
+}
+
+/// Visits in both kinds of database, and only those that are so.
+macro_rules! of_visits {
+    ($so:literal) => {
+        two_texts!(
+            sqlite: of_sessions!(concat!(came!(), $so)),
+            postgres: of_sessions!(concat!(came!(there), $so), there),
+        )
+    };
+}
+
 macro_rules! of_news {
     ($which:literal) => {
-        page!(
-            first_visits!(),
-            concat!(
-                "SELECT person_id, on_day FROM news
+        two_texts!(
+            sqlite: page!(
+                first_visits!(),
+                concat!(
+                    "SELECT person_id, on_day FROM news
                  WHERE (?8 IS NULL OR service_id = ?8) AND (?9 IS NULL OR instructor_id = ?9) AND ",
-                $which
+                    $which
+                ),
+                "?10",
+                "?11",
+                "?12"
             ),
-            "?10",
-            "?11",
-            "?12"
+            postgres: page!(
+                first_visits_there!(),
+                concat!(
+                    "SELECT person_id, on_day FROM news
+                 WHERE (?8::text IS NULL OR service_id = ?8)
+                   AND (?9::text IS NULL OR instructor_id = ?9) AND ",
+                    $which
+                ),
+                "?10::text",
+                "?11",
+                "?12"
+            ),
         )
     };
 }
@@ -411,12 +699,21 @@ macro_rules! of_members {
     };
 }
 
-const OF_PASSES: &str = page!(
-    pass_ended!(),
-    "SELECT person_id, on_day FROM lost",
-    "?6",
-    "?7",
-    "?8"
+macro_rules! of_passes {
+    ($ended:expr, $day:literal) => {
+        page!(
+            $ended,
+            "SELECT person_id, on_day FROM lost",
+            $day,
+            "?9",
+            "?10"
+        )
+    };
+}
+
+const OF_PASSES: &str = two_texts!(
+    sqlite: of_passes!(ended_here!(), "?8"),
+    postgres: of_passes!(ended_there!(), "?8::text"),
 );
 
 /// What a statement about people needs besides the days.
@@ -429,20 +726,18 @@ enum Given {
 
 fn statement(number: PeopleBehind) -> Given {
     match number {
-        PeopleBehind::Visits => Given::Sessions(of_sessions!(came!())),
-        PeopleBehind::ClassVisits => Given::Sessions(of_sessions!(concat!(
-            came!(),
-            " AND s.appointment_option_id IS NULL"
-        ))),
-        PeopleBehind::PrivateVisits => Given::Sessions(of_sessions!(concat!(
-            came!(),
-            " AND s.appointment_option_id IS NOT NULL"
-        ))),
+        PeopleBehind::Visits => Given::Sessions(of_visits!("")),
+        PeopleBehind::ClassVisits => {
+            Given::Sessions(of_visits!(" AND s.appointment_option_id IS NULL"))
+        }
+        PeopleBehind::PrivateVisits => {
+            Given::Sessions(of_visits!(" AND s.appointment_option_id IS NOT NULL"))
+        }
         PeopleBehind::NoShows => Given::Sessions(of_sessions!(
             "b.state = 'no_show' AND s.state <> 'cancelled'"
         )),
         PeopleBehind::LateCancels => Given::Sessions(of_sessions!(late!())),
-        PeopleBehind::NewClients => Given::News(of_news!("1")),
+        PeopleBehind::NewClients => Given::News(of_news!("TRUE")),
         PeopleBehind::CameBack => Given::News(of_news!("came_back")),
         PeopleBehind::DidNotComeBack => Given::News(of_news!("NOT came_back AND NOT still_open")),
         PeopleBehind::StillOpen => Given::News(of_news!("still_open")),
@@ -476,10 +771,15 @@ fn news(asked: Asked<'_>) -> Result<Vec<SqlValue>, DbFault> {
     Ok(given)
 }
 
-/// `?1` to `?5` where passes count.
-fn passes(asked: Asked<'_>) -> Result<Vec<SqlValue>, DbFault> {
+/// `?1` to `?7` where passes count.
+fn passes(asked: Asked<'_>, holders: Holders<'_>) -> Result<Vec<SqlValue>, DbFault> {
     let mut given = studios_and_days(asked)?;
-    given.extend([day(asked.today), asked.ahead_ms.into()]);
+    given.extend([
+        day(asked.today),
+        asked.ahead_ms.into(),
+        holders.after.map_or(FIRST, Id::as_str).into(),
+        holders.until.map_or(LAST, Id::as_str).into(),
+    ]);
     Ok(given)
 }
 
@@ -533,6 +833,33 @@ fn person(row: &dyn Row) -> Result<BehindRow, DbFault> {
 }
 
 impl<S: Sql> ReportRepo for SqlRepos<'_, S> {
+    fn busy_days(
+        &self,
+        studios: &[Id<Studio>],
+        days: Days,
+    ) -> Result<BTreeMap<Date, u32>, DbFault> {
+        let given = [as_json(studios)?, day(days.from()), day(days.until())];
+        let found = self.0.rows(BUSY_DAYS, &given, |row| {
+            Ok((parsed(row, "on_day")?, number(row, "size")?))
+        })?;
+        Ok(found.into_iter().collect())
+    }
+
+    fn some_holders(
+        &self,
+        after: Option<&Id<Person>>,
+        passes: u32,
+    ) -> Result<Option<HoldersUntil>, DbFault> {
+        let after = after.map_or(FIRST, Id::as_str);
+        let given = [after.into(), i64::from(passes).into()];
+        let found = self.0.rows(SOME_HOLDERS, &given, |row| {
+            let passes = number(row, "passes")?;
+            let last = maybe_parsed(row, "last")?;
+            Ok(last.map(|person| HoldersUntil { person, passes }))
+        })?;
+        Ok(first(found).flatten())
+    }
+
     fn attendance(&self, asked: Asked<'_>) -> Result<Vec<AttendanceRow>, DbFault> {
         self.0.rows(ATTENDANCE, &sessions(asked)?, attendance)
     }
@@ -563,8 +890,8 @@ impl<S: Sql> ReportRepo for SqlRepos<'_, S> {
         Ok(first(found).unwrap_or_default())
     }
 
-    fn without_a_pass(&self, asked: Asked<'_>) -> Result<u32, DbFault> {
-        let given = passes(asked)?;
+    fn without_a_pass(&self, asked: Asked<'_>, holders: Holders<'_>) -> Result<u32, DbFault> {
+        let given = passes(asked, holders)?;
         let found = self
             .0
             .rows(WITHOUT_A_PASS, &given, |row| number(row, "people"))?;
@@ -580,7 +907,7 @@ impl<S: Sql> ReportRepo for SqlRepos<'_, S> {
             Given::Sessions(statement) => (statement, [sessions(asked)?, filter.into()].concat()),
             Given::News(statement) => (statement, [news(asked)?, filter.into()].concat()),
             Given::Members(statement) => (statement, studios_and_days(asked)?),
-            Given::Passes(statement) => (statement, passes(asked)?),
+            Given::Passes(statement) => (statement, passes(asked, behind.holders)?),
         };
         let after_day = behind.after.map(|(on_day, _)| on_day.to_string());
         given.extend([

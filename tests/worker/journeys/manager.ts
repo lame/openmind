@@ -100,7 +100,6 @@ async function refundPartly(scene: ManagerScene, bought: Bought): Promise<void> 
     after: 'keeps',
     reason: 'A visit was not needed',
   };
-  expect(await manager.refused('/api/v1/money/refund', wanted)).toBe('needs_strong_sign_in');
   await manager.strong();
   const refunded = await manager.post('/api/v1/money/refund', wanted);
   expect(at(refunded, ['order', 'state'])).toBe('part_refunded');

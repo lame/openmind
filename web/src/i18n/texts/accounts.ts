@@ -35,7 +35,7 @@ export const accounts = both(
       'They are signed out here and on your websites, and can sign in again. Programs that act for them are stopped.',
     reset: 'They lost their phone',
     resets:
-      'This takes away their passkeys, their authenticator app and their recovery codes, signs them out, and stops the programs that act for them. Then a password or a code by email is enough to get in. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
+      'This takes away their passkeys, their authenticator app and their recovery codes, signs them out, and stops the programs that act for them. Then a password or a code by email is enough to get in. For someone who works here, only a code to their main email is. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
     resetNow: 'Take them away',
     block: 'Keep them out',
     blocks:
@@ -80,7 +80,7 @@ export const accounts = both(
       'Se cierran sus sesiones aquí y en tus sitios web, y puede entrar de nuevo. Los programas que actúan por esa persona se detienen.',
     reset: 'Perdió su teléfono',
     resets:
-      'Esto quita sus llaves de acceso, su aplicación de autenticación y sus códigos de recuperación, cierra sus sesiones y detiene los programas que actúan por esa persona. Después basta una contraseña o un código por correo para entrar. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
+      'Esto quita sus llaves de acceso, su aplicación de autenticación y sus códigos de recuperación, cierra sus sesiones y detiene los programas que actúan por esa persona. Después basta una contraseña o un código por correo para entrar. Para alguien del equipo, solo sirve un código a su correo principal. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
     resetNow: 'Quitarlos',
     block: 'No dejar entrar',
     blocks:

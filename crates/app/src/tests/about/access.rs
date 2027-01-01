@@ -112,10 +112,10 @@ fn contacts() -> Vec<Case> {
     let mut cases = Vec::new();
     let targets = [(CLIENT, 1, 2), (STAFF, 3, 4), (ADMIN, 5, 6), (OWNER, 7, 8)];
     let email = ContactAddress::Email {
-        email: "new@example.com".to_owned(),
+        email: "new@example.com".into(),
     };
     let phone = ContactAddress::Phone {
-        phone: "+13055550199".to_owned(),
+        phone: "+13055550199".into(),
     };
     for (person, email_id, phone_id) in targets {
         for address in [email.clone(), phone.clone()] {

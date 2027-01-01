@@ -29,7 +29,7 @@ use super::products::cents;
 use super::second_factor::read;
 use super::*;
 use crate::appointments::options::ListAppointmentOptions;
-use crate::jobs::run_due;
+use crate::jobs::run_at_once;
 
 const SENT_BACK: (OrderState, PaymentState, Option<PaymentFailure>) = (
     OrderState::Void,
@@ -120,7 +120,7 @@ impl Studio {
             now: till.clock.now(),
             ..till.office.studio.ask(&Actor::Visitor)
         };
-        assert!(run_due(&till.office.studio.store, &ask).is_ok());
+        assert!(run_at_once(&till.office.studio.store, &ask).is_ok());
         till.works();
     }
 

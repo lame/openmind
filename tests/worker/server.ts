@@ -20,3 +20,13 @@ export function built(config: string, more: Record<string, string> = {}) {
 
 export const serve = (config: string, vars?: Readonly<Record<string, string>>): TestHarness =>
   createTestHarness({ workers: [{ config: built(config, vars) }] });
+
+/**
+ * The same over https, for real browsers: Safari's engine keeps no secure cookie from a page without it.
+ * The certificate is made up, so they have to be told to take it.
+ */
+export function serveForBrowsers(config: string, vars: Readonly<Record<string, string>>) {
+  const settings = built(config, vars);
+  settings.dev = { ...settings.dev, local_protocol: 'https' };
+  return createTestHarness({ workers: [{ config: settings }] });
+}

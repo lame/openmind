@@ -134,6 +134,7 @@ fn agent_of(office: &Office, person: u8) -> Actor {
     Actor::Agent {
         person: who,
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::Draft],
     }

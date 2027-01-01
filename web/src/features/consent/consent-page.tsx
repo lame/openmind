@@ -1,3 +1,4 @@
+import { Link, useLocation } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -62,7 +63,21 @@ export function ConsentPage({
   if (me.given_name === '') {
     return <Page title={messages.signInPage.title}>{name}</Page>;
   }
-  return <Asking asked={asked} me={me} />;
+  return me.needs_second_factor ? <SecondFirst /> : <Asking asked={asked} me={me} />;
+}
+
+/** What a program may do for someone who works here is theirs to say only with both factors. */
+function SecondFirst() {
+  const messages = useMessages();
+  const { pathname, searchStr } = useLocation();
+  return (
+    <Page title={messages.accountPage.staffSide.title}>
+      <p>{messages.programsPage.secondFirst}</p>
+      <Link to="/staff-side" search={{ to: `${pathname}${searchStr}` }}>
+        {messages.signInPage.goOn}
+      </Link>
+    </Page>
+  );
 }
 
 function Asking({ asked, me }: { asked: Asked; me: Me }) {

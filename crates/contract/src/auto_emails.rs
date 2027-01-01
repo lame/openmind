@@ -214,7 +214,7 @@ pub struct TakeOffer {
 pub struct SetLetterLanguage {
     pub token: String,
     /// One of those the page shows.
-    pub language: String,
+    pub language: Typed<Locale>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

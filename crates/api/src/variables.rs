@@ -49,6 +49,7 @@ impl Loaded {
             secrets: &self.secrets,
             sends_marketing: self.messages.takes_marketing(),
             outside: None,
+            pieces: None,
         }
     }
 }

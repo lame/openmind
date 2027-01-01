@@ -44,7 +44,21 @@ use crate::sign_in::{begin_challenge, open_challenge};
 
 mod apps;
 pub(crate) mod catch_up;
-mod keys;
+pub(crate) mod keys;
+
+#[cfg(test)]
+pub(crate) use apps::Turn;
+
+/// Puts a member at Mailchimp there after the step that began it, for a test of what changed meanwhile. Its
+/// answer may be lost.
+#[cfg(test)]
+pub(crate) fn mailchimp_seat_after_begin(
+    turn: &Turn<'_>,
+    address: &str,
+    (between, is_lost): (impl FnOnce(), bool),
+) -> Result<(), DbFault> {
+    apps::seat_after_begin(turn, address, (between, is_lost)).map(|_| ())
+}
 
 use catch_up::lane;
 

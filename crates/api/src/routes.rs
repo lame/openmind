@@ -1,5 +1,6 @@
 //! From a request to an action of `openmind-app`, and back.
 
+use crate::breath;
 use crate::caller::cookie;
 use crate::made_up_cards::MadeUpCards;
 use crate::settings;
@@ -18,6 +19,7 @@ use openmind_app::imports::files;
 use openmind_app::imports::heard;
 use openmind_app::marketing::{clips, feeds, links, media, returned, small};
 use openmind_app::mcp;
+use openmind_app::pieces::Pieces;
 use openmind_app::run::{check_page, failed};
 use openmind_app::sign_in::openid::server;
 use openmind_app::texts::mine::hear_answer;
@@ -29,8 +31,8 @@ use openmind_core::access::Actor;
 use openmind_core::sign_in::after;
 use openmind_core::variable::Variable;
 use openmind_made_up::stripe::{LANDS_AFTER, TypedIn};
-use openmind_platform::ambient::IDS;
-use openmind_ports::ambient::IdSource;
+use openmind_platform::ambient::{IDS, WorkerClock};
+use openmind_ports::ambient::{Clock, IdSource};
 use openmind_ports::database::DbFault;
 use openmind_ports::messages::{MailNews, SignedNews};
 use openmind_ports::old_system::OldSystems;
@@ -94,7 +96,7 @@ pub async fn act(
         },
         idempotency_key: idempotency_key.as_deref(),
     };
-    let outcome = (action.run)(store, &ask, sent);
+    let outcome = in_pieces(&ask, |ask| (action.run)(store, ask, sent)).await;
     let may_be_kept = action.facts.path == feeds::ADDRESS && outcome.is_ok();
     let response = respond(outcome)?;
     if may_be_kept {
@@ -104,6 +106,23 @@ pub async fn act(
         response.headers().set("Cache-Control", keep)?;
     }
     Ok(response)
+}
+
+/// Asks again until everything is read, and lets others in between. A change is made at once.
+async fn in_pieces<T>(ask: &Ask<'_>, work: impl Fn(&Ask<'_>) -> T) -> T {
+    let pieces = Pieces::default();
+    let ask = Ask {
+        pieces: Some(&pieces),
+        ..*ask
+    };
+    let mut since = WorkerClock.now();
+    loop {
+        let answer = work(&ask);
+        if !pieces.go_on() {
+            return answer;
+        }
+        since = breath::take(since).await;
+    }
 }
 
 /// The addresses at which a program learns how to sign in. `None` if it is another one.
@@ -271,7 +290,7 @@ pub async fn agent(store: &dyn Store, ask: &Ask<'_>, mut request: Request) -> Re
         name: name.as_deref(),
         body: &body,
     };
-    let reply = mcp::reply(store, ask, post);
+    let reply = in_pieces(ask, |ask| mcp::reply(store, ask, post)).await;
     match reply.body {
         None => Ok(Response::empty()?.with_status(reply.status)),
         Some(body) => json(reply.status, body),

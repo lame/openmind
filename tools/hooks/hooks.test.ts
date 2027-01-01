@@ -100,6 +100,25 @@ const refused: readonly Refused[] = [
     [/core may not use worker/],
   ],
   [
+    'a step that takes a table away, and a Worker that would give up its data',
+    {
+      'crates/store/src/migrations.rs': readFileSync(
+        'crates/store/src/migrations.rs',
+        'utf8',
+      ).replace(
+        'pub const ALL: &[Migration] = &[\n',
+        'pub const ALL: &[Migration] = &[\n    Migration {\n        name: "bad",\n        sql: include_str!("../migrations/9999_bad.sql"),\n    },\n',
+      ),
+      'crates/store/migrations/9999_bad.sql': 'DELETE FROM people;\nVACUUM;\n',
+      'crates/control/wrangler.jsonc': readFileSync(
+        'crates/control/wrangler.jsonc',
+        'utf8',
+      ).replace('"new_sqlite_classes"', '"deleted_classes"'),
+    },
+    'safe upgrades',
+    [/9999_bad\.sql does something unknown: VACUUM/, /deletes all data of ControlRoom/],
+  ],
+  [
     'an unwrap',
     inCore(
       'bad',

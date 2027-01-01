@@ -17,9 +17,10 @@ import { MembershipsOf } from './memberships.tsx';
 import { NewsOf } from './news-of.tsx';
 import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
-import { DetailFields, readDetails } from './details.tsx';
+import { DetailFields, readDetails, useBornLater } from './details.tsx';
 import { HistoryOf } from './history.tsx';
 import { Family } from './family.tsx';
+import { EraseClient } from './erasing.tsx';
 import { JoinWith, type OnJoined } from './joining.tsx';
 import { SignInOf } from './sign-in-of.tsx';
 import { BookingsOf, FormsOf, PastVisitsOf } from './visits.tsx';
@@ -30,7 +31,15 @@ export interface About {
   readonly canEdit: boolean;
 }
 
-export function ClientPage({ personId, onJoined }: { personId: string; onJoined: OnJoined }) {
+export function ClientPage({
+  personId,
+  onJoined,
+  onErased,
+}: {
+  personId: string;
+  onJoined: OnJoined;
+  onErased: () => void;
+}) {
   const canEdit = can(useMe(), 'people.edit');
   const reading = useRead('/api/v1/people/one', { person_id: personId });
   const { outcome } = reading;
@@ -59,6 +68,7 @@ export function ClientPage({ personId, onJoined }: { personId: string; onJoined:
             <HistoryOf person={person.person_id} />
             {canEdit && <JoinWith person={person.person_id} onJoined={onJoined} />}
             {canEdit && <PutAway person={person} />}
+            <EraseClient person={person} onErased={onErased} />
           </>
         )}
       </Shown>
@@ -67,6 +77,7 @@ export function ClientPage({ personId, onJoined }: { personId: string; onJoined:
 }
 
 function Details({ person, canEdit }: About) {
+  const bornLater = useBornLater();
   const messages = useMessages();
   const texts = messages.clientsPage;
   const { details, person_id, version } = person;
@@ -91,6 +102,7 @@ function Details({ person, canEdit }: About) {
                 version: opened,
                 details: readDetails(typed),
               })}
+              check={bornLater}
               onDone={close}
               more={cancel}
             >

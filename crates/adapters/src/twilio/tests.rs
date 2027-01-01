@@ -209,3 +209,40 @@ fn a_registration_that_cannot_be_read_stops_nothing() {
         (true, Registration::Unknown)
     );
 }
+
+#[test]
+fn a_message_is_deleted_and_a_bad_id_is_refused() {
+    let (account, http, _) = with([
+        answer(204, ""),
+        answer(404, "{}"),
+        Err(NoAnswer::ConnectionLost),
+    ]);
+    assert_eq!(block_on(account.remove("SM0a")), Written::Done(()));
+    let (request, _) = http.sent().remove(0);
+    assert_eq!(request.method, Method::Delete);
+    let url = format!(
+        "https://api.twilio.com/2010-04-01/Accounts/{}/Messages/SM0a.json",
+        sid("AC")
+    );
+    assert_eq!(request.url.as_str(), url);
+    let pair = format!("{}:{}", sid("SK"), "s3cret".repeat(4));
+    let (name, basic) = &request.headers[0];
+    assert_eq!(*name, "authorization");
+    assert_eq!(basic.reveal(), format!("Basic {}", STANDARD.encode(pair)));
+    assert_eq!(block_on(account.remove("SM0a")), Written::Done(()));
+    let lost = block_on(account.remove("SM0a"));
+    assert!(matches!(lost, Written::Maybe(fault) if fault.kind == FaultKind::Down));
+}
+
+#[test]
+fn a_message_id_that_is_not_plain_is_refused_before_asking() {
+    let (account, http, _) = with([]);
+    for bad in ["", "SM0a/../x", "SM 0", "SM0a?x", "SM0a.json"] {
+        let gone = block_on(account.remove(bad));
+        assert!(
+            matches!(gone, Written::Not(fault) if fault.kind == FaultKind::Refused),
+            "{bad}"
+        );
+    }
+    assert_eq!(http.sent().len(), 0);
+}

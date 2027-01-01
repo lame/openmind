@@ -129,6 +129,7 @@ function pageFiles(): Files {
     ['/index.html', { body: read('index.html'), type: 'text/html; charset=utf-8' }],
     ['/page.css', { body: read('page.css'), type: 'text/css; charset=utf-8' }],
     ['/page.js', { body: read('page.js'), type: 'text/javascript; charset=utf-8' }],
+    ['/day.js', { body: read('day.js'), type: 'text/javascript; charset=utf-8' }],
   ]);
 }
 
