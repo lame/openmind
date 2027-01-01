@@ -183,7 +183,12 @@ pub trait OrderRepo {
     fn drop_old(&self, now: Timestamp) -> Result<(), DbFault>;
 
     /// Whether this person ever paid for something or came to a session.
-    fn is_known(&self, person: &Id<Person>) -> Result<bool, DbFault>;
+    fn is_known(&self, person: &Id<Person>) -> Result<bool, DbFault> {
+        self.was_known(person, Timestamp::MAX)
+    }
+
+    /// The same, leaving out what they came to from then on. What they bought counts always.
+    fn was_known(&self, person: &Id<Person>, before: Timestamp) -> Result<bool, DbFault>;
     /// The people who have a price for new clients in this order.
     fn welcomed(&self, order: &Id<Order>) -> Result<Vec<Id<Person>>, DbFault>;
     /// What this person bought or got in these studios, the newest first.
@@ -210,10 +215,15 @@ pub trait OrderRepo {
     fn of_booking(&self, booking: &Id<Booking>) -> Result<Vec<(BookingPart, OrderRow)>, DbFault>;
     /// The bill that nobody paid yet and that gave this pass.
     fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault>;
-    /// The bills of this person for private sessions that nobody paid yet, the oldest first.
+    /// The bills of this person for private sessions, classes and fees that nobody paid yet, the oldest first.
     fn open_bills(&self, buyer: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
     /// The bills of a studio that nobody paid yet, the oldest first.
-    fn owed_to(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    fn owed_to(
+        &self,
+        studio: &Id<Studio>,
+        above: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
     /// The paid ones of a studio with a lower number, the newest first.
     fn of_studio(
         &self,

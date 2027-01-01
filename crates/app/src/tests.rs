@@ -40,6 +40,7 @@ mod campaigns;
 mod cards;
 mod cash;
 mod change_sets;
+mod class_bills;
 mod clips;
 mod courses;
 mod credit;

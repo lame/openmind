@@ -236,3 +236,6 @@ to change **before** the first studio.
   Worker before it makes anything.
 - A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
   person allows more.
+- Someone who came to a class and never paid gets a bill a day later, for the cheapest single visit that is sold for that class, because
+  that is the least they would have paid at the desk. The email is on by default, as for a private session, and each studio can turn it
+  off. A class for which no single visit is sold makes no bill: a share of a pack or a membership would be a price that nobody was told.

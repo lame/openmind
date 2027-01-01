@@ -183,7 +183,8 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
 booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)),
-what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)).
+what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)),
+a bill for who came to a class and never paid ([#269](https://github.com/lame/openmind/issues/269)).
 
 **For v0.1:**
 
@@ -195,6 +196,7 @@ what staff and clients see and can still do while Stripe, emails or texts are do
 - [#112](https://github.com/lame/openmind/issues/112) Pay a membership from a bank account
 - [#113](https://github.com/lame/openmind/issues/113) Franchise: hide buttons for passes that another owner sold
 - [#241](https://github.com/lame/openmind/issues/241) Small points left from the review of money and access
+- [#274](https://github.com/lame/openmind/issues/274) A visit that went back still counts as paid when it was bought on the web
 
 **Design:** [2](design/02-domain.md), [5](design/05-integrations.md)
 

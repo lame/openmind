@@ -184,7 +184,7 @@ impl Query for ListOwed {
         name: "list_owed",
         path: "/api/v1/desk/owed",
         title: "Open bills",
-        description: "The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.",
+        description: "The bills of a studio for memberships, private sessions, classes and fees that nobody has paid yet, the oldest first, 100 at a time. Give the highest number of a page as `above` to see the next one. Each can be paid at the desk.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadMoney),
     };
@@ -192,6 +192,7 @@ impl Query for ListOwed {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
+            above: None,
         }
     }
 
@@ -201,7 +202,9 @@ impl Query for ListOwed {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
         all(
-            repos.orders().owed_to(&self.studio_id, MOST_OWED)?,
+            repos
+                .orders()
+                .owed_to(&self.studio_id, self.above, MOST_OWED)?,
             repos,
             ask.now,
         )

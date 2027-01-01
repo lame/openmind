@@ -2453,7 +2453,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let go of a bill
-         * @description Nobody has to pay for this private session, or this fee, any more. It is no income. A bill of a membership is let go with `waive_period`.
+         * @description Nobody has to pay for this private session, this class or this fee any more. It is no income. A bill of a membership is let go with `waive_period`.
          */
         readonly post: operations["let_bill_go"];
         readonly delete?: never;
@@ -2591,7 +2591,7 @@ export interface paths {
         };
         /**
          * Open bills
-         * @description The bills of a studio for memberships and private sessions that nobody has paid yet, the oldest first, 100 at most. Each can be paid at the desk.
+         * @description The bills of a studio for memberships, private sessions, classes and fees that nobody has paid yet, the oldest first, 100 at a time. Give the highest number of a page as `above` to see the next one. Each can be paid at the desk.
          */
         readonly get: operations["list_owed"];
         readonly put?: never;
@@ -5971,7 +5971,7 @@ export interface paths {
         };
         /**
          * My open bills
-         * @description What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         * @description What the caller still has to pay for private sessions, classes and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
          */
         readonly get: operations["list_my_bills"];
         readonly put?: never;
@@ -6333,7 +6333,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay a bill
-         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
+         * @description Begins to pay a bill of the caller by card, for a private session, a class or a fee, or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -16246,7 +16246,7 @@ export interface components {
         };
         /** @description When a membership is over. */
         readonly LeaveWhen: "today" | "as_agreed" | "paid_days_over";
-        /** @description Lets go of the bill of a private session that nobody paid. */
+        /** @description Lets go of the bill of a private session, a class or a fee that nobody paid. */
         readonly LetBillGo: {
             readonly order_id: string;
         };
@@ -17631,7 +17631,7 @@ export interface components {
             readonly pay_by?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
             readonly refunds: readonly components["schemas"]["RefundInfo"][];
-            /** @description When the private session begins that it is the bill of. */
+            /** @description When the private session or class begins that it is the bill of. */
             readonly session_at?: string | null;
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
@@ -19825,6 +19825,12 @@ export interface components {
              * @default 24
              */
             readonly remind_hours: number;
+            /**
+             * @description Whether someone who came to a class and did not pay gets the bill by email. It is made a day
+             *     after the class, for what one visit to it costs.
+             * @default email_bill
+             */
+            readonly unpaid_class: components["schemas"]["UnpaidClass"];
             readonly waitlist: components["schemas"]["WaitlistRule"];
             /** @description How many can wait for one session. */
             readonly waitlist_most: number;
@@ -21852,6 +21858,8 @@ export interface components {
         readonly UnfreezePass: {
             readonly pass_id: string;
         };
+        /** @description What becomes of a class that someone came to and did not pay for. There is a bill either way. */
+        readonly UnpaidClass: "email_bill" | "list_bill";
         /** @description What has to be settled first, before a record can be erased. */
         readonly Unsettled: "works_here" | "membership" | "coming" | "standing_time" | "request" | "unpaid" | "payment_under_way" | "pass" | "credit" | "only_guardian" | "import";
         readonly UntagPerson: {
@@ -27564,6 +27572,7 @@ export interface operations {
     readonly list_owed: {
         readonly parameters: {
             readonly query: {
+                readonly above?: number | null;
                 readonly studio_id: string;
             };
             readonly header?: never;
@@ -42094,6 +42103,7 @@ export interface operations {
                  *         "opens_days": 60,
                  *         "quiet_minutes": 120,
                  *         "remind_hours": 24,
+                 *         "unpaid_class": "email_bill",
                  *         "waitlist": "book_them",
                  *         "waitlist_most": 20,
                  *         "without_pass": "refuse"

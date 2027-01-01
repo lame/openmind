@@ -116,7 +116,7 @@ it('asks how to attend what is held in both ways', async () => {
   });
   await openTheClass();
   fireEvent.click(await screen.findByLabelText('Online'));
-  expect(await screen.findByText('You pay at the studio.')).toBeTruthy();
+  expect(await screen.findByText(/^You pay at the studio\./)).toBeTruthy();
   await press('Book');
   expect(sent).toMatchObject([{ input: { attendance: 'online', pass_id: null } }]);
 });

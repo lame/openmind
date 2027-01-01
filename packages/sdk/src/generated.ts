@@ -491,7 +491,7 @@ export interface paths {
         };
         /**
          * My open bills
-         * @description What the caller still has to pay for private sessions and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
+         * @description What the caller still has to pay for private sessions, classes and fees, their own or of someone they pay for, the oldest first. Pay one with `pay_my_bill`. What is owed for a membership is with the membership.
          */
         readonly get: operations["list_my_bills"];
         readonly put?: never;
@@ -593,7 +593,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay a bill
-         * @description Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
+         * @description Begins to pay a bill of the caller by card, for a private session, a class or a fee, or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.
          */
         readonly post: operations["pay_my_bill"];
         readonly delete?: never;
@@ -2220,7 +2220,7 @@ export interface components {
             readonly pay_by?: string | null;
             readonly payments: readonly components["schemas"]["PaymentInfo"][];
             readonly refunds: readonly components["schemas"]["RefundInfo"][];
-            /** @description When the private session begins that it is the bill of. */
+            /** @description When the private session or class begins that it is the bill of. */
             readonly session_at?: string | null;
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
@@ -2764,6 +2764,12 @@ export interface components {
              * @default 24
              */
             readonly remind_hours?: number;
+            /**
+             * @description Whether someone who came to a class and did not pay gets the bill by email. It is made a day
+             *     after the class, for what one visit to it costs.
+             * @default email_bill
+             */
+            readonly unpaid_class?: components["schemas"]["UnpaidClass"];
             readonly waitlist: components["schemas"]["WaitlistRule"];
             /** @description How many can wait for one session. */
             readonly waitlist_most: number;
@@ -3204,6 +3210,8 @@ export interface components {
         } & {
             readonly [key: string]: unknown;
         };
+        /** @description What becomes of a class that someone came to and did not pay for. There is a bill either way. */
+        readonly UnpaidClass: "email_bill" | "list_bill";
         readonly UpdateMe: {
             /** @description May be empty. */
             readonly family_name: string;

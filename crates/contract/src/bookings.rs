@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::policy::{
-    self, BookingPolicy, FeeFor, LateRule, MissedRule, WaitlistRule, WithoutPass,
+    self, BookingPolicy, FeeFor, LateRule, MissedRule, UnpaidClass, WaitlistRule, WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
@@ -470,6 +470,10 @@ pub struct RuleSet {
     /// Days added to a pass that ends within a week, when the studio cancels a session.
     pub extra_days: Within<u16, 0, { policy::YEAR }>,
     pub without_pass: WithoutPass,
+    /// Whether someone who came to a class and did not pay gets the bill by email. It is made a day
+    /// after the class, for what one visit to it costs.
+    #[serde(default = "usual_unpaid_class")]
+    pub unpaid_class: UnpaidClass,
     /// How many hours before the start clients are reminded by email, unless they chose for
     /// themselves. 0 is never.
     #[serde(default = "usual_reminder")]
@@ -478,6 +482,10 @@ pub struct RuleSet {
 
 fn usual_fee_for() -> FeeFor {
     BookingPolicy::default().fee_for
+}
+
+fn usual_unpaid_class() -> UnpaidClass {
+    BookingPolicy::default().unpaid_class
 }
 
 fn usual_reminder() -> Within<u16, 0, { EARLIEST_REMINDER_HOURS }> {
@@ -524,6 +532,7 @@ macro_rules! same_rules {
                         $read
                     },
                     without_pass: rules.without_pass,
+                    unpaid_class: rules.unpaid_class,
                     remind_hours: {
                         let $number = rules.remind_hours;
                         $read

@@ -70,7 +70,7 @@ They are booked with single calls. Each option of `read('/api/v1/appointments/op
 | To | Call |
 |---|---|
 | Show a visitor their bookings, passes and orders | `read('/api/v1/me/bookings')`, `read('/api/v1/me/passes')`, `read('/api/v1/me/orders')` |
-| Show what they owe, such as a private session they had or a fee for a late cancel | `read('/api/v1/me/bills')`. Bills of a membership are in `owed` of `read('/api/v1/me/memberships')` |
+| Show what they owe, such as for a session, a class or a late cancel | `read('/api/v1/me/bills')`. Bills of a membership are in `owed` of `read('/api/v1/me/memberships')` |
 | Let them pay such a bill | `act('/api/v1/me/memberships/pay', { order_id })`, and show the payment box for its `box`. For a membership, say that the card is kept and that the membership is charged to it from now on. The box closes after half an hour or five cards, and the bill is still owed. Then call this again for a new box. It answers `wrong_moment` while a card is being charged for the bill: show that, and let them try again in a moment |
 | Cancel a booking | `act('/api/v1/bookings/cancel', …)` |
 
