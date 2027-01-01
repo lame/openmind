@@ -168,6 +168,7 @@ to change **before** the first studio.
 - A signed waiver is erased with the client. A studio that must keep it prints it first, and the screen says so.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
+- A restore builds the large tables beside the live ones while the studio works, and then only names change. The other ways were a studio that is closed while tables are replaced one by one, and a new object that takes the place of the old one. Both need a way back of their own if they stop in the middle, and this one does not.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
 - Every change also goes to a ledger at another company, at once, and no booking waits for it. What was replaced there goes after 90 days by that company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md), a proposal).
 - A backup is read in pages while the studio works, with the changes from our own ledger between them. The form of a backup is a new one, and the old one is not read any more, because no release ever made it.
@@ -196,7 +197,7 @@ to change **before** the first studio.
 - Packages are compared with the public lists of vulnerabilities in a check that `main` does not require, because a list can
   change overnight. `cargo audit` and not `cargo deny`: it reads only the lock file, so it needs no Rust and takes seconds.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
-- The limit for the size of the Worker is ours, 4,200 kB compressed. It makes a jump in size a decision; the start does not get slower
+- The limit for the size of the Worker is ours, 4,500 kB compressed (4,200 until 2027-01-01). It makes a jump in size a decision; the start does not get slower
   up to there. `docs/design/13-open-points.md`, (h), has the figures.
 - New SQL is checked with PGlite, a PostgreSQL that `npm install` brings, so no computer needs one of its own for it. To see SQL that
   macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
@@ -206,9 +207,15 @@ to change **before** the first studio.
 - We write OpenTelemetry ourselves, and leave Cloudflare's own traces off: those hold whole addresses, with what someone searched for.
 - Measurements are sent once, after the answer, and are lost if that fails. A booking never waits for them.
 - Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
+- An installation that no monitoring watches emails its owners what needs a person: after an hour, each trouble once, and never more than
+  one email a day, also for the end. Where a monitoring is connected it stays silent, so that nobody is told twice.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.
 - A bank that gives the money for a cancelled private session back makes it go to the client by itself, as at the cancel, but only if
   nothing of that sale was paid back before. Money that was refunded in Stripe's own pages counts on the sale. Only a gift card stands
   still by itself, once all of its payment went back there. The lists to take along have only what is good.
+- An email to a group puts its people in line in steps of 80, some seconds apart, so at a large studio it begins to go out some
+  minutes after its time. Otherwise nobody could book for seconds.
+- SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in
+  a list that only gets shorter.

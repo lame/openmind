@@ -2,14 +2,15 @@
 //! that reach every other action. So the list stays short however much Openmind can do.
 
 use openmind_contract::change_sets::{ProposeChanges, ProposedChange};
-use openmind_contract::problem::{Problem, ProblemCode};
+use openmind_contract::problem::ProblemCode;
 use openmind_core::keys::Purpose;
+use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::action::{Ask, Refusal};
-use crate::actions::{Action, Input, Kind, Outcome, Sent, all};
+use crate::actions::{Action, Failed, Input, Kind, Outcome, Sent, all};
 use crate::run::failed;
 
 /// Every action that an agent may use, with its types. Made from the list of actions; a hook keeps
@@ -21,7 +22,7 @@ const DIRECT: [&str; 3] = ["propose_changes", "apply_changes", "refuse_changes"]
 const KEY_START: &str = "sent-by-an-agent-";
 const KEY: &str = "idempotency_key";
 
-type Answered = Result<Value, Problem>;
+type Answered = Result<Value, Failed>;
 
 /// `None` if there is no such tool.
 pub fn call(
@@ -77,18 +78,18 @@ fn send(
 }
 
 fn answered(outcome: Outcome, ask: &Ask<'_>) -> Answered {
-    let answer = outcome.map_err(|failed| failed.problem)?;
-    serde_json::from_str(&answer.body).map_err(|_| problem(ProblemCode::Unavailable, ask))
+    let unreadable = DbFault::Corrupt { column: "answer" };
+    serde_json::from_str(&outcome?.body).map_err(|_| failed(unreadable.into(), ask))
 }
 
-fn problem(refusal: impl Into<Refusal>, ask: &Ask<'_>) -> Problem {
-    failed(refusal.into().into(), ask).problem
+fn problem(refusal: impl Into<Refusal>, ask: &Ask<'_>) -> Failed {
+    failed(refusal.into().into(), ask)
 }
 
 fn read<T: for<'de> Deserialize<'de>>(
     arguments: &Map<String, Value>,
     ask: &Ask<'_>,
-) -> Result<T, Problem> {
+) -> Result<T, Failed> {
     serde_json::from_value(Value::Object(arguments.clone()))
         .map_err(|_| problem(ProblemCode::UnreadableRequest, ask))
 }
@@ -171,7 +172,9 @@ fn run(arguments: &Map<String, Value>, store: &dyn Store, ask: &Ask<'_>) -> Answ
     let key = asked.idempotency_key.as_deref();
     match send(&action, &asked.input, key, store, ask) {
         Ok(answer) => Ok(json!({ "type": "done", "answer": answer })),
-        Err(refused) if refused.code == ProblemCode::NeedsPerson && action.step.is_some() => {
+        Err(refused)
+            if refused.problem.code == ProblemCode::NeedsPerson && action.step.is_some() =>
+        {
             let proposal = propose(&action, asked.input, key, store, ask)?;
             Ok(json!({ "type": "proposed", "change_set": proposal }))
         }

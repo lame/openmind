@@ -1,5 +1,7 @@
 //! Who works here, in which roles, and the roles that the company puts together itself.
 
+use std::collections::BTreeSet;
+
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::team::{
@@ -9,8 +11,9 @@ use openmind_contract::team::{
 use openmind_contract::typed::Held;
 use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::contact::Email;
-use openmind_core::id::{CustomRole, Id, Studio};
+use openmind_core::id::{CustomRole, Id, Person, Studio};
 use openmind_core::role::{CannotGive, may_give};
+use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::team::{CustomRoleRow, Grant, NewGrant};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
@@ -35,6 +38,13 @@ pub fn studio_of(role: &RoleAt) -> Option<Id<Studio>> {
         Scope::Company => None,
         Scope::Studio(studio) => Some(studio.clone()),
     }
+}
+
+/// Everyone who owns the company, or one of its studios.
+pub(crate) fn owners(repos: &dyn Repos) -> Result<BTreeSet<Id<Person>>, DbFault> {
+    let grants = repos.team().grants()?.into_iter();
+    let owners = grants.filter(|grant| grant.held.role == HeldRole::Named(Role::Owner));
+    Ok(owners.map(|grant| grant.person).collect())
 }
 
 /// As it goes over the wire.

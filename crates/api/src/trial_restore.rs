@@ -13,7 +13,7 @@ use openmind_ports::ambient::Clock;
 use openmind_ports::backups::{Feed, Found, Replacer, TrialRestore};
 use openmind_ports::database::DbFault;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
-use openmind_store::backup::settle;
+use openmind_store::exchange::settle;
 use openmind_store::migrations::MigrateFault;
 use openmind_store::repos::SqlStore;
 use worker::{
@@ -28,6 +28,8 @@ use crate::settings;
 
 /// If a trial is cut short, what it left is wiped after this time.
 const WIPE_AFTER: Duration = Duration::from_secs(3600);
+/// Another trial is running.
+const BUSY: u16 = 503;
 const RUN: Step = Step("trial_restore.run");
 /// Nothing outside reaches this object. The address is only a form.
 const ADDRESS: &str = "https://trial.internal/";
@@ -59,7 +61,7 @@ impl DurableObject for TrialDatabase {
     async fn fetch(&self, mut request: Request) -> Result<Response> {
         let manifest: Manifest = request.json().await?;
         let Some(_inside) = self.trying.enter() else {
-            return Response::error("another trial is running", 503);
+            return Response::error("another trial is running", BUSY);
         };
         self.wipe().await?;
         self.state.storage().set_alarm(WIPE_AFTER).await?;
@@ -134,11 +136,12 @@ impl TrialDatabase {
             Stuck::Service(fault) => Trouble::Unreachable(fault.to_string()),
             Stuck::Broken => Trouble::Broken(stuck.to_string()),
         })?;
-        let settled = settle(&store.0, manifest, WorkerClock.now());
-        settled.map_err(|fault| cannot_settle(&fault))?;
+        let now = || WorkerClock.now();
+        let settled = settle(&store.0, manifest.schema_version, (&now, &Pause));
+        let shape = settled.await.map_err(|fault| cannot_settle(&fault))?;
         let tables = brought.tally.finish();
         let tables = tables.map_err(|_| Trouble::Broken(Stuck::Broken.to_string()))?;
-        Ok(Found { tables })
+        Ok(Found { tables, shape })
     }
 }
 
@@ -156,7 +159,8 @@ impl TrialRoom {
         Self(env.durable_object("TRIAL_RESTORE").ok())
     }
 
-    async fn ask(&self, manifest: &Manifest) -> Result<Option<Found>> {
+    /// Or else the status that came instead.
+    async fn ask(&self, manifest: &Manifest) -> Result<std::result::Result<Option<Found>, u16>> {
         let missing = || worker::Error::BindingError("TRIAL_RESTORE".to_owned());
         let room = self.0.as_ref().ok_or_else(missing)?;
         let body = serde_json::to_string(manifest)?;
@@ -165,26 +169,38 @@ impl TrialRoom {
         let request = Request::new_with_init(ADDRESS, &init)?;
         let room = room.get_by_name("trial")?;
         let mut answer = room.fetch_with_request(request).await?;
-        if answer.status_code() != 200 {
-            return Err("the restore failed".into());
+        match answer.status_code() {
+            200 => answer.json().await.map(Ok),
+            status => Ok(Err(status)),
         }
-        answer.json().await
     }
 }
 
 #[async_trait(?Send)]
 impl TrialRestore for TrialRoom {
     async fn run(&self, manifest: &Manifest) -> std::result::Result<Option<Found>, ServiceFault> {
-        self.ask(manifest).await.map_err(|error| {
-            crate::trouble::log_platform("trial restore", &error);
-            ServiceFault {
-                service: Service::TrialRestore,
-                step: RUN,
-                kind: FaultKind::Down,
-                status: None,
-                code: None,
-                retry_after: None,
+        let fault = |status| ServiceFault {
+            service: Service::TrialRestore,
+            step: RUN,
+            kind: FaultKind::Down,
+            status,
+            code: None,
+            retry_after: None,
+        };
+        match self.ask(manifest).await {
+            Ok(Ok(found)) => Ok(found),
+            Ok(Err(BUSY)) => Err(ServiceFault {
+                kind: FaultKind::RateLimited,
+                ..fault(Some(BUSY))
+            }),
+            Ok(Err(status)) => {
+                crate::trouble::log_platform("trial restore", &"the restore failed");
+                Err(fault(Some(status)))
             }
-        })
+            Err(error) => {
+                crate::trouble::log_platform("trial restore", &error);
+                Err(fault(None))
+            }
+        }
     }
 }

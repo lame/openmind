@@ -1,5 +1,5 @@
-//! What decides about the emails that send themselves. The database works it out for many people at
-//! once, and a plain rule in Rust says the same about people made up at random.
+//! What decides about the emails that send themselves. It is worked out from what the database holds,
+//! and a plain rule says the same about people made up at random.
 
 use openmind_core::auto_email::{LastPass, Visits};
 use openmind_ports::repos::auto_emails::{AmongClients, Near, NearClient};
@@ -102,49 +102,30 @@ impl Someone {
     }
 }
 
-fn is_between(day: Option<Date>, days: Option<(Date, Date)>) -> bool {
-    let both = day.zip(days);
-    both.is_some_and(|(day, (from, until))| (from..=until).contains(&day))
+fn is_between(day: Option<Date>, from: Date, until: Date) -> bool {
+    day.is_some_and(|day| (from..=until).contains(&day))
 }
 
 fn is_near(client: &NearClient, near: Near) -> bool {
     let visits = client.facts.visits;
     let pass = client.facts.pass.as_ref();
-    let fewest = near.visits.map(u32::from);
-    is_between(visits.and_then(|visits| visits.first_on), near.first)
-        || is_between(visits.map(|visits| visits.last_on), near.last)
-        || is_between(pass.map(|pass| pass.ends_on), near.pass_ends)
-        || visits
-            .zip(fewest)
-            .is_some_and(|(visits, fewest)| visits.lately >= fewest)
+    match near {
+        Near::First(from, until) => {
+            is_between(visits.and_then(|visits| visits.first_on), from, until)
+        }
+        Near::Last(from, until) => is_between(visits.map(|visits| visits.last_on), from, until),
+        Near::PassEnds(from, until) => is_between(pass.map(|pass| pass.ends_on), from, until),
+        Near::Visits(fewest) => visits.is_some_and(|visits| visits.lately >= u32::from(fewest)),
+    }
 }
 
-/// Each alone, and all together.
-fn questions() -> [Near; 5] {
-    let days = |from, until| Some((days_on(from), days_on(until)));
-    let first = Near {
-        first: days(-25, -4),
-        ..Near::default()
-    };
-    let last = Near {
-        last: days(-30, -9),
-        ..Near::default()
-    };
-    let pass_ends = Near {
-        pass_ends: days(3, 20),
-        ..Near::default()
-    };
-    let visits = Near {
-        visits: Some(3),
-        ..Near::default()
-    };
-    let all = Near {
-        first: first.first,
-        last: last.last,
-        pass_ends: pass_ends.pass_ends,
-        visits: visits.visits,
-    };
-    [first, last, pass_ends, visits, all]
+fn questions() -> [Near; 4] {
+    [
+        Near::First(days_on(-25), days_on(-4)),
+        Near::Last(days_on(-30), days_on(-9)),
+        Near::PassEnds(days_on(3), days_on(20)),
+        Near::Visits(3),
+    ]
 }
 
 #[test]
@@ -168,12 +149,26 @@ fn the_database_and_the_plain_rule_agree_on_each_client() {
             all.push(found);
         }
         for near in questions() {
-            let found = repos.auto_emails().near(among, near)?;
-            let wanted: Vec<_> = all.iter().filter(|one| is_near(one, near)).collect();
+            let found = repos.auto_emails().near(among, near, None, u32::MAX)?;
+            let wanted = all.iter().filter(|one| is_near(one, near));
+            let wanted: Vec<_> = wanted.map(|one| &one.person).collect();
             assert!(wanted.len() > 5, "{near:?} proves little");
-            assert_eq!(found.iter().collect::<Vec<_>>(), wanted, "{near:?}");
+            assert!(found.len() < all.len(), "{near:?} leaves nobody out");
+            assert!(
+                wanted.iter().all(|one| found.contains(one)),
+                "{near:?} forgets someone"
+            );
+            let mut in_steps = Vec::new();
+            let mut found_now = 7;
+            while found_now == 7 {
+                let after = in_steps.last();
+                let some = repos.auto_emails().near(among, near, after, 7)?;
+                found_now = some.len();
+                in_steps.extend(some);
+            }
+            assert_eq!(in_steps, found, "{near:?}");
         }
         Ok(())
     });
-    assert!(looked.is_ok());
+    assert!(looked.is_ok(), "{looked:?}");
 }

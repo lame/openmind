@@ -154,6 +154,12 @@ pub enum Effect {
         person: Id<Person>,
         until: Date,
     },
+    /// Tells an owner that the installation needs a person, or that this is over.
+    TellOfTrouble {
+        person: Id<Person>,
+        /// When this was decided. If there is other news by now, there is another email.
+        at: Timestamp,
+    },
     /// Asks a provider to send its news of payments to this address of ours.
     SetUpCardAccount {
         connection: Id<Connection>,
@@ -417,6 +423,7 @@ impl Effect {
             Self::TellOfBill { .. } => "TellOfBill",
             Self::RemindOfCard { .. } => "RemindOfCard",
             Self::SendNumbers { .. } => "SendNumbers",
+            Self::TellOfTrouble { .. } => "TellOfTrouble",
             Self::SetUpCardAccount { .. } => "SetUpCardAccount",
             Self::FollowPayment { .. } => "FollowPayment",
             Self::FollowRefund { .. } => "FollowRefund",
@@ -552,6 +559,7 @@ pub trait EffectRepo {
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
     /// Whether one with this key is being done, or was. A new one with the key would be left out.
     fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
+    fn is_done(&self, once_key: &str) -> Result<bool, DbFault>;
     /// Whether something in this lane is still to be done.
     fn is_busy(&self, lane: &str) -> Result<bool, DbFault>;
     /// What waits in this lane after a try that failed waits no longer.

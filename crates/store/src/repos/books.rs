@@ -81,6 +81,31 @@ impl<S: Sql> SqlRepos<'_, S> {
         )
     }
 
+    /// The checks of everything that has an account of its own. All accounts are added up in one go,
+    /// because everyone waits while a restore asks this.
+    pub(crate) fn compare_accounts(&self, merchant: &Id<Merchant>) -> Result<Vec<Check>, DbFault> {
+        let written = self.0.rows(
+            "SELECT account, sum(amount_cents) AS n
+             FROM journal_lines JOIN journal_entries USING (entry_id)
+             WHERE merchant_id = ? GROUP BY account",
+            &[merchant.as_str().into()],
+            |row| Ok((row.text("account")?, cents(row, "n")?)),
+        )?;
+        let accounts = COUNTED.iter().filter_map(|(part, sql)| {
+            let account = part.account()?;
+            Some((*part, account.word(), sql))
+        });
+        let checks = accounts.map(|(part, account, sql)| {
+            let books = written.iter().find(|(name, _)| name == account);
+            Ok(Check {
+                part,
+                books: books.map_or(Cents::ZERO, |(_, sum)| *sum),
+                counted: self.one_sum(sql, &[merchant.as_str().into()])?,
+            })
+        });
+        checks.collect()
+    }
+
     /// By how much the sides of entries differ.
     fn unequal(&self, merchant: &Id<Merchant>) -> Result<Cents, DbFault> {
         self.one_sum(

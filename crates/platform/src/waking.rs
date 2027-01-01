@@ -47,6 +47,10 @@ impl<T> Waking<T> {
         }
     }
 
+    pub fn is_settled(&self) -> bool {
+        self.settled.get().is_some()
+    }
+
     /// The first answer stays.
     pub fn settle(&self, answer: Result<T, String>) {
         self.settled.set(answer).ok();

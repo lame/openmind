@@ -2,7 +2,7 @@
 
 One object does everything of a company, one thing after the other. So while a long report is counted, nobody can book. This section says how long one piece of work may hold the database, and moves reports and analysis to a copy of their own, apart from the database that takes bookings. Ryan asked for both on 2026-12-31 ([#214](https://github.com/lame/openmind/issues/214)).
 
-> **Status:** the rule and its check are built, reports are read in short pieces, and timed jobs pause. What is still too long for a large studio is in [#229](https://github.com/lame/openmind/issues/229). The copy for reports ([#231](https://github.com/lame/openmind/issues/231)) is a design. Everything was measured on one computer, and nothing was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
+> **Status:** the rule and its check are built, reports are read in short pieces, and timed jobs pause. Emails to groups and those that send themselves are planned in steps. What is still too long for a large studio is in [#229](https://github.com/lame/openmind/issues/229). The copy for reports ([#231](https://github.com/lame/openmind/issues/231)) is a design. Everything was measured on one computer, and nothing was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
 
 ## In short
 
@@ -36,7 +36,7 @@ In Cloudflare's own runtime, with the data of the busiest-day test, the longest 
 
 The [busiest-day test](https://github.com/lame/openmind/issues/211) measured what this one cannot: a backup of the large studio held everyone up for 3 to 10 seconds (since then [0.2 seconds](30-busiest-day.md#backups-since-they-are-made-in-steps)), and a company with 20 studios waits 12 to 22 seconds for "clients who stay".
 
-**Not every action did its work.** About 240 of the 559 answered. Most of the others asked about something that the made-up studio does not have, so they ended early, and nothing is known about them. The steps of an import, joining two records, news to groups, the files for the accountant and the trial of a backup are not measured either. The check below has to give each of them something to do.
+**Not every action did its work.** About 240 of the 559 answered. Most of the others asked about something that the made-up studio does not have, so they ended early, and nothing is known about them. The steps of an import, joining two records, news to groups, the files to take along and the trial of a backup were not measured either.
 
 Two more things came out of reading the code. All timed jobs that were due ran one after the other without a pause, so several short ones added up to a long wait. And section 1 already promised steps under 200 ms, but nothing checked it.
 
@@ -87,13 +87,29 @@ Measured with the [busiest-day test](30-busiest-day.md) in Cloudflare's own runt
 - In the same minutes the large studio and the 20 studios stood still once for 5.8 and 7.4 seconds. That is the backup that gives up because the database is too large ([#108](https://github.com/lame/openmind/issues/108)), and no report.
 - One more wait of 0.4 seconds, at the usual studio, was no report either. What it was is not known.
 
+### Emails to groups
+
+They turned out to be the slowest after the check of the books, and nobody had seen it, because no action and no job did the work in the test. Steps of SQLite for a large studio, of at most one million:
+
+| Work | Before | Now |
+|---|---|---|
+| Putting a group in line for an email, or counting it: new clients | 14.8 million | 0.45 million at once |
+| The same: who stayed away for 60 days | 14.0 million | 0.39 million |
+| The same: everyone of one studio | 6.6 million | 0.24 million |
+| Planning the emails that send themselves | 9.2 million | 0.60 million |
+| How many such an email would reach | 9.9 million | 0.28 million |
+
+An email to a group now begins with 80 people and looks at what they did, not at all visits there ever were. The emails that send themselves begin with the days that count, and then look at up to 100 people one by one. A group is counted in rounds, like a report. An email to a group first puts people in line, 80 every five seconds, and begins to go out when all are. For 4,300 clients that takes about four minutes. Who was the last is written down in the same transaction (`campaigns.line_after`), so nobody is left out or taken twice when it stops in between, and two who share an address still get one email. If it is cancelled meanwhile, it reaches nobody. Two rare things are different from before: when staff join two records in those minutes, that client can be passed over, and when an installation stands still for a whole day before all are in line, those who were not yet are in no number of the email.
+
 ### The check
 
 A clock cannot be the judge: a busy build machine is slow, and inside a Worker the clock stands still while it computes. So the check counts the **steps of SQLite's own machine**, which are the same each time. Six different statements, each on both studios, took between 11,000 and 37,000 steps in a millisecond. So steps follow the time within a factor of about three, which is enough to tell 20 ms from 2 seconds. A budget of a million steps is at most about 90 ms here. The platform took two to three times as long, so a statement of the slowest kind may come a little above 200 ms there and still pass.
 
-- A test (`crates/app/src/tests/holding.rs`) fills a small made-up studio, and the same one at double the size. It runs every action and every job on both. About 240 of the 560 actions find something to do there. Their number may only go up, and nothing is known yet about the others. A job that fails there fails the test.
+- A test (`crates/app/src/tests/holding.rs`) fills a small made-up studio, and the same one at double the size. It runs every action and every job on both. 260 of the 560 actions find something to do there. `holding/special.rs` adds what their examples don't reach: groups of clients, two records to join, a client to delete, each part of the files to take along, and the numbers by email. How many actions find something to do may only go up, and nothing is known yet about the others. A job that fails there fails the test.
 - **Each count is carried on to 300,000 bookings,** along the line through the two sizes, and held against the budget. This finds work that grows with the history while it is still quick.
 - What breaks the rule today is in a list in the test, with how long it may take. The list may only get shorter, as with the [check of new SQL](https://github.com/lame/openmind/issues/199). What to do about each is in [#229](https://github.com/lame/openmind/issues/229).
+- **Each statement is looked at too,** also those that no test runs (`tools/gates/long-reads.ts`, a part of the check of new SQL before each commit). SQLite says how it would read, and nothing has to run. A statement that reads all of a table that grows with the years, or looks only for something that a large part of it has in common, is refused unless it is in the list `tools/gates/long-reads.txt`. It has 83 lines. Not each of them is slow: some run once a night, or on a table that is large only after many years. It can't tell how many rows a good index still gives, which is what the first check is for.
+- **Two versions of SQLite can read the same statement in two ways.** One deleted old answers by an index in Node and by reading everything in the tests. So both checks are needed, and a statement should leave no choice.
 - Work that computes instead of reading, such as packing a backup, is not seen by this. It gets a limit of its own for each step, in bytes.
 
 In a real instance, each transaction should add up the rows it read and wrote, which Cloudflare reports. That comes with the monitoring of v0.1 ([#220](https://github.com/lame/openmind/issues/220)): one above the budget is shown with the name of its action, never with what was asked. That is also how we will learn that a company has outgrown its live reports.
@@ -106,10 +122,13 @@ In a real instance, each transaction should add up the rows it read and wrote, w
 | Nightly check of the books | That each entry balances is asked only of new entries, because old ones can't change. The sums of the journal are kept and added to. What passes still owe needs one look at all of them at the same moment, so it stays on the list until the copy does it |
 | Clients who stay, sales, attendance, most of the people behind a number | **Built.** Read in pieces. The people behind visits are still read in one go |
 | Income, costs and what is owed | **Built.** Read in pieces. Kept sums would make it quicker too |
-| The report by email, and the monthly table for a connected drive | Still read in one go, when they are sent. The same parts can be used there. The check does not run what is sent, so it does not see them |
-| Deleting answers to commands that are older than 30 days | Walks through all that are kept. An index by time, and fewer at once |
-| The list of expenses | Counts them all to say how many there are. Fewer at once |
-| Automatic emails: how many | In steps of 1,000 clients. It stays live, because it needs addresses and consent |
+| The report by email, and the monthly table for a connected drive | Still read in one go, when they are sent: 3.0 million steps for the email. The copy is to answer both |
+| Deleting answers to commands that are older than 30 days | **Built.** An index by time, and 800 at once |
+| Emails to a group, and how many they reach | **Built.** In steps of 80 clients |
+| The files that a studio takes along | **Built.** 200 rows a page, and bookings to come are found by their day |
+| Deleting a client | 3.8 million steps, in one go: it looks for the name in every answer and every message that was kept. Rare, and it has to be whole. It can be cut only if the search is done before the deletion, and the rest after it |
+| The list of expenses | **Built.** Begins with the entries about expenses, not with all of those days |
+| Automatic emails: how many, and planning them | **Built.** In steps of 80 to 100 clients. It stays live, because it needs addresses and consent |
 | People who may be there twice | In steps. It stays live, because it compares addresses and birthdays |
 | Backup | In pages, each a short read, with the changes made meanwhile added at the end ([#108](https://github.com/lame/openmind/issues/108)) |
 | First fill of the copy, and of the copy off site | The same reader in pages as the backup. It is built once |
@@ -204,7 +223,7 @@ Each changed row is written once more to the list, and a second time in the copy
 |---|---|---|
 | The rule, its check, and the list of what breaks it | Yes | |
 | Jobs with pauses, reports and the statement in pieces | Yes, built | |
-| The books checked in parts, the reach of emails and the others of [#229](https://github.com/lame/openmind/issues/229) | Yes | |
+| The books checked in parts, emails to groups and the others of [#229](https://github.com/lame/openmind/issues/229) | Yes | |
 | The stream, with room for a second reader | If the copy off site is in v0.1 | Otherwise here |
 | The trial of two objects in a real account | Yes, with the first installation | |
 | The copy, and reports from it | | Yes, first thing |

@@ -296,8 +296,9 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         part: BookingPart,
     ) -> Result<(), DbFault> {
         self.0.run(
-            "DELETE FROM booking_orders WHERE booking_id = ? AND order_id IN (
-               SELECT order_id FROM orders WHERE paid_at IS NULL AND channel <> 'billing')",
+            "DELETE FROM booking_orders WHERE booking_id = ? AND EXISTS (
+               SELECT 1 FROM orders AS o WHERE o.order_id = booking_orders.order_id
+                 AND o.paid_at IS NULL AND o.channel <> 'billing')",
             &[booking.as_str().into()],
         )?;
         self.0.run(
@@ -314,8 +315,8 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             "DELETE FROM booking_orders WHERE part IN ('whole', 'deposit') AND booking_id IN (
                SELECT o.booking_id FROM bookings AS b
                JOIN bookings AS o USING (session_id, person_id) WHERE b.booking_id = ?)
-               AND order_id IN (SELECT order_id FROM orders
-                 WHERE paid_at IS NULL AND channel <> 'billing')",
+               AND EXISTS (SELECT 1 FROM orders AS o WHERE o.order_id = booking_orders.order_id
+                 AND o.paid_at IS NULL AND o.channel <> 'billing')",
             &[booking.as_str().into()],
         )?;
         Ok(())

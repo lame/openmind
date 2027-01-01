@@ -20,7 +20,7 @@ use openmind_core::keys::RootKey;
 use openmind_core::sign_in::after;
 use openmind_core::zone::Zone;
 use openmind_ports::backups::{
-    Archive, Breath, Copier, Each, Erased, Feed, How, ReplaceFault, Replaced, Replacer,
+    Archive, Breath, Copier, Each, Erased, Feed, How, ReplaceFault, Replaced, Replacer, Shape,
     TrialRestore,
 };
 use openmind_ports::database::DbFault;
@@ -183,6 +183,7 @@ pub async fn run_due(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, DbFau
             | JobName::ChangeFlags
             | JobName::WatchForSites
             | JobName::WatchFlagTests
+            | JobName::WatchHealth
             | JobName::BillMemberships
             | JobName::EarnMemberships
             | JobName::CompareApps => continue,
@@ -418,41 +419,55 @@ fn plain(stopped: Stopped<DbFault>) -> DbFault {
     }
 }
 
-/// Puts a backup in the place of what is there now. It is gathered beside that first, while the
-/// studio goes on, and then takes the place in one go.
+/// Puts a backup in the place of what is there now. It is gathered and built beside that first, while
+/// the studio goes on, and then takes the place in one go. What was there before is still to be
+/// thrown away then, by whoever calls [`clear`] next.
 pub(crate) async fn replace(
     (archive, breath): (&dyn Archive, &dyn Breath),
     replacer: &dyn Replacer,
-    (root, manifest): (&RootKey, &Manifest),
+    (root, manifest, shape): (&RootKey, &Manifest, &Shape),
     (now, how, erased): (&dyn Fn() -> Timestamp, How, Erased<'_>),
 ) -> Result<Result<Replaced, ReplaceFault>, Stuck> {
     let seal = Seal {
         root,
         backup: &manifest.backup_id,
     };
+    clear(replacer, breath).await?;
     let gathered = async {
-        let mut staging = replacer.begin_staging()?;
-        let brought = bring((archive, breath), seal, manifest.parts, &mut |feed| {
-            staging.take(feed)
-        })
-        .await?;
-        if brought.tally.finish()? != manifest.tables {
-            return Err(Stuck::Broken);
+        let bytes = {
+            let mut staging = replacer.begin_staging()?;
+            let brought = bring((archive, breath), seal, manifest.parts, &mut |feed| {
+                staging.take(feed)
+            })
+            .await?;
+            if brought.tally.finish()? != manifest.tables {
+                return Err(Stuck::Broken);
+            }
+            brought.bytes
+        };
+        let mut building = replacer.begin_building(shape)?;
+        while building.go_on()? {
+            breath.take().await;
         }
-        Ok(brought.bytes)
+        Ok(bytes)
     };
     let done = match gathered.await {
         // Gathering took a while, and what became due meanwhile may have been done too.
-        Ok(bytes) => Ok(replacer.replace(manifest, bytes, now(), (how, erased))),
+        Ok(bytes) => Ok(replacer.replace((manifest, bytes, shape), now(), (how, erased))),
         Err(stuck) => Err(stuck),
     };
-    if let Err(fault) = replacer.clear_staging()
-        && !matches!(done, Ok(Ok(_)))
-    {
-        // After a restore that went well, the next start clears them.
-        return Err(fault.into());
+    if !matches!(done, Ok(Ok(_))) {
+        clear(replacer, breath).await?;
     }
     done
+}
+
+/// Throws away what a restore put away, or left when it was stopped.
+pub async fn clear(replacer: &dyn Replacer, breath: &dyn Breath) -> Result<(), DbFault> {
+    while replacer.clear_one()? {
+        breath.take().await;
+    }
+    Ok(())
 }
 
 /// Removes what is older than we keep.
@@ -518,21 +533,23 @@ fn can_try(row: &BackupRow, knows: u32) -> bool {
         .is_some_and(|manifest| manifest.form == FORM && manifest.schema_version <= knows)
 }
 
-/// Whether all of it comes back. A fault only means that nobody could tell.
+/// Tries whether all of it comes back, and answers the shape it has then. `None` if it does not. A
+/// fault only means that nobody could tell.
 pub(crate) async fn restores(
     tools: Tools<'_>,
     root: &RootKey,
     manifest: &Manifest,
-) -> Result<bool, ServiceFault> {
+) -> Result<Option<Shape>, ServiceFault> {
     let seal = Seal {
         root,
         backup: &manifest.backup_id,
     };
     if !has_manifest(tools.archive, seal, manifest).await? {
-        return Ok(false);
+        return Ok(None);
     }
     let restored = tools.trial.run(manifest).await?;
-    Ok(restored.is_some_and(|found| found.is_all_of(manifest)))
+    let all = restored.filter(|found| found.is_all_of(manifest));
+    Ok(all.map(|found| found.shape))
 }
 
 fn is_asked(row: &BackupRow) -> bool {
@@ -556,8 +573,8 @@ async fn try_one(tools: Tools<'_>, ask: &Ask<'_>) -> Result<Timestamp, Stuck> {
     };
     let id = &manifest.backup_id;
     let trial = match restores(tools, &ask.secrets.root, &manifest).await {
-        Ok(true) => TrialState::Equal,
-        Ok(false) => TrialState::Different,
+        Ok(Some(_)) => TrialState::Equal,
+        Ok(None) => TrialState::Different,
         Err(fault) => {
             // The next try takes the newest, so this one does not hold up all others.
             note(tools.store, ask, |repos| {

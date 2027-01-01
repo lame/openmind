@@ -4,7 +4,7 @@ use openmind_core::access::Actor;
 use openmind_core::backup::{FORM, Line, Manifest};
 use openmind_core::id::{Backup, EffectRow, Id};
 use openmind_core::moving::{NewSide, NewState};
-use openmind_ports::backups::{Copier, HeldGoes, How, MovedHere, ReplaceFault, Replacer};
+use openmind_ports::backups::{Copier, HeldGoes, How, MovedHere, ReplaceFault, Replacer, Shape};
 use openmind_ports::database::{Database, DbFault, Sql, SqlValue};
 use openmind_ports::effects::Lanes;
 use openmind_ports::repos::Repos;
@@ -12,7 +12,7 @@ use openmind_ports::repos::moves::{KeptNo, MoveStood, NoKind};
 use openmind_ports::repos::{Ending, Store};
 use openmind_testkit::sqlite::Sqlite;
 
-use crate::migrations::{self, ALL};
+use crate::migrations::{self, ALL, migrate};
 use crate::repos::SqlStore;
 
 const NOW: &str = "2027-01-05T14:00:00Z";
@@ -126,6 +126,13 @@ fn manifest() -> Manifest {
     }
 }
 
+/// Of this release.
+fn shape() -> Shape {
+    let fresh = Sqlite::new().unwrap();
+    migrate(&fresh, ALL, now()).unwrap();
+    fresh.look(crate::exchange::shape).unwrap()
+}
+
 fn gather(store: &SqlStore<Sqlite>, lines: &[String]) {
     let mut staging = store.begin_staging().unwrap();
     let gathered = staging.take(&mut |each| {
@@ -142,7 +149,7 @@ fn replace_at(
     at: jiff::Timestamp,
 ) -> Result<openmind_ports::backups::Replaced, ReplaceFault> {
     gather(store, lines);
-    store.replace(&manifest(), 100, at, (how, &[]))
+    store.replace((&manifest(), 100, &shape()), at, (how, &[]))
 }
 
 fn replace_with(store: &SqlStore<Sqlite>, lines: &[String], how: How) -> Result<(), ReplaceFault> {

@@ -18,6 +18,8 @@ use openmind_ports::repos::watch::{JobLook, SendingLook};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+pub(crate) mod telling;
+
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 
 const A_DAY_AGO: SignedDuration = SignedDuration::from_hours(-24);
@@ -65,6 +67,7 @@ pub fn look(repos: &dyn Repos, now: Timestamp) -> Result<Option<Looked>, DbFault
         failed: sending.failed,
         needs_person: sending.needs_person,
         database_bytes: watch.size_bytes()?,
+        work_held: jobs.iter().any(|job| job.stands_still),
     };
     Ok(Some(Looked {
         seen,

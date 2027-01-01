@@ -65,10 +65,13 @@ pub enum JobName {
     WatchFlagTests,
     /// Asks of each connected app whether it is behind.
     CompareApps,
+    /// Looks how the installation does, and tells its owners if nobody else would.
+    WatchHealth,
 }
 
 impl JobName {
-    pub const ALL: [Self; 28] = [
+    pub const ALL: [Self; 29] = [
+        Self::WatchHealth,
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -98,8 +101,10 @@ impl JobName {
         Self::NoteErased,
         Self::BringOver,
     ];
-    /// Those that need nothing but our own database.
-    pub const INSIDE: [Self; 24] = [
+    /// Those that need nothing but our own database. The watch goes first, because one of the others may
+    /// be what never ends.
+    pub const INSIDE: [Self; 25] = [
+        Self::WatchHealth,
         Self::MakeSessions,
         Self::FinishSessions,
         Self::MoveWaitlists,
@@ -128,6 +133,13 @@ impl JobName {
     /// It reads files, which no transaction may wait for.
     pub const IMPORTS: [Self; 1] = [Self::BringOver];
     pub const BACKUPS: [Self; 3] = [Self::NoteErased, Self::BackUp, Self::TryBackup];
+    /// These go on after a restore, when everything else waits for a person. They write to no client.
+    pub const GO_ON: [Self; 4] = [
+        Self::NoteErased,
+        Self::BackUp,
+        Self::TryBackup,
+        Self::WatchHealth,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

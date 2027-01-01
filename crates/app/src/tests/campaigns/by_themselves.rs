@@ -8,12 +8,15 @@ use openmind_contract::auto_emails::{
     TurnAutoEmail,
 };
 use openmind_contract::consents::{PauseWeMissYou, SetWeMissYou};
+use openmind_core::access::OwnWork;
 use openmind_core::auto_email::{AutoOffer, Occasion};
 use openmind_core::consent::Agreed;
 use openmind_ports::database::SqlValue;
 
 use super::*;
+use crate::jobs::run_at_once;
 use crate::marketing::auto_emails::ListAutoEmails;
+use crate::pieces::Pieces;
 
 mod letters;
 
@@ -144,11 +147,19 @@ impl Office {
         }
     }
 
-    /// Looks who is due, as every morning.
+    /// Looks who is due, as every morning. Each email that is turned on is a step of its own.
     fn looks(&self) {
-        self.studio
-            .script("UPDATE jobs SET next_at = 0 WHERE job = 'write_to_clients'");
-        self.run_jobs();
+        let left = "SELECT count(*) AS n FROM jobs
+                    WHERE job = 'write_to_clients' AND cursor_json <> ''";
+        for _ in Occasion::ALL {
+            self.studio
+                .script("UPDATE jobs SET next_at = 0 WHERE job = 'write_to_clients'");
+            self.run_jobs();
+            if self.studio.count(left) == 0 {
+                return;
+            }
+        }
+        panic!("there are more steps than emails");
     }
 
     fn writes_what_is_due(&self, mail: &Mailbox) {
@@ -194,6 +205,50 @@ fn pairs(all: &[(&str, &str)]) -> Vec<(String, String)> {
         .iter()
         .map(|(to, subject)| ((*to).to_owned(), (*subject).to_owned()));
     owned.collect()
+}
+
+/// One look at so few people that it stops after each of them.
+fn takes_a_step(office: &Office) {
+    office
+        .studio
+        .script("UPDATE jobs SET next_at = 0 WHERE job = 'write_to_clients'");
+    let actor = Actor::Job(OwnWork::TimedJobs);
+    let pieces = Pieces::of(8);
+    let ask = Ask {
+        now: office.now,
+        pieces: Some(&pieces),
+        ..office.studio.ask(&actor)
+    };
+    run_at_once(&office.studio.store, &ask).unwrap();
+}
+
+#[test]
+fn what_stops_after_each_client_goes_on_there_and_begins_anew_the_next_day() {
+    let mut office = studio();
+    office.all_agree();
+    for client in [JON, KAI, LEA, MIA] {
+        office.came(client, &[1]);
+    }
+    office.turns_all_on();
+    let mut waiting = Vec::new();
+    for _ in 0..40 {
+        takes_a_step(&office);
+        waiting.push(office.waiting());
+    }
+    waiting.dedup();
+    assert!(waiting.len() > 2, "one after the other: {waiting:?}");
+    let in_steps = office.waiting();
+    office.looks();
+    assert_eq!(office.waiting(), in_steps, "nobody was left out");
+
+    // The day before stopped behind Jon. Ida comes before him, and is due the next day.
+    takes_a_step(&office);
+    office.a_day_later();
+    office.came(IDA, &[1]);
+    for _ in 0..40 {
+        takes_a_step(&office);
+    }
+    assert!(office.waiting() > in_steps);
 }
 
 #[test]

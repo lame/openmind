@@ -1,6 +1,6 @@
 //! Emails to groups of clients: written by a marketer, approved for a time by someone who may.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::campaigns::{
@@ -13,11 +13,12 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::typed::Within;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::campaign::{CampaignState, CampaignStep};
-use openmind_core::id::{Campaign, Id, MediaItem, Merchant, Service, Studio, Tag};
+use openmind_core::id::{Campaign, Id, MediaItem, Merchant, Person, Service, Studio, Tag};
 use openmind_core::merchant::MerchantState;
 use openmind_core::sign_in::after;
+use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
-use openmind_ports::repos::campaigns::{CampaignRow, Moment};
+use openmind_ports::repos::campaigns::{Among, CampaignRow, Moment};
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,7 @@ use super::{about_audience, about_campaign, check_plan, email_pictures, kept, ma
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::{Form, LONGEST_NAME};
 use crate::passes::worth::earliest_today;
+use crate::pieces::{at_once, room, walk};
 
 const MOST_TAGS: usize = 50;
 const MOST_SERVICES: usize = 50;
@@ -226,6 +228,40 @@ impl Query for ListCampaigns {
     }
 }
 
+/// What a person costs who is looked at with all their visits, in what [`at_once`] counts.
+pub(crate) const ONE_PERSON: u32 = 10;
+
+/// Who was counted so far.
+#[derive(Default)]
+struct Counted {
+    people: usize,
+    agreed: usize,
+    /// Two who share an address get one email.
+    emails: BTreeSet<String>,
+    after: Option<Id<Person>>,
+    is_over: bool,
+}
+
+impl Counted {
+    fn add(&mut self, among: Among) {
+        self.people = self.people.saturating_add(among.fits.len());
+        for one in among.fits.into_iter().filter(|one| one.has_agreed) {
+            self.agreed = self.agreed.saturating_add(1);
+            self.emails.extend(one.email);
+        }
+    }
+
+    fn counts(&self) -> AudienceCounts {
+        let [people, agreed, emails] = [self.people, self.agreed, self.emails.len()]
+            .map(|all| u32::try_from(all).unwrap_or(u32::MAX));
+        AudienceCounts {
+            people,
+            agreed,
+            emails,
+        }
+    }
+}
+
 impl Query for CountAudience {
     type Answer = AudienceCounts;
     const FACTS: Facts = Facts {
@@ -256,7 +292,21 @@ impl Query for CountAudience {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AudienceCounts, Stop> {
         let row = open(&self.campaign_id, Permission::MarketingEdit, repos, ask)?;
         let (now, today) = (ask.now, earliest_today(repos, ask.now)?);
-        Ok(repos.campaigns().count(&row, Moment { now, today })?)
+        let moment = Moment { now, today };
+        let most = at_once(ask.pieces) / ONE_PERSON;
+        let counted = walk(ask.pieces, "group", |so_far: &mut Counted| {
+            if so_far.is_over {
+                return Ok::<_, DbFault>(false);
+            }
+            room(ask.pieces, at_once(ask.pieces))?;
+            let some = (so_far.after.as_ref(), most);
+            let among = repos.campaigns().among(&row, moment, some)?;
+            so_far.is_over = among.last.is_none();
+            so_far.after.clone_from(&among.last);
+            so_far.add(among);
+            Ok(true)
+        })?;
+        Ok(counted.counts())
     }
 }
 
@@ -486,6 +536,7 @@ impl Command for ScheduleCampaign {
             campaign: &row.id,
             at,
             number: 0,
+            give_up_at: sending::is_news_until(at),
         };
         first.plan((merchant, ask.new_id()?), repos, ask.now)?;
         Ok(Done {})

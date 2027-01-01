@@ -237,6 +237,8 @@ pub enum RestoreAnswer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum RestoreRefusal {
+    /// Another one is running.
+    Running,
     NotThere,
     NotOpen,
     NeedsNewerRelease,

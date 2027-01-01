@@ -363,7 +363,8 @@ it('believes nobody without a good key who the visitor is, and lets no page send
     });
   const madeUp = { 'Openmind-Site-Key': 'osk.made-up' };
   const seen = new Set<number>();
-  for (let number = 0; number < 40; number += 1) {
+  // 30 a minute. A minute can end in between, so that the count begins anew.
+  for (let number = 0; number < 70 && !seen.has(429); number += 1) {
     const { status } = await guess(number, madeUp);
     seen.add(status);
   }

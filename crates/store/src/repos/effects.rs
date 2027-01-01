@@ -171,6 +171,16 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         Ok(first(found).unwrap_or_default())
     }
 
+    fn is_done(&self, once_key: &str) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT EXISTS (SELECT 1 FROM effects
+               WHERE once_key = ? AND state = 'done') AS done",
+            &[once_key.into()],
+            |row| Ok(row.int("done")? == 1),
+        )?;
+        Ok(first(found).unwrap_or_default())
+    }
+
     fn is_busy(&self, lane: &str) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT EXISTS (SELECT 1 FROM effects
@@ -309,6 +319,7 @@ mod tests {
                 "TellOfPutOff",
                 "TellOfRequest",
                 "TellOfSubstitute",
+                "TellOfTrouble",
             ],
         ),
         (

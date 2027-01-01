@@ -2,9 +2,8 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_core::auto_email::{AutoOffer, ClientFacts, Had, LastPass, Visits};
+use openmind_core::auto_email::{AutoOffer, Had};
 use openmind_core::campaign::DeliveryState;
-use openmind_core::consent::ConsentState;
 use openmind_core::id::{AutoEmail, Id, Person};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
@@ -14,189 +13,12 @@ use openmind_ports::repos::auto_emails::{
 };
 
 use super::SqlRepos;
-use super::passes_left::usable_passes;
 use crate::columns::{
     as_json, at, chosen, first, json, maybe_parsed, maybe_time, number, parsed, saved, time, word,
 };
 
-/// Clients with what decides about these emails.
-/// ?1: the merchant. ?2: now. ?3: the first day that counts as lately. ?4: the earliest last day of a
-/// pass that is not over. ?5: one person. ?6 and ?7: the days between which a first visit was. ?8 and
-/// ?9: the same for the last visit, ?10 and ?11 for the end of the last pass. ?12: the fewest visits
-/// lately.
-///
-/// Someone who booked and was not checked in counts as here, or they would be missed too early. Only
-/// for the first visit, which is thanked for, it must be sure: a day after the class nobody marks
-/// them as missing any more. Whoever the import brought over is no new client.
-///
-/// Visits count at all studios of the company, and only the entity where someone was last writes
-/// about them. Whoever shares an address with someone who said no has said nothing else, or no too.
-///
-/// `$whose` picks those worth a look, from the table `$some` if it is not one person. Without it the
-/// database would read all bookings there ever were, for an answer about a few people. `$of_those`
-/// leaves out who has no pass that ends in time, before their visits are read.
-macro_rules! clients {
-    ($some:literal, $whose:literal, $of_those:literal, $which:literal) => {
-        concat!(
-            "WITH places AS (SELECT studio_id FROM studios WHERE merchant_id = ?1), ",
-            $some,
-            usable_passes!("?1", "?4", "('active', 'paused',
-               iif(?4 < date(?2 / 1000, 'unixepoch', '-1 day'), 'expired', 'active'))", $whose),
-            ", members AS (
-               SELECT person_id FROM memberships
-               WHERE merchant_id = ?1 AND state IN ('active', 'frozen', 'past_due', 'ending') AND ",
-            $whose,
-            "), last_pass AS (
-               SELECT person_id, entitlement_id, begins_on, uses_left, max(ends_on) AS ends_on
-               FROM usable WHERE person_id NOT IN members
-               GROUP BY person_id HAVING count(*) = count(ends_on)
-             ), visits AS (
-               SELECT person_id, s.studio_id, b.state, s.starts_at, s.local_on AS on_day,
-                 b.state = 'attended' OR s.ends_at <= ?2 - 86400000 AS is_sure
-               FROM bookings AS b JOIN sessions AS s USING (session_id)
-               WHERE s.state <> 'cancelled' AND ",
-            $of_those,
-            " UNION ALL
-               SELECT person_id, i.studio_id, 'attended', unixepoch(p.on_day) * 1000, p.on_day, 1
-               FROM past_visits AS p JOIN imports AS i USING (import_id)
-               WHERE p.outcome IN ('attended', 'unknown') AND ",
-            $of_those,
-            "), over AS (
-               SELECT * FROM visits WHERE state IN ('booked', 'attended') AND starts_at <= ?2
-             ), latest AS (
-               SELECT person_id, max(starts_at) AS starts_at FROM over GROUP BY person_id
-             ), here AS (
-               SELECT person_id, studio_id, max(starts_at) AS starts_at FROM over
-               WHERE studio_id IN places GROUP BY person_id
-             ), came AS (
-               SELECT person_id, iif(person_id IN (
-                   SELECT r.our_id FROM import_rows AS r JOIN imports AS i USING (import_id)
-                   WHERE r.part = 'people' AND r.our_id = person_id AND i.state <> 'undone'),
-                 NULL, min(on_day) FILTER (WHERE is_sure)) AS first_on,
-                 max(on_day) AS last_on, count(*) FILTER (WHERE on_day >= ?3) AS lately
-               FROM over
-               WHERE person_id IN (SELECT person_id FROM here JOIN latest USING (person_id, starts_at))
-               GROUP BY person_id
-             ), refused AS (
-               SELECT other.person_id FROM consents AS no
-               JOIN contact_points AS theirs ON theirs.person_id = no.person_id
-               JOIN contact_points AS other ON other.kind = 'email' AND other.value = theirs.value
-               WHERE no.channel = 'email' AND no.purpose = 'marketing' AND no.state = 'refused'
-                 AND theirs.kind = 'email' AND theirs.contact_point_id = (
-                   SELECT contact_point_id FROM contact_points AS chosen
-                   WHERE chosen.person_id = no.person_id AND chosen.kind = 'email'
-                   ORDER BY is_primary DESC, sign_in DESC LIMIT 1)
-             )
-             SELECT p.person_id, came.first_on, came.last_on, coalesce(came.lately, 0) AS lately,
-               coalesce(here.studio_id, iif(p.home_studio_id IN places, p.home_studio_id, NULL),
-                 (SELECT min(studio_id) FROM places)) AS studio_id,
-               l.entitlement_id, l.begins_on, l.ends_on, l.uses_left,
-               p.person_id IN (SELECT person_id FROM visits WHERE starts_at > ?2
-                 AND state IN ('booked', 'held', 'offered', 'waitlisted')) AS comes_again,
-               coalesce((SELECT said.state FROM consents AS said
-                 WHERE said.person_id = p.person_id AND said.channel = 'email'
-                   AND said.purpose = 'marketing'),
-                 iif(p.person_id IN refused, 'refused', 'unknown')) AS said,
-               EXISTS (SELECT 1 FROM message_wishes AS wish
-                 WHERE wish.person_id = p.person_id AND wish.what = 'no_we_miss_you') AS is_paused,
-               coalesce((SELECT c.value NOT IN (SELECT address FROM returned_mail)
-                 FROM contact_points AS c WHERE c.person_id = p.person_id AND c.kind = 'email'
-                 ORDER BY c.is_primary DESC, c.sign_in DESC LIMIT 1), 0) AS has_mailbox
-             FROM people AS p LEFT JOIN came USING (person_id)
-             LEFT JOIN here USING (person_id)
-             LEFT JOIN last_pass AS l USING (person_id)
-             WHERE p.state = 'active' AND ",
-            $which,
-            " ORDER BY p.person_id"
-        )
-    };
-}
-
-/// Whoever came first, or last, between two days also came between them, and that is quick to find.
-/// Passes that are over are read only to look back.
-const NEAR: &str = clients!(
-    "everywhere AS (SELECT studio_id FROM studios), lately AS (
-       SELECT person_id FROM (
-         SELECT person_id FROM sessions JOIN bookings USING (session_id)
-         WHERE ?12 IS NOT NULL AND studio_id IN everywhere AND local_on >= ?3 AND starts_at <= ?2
-         UNION ALL
-         SELECT person_id FROM past_visits WHERE ?12 IS NOT NULL AND on_day >= ?3)
-       GROUP BY person_id HAVING count(*) >= ?12
-     ), days AS (SELECT ?6 AS earliest, ?7 AS latest UNION SELECT ?8, ?9),
-     came_then AS MATERIALIZED (
-       SELECT person_id FROM lately
-       UNION SELECT person_id FROM days CROSS JOIN sessions
-         ON studio_id IN everywhere AND local_on BETWEEN earliest AND latest
-         JOIN bookings USING (session_id)
-       UNION SELECT person_id FROM past_visits
-       WHERE on_day BETWEEN ?6 AND ?7 OR on_day BETWEEN ?8 AND ?9
-     ), some AS MATERIALIZED (
-       SELECT person_id FROM came_then
-       UNION SELECT person_id FROM entitlements
-       WHERE ?10 IS NOT NULL AND merchant_id = ?1
-         AND (starts_on IS NULL OR expires_on BETWEEN ?10 AND ?11)
-         AND state IN ('active', iif(?4 < date(?2 / 1000, 'unixepoch', '-1 day'), 'expired', 'active'))
-     ), ",
-    "person_id IN some",
-    "person_id IN (SELECT person_id FROM came_then
-       UNION SELECT person_id FROM last_pass WHERE ends_on BETWEEN ?10 AND ?11)",
-    "p.person_id IN some AND (came.first_on BETWEEN ?6 AND ?7 OR came.last_on BETWEEN ?8 AND ?9
-       OR l.ends_on BETWEEN ?10 AND ?11 OR came.lately >= ?12)"
-);
-const ONE: &str = clients!("", "person_id = ?5", "person_id = ?5", "p.person_id = ?5");
-
-fn day(day: Date) -> SqlValue {
+pub(super) fn day(day: Date) -> SqlValue {
     day.to_string().as_str().into()
-}
-
-fn asked(among: AmongClients<'_>, person: Option<&Id<Person>>) -> Vec<SqlValue> {
-    vec![
-        among.merchant.as_str().into(),
-        at(among.now),
-        day(among.lately_from),
-        day(among.passes_from),
-        person.map(Id::as_str).into(),
-    ]
-}
-
-fn visits(row: &dyn Row) -> Result<Option<Visits>, DbFault> {
-    let first_on = maybe_parsed(row, "first_on")?;
-    let last_on = maybe_parsed(row, "last_on")?;
-    let lately = number(row, "lately")?;
-    Ok(last_on.map(|last_on| Visits {
-        first_on,
-        last_on,
-        lately,
-    }))
-}
-
-fn last_pass(row: &dyn Row) -> Result<Option<LastPass>, DbFault> {
-    let days = maybe_parsed(row, "begins_on")?.zip(maybe_parsed(row, "ends_on")?);
-    let Some((pass, (begins_on, ends_on))) = maybe_parsed(row, "entitlement_id")?.zip(days) else {
-        return Ok(None);
-    };
-    let left = row.maybe_int("uses_left")?.map(u32::try_from).transpose();
-    Ok(Some(LastPass {
-        pass,
-        begins_on,
-        ends_on,
-        visits_left: left.map_err(|_| DbFault::Corrupt { column: "uses" })?,
-    }))
-}
-
-fn client(row: &dyn Row) -> Result<NearClient, DbFault> {
-    Ok(NearClient {
-        person: parsed(row, "person_id")?,
-        studio: maybe_parsed(row, "studio_id")?,
-        facts: ClientFacts {
-            visits: visits(row)?,
-            comes_again: row.int("comes_again")? != 0,
-            pass: last_pass(row)?,
-            said: chosen::<ConsentState>(row, "said")?,
-            no_we_miss_you: row.int("is_paused")? != 0,
-        },
-        has_mailbox: row.int("has_mailbox")? != 0,
-    })
 }
 
 fn offer(row: &dyn Row) -> Result<Option<AutoOffer>, DbFault> {
@@ -331,14 +153,14 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
         )
     }
 
-    fn near(&self, among: AmongClients<'_>, near: Near) -> Result<Vec<NearClient>, DbFault> {
-        let mut values = asked(among, None);
-        for days in [near.first, near.last, near.pass_ends] {
-            values.push(days.map_or(SqlValue::Null, |(from, _)| day(from)));
-            values.push(days.map_or(SqlValue::Null, |(_, until)| day(until)));
-        }
-        values.push(near.visits.map(i64::from).into());
-        self.0.rows(NEAR, &values, client)
+    fn near(
+        &self,
+        among: AmongClients<'_>,
+        near: Near,
+        after: Option<&Id<Person>>,
+        most: u32,
+    ) -> Result<Vec<Id<Person>>, DbFault> {
+        self.clients_near(among, near, after, most)
     }
 
     fn client(
@@ -346,11 +168,7 @@ impl<S: Sql> AutoEmailRepo for SqlRepos<'_, S> {
         among: AmongClients<'_>,
         person: &Id<Person>,
     ) -> Result<Option<NearClient>, DbFault> {
-        Ok(first(self.0.rows(
-            ONE,
-            &asked(among, Some(person)),
-            client,
-        )?))
+        self.client_now(among, person)
     }
 
     fn had(&self, person: &Id<Person>, but: Option<&Id<AutoEmail>>) -> Result<Vec<Had>, DbFault> {

@@ -30,7 +30,7 @@ pub(crate) fn compare_books(tx: &impl Sql) -> Result<Vec<Compared>, DbFault> {
         .filter_map(|row| KeepsBooks::check(row.id, row.zone, row.state));
     merchants
         .map(|merchant| {
-            let checks = repos.books().compare(merchant.id())?;
+            let checks = repos.compare_accounts(merchant.id())?;
             Ok((merchant, checks))
         })
         .collect()

@@ -91,6 +91,7 @@ describe('restore', () => {
   });
 
   it.each([
+    ['running', 'Another restore is running, or'],
     ['not_there', 'There is no backup with this id'],
     ['different', 'not everything came back'],
     ['no_fresh_backup', 'in no backup yet'],

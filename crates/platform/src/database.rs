@@ -3,8 +3,8 @@
 
 use crate::recording;
 use openmind_ports::database::{
-    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Stock, Table,
-    check_values, statements, stock,
+    Change, ConstraintName, Database, DbFault, Dropped, Laid, Page, Row, Sql, SqlValue, Stock,
+    Table, check_values, statements, stock,
 };
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
@@ -261,6 +261,38 @@ impl Sql for Statements {
 
     fn settle(&self, table: &Table) -> Result<(), DbFault> {
         self.start(&table.settle(), &[]).map(drop)
+    }
+
+    fn place(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        rows: u32,
+    ) -> Result<Option<String>, DbFault> {
+        let values = [after.into(), i64::from(rows).into()];
+        let found = self
+            .start(&table.place(after.is_none()), &values)?
+            .raw()
+            .next();
+        match found.transpose().map_err(|error| fault(&error))?.as_deref() {
+            Some([SqlStorageValue::String(place)]) => Ok(Some(place.clone())),
+            Some(_) => Err(DbFault::Corrupt { column: "place" }),
+            None => Ok(None),
+        }
+    }
+
+    fn build(
+        &self,
+        table: &Table,
+        after: Option<&str>,
+        until: Option<&str>,
+    ) -> Result<(), DbFault> {
+        let sql = table.build(after.is_none(), until.is_none());
+        self.start(&sql, &[after.into(), until.into()]).map(drop)
+    }
+
+    fn lay(&self, what: Laid<'_>) -> Result<(), DbFault> {
+        self.start(&what.sql()?, &[]).map(drop)
     }
 
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {

@@ -206,14 +206,18 @@ const refused: readonly Refused[] = [
     [/expected 2 to be 3/],
   ],
   [
-    'SQL that only SQLite understands',
+    'SQL that only SQLite understands, and some that reads a large table',
     {
       'crates/store/src/columns.rs': `${readFileSync('crates/store/src/columns.rs', 'utf8')}
 pub const BAD: &str = "INSERT OR IGNORE INTO people (person_id) VALUES (?)";
+pub const SLOW: &str = "SELECT booking_id FROM bookings WHERE source = ?";
 `,
     },
     'sql for both databases',
-    [/columns::BAD: PostgreSQL refuses this: syntax error at or near "OR"/],
+    [
+      /columns::BAD: PostgreSQL refuses this: syntax error at or near "OR"/,
+      /columns::SLOW \| bookings \| scan: reads a large table/,
+    ],
   ],
 ];
 

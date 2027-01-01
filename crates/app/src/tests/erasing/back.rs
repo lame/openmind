@@ -127,7 +127,13 @@ impl Back {
             )
             .now_or_never()
         });
+        Self::starts_anew(studio);
         found.unwrap()
+    }
+
+    /// As the instance does after a restore.
+    fn starts_anew(studio: &Studio) {
+        while studio.store.clear_one().unwrap() {}
     }
 
     pub fn run_due(&self) {
@@ -211,13 +217,16 @@ impl Back {
         let root = source.secrets.root.clone();
         let now = || self.office().now;
         let how = How::AfterAccident(MoveStood::Works);
+        let shape = target.store.0.look(openmind_store::exchange::shape);
+        let shape = shape.unwrap();
         let done = crate::backups::replace(
             (&self.shelf, &NoBreath),
             &target.store,
-            (&root, &manifest),
+            (&root, &manifest, &shape),
             (&now, how, &[]),
         );
         assert!(matches!(done.now_or_never(), Some(Ok(Ok(_)))));
+        Self::starts_anew(target);
     }
 
     pub fn backup_ids(&self) -> BTreeSet<String> {

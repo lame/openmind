@@ -180,4 +180,4 @@ use, and Cloudflare Access before an Openmind.
 
 ## When something breaks
 
-`GET /health` says only up or down. The staff page **System health** shows what waits to go out, late or failing timed work, the age of the newest backup and the size of the database, and says what needs a person. Each fault has a reference that links a person's message to a log line. An installation can send its measurements to a monitoring that alerts someone ([section 33](33-monitoring.md)). The managed service gives that to each of its instances. That a self-hosted one without it emails its owner is not built (#227).
+`GET /health` says only up or down. The staff page **System health** shows what waits to go out, late or failing timed work, the age of the newest backup and the size of the database, and says what needs a person. Each fault has a reference that links a person's message to a log line. An installation can send its measurements to a monitoring that alerts someone ([section 33](33-monitoring.md)). The managed service gives that to each of its instances. One without it writes to its owners by email.

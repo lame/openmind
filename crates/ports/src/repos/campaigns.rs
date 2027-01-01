@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
-use openmind_contract::campaigns::{Audience, AudienceCounts, CampaignCounts, CampaignLetter};
+use openmind_contract::campaigns::{Audience, CampaignCounts, CampaignLetter};
 use openmind_core::campaign::{CampaignState, DeliveryState};
 use openmind_core::id::{Campaign, Id, MarketingPlan, MediaItem, Person, Studio};
 
@@ -38,6 +38,23 @@ pub struct Moment {
     pub today: Date,
 }
 
+/// Someone who fits a group.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fits {
+    pub person: Id<Person>,
+    /// Where their emails go, if they arrive there.
+    pub email: Option<String>,
+    pub has_agreed: bool,
+}
+
+/// Who fits among some people.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Among {
+    pub fits: Vec<Fits>,
+    /// The last of all that were looked at. `None` if there is nobody after them.
+    pub last: Option<Id<Person>>,
+}
+
 /// Someone whose turn it is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitingPerson {
@@ -59,10 +76,18 @@ pub trait CampaignRepo {
     /// to it.
     fn change(&self, campaign: &CampaignRow) -> Result<Saved, DbFault>;
 
-    /// Who fits the group now.
-    fn count(&self, campaign: &CampaignRow, now: Moment) -> Result<AudienceCounts, DbFault>;
-    /// Puts everyone who fits and agreed in line, one for each address.
-    fn line_up(&self, campaign: &CampaignRow, now: Moment) -> Result<(), DbFault>;
+    /// Who of the next people by their ids fits the group now, after this one and so many at most.
+    fn among(
+        &self,
+        campaign: &CampaignRow,
+        now: Moment,
+        some: (Option<&Id<Person>>, u32),
+    ) -> Result<Among, DbFault>;
+    /// From now on [`line_up`](Self::line_up) has something to do.
+    fn open_line(&self, campaign: &Id<Campaign>) -> Result<(), DbFault>;
+    /// Looks at so many more people, and puts who fits and agreed in line, one for each address.
+    /// Whether there are more to look at.
+    fn line_up(&self, campaign: &CampaignRow, now: Moment, most: u32) -> Result<bool, DbFault>;
     /// The next in line, or one whose answer never came.
     fn next_in_line(&self, campaign: &Id<Campaign>) -> Result<Option<WaitingPerson>, DbFault>;
     /// Notes that it is about to be handed over. The first time stays.

@@ -16,20 +16,21 @@ use openmind_core::id::{Id, Merchant, Studio};
 use openmind_core::studio::StudioState;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
-use openmind_ports::repos::auto_emails::{AnsweredAuto, AutoEmailRow, SentAuto};
+use openmind_ports::repos::auto_emails::{AnsweredAuto, AutoEmailRow, NearClient, SentAuto};
 use openmind_ports::repos::places::StudioRow;
 use openmind_ports::repos::products::ProductRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::auto_sending::{Asking, near};
+use super::auto_sending::{Asking, all_near, client};
 use super::campaigns::MOST_LANGUAGES;
 use super::{about_studio, email_pictures, kept, makes, own_studios, scope, sending};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::passes::right_of;
+use crate::pieces::{at_once, piece, room, walk};
 
 mod usual;
 
@@ -38,6 +39,8 @@ const A_MONTH: i32 = 30;
 /// And for answers, because there are fewer.
 const A_SEASON: i32 = 90;
 const MOST_ANSWERS: usize = 8;
+/// All that one client did is read as fast as so many sessions with their bookings.
+const ONE_CLIENT: u32 = 10;
 
 /// The rules of a studio where the caller may do this, by its merchant.
 pub(super) fn open(
@@ -258,16 +261,36 @@ impl Query for CountAutoEmail {
             asked,
         };
         let one = (own.occasion, own.number);
-        let mut reach = AutoEmailReach::default();
-        for client in near(asking, &[one], repos)? {
-            let is_ours = client.studio.as_ref() == Some(&self.studio_id);
-            if is_ours && is_true(one.0, one.1, &client.facts, asked) {
-                let gets_it = client.has_mailbox && may_get(one.0, &client.facts);
-                reach.people = reach.people.saturating_add(1);
-                reach.emails = reach.emails.saturating_add(u32::from(gets_it));
+        let pieces = ask.pieces;
+        let look = || all_near(asking, one, repos);
+        let people = piece(pieces, "near".to_owned(), at_once(pieces), look)?;
+        let counted = walk(pieces, "reach", |(looked, reach): &mut (usize, _)| {
+            let Some(person) = people.get(*looked) else {
+                return Ok::<_, DbFault>(false);
+            };
+            room(pieces, ONE_CLIENT)?;
+            if let Some(client) = client(asking, person, repos)?
+                && client.studio.as_ref() == Some(&self.studio_id)
+            {
+                count(&client, one, asked, reach);
             }
-        }
-        Ok(reach)
+            *looked = looked.saturating_add(1);
+            Ok(true)
+        })?;
+        Ok(counted.1)
+    }
+}
+
+fn count(
+    client: &NearClient,
+    (occasion, number): (Occasion, u16),
+    asked: AskedOn,
+    reach: &mut AutoEmailReach,
+) {
+    if is_true(occasion, number, &client.facts, asked) {
+        let gets_it = client.has_mailbox && may_get(occasion, &client.facts);
+        reach.people = reach.people.saturating_add(1);
+        reach.emails = reach.emails.saturating_add(u32::from(gets_it));
     }
 }
 
