@@ -79,6 +79,12 @@
       "status": 403
     },
     {
+      "code": "needs_second_factor",
+      "means": "They work here, and this sign-in showed only one factor. With a second one it goes on.",
+      "next": "give_up",
+      "status": 403
+    },
+    {
       "code": "sign_in_blocked",
       "means": "The studio keeps this person out. Only the studio can let them in again.",
       "next": "give_up",
@@ -181,6 +187,12 @@
       "status": 409
     },
     {
+      "code": "last_second_factor",
+      "means": "Whoever works here keeps at least one second factor. Another one can be added first.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "wrong_moment",
       "means": "What was asked for does not fit the state it is in now, such as a post that is already out.",
       "next": "ask_again",
@@ -219,6 +231,12 @@
     {
       "code": "cannot_join",
       "means": "Something stands in the way of joining two records. Comparing them says what.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
+      "code": "not_settled",
+      "means": "Something has to be settled first, such as a membership or an order.",
       "next": "give_up",
       "status": 409
     },

@@ -10,7 +10,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { useTags } from '../../parts/tags.ts';
 import { Select } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Page, Row, Stack } from '../../ui/page.tsx';
-import { NewClientFields, readNewClient } from './details.tsx';
+import { NewClientFields, readNewClient, useBornLater } from './details.tsx';
 import { useState } from 'react';
 
 /** Who to list. The address holds it, so going back from a client shows the same list. */
@@ -29,6 +29,7 @@ export function ClientsPage({
   onOpen: (personId: string) => void;
 }) {
   const { clientsPage: texts, joiningPage, accountsPage } = useMessages();
+  const bornLater = useBornLater();
   const me = useMe();
   const isFiltered = filter.search !== undefined || filter.tag !== undefined;
   return (
@@ -62,6 +63,7 @@ export function ClientsPage({
                 <ActForm
                   path="/api/v1/people/create"
                   read={readNewClient}
+                  check={bornLater}
                   onDone={({ person_id }) => {
                     onOpen(person_id);
                   }}

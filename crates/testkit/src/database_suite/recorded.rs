@@ -77,7 +77,7 @@ pub(super) fn tells<D: Database>(db: &D) -> Outcome {
         write(tx)?;
         for table in tables.iter().map(Table::numbered) {
             let staged = table.staged();
-            tx.stage(&staged)?;
+            tx.stage(&table)?;
             for change in changes(tx, &table)? {
                 tx.replay(&staged, &change)?;
             }

@@ -36,6 +36,7 @@ const LOOK: Step = Step("mailchimp.find_member");
 const PUT: Step = Step("mailchimp.put_member");
 const STOP: Step = Step("mailchimp.stop_member");
 const REMOVE: Step = Step("mailchimp.remove_member");
+const ERASE: Step = Step("mailchimp.erase_member");
 
 /// How many members come in one answer. Mailchimp gives up to 1000.
 const PAGE: u32 = 500;
@@ -437,6 +438,20 @@ impl Audience for Mailchimp {
         let to = |base: Url| member(list, address, base);
         let request = request((Method::Delete, REMOVE), list.access, &to);
         match fine(self.change::<Option<IgnoredAny>>(REMOVE, request).await) {
+            Written::Done(_) => Written::Done(()),
+            Written::Maybe(fault) => Written::Maybe(fault),
+            Written::Not(fault) => Written::Not(fault),
+        }
+    }
+
+    async fn erase(&self, list: OurAudience<'_>, address: &str) -> Written<()> {
+        let to = |base: Url| {
+            member(list, address, base)
+                .step("actions")
+                .step("delete-permanent")
+        };
+        let request = request((Method::Post, ERASE), list.access, &to);
+        match fine(self.change::<Option<IgnoredAny>>(ERASE, request).await) {
             Written::Done(_) => Written::Done(()),
             Written::Maybe(fault) => Written::Maybe(fault),
             Written::Not(fault) => Written::Not(fault),

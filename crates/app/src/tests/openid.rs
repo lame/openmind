@@ -576,6 +576,7 @@ fn whoever_is_kept_out_is_so_on_websites_too() {
             role: HeldRole::Named(Role::Manager),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         strength: Strength::Fresh,
     };
     let sent = Sent {

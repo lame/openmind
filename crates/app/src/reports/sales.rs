@@ -1,5 +1,7 @@
 //! What was sold, what went back, and what the visits to each instructor's sessions were worth.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::reports::{
@@ -7,16 +9,17 @@ use openmind_contract::reports::{
     SoldOf, WorthOf,
 };
 use openmind_core::access::{ApiScope, Need, Permission};
+use openmind_core::id::{Id, Person, Product, Service};
 use openmind_core::money::Cents;
 use openmind_core::report::{Days, SalesBehind};
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::report_sales::{
-    OpenFor, OrderBehindRow, OrdersBehind, SoldRow, WorthRow,
+    OpenFor, OrderBehindRow, OrdersBehind, OrdersPaid, SoldRow, WorthRow,
 };
 
-use super::{Reader, Sums, Wanted, about_report, named};
+use super::{Reader, Sums, Wanted, What, about_report, named};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Risk, RuledBy, Stop};
 
 const PAGE: u32 = 100;
@@ -36,7 +39,7 @@ fn all(amounts: impl IntoIterator<Item = Cents>) -> Result<Cents, DbFault> {
 }
 
 /// These days at each of the studios, on its own clock.
-fn spans(wanted: &Wanted, days: Days) -> Result<Vec<OpenFor>, Stop> {
+fn spans(wanted: &Wanted<'_>, days: Days) -> Result<Vec<OpenFor>, Stop> {
     let wrong = |field| move || Refusal::wrong(field);
     let studios = wanted.studios.iter().zip(&wanted.zones);
     let spans = studios.map(|(studio, zone)| {
@@ -53,7 +56,7 @@ fn spans(wanted: &Wanted, days: Days) -> Result<Vec<OpenFor>, Stop> {
 }
 
 /// Amounts of two currencies have no sum, so such studios are asked about one by one.
-fn currency(wanted: &Wanted, repos: &dyn Repos) -> Result<String, Stop> {
+fn currency(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<String, Stop> {
     let merchants = repos.books().merchants()?;
     let mut currencies = Vec::new();
     for studio in &wanted.studios {
@@ -78,15 +81,80 @@ struct Took {
     sum: SalesSum,
 }
 
-fn took(wanted: &Wanted, days: Days, repos: &dyn Repos) -> Result<Took, Stop> {
-    let spans = spans(wanted, days)?;
-    let paid = repos.report_sales().paid(&spans)?;
-    let (gifts, sold): (Vec<_>, Vec<_>) = repos
-        .report_sales()
-        .sold(&spans)?
-        .into_iter()
-        .partition(|row| row.is_gift_card);
-    let worth = repos.report_sales().worth(wanted.asked(days))?;
+/// The orders of some days, and each product once.
+#[derive(Clone, Default)]
+struct Orders {
+    paid: OrdersPaid,
+    sold: BTreeMap<Id<Product>, SoldRow>,
+}
+
+impl Orders {
+    fn add(&mut self, paid: &OrdersPaid, sold: &[SoldRow]) -> Result<(), DbFault> {
+        self.paid = OrdersPaid {
+            orders: self.paid.orders.saturating_add(paid.orders),
+            tips: plus(self.paid.tips, paid.tips)?,
+            tax: plus(self.paid.tax, paid.tax)?,
+        };
+        for more in sold {
+            let Some(row) = self.sold.get_mut(&more.product) else {
+                self.sold.insert(more.product.clone(), more.clone());
+                continue;
+            };
+            row.count = row.count.saturating_add(more.count);
+            row.sold = plus(row.sold, more.sold)?;
+            row.discounts = plus(row.discounts, more.discounts)?;
+            row.refunded = plus(row.refunded, more.refunded)?;
+        }
+        Ok(())
+    }
+}
+
+fn orders(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Orders, Stop> {
+    let sales = repos.report_sales();
+    let all = wanted.by_parts(
+        What::of("orders", days),
+        repos,
+        |days| {
+            let spans = spans(wanted, days)?;
+            Ok((sales.paid(&spans)?, sales.sold(&spans)?))
+        },
+        |all: &mut Orders, (paid, sold)| Ok::<_, Stop>(all.add(&paid, &sold)?),
+    )?;
+    Ok(all.sum.clone())
+}
+
+/// What visits were worth, by service and instructor.
+#[derive(Default)]
+struct Worth(BTreeMap<By, Cents>);
+
+type By = (Id<Service>, Option<Id<Person>>);
+
+fn worth(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Vec<WorthRow>, DbFault> {
+    let all = wanted.by_parts(
+        What::of("worth", days),
+        repos,
+        |days| repos.report_sales().worth(wanted.asked(days)),
+        |all: &mut Worth, rows| {
+            for row in rows {
+                let sum = all.0.entry((row.service, row.instructor)).or_default();
+                *sum = plus(*sum, row.worth)?;
+            }
+            Ok(())
+        },
+    )?;
+    let all = all.sum.0.iter().filter(|(_, worth)| **worth != Cents::ZERO);
+    let rows = all.map(|((service, instructor), worth)| WorthRow {
+        service: service.clone(),
+        instructor: instructor.clone(),
+        worth: *worth,
+    });
+    Ok(rows.collect())
+}
+
+fn took(wanted: &Wanted<'_>, days: Days, repos: &dyn Repos) -> Result<Took, Stop> {
+    let Orders { paid, sold } = orders(wanted, days, repos)?;
+    let (gifts, sold): (Vec<_>, Vec<_>) = sold.into_values().partition(|row| row.is_gift_card);
+    let worth = worth(wanted, days, repos)?;
     let discounts = sold.iter().chain(&gifts).map(|row| row.discounts);
     let sum = SalesSum {
         orders: paid.orders,
@@ -124,7 +192,7 @@ fn worth_of(sums: Sums<Cents>, repos: &dyn Repos) -> Result<Vec<WorthOf>, DbFaul
     Ok(lines.collect())
 }
 
-pub(crate) fn report(wanted: &Wanted, repos: &dyn Repos) -> Result<SalesReport, Stop> {
+pub(crate) fn report(wanted: &Wanted<'_>, repos: &dyn Repos) -> Result<SalesReport, Stop> {
     let currency = currency(wanted, repos)?;
     let before = wanted.before()?;
     let now = took(wanted, wanted.days, repos)?;
@@ -194,7 +262,7 @@ impl Query for GetSalesReport {
     }
 }
 
-fn line(row: OrderBehindRow, wanted: &Wanted) -> ReportSale {
+fn line(row: OrderBehindRow, wanted: &Wanted<'_>) -> ReportSale {
     let mut places = wanted.studios.iter().zip(&wanted.zones);
     let zone = places.find(|(studio, _)| **studio == row.studio);
     let name = row.buyer;

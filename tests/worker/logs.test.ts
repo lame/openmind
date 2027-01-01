@@ -1,18 +1,33 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { serve } from './server.ts';
+import { type FakeReceiver, openReceiver } from './receiver.ts';
+import { ROOT_SECRET, serve } from './server.ts';
 import { at, openStudio, type Owner, textAt } from './studio.ts';
 
 /** Stands in each name, note, address and number that is sent, and nowhere else. */
 const WORD = 'quillwort';
 const PHONE = '+13055550147';
+const NEWS_KEY = `${WORD}-0123456789-0123456789-0123456789`;
 
-const server = serve('crates/api/wrangler.jsonc');
+let receiver: FakeReceiver;
+let server: ReturnType<typeof serve>;
 let owner: Owner;
+/** How many requests were made, all of them through `server.fetch`. */
+let asked = 0;
 beforeAll(async () => {
+  receiver = await openReceiver();
+  server = serve('crates/api/wrangler.jsonc', receiver.vars);
+  const fetch = server.fetch.bind(server);
+  server.fetch = (...of) => {
+    asked += 1;
+    return fetch(...of);
+  };
   owner = await openStudio(server);
 });
-afterAll(() => server.close());
+afterAll(async () => {
+  await server.close();
+  receiver.close();
+});
 
 function fieldsOf(value: unknown): readonly (readonly [string, unknown])[] {
   return value instanceof Object ? Object.entries(value) : [];
@@ -64,6 +79,9 @@ const inOrder = [
   ...routes.filter(({ path }) => isSignIn(path)),
 ];
 
+const SERVER = 2;
+const isFailed = (span: unknown) => at(span, ['status', 'code']) === 2;
+
 let presses = 0;
 async function post(path: string, input: unknown): Promise<number> {
   presses += 1;
@@ -99,13 +117,27 @@ async function bringOver(): Promise<void> {
   expect(JSON.stringify(rows)).toContain(WORD);
 }
 
+/** What goes wrong here goes wrong at somebody else's address, or in words that somebody sent. */
+async function letFail(): Promise<void> {
+  const address = `https://${WORD}.example/${WORD}`;
+  await owner.post('/api/v1/webhooks/add', { address, kinds: ['offer.changed'] });
+  const of = { of: 'live' };
+  await owner.post('/api/v1/variables/save', { name: 'SES_NEWS_KEY', place: of, value: NEWS_KEY });
+  const asks = { Type: 'SubscriptionConfirmation', TopicArn: WORD, Token: WORD, Message: WORD };
+  const news = await server.fetch(`/hooks/ses/${NEWS_KEY}`, {
+    method: 'POST',
+    body: JSON.stringify(asks),
+  });
+  expect(news.status).toBe(400);
+}
+
 async function look(path: string, names: readonly unknown[]): Promise<number> {
   const query = new URLSearchParams(names.map((name) => [String(name), WORD]));
   const headers = { cookie: owner.cookie() };
   return (await server.fetch(`${path}?${query.toString()}`, { headers })).status;
 }
 
-it('writes nothing in the logs that someone sent, whatever becomes of the request', async () => {
+it('writes nothing in the logs that someone sent, and measures nothing of it, whatever becomes of the request', async () => {
   const added = await owner.post('/api/v1/people/create', {
     details: { given_name: WORD, family_name: WORD, pronouns: '', born_on: null, language: null },
     email: `${WORD}@example.com`,
@@ -115,6 +147,7 @@ it('writes nothing in the logs that someone sent, whatever becomes of the reques
   const asExample = (name: string, text: string) =>
     name === 'person_id' ? client : markedText(name, text);
   await bringOver();
+  await letFail();
   const statuses: number[] = [];
   for (const { path, example, names } of inOrder) {
     if (example === undefined) {
@@ -135,4 +168,25 @@ it('writes nothing in the logs that someone sent, whatever becomes of the reques
   const logs = JSON.stringify(server.getLogs()).toLowerCase();
   expect(logs).not.toContain(WORD);
   expect(logs).not.toContain(PHONE.slice(1));
+  // Everything was measured: each request, the work in the background, a call that failed and a fault.
+  const calls = () =>
+    receiver.spans().filter((span) => at(span, ['name']) === 'websites.tell' && isFailed(span));
+  await expect.poll(calls, { timeout: 20_000 }).not.toEqual([]);
+  const requests = () => receiver.spans().filter((span) => at(span, ['kind']) === SERVER).length;
+  await expect.poll(requests, { timeout: 20_000 }).toBeGreaterThanOrEqual(asked);
+  expect(JSON.stringify(receiver.records())).toContain('mail news: a topic asks');
+  expect(receiver.gauges()).not.toEqual([]);
+  const measured = JSON.stringify(receiver.heard().map(({ body }) => body)).toLowerCase();
+  expect(measured).not.toContain(WORD);
+  expect(measured).not.toContain(PHONE.slice(1));
+  expect(measured).not.toContain('example.com');
+  expect(measured).not.toContain('example-');
+  expect(measured).not.toContain(ROOT_SECRET.toLowerCase());
+  for (const part of owner
+    .cookie()
+    .toLowerCase()
+    .split(/[=;. ]+/)
+    .filter((each) => each.length > 20)) {
+    expect(measured).not.toContain(part);
+  }
 }, 120_000);

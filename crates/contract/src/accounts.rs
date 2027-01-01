@@ -4,6 +4,8 @@
 use jiff::Timestamp;
 use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, ContactPoint, Id, Person};
+use openmind_core::locale::Locale;
+use openmind_core::looks::EmailedCode;
 use openmind_core::outside::Provider;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -11,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::me::Sessions;
 use crate::people::Contact;
 use crate::sign_in::SecondWay;
-use crate::typed::{Line, Typed, Within};
+use crate::typed::{Line, Typed, Within, or_blank};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -146,14 +148,15 @@ pub struct RemoveMyService {
 pub struct StartMyEmail {
     pub email: Typed<Email>,
     /// Of the email with the code. Without one, that of the company.
-    pub language: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub language: Option<Typed<Locale>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FinishMyEmail {
     pub challenge_id: Id<Challenge>,
-    pub code: String,
+    pub code: Typed<EmailedCode>,
 }
 
 /// What the studio sends goes there from now on.

@@ -1,11 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import type { Outcome, Schemas } from '../../api/client.ts';
-import { useApi } from '../../api/context.ts';
+import { type ReactNode, useCallback, useState } from 'react';
 import { type Confirm, type Confirming, ConfirmProvider } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { Failed } from '../../parts/form.tsx';
-import { useMe } from '../../parts/me.ts';
+import { type Me, useMe } from '../../parts/me.ts';
 import { Button, Dialog, Note, Row } from '../../ui/page.tsx';
+import { useSecondStep } from './again.tsx';
 import { SecondStep } from './second-step.tsx';
 import { SignIn } from './sign-in.tsx';
 
@@ -16,11 +15,11 @@ interface Asked {
 
 /** Asks who someone is again when an action needs it, wherever on the screen that is. */
 export function AskAgain({
-  toAccount,
+  toSecond,
   children,
 }: {
   /** Goes to where a second step can be added. */
-  toAccount: () => void;
+  toSecond: () => void;
   children: ReactNode;
 }) {
   const texts = useMessages().signInPage;
@@ -49,9 +48,9 @@ export function AskAgain({
           <Question
             needs={asked.needs}
             onEnd={end}
-            toAccount={() => {
+            toSecond={() => {
               end(false);
-              toAccount();
+              toSecond();
             }}
           />
         </Dialog>
@@ -60,32 +59,21 @@ export function AskAgain({
   );
 }
 
-/** Asks once for the second step of whoever is signed in. */
-function useSecondStep(): Outcome<Schemas['SecondStep']> | undefined {
-  const api = useApi();
-  const [outcome, setOutcome] = useState<Outcome<Schemas['SecondStep']>>();
-  const isAsked = useRef(false);
-  useEffect(() => {
-    if (!isAsked.current) {
-      isAsked.current = true;
-      void api.act('/api/v1/auth/second-step/start', {}, crypto.randomUUID()).then(setOutcome);
-    }
-  }, [api]);
-  return outcome;
-}
+const isStaff = (me: Me | null | undefined): boolean =>
+  (me?.roles.length ?? 0) > 0 || me?.needs_second_factor === true;
 
 function Question({
   needs,
   onEnd,
-  toAccount,
+  toSecond,
 }: {
   needs: Confirming;
   onEnd: (did: boolean) => void;
-  toAccount: () => void;
+  toSecond: () => void;
 }) {
   const messages = useMessages();
   const me = useMe();
-  const second = useSecondStep();
+  const { outcome: second } = useSecondStep();
   const did = () => {
     onEnd(true);
   };
@@ -119,12 +107,11 @@ function Question({
     );
   }
   // They have no second step. That is enough for a client, and never for staff.
-  const isStaff = (me?.roles.length ?? 0) > 0;
-  return needs === 'strong' && isStaff ? (
+  return needs === 'strong' && isStaff(me) ? (
     <>
       <Note>{messages.signInPage.needsSecond}</Note>
       <Row>
-        <Button onPress={toAccount}>{messages.signInPage.addSecond}</Button>
+        <Button onPress={toSecond}>{messages.signInPage.addSecond}</Button>
         {cancel}
       </Row>
     </>

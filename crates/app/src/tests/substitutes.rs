@@ -258,6 +258,7 @@ fn the_email_says_which_class_it_is_and_keeps_the_note_to_itself() {
     let agent = Actor::Agent {
         person,
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::ReadStudio],
     };

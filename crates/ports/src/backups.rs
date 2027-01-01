@@ -10,9 +10,11 @@ use openmind_core::access::Actor;
 use openmind_core::backup::{Line, Manifest, TableSum};
 use openmind_core::id::{EffectRow, Id};
 use openmind_core::moving::NewSide;
+use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
 use crate::repos::Repos;
+use crate::repos::erasing::PersonErasure;
 use crate::repos::moves::{KeptNo, MoveStood};
 use crate::service::ServiceFault;
 
@@ -21,12 +23,32 @@ pub trait Copier {
     fn schema_version(&self) -> Result<u32, DbFault>;
     /// The number of migrations this release knows.
     fn knows_steps(&self) -> u32;
-    /// Hands out every row of every table, all of one moment. It is not async, so nothing can
-    /// change in between.
-    fn copy_out(
-        &self,
-        each: &mut dyn FnMut(Line<'_>) -> Result<(), DbFault>,
-    ) -> Result<(), DbFault>;
+    /// Begins to read all of it. What changes from now on is handed out too, until the end.
+    fn begin_copy(&self) -> Result<Box<dyn Copying + '_>, DbFault>;
+
+    /// Hands out all of it in one go, without a pause.
+    fn copy_out(&self, each: Each<'_>) -> Result<(), DbFault> {
+        let mut copying = self.begin_copy()?;
+        while copying.go_on(each)? {}
+        copying.finish(each)
+    }
+}
+
+/// Where each line goes.
+pub type Each<'a> = &'a mut dyn FnMut(Line<'_>) -> Result<(), DbFault>;
+
+/// A copy that is being read. Whoever drops it before the end gives it up.
+pub trait Copying {
+    /// A little more, in one short transaction. Answers whether there is more to come.
+    fn go_on(&mut self, each: Each<'_>) -> Result<bool, DbFault>;
+    /// What changed since the last time. The copy shows this moment.
+    fn finish(self: Box<Self>, each: Each<'_>) -> Result<(), DbFault>;
+}
+
+/// Lets others go first, who share the one thread with this work.
+#[async_trait(?Send)]
+pub trait Breath {
+    async fn take(&self);
 }
 
 /// A bucket that nobody else reads. All in it is sealed.
@@ -81,9 +103,14 @@ pub trait BucketObjects {
     async fn object(&self, name: &str) -> Result<Option<BucketObject>, ServiceFault>;
 }
 
-/// Hands in every line of a backup, in order.
-pub type Feed<'a> =
-    &'a mut dyn FnMut(&mut dyn FnMut(Line<'_>) -> Result<(), DbFault>) -> Result<(), DbFault>;
+/// Hands in the next lines of a backup, in order.
+pub type Feed<'a> = &'a mut dyn FnMut(Each<'_>) -> Result<(), DbFault>;
+
+/// Gathers a backup beside what is there now. Nobody sees any of it until it takes the place.
+pub trait Staging {
+    /// Takes some lines, in one short transaction.
+    fn take(&mut self, hand_in: Feed<'_>) -> Result<(), DbFault>;
+}
 
 /// What a restore holds back, because it may have been done before.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -157,24 +184,21 @@ pub struct MovedHere {
     pub new_side: NewSide,
 }
 
-/// The lines of a copy, and how they take the place of what is there now.
-pub struct Replacement<'a> {
-    pub how: How,
-    pub feed: Feed<'a>,
-}
+/// Who the bucket of the backups says was erased, with what stands for them.
+pub type Erased<'a> = &'a [PersonErasure];
 
-impl std::fmt::Debug for Replacement<'_> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Replacement(..)")
-    }
-}
-
-/// Puts an old copy in the place of what is there now.
 /// Carries the kept "no"s out through their own functions.
 pub type CarryOut<'a> =
     &'a mut dyn FnMut(&dyn Repos, &[KeptNo], &Actor, Timestamp) -> Result<(), DbFault>;
 
+/// Puts an old copy in the place of what is there now.
 pub trait Replacer {
+    /// Begins to gather a backup. What an earlier one left is thrown away.
+    fn begin_staging(&self) -> Result<Box<dyn Staging + '_>, DbFault>;
+    /// Throws away what was gathered.
+    fn clear_staging(&self) -> Result<(), DbFault>;
+    /// What was gathered takes the place, if it is all that the manifest says.
+    ///
     /// All or nothing, and nobody sees anything in between. After an accident, what may have been
     /// done before is held.
     fn replace(
@@ -182,7 +206,7 @@ pub trait Replacer {
         manifest: &Manifest,
         size_bytes: u64,
         now: Timestamp,
-        replacement: Replacement<'_>,
+        how: (How, Erased<'_>),
     ) -> Result<Replaced, ReplaceFault>;
     fn held(&self) -> Result<Held, DbFault>;
     /// A person has looked. The jobs go on in both cases.
@@ -200,10 +224,23 @@ pub trait Replacer {
     fn throw_away(&self, now: Timestamp, side: &NewSide) -> Result<(), DbFault>;
 }
 
+/// What a restore brought back.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Found {
+    pub tables: Vec<TableSum>,
+}
+
+impl Found {
+    /// Whether it is what the backup was made of.
+    pub fn is_all_of(&self, manifest: &Manifest) -> bool {
+        self.tables == manifest.tables
+    }
+}
+
 /// An empty database of its own, which sends nothing and is wiped afterwards.
 #[async_trait(?Send)]
 pub trait TrialRestore {
     /// Restores a backup there, and answers what its tables hold then. `None` if it cannot be
     /// restored, which another try would not change.
-    async fn run(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault>;
+    async fn run(&self, manifest: &Manifest) -> Result<Option<Found>, ServiceFault>;
 }

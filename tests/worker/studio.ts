@@ -81,7 +81,7 @@ export const texts = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
 
 /** A new studio, with its owner signed in by all that serious steps ask for. */
-export async function openStudio(server: Reachable): Promise<Owner> {
+export async function openStudio(server: Reachable, code = SETUP_CODE): Promise<Owner> {
   const { origin } = (await server.listen()).url;
   let presses = 0;
   let cookie = '';
@@ -102,7 +102,7 @@ export async function openStudio(server: Reachable): Promise<Owner> {
     return read(await server.fetch(path, { method: 'POST', headers, body }));
   };
   await post('/api/v1/set-up', {
-    code: SETUP_CODE,
+    code,
     owner: { given_name: 'Ana', family_name: 'Diaz', email: 'ana@example.com' },
     company_name: 'Harbour Yoga',
     studio_name: null,

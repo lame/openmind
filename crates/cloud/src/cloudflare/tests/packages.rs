@@ -111,6 +111,7 @@ fn files() -> Vec<(&'static str, &'static [u8])> {
 fn worker(tag: &str, extra: &Value) -> Value {
     let mut worker = json!({
         "compatibility_date": "2026-12-01",
+        "limits": { "cpu_ms": 300_000 },
         "observability": { "enabled": true, "logs": { "invocation_logs": false } },
         "assets": {
             "binding": "ASSETS",

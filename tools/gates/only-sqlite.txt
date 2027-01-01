@@ -34,6 +34,7 @@
 0156_time_to_the_minute.sql | 13fc6aa0cb14 | column "rowid" does not exist
 0210_disputes.sql | cd47de6f047a | function min(bigint, integer) does not exist
 migrations::write_oldest | a9c7f5929466 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::apply_erasures | 3472c86d5370 | function json_group_array(text) does not exist
 replace::clear_running_jobs | a088f7a96912 | function max(bigint, integer) does not exist
 replace::drop_messages | 131579625b86 | syntax error at or near "GLOB"
 replace::drop_messages | a00d6457e5d4 | operator does not exist: text ->> unknown
@@ -75,8 +76,8 @@ replace::today::access::GUARDIANS | 6b02b26c6bc7 | function json_group_array(tex
 replace::today::access::GUARDIANS | b71a6b1c9f92 | json_each takes no list there
 replace::today::access::OWN_ROLES | 928ac34b5ee4 | syntax error at or near "OR"
 replace::today::access::PAYERS | 40b02238505e | json_each takes no list there
+replace::today::access::PAYERS | 6af97a6989f1 | function json_group_array(text) does not exist
 replace::today::access::PAYERS | b625c13ab430 | json_each takes no list there
-replace::today::access::PAYERS | b79c06aacfbf | function json_group_array(text) does not exist
 replace::today::access::PAYERS | d8d4e2b0cdfd | json_each takes no list there
 replace::today::access::SITES | 328d86555ef4 | function max(bigint, unknown) does not exist
 replace::today::addresses | 88371118a0cc | syntax error at or near "ORDER"
@@ -186,6 +187,22 @@ repos::directory::list | d27312b1b63e | function group_concat(text) does not exi
 repos::directory::list | fbfc3e220065 | function group_concat(text) does not exist
 repos::directory::list_tagged | 338991bf21ef | function group_concat(text) does not exist
 repos::directory::set_guardian | b3387ee813f2 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::erasing::ERASES | 1fc693f3f194 | function instr(text, text) does not exist
+repos::erasing::ERASES | 311c864a85b4 | function randomblob(integer) does not exist
+repos::erasing::ERASES | 338f2120b948 | function randomblob(integer) does not exist
+repos::erasing::ERASES | 446771209014 | function instr(text, text) does not exist
+repos::erasing::ERASES | 5ad14daf0adc | function randomblob(integer) does not exist
+repos::erasing::ERASES | 5eee1bf42841 | function json_type(text, unknown) does not exist
+repos::erasing::ERASES | 9aff4bd1a230 | function instr(text, text) does not exist
+repos::erasing::ERASES | b9c48464e41c | function instr(text, text) does not exist
+repos::erasing::ERASES | db95495c4a93 | function instr(text, text) does not exist
+repos::erasing::ERASES | fdf7bd376b98 | function instr(text, text) does not exist
+repos::erasing::LIST | 18fce67d14f5 | function json_group_array(text) does not exist
+repos::erasing::MENTIONS | 77ab5228bb86 | function instr(text, text) does not exist
+repos::erasing::SETTLES | 0615249f741a | function iif(boolean, bigint, integer) does not exist
+repos::erasing::SETTLES | 0de01f4afc6f | operator does not exist: text >= date
+repos::erasing::UNSETTLED | dddc09c83f56 | syntax error at or near "INDEXED"
+repos::erasing::forget_client | 6a82e31441cc | function json_extract(text, unknown) does not exist
 repos::events::since | cc441e423fef | operator does not exist: text ->> unknown
 repos::experiments::count | 9f6a619b563f | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::experiments::set_moves | 1f2e9c03b643 | syntax error at or near "OR"
@@ -217,7 +234,7 @@ repos::forms::asked_of | c10fc1a4ccca | column "e.form_id" must appear in the GR
 repos::forms::forget_answers | e08ca2575fe7 | function min(bigint, bigint) does not exist
 repos::forms::forms | 0945fa5470d7 | collation "nocase" for encoding "UTF8" does not exist
 repos::forms::keep_draft | 01798fa6b54c | column reference "published_at" is ambiguous
-repos::history::HISTORY | cf0db072580e | syntax error at or near "ON"
+repos::history::HISTORY | 360f7c3aa442 | syntax error at or near "ON"
 repos::imports::COMPARED | 0141526593dc | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
 repos::imports::COMPARED | 7ba41c8b0ece | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
 repos::imports::COMPARED | 99aed2c773a4 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
@@ -268,6 +285,7 @@ repos::jobs::hurry | 76cacb89fe39 | ON CONFLICT DO UPDATE requires inference spe
 repos::jobs::set_cursor | 27e108edef05 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::jobs::wake | 0b94e9e8bda6 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::jobs::went_well | 64c628301aa9 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::joining::COMPARED | 7831459706aa | syntax error at or near "INDEXED"
 repos::joining::MOVES | 0ba005cb3e8c | could not determine data type of parameter $1
 repos::joining::MOVES | 12b14b5ecfe2 | syntax error at or near "OR"
 repos::joining::MOVES | 2e00693f82ad | syntax error at or near "OR"
@@ -298,7 +316,6 @@ repos::joining::MOVES | f4e109c15158 | could not determine data type of paramete
 repos::joining::MOVES | f8149cbe05b6 | could not determine data type of parameter $1
 repos::joining::MOVES | f9dd6703b3db | could not determine data type of parameter $1
 repos::joining::MOVES | ff75d1522561 | could not determine data type of parameter $1
-repos::joining::OBSTACLES | 71776d973540 | syntax error at or near "INDEXED"
 repos::joining::SAME_ADDRESS | 6055de6261a6 | syntax error at or near "INDEXED"
 repos::joining::SAME_NAME | 385800193bea | syntax error at or near "INDEXED"
 repos::joining::is_paying | 65ba0843f0d1 | syntax error at or near "INDEXED"
@@ -365,22 +382,11 @@ repos::report_sales::statement | 7e4a465523ed | json_each takes no list there
 repos::report_sales::statement | 94e17ffbae90 | json_each takes no list there
 repos::report_sales::statement | e621aaaa6ad3 | json_each takes no list there
 repos::report_sales::statement | f366ce0f3b17 | json_each takes no list there
-repos::reports::ATTENDANCE | 9036acd29d81 | json_each takes no list there
 repos::reports::BROUGHT | 7af466f08075 | json_each takes no list there
-repos::reports::FIRST_VISITS | 8232366656c9 | json_each takes no list there
 repos::reports::MEMBERS | 0dfd14d27e00 | json_each takes no list there
-repos::reports::OF_PASSES | 24848cfda7d5 | json_each takes no list there
-repos::reports::WITHOUT_A_PASS | 1b07c9247294 | json_each takes no list there
-repos::reports::statement | 00073c9d3590 | json_each takes no list there
 repos::reports::statement | 176493227ce7 | json_each takes no list there
-repos::reports::statement | 17acc754d576 | json_each takes no list there
 repos::reports::statement | 3faa9200f196 | json_each takes no list there
-repos::reports::statement | 54c59c9c8b4b | json_each takes no list there
-repos::reports::statement | 5a165f16f49c | json_each takes no list there
 repos::reports::statement | 8b1c1eb72d7d | json_each takes no list there
-repos::reports::statement | 8c5cd3f061d2 | json_each takes no list there
-repos::reports::statement | bf7e10ceb1c6 | json_each takes no list there
-repos::reports::statement | dd6748defa13 | json_each takes no list there
 repos::reports::statement | f19a4628f95b | json_each takes no list there
 repos::saved_cards::of | 709e06e25bb7 | column "rowid" does not exist
 repos::schedule::is_used | 031cf11cfa32 | function max(text, text) does not exist
@@ -396,6 +402,7 @@ repos::substitutes::next_substitution | 25219dcb02f4 | function iif(boolean, big
 repos::tags::all | 111b7435a1ad | collation "nocase" for encoding "UTF8" does not exist
 repos::team::custom_roles | d0acc804c4ea | collation "nocase" for encoding "UTF8" does not exist
 repos::team::grants | 2947c7759f93 | collation "nocase" for encoding "UTF8" does not exist
+repos::texts::keep_text | 4cd76901e9b9 | could not determine data type of parameter $3
 repos::time_cards::pay_lines | 7e55b273fbec | function date(text, unknown, unknown) does not exist
 repos::time_cards::set_week | 3472d6beb9b2 | value 10 would have only 32 bits there: write CAST(? AS BIGINT)
 repos::time_cards::weeks_before | 62aaa81a5017 | function date(text, unknown) does not exist

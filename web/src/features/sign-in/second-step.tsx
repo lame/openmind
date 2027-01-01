@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -75,40 +75,53 @@ function TypedStep({
   const [way, setWay] = useState<Way>(
     ways.includes('authenticator') ? 'authenticator' : 'recovery_code',
   );
+  // What was wrong with the code of one way says nothing about the other.
+  const [left, setLeft] = useState<{ failure: typeof acting.failure } | null>(null);
+  const failure = left !== null && left.failure === acting.failure ? undefined : acting.failure;
+  // The button that was pressed goes with the old form, so the new field gets the focus.
+  const place = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (left !== null) {
+      place.current?.querySelector('input')?.focus();
+    }
+  }, [left]);
   const check = useRules('/api/v1/auth/second-step/finish', (typed) => ({
     proof: { type: way, code: typed.text('code') },
   }));
   const other: Way = way === 'authenticator' ? 'recovery_code' : 'authenticator';
   return (
-    <Form
-      acting={acting}
-      submit={texts.goOn}
-      check={check}
-      onSend={(typed) => void onSend({ type: way, code: typed.text('code') })}
-      more={
-        <>
-          {ways.includes(other) && (
-            <Button
-              quiet
-              onPress={() => {
-                setWay(other);
-              }}
-            >
-              {other === 'authenticator' ? texts.useAuthenticator : texts.useRecovery}
-            </Button>
-          )}
-          {more}
-        </>
-      }
-    >
-      <TextField
+    <div ref={place}>
+      <Form
         key={way}
-        name="code"
-        required
-        label={way === 'authenticator' ? texts.authenticatorCode : texts.recoveryCode}
-        autoComplete={way === 'authenticator' ? 'one-time-code' : 'off'}
-        inputMode={way === 'authenticator' ? 'numeric' : 'text'}
-      />
-    </Form>
+        acting={{ busy: acting.busy, failure }}
+        submit={texts.goOn}
+        check={check}
+        onSend={(typed) => void onSend({ type: way, code: typed.text('code') })}
+        more={
+          <>
+            {ways.includes(other) && (
+              <Button
+                quiet
+                onPress={() => {
+                  setWay(other);
+                  setLeft({ failure: acting.failure });
+                }}
+              >
+                {other === 'authenticator' ? texts.useAuthenticator : texts.useRecovery}
+              </Button>
+            )}
+            {more}
+          </>
+        }
+      >
+        <TextField
+          name="code"
+          required
+          label={way === 'authenticator' ? texts.authenticatorCode : texts.recoveryCode}
+          autoComplete={way === 'authenticator' ? 'one-time-code' : 'off'}
+          inputMode={way === 'authenticator' ? 'numeric' : 'text'}
+        />
+      </Form>
+    </div>
   );
 }

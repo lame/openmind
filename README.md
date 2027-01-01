@@ -30,10 +30,12 @@ serve the iPhone and Android apps too.
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine. `journeys` follows each role through its work |
+| `tests/browser` | Booking, paying and signing in, as a person does it, in the engines of Chrome, Safari and Firefox, on a computer and on a phone. Each screen on the way is checked for accessibility |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/statements` | Lists every SQL statement of `crates/store`, for the check that PostgreSQL understands it too |
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
+| `deploy/monitoring` | Dashboards and alerts for an installation, as files, and what receives its measurements. [How to set it up](docs/guide/monitoring.md) |
 | `tools/board` | A page with the progress towards v0.1, read from the plan and the issues on GitHub. Only this computer can open it, or with `--address` also one of its networks |
 | `tools/release` | Builds and signs a release: `docs/ci-and-releases.md` |
 | `tools/offline-key` | Makes the offline key that opens the managed companies' root keys, and opens them: [the steps](docs/offline-key.md) |
@@ -58,11 +60,14 @@ npm run board                  # the progress towards v0.1, at http://127.0.0.1:
 npm run gen                    # after a change to an action: API description, web types, agent tools
 node tools/gates/check-sql.ts  # does PostgreSQL understand our SQL too? It starts one itself; nothing to install
 npm run test:worker            # only the tests inside Cloudflare's runtime
+npm run test:browser           # in real browsers. First: npx playwright install chromium webkit firefox
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
 npm run check:packages         # is a package on a public list of vulnerabilities? needs `cargo install cargo-audit --version 0.23.0 --locked`
 npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release
 npm run load:import -- 100000 2000000 # and while a large studio moves in?
+npm run load:rush              # and when booking opens at a large studio? about 12 minutes
+npm run load:upgrade -- 0.1     # how long do the steps of an upgrade hold a large database?
 cd crates/api && npx wrangler dev
 ```
 

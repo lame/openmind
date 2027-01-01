@@ -1,23 +1,24 @@
 //! Puts a backup in the place of today's data. It is tried in an empty database first, and what
 //! may have been done since it was made is held until a person has looked.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::upkeep::{
     BackupState, KeptBackup, KeptState, RestoreAnswer, RestorePreview, RestoreRefusal, TableThen,
 };
-use openmind_core::backup::{MANIFEST, Manifest, Seal, Stopped, Unpacker};
+use openmind_core::backup::{FORM, MANIFEST, Manifest, Seal};
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::RootKey;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, How, ReplaceFault, Replacement, Replacer};
+use openmind_ports::backups::{Archive, How, ReplaceFault, Replacer};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::Store;
 use openmind_ports::repos::moves::MoveStood;
+use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 
-use crate::backups::{Tools, all, fetch, look, place, restores};
+use crate::backups::{Stuck, Tools, all, look, place, replace, restores};
 use crate::moving::old as moving_old;
 use crate::moving::old::{RestoreMoment, RestorePlace};
 
@@ -38,9 +39,28 @@ impl From<DbFault> for RestoreFault {
     }
 }
 
+impl From<Stuck> for RestoreFault {
+    fn from(stuck: Stuck) -> Self {
+        match stuck {
+            Stuck::Db(fault) => Self::Db(fault),
+            Stuck::Service(fault) => Self::Service(fault),
+            Stuck::Broken => Self::Db(DbFault::Corrupt { column: "backup" }),
+        }
+    }
+}
+
 impl From<ServiceFault> for RestoreFault {
     fn from(fault: ServiceFault) -> Self {
         Self::Service(fault)
+    }
+}
+
+impl openmind_core::telemetry::Plain for RestoreFault {
+    fn words(&self) -> String {
+        match self {
+            Self::Db(fault) => fault.words(),
+            Self::Service(fault) => fault.words(),
+        }
     }
 }
 
@@ -69,7 +89,9 @@ pub(crate) fn read_manifest(
     if number.is_some_and(|number| number > u64::from(knows)) {
         return Err(KeptState::NeedsNewerRelease);
     }
-    serde_json::from_slice(&text).map_err(|_| KeptState::NotOpen)
+    let manifest = serde_json::from_slice(&text).ok();
+    let manifest = manifest.filter(|manifest: &Manifest| manifest.form == FORM);
+    manifest.ok_or(KeptState::NotOpen)
 }
 
 async fn manifest_of(
@@ -225,30 +247,25 @@ pub async fn restore(
     if !restores(tools, root, &manifest).await? {
         return Ok(refused(RestoreRefusal::Different));
     }
-    let seal = Seal { root, backup: id };
-    let parts = fetch(tools.archive, seal, manifest.parts).await?;
-    let size = parts.iter().map(Vec::len).sum::<usize>();
-    let size = u64::try_from(size).unwrap_or(u64::MAX);
-    // The trial took a while, and what became due meanwhile may have been done too.
-    let done = match replacer.replace(
-        &manifest,
-        size,
-        clock.now(),
-        Replacement {
-            how: How::AfterAccident(moment.stood),
-            feed: &mut |each| {
-                let mut unpacker = Unpacker::default();
-                for part in &parts {
-                    unpacker.add(part, each).map_err(plain)?;
-                }
-                unpacker.finish(each).map_err(plain)
-            },
-        },
-    ) {
+    let erased =
+        crate::erasing::notes::read((tools.archive, root), &BTreeSet::new(), clock.now()).await?;
+    let how = How::AfterAccident(moment.stood);
+    let went = replace(
+        (tools.archive, tools.breath),
+        replacer,
+        (root, &manifest),
+        (&|| clock.now(), how, &erased),
+    )
+    .await?;
+    let done = match went {
         Ok(done) => done,
         Err(ReplaceFault::Moving) => return Ok(refused(RestoreRefusal::Moving)),
         Err(ReplaceFault::Db(fault)) => return Err(RestoreFault::Db(fault)),
     };
+    tools.store.change(&mut |repos| {
+        crate::imports::erased::forget_staged(repos, root)?;
+        Ok(Ending::Keep)
+    })?;
     Ok(RestoreAnswer::Restored {
         memberships_held: done.memberships_held,
         knows_today: done.knows_today,
@@ -260,12 +277,5 @@ fn as_refusal(state: KeptState) -> RestoreRefusal {
         KeptState::NotFinished => RestoreRefusal::NotFinished,
         KeptState::NeedsNewerRelease => RestoreRefusal::NeedsNewerRelease,
         KeptState::NotOpen | KeptState::Restore => RestoreRefusal::NotOpen,
-    }
-}
-
-fn plain(stopped: Stopped<DbFault>) -> DbFault {
-    match stopped {
-        Stopped::Broken => DbFault::Corrupt { column: "backup" },
-        Stopped::By(fault) => fault,
     }
 }

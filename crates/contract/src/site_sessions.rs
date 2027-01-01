@@ -1,7 +1,10 @@
 //! Signing in on a website of the studio, without leaving it.
 
 use jiff::Timestamp;
+use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, Id, Site, SiteSession};
+use openmind_core::locale::Locale;
+use openmind_core::looks::EmailedCode;
 use openmind_core::secret::Secret;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -9,15 +12,16 @@ use serde::{Deserialize, Serialize};
 use crate::levels::LevelNow;
 use crate::sign_in::Token;
 use crate::sites::SiteAllows;
+use crate::typed::{Typed, or_blank};
 
 /// Sends a code to an email address. It opens this website only.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartSiteSignIn {
-    pub email: String,
+    pub email: Typed<Email>,
     /// Of the email with the code. Without one, that of the company.
-    #[serde(default)]
-    pub language: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub language: Option<Typed<Locale>>,
 }
 
 /// What the visitor shows.
@@ -27,7 +31,7 @@ pub enum FinishSiteSignIn {
     /// The code from the email.
     Code {
         challenge_id: Id<Challenge>,
-        code: String,
+        code: Typed<EmailedCode>,
     },
     /// What our page put into the address when the person came back from it.
     Grant {

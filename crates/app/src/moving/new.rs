@@ -16,7 +16,7 @@ use openmind_core::moving::{
 };
 use openmind_core::sign_in::after;
 use openmind_ports::ambient::{Clock, Entropy, IdSource};
-use openmind_ports::backups::{Archive, BucketObjects, Copier, Replacer, TrialRestore};
+use openmind_ports::backups::{Archive, Breath, BucketObjects, Copier, Replacer, TrialRestore};
 use openmind_ports::database::DbFault;
 use openmind_ports::moving::{OldFault, OldInstance, OldInstances, OldRefusal};
 use openmind_ports::repos::moves::KeptNo;
@@ -38,6 +38,7 @@ pub struct World<'a> {
     pub archive: &'a dyn Archive,
     pub ours: &'a dyn BucketObjects,
     pub trial: &'a dyn TrialRestore,
+    pub breath: &'a dyn Breath,
     pub replacer: &'a dyn Replacer,
     pub old_sides: &'a dyn OldInstances,
     pub root: &'a RootKey,
@@ -593,7 +594,7 @@ async fn finish_copying(
     arrived.report = Some(report);
     let keep = copied.manifest.backup_id.clone();
     backup::remove_other_backups(world, &keep).await?;
-    backup::replace_move(world, &arrived, &copied.manifest, copied.size, now).await?;
+    backup::replace_move(world, &arrived, &copied.manifest, now).await?;
     Ok(())
 }
 

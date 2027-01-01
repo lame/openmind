@@ -34,10 +34,13 @@ Openmind runs a studio, or a franchise of studios: schedule, bookings, clients, 
 | A command line tool that signs in to any instance, hosted or self-hosted, and that agents use well | [25](25-command-line.md) |
 | Videos, webinars and online meetings on the studio's own pages | [26](26-video-live.md) |
 | Who may do what: people, relationships, limits, agents, desk tablets | [27](27-access.md), [6](06-api.md) |
+| Who notices when something breaks: measurements, alerts, dashboards | [33](33-monitoring.md) |
 | What is unsure, and choices to make | [13](13-open-points.md) |
 | Moving a studio between self-hosted and managed | [28](28-moving.md) |
 | A choice of where the records are kept: SQLite, or a PostgreSQL hosted elsewhere | [29](29-data-store.md), designed and not built |
-| No loss of data: a ledger of every change at another company, to rebuild any moment | [31](31-ledger.md), designed and not built |
+| How many people may want a class at once, and what slows a large studio down | [30](30-busiest-day.md), measured |
+| No loss of data: a ledger of every change at another company, to rebuild any moment | [31](31-ledger.md). The ledger in the database is built, sending it is not |
+| Nothing slow holds up a studio, and reports have a copy of their own | [32](32-slow-work.md). Reports in short pieces, pauses between jobs and the check are built, the copy is not |
 
 Also: [security and privacy](10-security-privacy.md).
 

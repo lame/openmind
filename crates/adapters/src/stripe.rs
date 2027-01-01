@@ -461,6 +461,10 @@ impl Payments for Stripe {
         self.detach(method).await
     }
 
+    async fn remove_customer(&self, customer: &ProviderCustomer) -> Written<()> {
+        self.remove_customer(customer).await
+    }
+
     async fn moves(&self, ask: &MovesAsk) -> Result<MovesPage, ServiceFault> {
         self.balance_lines(ask).await
     }

@@ -68,7 +68,17 @@ pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox,
         now,
         ..office.studio.ask(&actor)
     };
-    jobs::run_due(&office.studio.store, &ask).unwrap();
+    jobs::run_at_once(&office.studio.store, &ask).unwrap();
+    send(office, now, (mail, phones), None);
+}
+
+/// All of it, or only for so long. Answers whether that was enough.
+fn send(
+    office: &Office,
+    now: Timestamp,
+    (mail, phones): (&Mailbox, &Phones),
+    most: Option<SignedDuration>,
+) -> bool {
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now),
@@ -85,7 +95,12 @@ pub fn post_and_text(office: &Office, now: Timestamp, (mail, phones): (&Mailbox,
         websites: &SomeWebsites::default(),
         old_sides: &openmind_ports::moving::NoOldInstances,
     };
-    effects::run_due(outside).now_or_never().unwrap().unwrap();
+    let Some(most) = most else {
+        effects::run_due(outside).now_or_never().unwrap().unwrap();
+        return true;
+    };
+    let sent = effects::run_some(outside, most).now_or_never();
+    sent.unwrap().unwrap()
 }
 
 /// What arrives in the next two minutes, which are over then.
@@ -119,6 +134,40 @@ fn desk() -> Desk {
         desk.give_pass(person, 10);
     }
     desk
+}
+
+#[test]
+fn what_is_sent_between_two_jobs_ends_in_time_and_the_rest_stays() {
+    let desk = desk();
+    let class = desk.class("2027-01-08", 3);
+    for person in [EVE, FLO, GUS] {
+        assert!(desk.book(person, &class).is_ok());
+    }
+    let office = &desk.classes.office;
+    // The same once more, as if for others.
+    office.studio.script(
+        "INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+           run_after, give_up_at, created_at)
+         SELECT 'eff_9' || substr(effect_id, 6), kind, effect_json, class, once_key || 'b', repeat, lane || 'b', state,
+           run_after, give_up_at, created_at FROM effects WHERE state = 'waiting'",
+    );
+    let later = office
+        .now
+        .checked_add(SignedDuration::from_mins(2))
+        .unwrap();
+    let mail = Mailbox::default();
+    let sends = |most| send(office, later, (&mail, &Phones::default()), Some(most));
+    let left = || {
+        let sql = "SELECT count(*) AS n FROM effects WHERE state = 'waiting'";
+        office.studio.count(sql)
+    };
+    let all = left();
+    assert!(all > 4, "more than one round");
+    assert!(!sends(SignedDuration::ZERO), "it was not enough");
+    assert_eq!(left(), all.saturating_sub(4));
+    assert!(sends(SignedDuration::from_secs(10)));
+    assert_eq!(left(), 0);
+    assert!(!mail.sent.borrow().is_empty());
 }
 
 impl Desk {
@@ -551,7 +600,7 @@ fn an_address_that_staff_add_or_remove_is_told_to_the_old_one() {
     let add = |person: u8, email: &str| AddContact {
         person_id: id(person),
         address: ContactAddress::Email {
-            email: email.to_owned(),
+            email: email.into(),
         },
     };
     let added: ContactAdded = read(desk.act(ANA, &add(EVE, &email)));
@@ -634,7 +683,7 @@ fn mail_that_waits_for_a_paused_studio_holds_up_no_other_mail() {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "new@example.com".to_owned(),
+            email: "new@example.com".into(),
         },
     };
     assert!(desk.act(ANA, &add).is_ok());
@@ -654,7 +703,7 @@ fn nobody_takes_over_a_mailbox_in_silence() {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "thief@example.com".to_owned(),
+            email: "thief@example.com".into(),
         },
     };
     let added: ContactAdded = read(desk.act(ANA, &add));
@@ -887,7 +936,7 @@ fn a_notice_after_a_booking() -> (Desk, Timestamp) {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Email {
-            email: "new@example.com".to_owned(),
+            email: "new@example.com".into(),
         },
     };
     assert!(desk.act(ANA, &add).is_ok());

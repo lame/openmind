@@ -1,0 +1,10 @@
+global: { evaluation_interval: 30s }
+rule_files: [rules/openmind.yaml]
+alerting:
+  alertmanagers: [{ static_configs: [{ targets: ["alertmanager:9093"] }] }]
+otlp:
+  # The labels that the rules and the dashboards go by.
+  promote_resource_attributes: [service.name, service.version, deployment.environment.name]
+storage:
+  # Several copies of one Worker send, and not always in turn.
+  tsdb: { out_of_order_time_window: 10m }

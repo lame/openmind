@@ -30,7 +30,15 @@ fn write(database: &Sqlite, sql: &'static str, values: &[SqlValue]) {
 }
 
 fn read(database: &Sqlite, after: i64) -> Vec<(i64, Said)> {
-    database.look(|tx| lines(tx, after, 1_000)).unwrap()
+    let mut all = Vec::new();
+    loop {
+        let from = all.last().map_or(after, |(number, _)| *number);
+        let some = database.look(|tx| lines(tx, from, 1_000)).unwrap();
+        if some.is_empty() {
+            return all;
+        }
+        all.extend(some);
+    }
 }
 
 fn all_rows(tx: &impl Sql, table: &Table) -> Vec<String> {
@@ -61,7 +69,7 @@ fn is_rebuilt(database: &Sqlite, from: i64) {
             for table in tables(tx)? {
                 let real = table.numbered();
                 let staged = real.staged();
-                tx.stage(&staged)?;
+                tx.stage(&real)?;
                 fill(tx, &staged, table.name(), &lines)?;
                 assert_eq!(
                     all_rows(tx, &staged),
@@ -128,7 +136,7 @@ fn a_text_as_long_as_the_platform_takes_is_kept_whole() {
                     let all = tables(tx)?;
                     let table = all.iter().find(|table| table.name() == name).unwrap();
                     let staged = table.numbered().staged();
-                    tx.stage(&staged)?;
+                    tx.stage(&table.numbered())?;
                     fill(tx, &staged, name, &lines)?;
                 }
                 let same = tx.rows(
@@ -202,9 +210,12 @@ fn a_line_goes_when_everyone_has_read_it_and_its_number_never_comes_again() {
     database.transact(|tx| sign_off(tx, "one")).unwrap();
     assert_eq!(database.look(newest), Ok(Some(end.clone())));
     let again = database.transact(|tx| sign_up(tx, "one")).unwrap();
-    assert_eq!(again, end);
+    assert!(
+        again.number > end.number && again.mark != end.mark,
+        "nobody wrote down what changed in between"
+    );
     write(&database, "INSERT INTO loose VALUES ('b')", &[]);
-    assert!(database.look(newest).unwrap().unwrap().number > end.number);
+    assert!(database.look(newest).unwrap().unwrap().number > again.number);
 }
 
 #[test]

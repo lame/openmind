@@ -3,6 +3,7 @@ use jiff::Timestamp;
 use openmind_core::secret::Secret;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::Url;
+use openmind_store::migrations::Before;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, SetClock};
 use openmind_testkit::sqlite::Sqlite;
 use serde_json::json;
@@ -17,6 +18,7 @@ mod buckets;
 mod failing;
 mod fake;
 mod limits;
+mod monitoring;
 mod overlap;
 mod packages;
 
@@ -49,6 +51,7 @@ fn account() -> Account {
         namespace: "openmind-cloud".to_owned(),
         token: Secret::new("cloudflare-token-made-up".to_owned()),
         api: Url::parse("https://api.cloudflare.test").unwrap(),
+        monitoring: None,
     }
 }
 
@@ -105,7 +108,7 @@ impl Life {
     fn new(releases: &[(&str, &str, &str)], fail_at: Option<(u32, u16)>) -> Self {
         let account = account();
         let fake = Fake::new(&account);
-        let book = book::open(Sqlite::new().unwrap(), DOMAIN, NOW).unwrap();
+        let book = book::open(Sqlite::new().unwrap(), DOMAIN, NOW, Before::Unknown).unwrap();
         let new = NewAccount {
             account_id: ACCOUNT.to_owned(),
             company_name: "Harbour Yoga".to_owned(),
@@ -441,6 +444,7 @@ fn the_rules_for_headers_and_redirects_are_no_pages() {
     life.drive();
     let world = life.fake.world.borrow();
     let script = &world.scripts["harbour-yoga"];
+    assert_eq!(script.metadata["limits"]["cpu_ms"], 300_000);
     let config = &script.metadata["assets"]["config"];
     let headers = "/live\n  Referrer-Policy: no-referrer\n";
     assert_eq!(config["_headers"].as_str(), Some(headers));

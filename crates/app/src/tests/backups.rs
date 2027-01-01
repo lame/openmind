@@ -6,19 +6,19 @@ use openmind_contract::upkeep::{
     BackupComparison, BackupInfo, BackupState, Backups, MakeBackup, TrialState, TryBackup,
 };
 use openmind_core::access::OwnWork;
-use openmind_core::backup::{Manifest, Seal, TableSum, Tally, Unpacker};
+use openmind_core::backup::{Line, Manifest, Seal};
 use openmind_core::id::Backup;
-use openmind_ports::backups::{Copier, TrialRestore};
+use openmind_ports::backups::{Archive, Breath, Copier, Each, Feed, Found, Replacer, TrialRestore};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
-use openmind_store::backup::restore;
+use openmind_store::backup::settle;
 use openmind_testkit::archive::Shelf;
 
 use super::office::{ANA, Office};
 use super::second_factor::read;
 use super::*;
-use crate::backups::{CompareBackup, ListBackups, Tools, fetch, run_due};
+use crate::backups::{CompareBackup, ListBackups, Stuck, Tools, bring, run_due};
 
 /// Really restores, in a database of its own.
 pub(super) struct Room<'a> {
@@ -29,38 +29,55 @@ pub(super) struct Room<'a> {
 
 #[async_trait(?Send)]
 impl TrialRestore for Room<'_> {
-    async fn run(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault> {
+    async fn run(&self, manifest: &Manifest) -> Result<Option<Found>, ServiceFault> {
         let root = secrets().root;
         let seal = Seal {
             root: &root,
             backup: &manifest.backup_id,
         };
-        let parts = fetch(self.shelf, seal, manifest.parts).await?;
-        let database = Sqlite::new().unwrap();
-        let when = (manifest.schema_version, Timestamp::UNIX_EPOCH);
-        let broken = |_| DbFault::Corrupt { column: "backup" };
-        let restored = restore(&database, when, |each| {
-            let mut unpacker = Unpacker::default();
-            for part in &parts {
-                unpacker.add(part, each).map_err(broken)?;
-            }
-            unpacker.finish(each).map_err(broken)
-        });
-        if restored.is_err() {
-            return Ok(None);
-        }
-        if self.forgets {
-            let lost = database.transact(|tx| tx.script("DELETE FROM role_grants"));
-            lost.unwrap();
-        }
-        let mut tally = Tally::default();
-        let copied = SqlStore(database).copy_out(&mut |line| {
-            tally.add(line);
-            Ok(())
-        });
-        copied.unwrap();
-        Ok(Some(tally.finish()))
+        restored((self.shelf, &NoBreath), seal, manifest, self.forgets).await
     }
+}
+
+/// Restores in a new database. `None` if that cannot be. If it `forgets`, a row is lost on the way.
+pub(super) async fn restored(
+    from: (&dyn Archive, &dyn Breath),
+    seal: Seal<'_>,
+    manifest: &Manifest,
+    mut forgets: bool,
+) -> Result<Option<Found>, ServiceFault> {
+    let store = SqlStore(Sqlite::new().unwrap());
+    let brought = {
+        let mut staging = store.begin_staging().unwrap();
+        let mut take = |feed: Feed<'_>| {
+            staging.take(&mut |each| feed(&mut |line| pass_on(line, &mut forgets, each)))
+        };
+        bring(from, seal, manifest.parts, &mut take).await
+    };
+    let brought = match brought {
+        Ok(brought) => brought,
+        Err(Stuck::Service(fault)) => return Err(fault),
+        Err(Stuck::Db(_) | Stuck::Broken) => return Ok(None),
+    };
+    if settle(&store.0, manifest, Timestamp::UNIX_EPOCH).is_err() {
+        return Ok(None);
+    }
+    let tables = brought.tally.finish().ok();
+    Ok(tables.map(|tables| Found { tables }))
+}
+
+/// But for the first row, if it is to be lost.
+fn pass_on(line: Line<'_>, forgets: &mut bool, each: Each<'_>) -> Result<(), DbFault> {
+    let is_lost = matches!(line, Line::Row(_)) && std::mem::take(forgets);
+    if is_lost { Ok(()) } else { each(line) }
+}
+
+/// Nobody else waits in a test.
+pub(super) struct NoBreath;
+
+#[async_trait(?Send)]
+impl Breath for NoBreath {
+    async fn take(&self) {}
 }
 
 struct Night {
@@ -93,6 +110,7 @@ impl Night {
             copier: &studio.store,
             archive: &self.shelf,
             trial: &room,
+            breath: &NoBreath,
         };
         run_due(tools, &ask).now_or_never().unwrap().unwrap()
     }

@@ -141,6 +141,18 @@ h2 {
 .check-seg {
   flex: 1 1 0;
   min-width: 0;
+  position: relative;
+  padding-bottom: 5px;
+}
+
+.check-active {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--building);
+  border-radius: 2px;
 }
 
 .check-halves {
@@ -205,6 +217,10 @@ h2 {
   background: var(--worked);
 }
 
+.swatch-active {
+  background: var(--building);
+}
+
 .swatch-proven,
 .swatch-state-done {
   background: var(--done);
@@ -224,17 +240,195 @@ h2 {
   border: 1px solid var(--todo);
 }
 
-.tiles {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
+.move-note {
+  margin: 10px 0 0;
+  font-size: 12px;
 }
 
-.tiles h3 {
+.how {
+  margin-top: 12px;
+}
+
+.how summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.how p {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.day-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.day-tile {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+
+.day-tile-value {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.day-tile-label {
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: 4px;
+}
+
+.day-lists {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+@media (min-width: 901px) {
+  .day-lists {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.day-col {
+  min-width: 0;
+}
+
+.day-col h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+.count {
+  color: var(--dim);
   font-size: 12px;
   font-weight: 600;
+}
+
+.work-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.work-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex: 0 0 auto;
+}
+
+.status-dot.building {
+  background: var(--building);
+}
+
+.status-dot.review {
+  background: var(--review);
+}
+
+.status-dot.grey {
+  background: var(--todo);
+}
+
+.check-mark {
+  color: var(--done);
+  font-weight: 700;
+  flex: 0 0 auto;
+  line-height: 1.4;
+}
+
+.row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row-title-text {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.row-title .pill {
+  max-width: none;
+}
+
+.row-meta {
+  font-size: 12px;
   color: var(--dim);
-  margin: 0 0 8px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.row-meta .row-num {
+  color: var(--dim);
+  text-decoration: underline;
+}
+
+.row-meta .row-num:hover {
+  color: var(--review);
+}
+
+.group-label {
+  font-size: 11px;
+  color: var(--dim);
+  margin-top: 4px;
+}
+
+details.more summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 12px;
+  margin-top: 8px;
+}
+
+details.new-issues {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+details.new-issues .count {
+  margin-left: 6px;
+}
+
+details.new-issues summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.empty-note {
+  font-size: 12px;
+  color: var(--dim);
+  margin: 0;
 }
 
 .tile-row {
@@ -685,6 +879,18 @@ a:focus-visible {
 
   .tile {
     flex-basis: 130px;
+  }
+
+  .day-tile {
+    padding: 8px;
+  }
+
+  .day-tile-value {
+    font-size: 22px;
+  }
+
+  .day-tile-label {
+    font-size: 10px;
   }
 }
 

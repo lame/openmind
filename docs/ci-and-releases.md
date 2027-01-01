@@ -18,7 +18,9 @@ batch, by feature where that is possible, and only the batch is marked ready.
   hand: take either side, then `npm run gen`.
 - **What has bitten us:** `READABLE_FROM` in `crates/store/src/migrations.rs` is the number of steps. Lists with a count, or
   that need a line for each new thing: `repos/jobs.rs`, `Variable::ALL`, `CARRIES` in `replace/today.rs` and its two parts, `LATER` in
-  `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, and `MOVES` and `STAY` in `repos/joining.rs`.
+  `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, `MOVES` and `STAY` in `repos/joining.rs`, and `ERASES`
+  in `repos/erasing.rs`: a new table that names a person needs a line there. In `after_accident` in `replace.rs`, erasing comes last, after all that
+  a restore carries over.
   An effect that sends is named Send…, Tell… or Remind…. What works without a session has to ask `sign_in::may_sign_in`,
   because someone who is kept out keeps their role. The limit for the size of the Worker is in `tools/gates/check-size.ts`.
 - **The fresh review of the batch** covers how the parts were joined. The parts had theirs.
@@ -62,8 +64,8 @@ one new agent that gets the branch and what the change is for, and not the autho
 
 ## The six checks
 
-`.github/workflows/ci.yml` runs on pull requests and on nothing else. Beside it there is one more check, for
-[known vulnerabilities in packages](#known-vulnerabilities-in-packages), that `main` does not require.
+`.github/workflows/ci.yml` runs on pull requests and on nothing else. Beside it there are two more checks that `main` does not
+require: for [known vulnerabilities in packages](#known-vulnerabilities-in-packages), and the [tests in browsers](#tests-in-browsers).
 
 | Check | What it runs |
 |---|---|
@@ -99,6 +101,9 @@ npm. A crate that was taken back or is unsound counts too. One that nobody looks
   whoever joins a batch looks at it before the merge: if the batch brought the package in, it is solved first.
 - **It does not say what it found,** only how many, because everybody can read the log. `npm run check:packages` on your
   own computer names them.
+- **Someone hears it when Monday's run is red:** the monitoring of whoever looks after Openmind asks GitHub every hour
+  how the last one ended (`deploy/monitoring/compose.repository.yaml`). So the workflow needs no right to write anything.
+  A run that never started is not noticed.
 - **What to do:** take the version that is mended. If there is none, or the package that needs it asks for the old one, use
   `overrides` in `package.json` and run the tests. If it can't reach us, write an exception.
 - **An exception** is a row in [package-exceptions.md](package-exceptions.md), with a reason and a last day, at most 180
@@ -113,6 +118,19 @@ npm. A crate that was taken back or is unsound counts too. One that nobody looks
 - The tools run in an empty folder with only the lock files, so no settings in the repository can silence them.
 
 It can't see what a package carries inside its own files. The meeting kit is such a package.
+
+### Tests in browsers
+
+`.github/workflows/browsers.yml` runs `npm run test:browser`: booking, paying and signing in, in three engines, with the
+[checks for accessibility](design/11-quality-gates.md#browsers-and-accessibility).
+
+- **When:** with the six checks, so once for each batch. For a draft that changes a screen, the label `browser tests` starts
+  it alone, without the six. To start it again, take the label off and put it on. Any other label leaves a skipped run
+  on the page, so open the last one that ran.
+- **It is not one of the six,** and `main` does not wait for it. Whoever joins a batch looks at it before the merge, and mends
+  what it found first.
+- **Measured on 2026-12-31** with two processors: 10.5 minutes with an empty cache. 3 of them are the tests, and 6 compile the
+  Worker and the tool that builds it.
 
 ### Where they run
 
@@ -157,10 +175,19 @@ For people who host Openmind themselves ([section 9](design/09-hosting.md)). It 
 because CI may hold no key:
 
 ```bash
+npm run load:upgrade -- 1 99              # how long do the steps after the 99th hold the largest database? 10 seconds at most
+npm run release:steps                      # writes down the steps that go out; commit that first
 npm ci && npm run release:build            # compiles the Worker and the web app; uploads nothing
 npm run release:pack -- 1.2.0 notes.txt    # add --security, or --upgrades-from 1.0.0
 npm run release:sign -- target/releases/openmind-1.2.0 op://<vault id>/<item id>/seed
 ```
+
+The first number of `load:upgrade` is the share of the largest database. All of it takes some minutes and 10 GB of
+disk, and only that can be held against the 10 seconds: some steps take a hundred times as long for ten times as many
+rows. The second number is how many steps the oldest release had that may still upgrade directly.
+
+`release:steps` adds to `released.txt` beside the steps of each database. From then on, a changed, moved or removed one
+is refused. When merges to `main` are deployed somewhere, run it in each batch with new steps too.
 
 Before the very first release, set `READABLE_FROM` in `crates/store/src/migrations.rs` to the number of steps there
 are then.

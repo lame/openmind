@@ -6,6 +6,7 @@ use openmind_core::payment::{
     Closed, PaymentEvent, PaymentState, PaymentStep, RefundState, Settle, Shown, settle,
 };
 use openmind_ports::ambient::Clock;
+use openmind_ports::http::NoAnswer;
 use openmind_ports::payments::{
     CardHere, DeclineReason, MethodKind, MoneyMove, Moved, PayHow, PaymentOf, WaitsFor,
 };
@@ -278,6 +279,48 @@ fn a_card_is_saved_seen_and_removed() {
     let unknown = "pm_9".parse().unwrap();
     let answer = block_on(stripe.remove_method(&unknown));
     assert!(matches!(answer, Written::Not(fault) if fault.kind == FaultKind::NotFound));
+}
+
+#[test]
+fn a_customer_is_removed_with_their_cards() {
+    let Scene { fake, stripe, .. } = scene(&[]);
+    let customer = done(block_on(stripe.customer(&Id::example(1), "once-1")));
+    fake.saves_card(customer.as_str());
+    done(block_on(stripe.remove_customer(&customer)));
+    assert_eq!((fake.customers(), fake.cards()), (0, 0));
+    // The second time it is gone already, which is as good.
+    done(block_on(stripe.remove_customer(&customer)));
+}
+
+#[test]
+fn removing_a_customer_sends_a_delete_and_a_missing_one_is_gone() {
+    let customer = "cus_1".parse().unwrap();
+    let clock = clock();
+    let http = Rc::new(ScriptedHttp::new(
+        Rc::clone(&clock),
+        [
+            answer(200, r#"{"id":"cus_1","deleted":true}"#),
+            answer(404, r#"{"error":{"code":"resource_missing"}}"#),
+            Err(NoAnswer::ConnectionLost),
+        ],
+    ));
+    let stripe = connect(&clock, Rc::<ScriptedHttp>::clone(&http));
+    assert_eq!(
+        block_on(stripe.remove_customer(&customer)),
+        Written::Done(())
+    );
+    let (request, _) = &http.sent()[0];
+    assert_eq!(request.method, Method::Delete);
+    assert_eq!(
+        request.url.as_str(),
+        "https://api.stripe.com/v1/customers/cus_1"
+    );
+    assert_eq!(
+        block_on(stripe.remove_customer(&customer)),
+        Written::Done(())
+    );
+    let lost = block_on(stripe.remove_customer(&customer));
+    assert!(matches!(lost, Written::Maybe(fault) if fault.kind == FaultKind::Down));
 }
 
 #[test]

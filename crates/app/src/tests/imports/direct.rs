@@ -91,7 +91,7 @@ pub(super) fn opened() -> Moving {
     moving
 }
 
-pub(super) fn connected() -> Moving {
+pub(crate) fn connected() -> Moving {
     let moving = opened();
     moving.connects(PASSWORD).unwrap();
     moving

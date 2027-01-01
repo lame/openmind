@@ -76,13 +76,12 @@ pub struct Place {
     pub mark: String,
 }
 
-/// From here on lines are kept until this reader has read them.
+/// From here on lines are kept until this reader has read them. It gets an end of its own, because
+/// what changed while nobody read has no lines, so an older end would not say where it began.
 pub fn sign_up(tx: &impl Sql, reader: &str) -> Result<Place, DbFault> {
     close_by_hand(tx)?;
-    let place = match newest(tx)? {
-        Some(place) => place,
-        None => first_end(tx)?,
-    };
+    write_end(tx)?;
+    let place = newest(tx)?.ok_or(DbFault::Corrupt { column: "n" })?;
     tx.run(
         "INSERT INTO _ledger_readers (reader, read_until) VALUES (?1, ?2)
          ON CONFLICT (reader) DO UPDATE SET read_until = excluded.read_until",
@@ -91,15 +90,19 @@ pub fn sign_up(tx: &impl Sql, reader: &str) -> Result<Place, DbFault> {
     Ok(place)
 }
 
-fn first_end(tx: &impl Sql) -> Result<Place, DbFault> {
-    write_end(tx)?;
-    newest(tx)?.ok_or(DbFault::Corrupt { column: "n" })
-}
-
 /// An end line, also where no change is before it.
 fn write_end(tx: &impl Sql) -> Result<(), DbFault> {
-    tx.run("INSERT INTO _ledger (kind) VALUES ('begin')", &[])?;
-    tx.run(END, &["end".into()]).map(drop)
+    tx.run(
+        two_texts!(
+            sqlite: "INSERT INTO _ledger (kind, at, mark) VALUES
+               ('end', CAST(unixepoch('subsec') * 1000 AS INTEGER), hex(randomblob(16)))",
+            postgres: "INSERT INTO _ledger (kind, at, mark) VALUES
+               ('end', CAST(extract(epoch FROM clock_timestamp()) * 1000 AS BIGINT),
+                gen_random_uuid())",
+        ),
+        &[],
+    )
+    .map(drop)
 }
 
 /// The end of the newest whole change. `None` if nobody ever read.
@@ -144,13 +147,25 @@ pub struct Mark {
     pub is_by_hand: bool,
 }
 
-/// The next lines of whole changes after a place, no more than `at_most`.
+/// Characters of lines that are read at once, and the line that goes over it.
+const AT_ONCE: i64 = 2_000_000;
+
+/// The next lines of whole changes after a place, no more than `at_most`, and fewer if they are
+/// long.
 pub fn lines(tx: &impl Sql, after: i64, at_most: u16) -> Result<Vec<(i64, Said)>, DbFault> {
     let until = newest(tx)?.map_or(0, |place| place.number);
     tx.rows(
-        "SELECT n, kind, tbl, key_json, part, body, at, mark FROM _ledger
-         WHERE n > ?1 AND n <= ?2 ORDER BY n LIMIT ?3",
-        &[after.into(), until.into(), i64::from(at_most).into()],
+        "SELECT n, kind, tbl, key_json, part, body, at, mark
+         FROM (SELECT *, sum(length(body)) OVER (ORDER BY n) - coalesce(length(body), 0) AS before
+               FROM (SELECT * FROM _ledger WHERE n > ?1 AND n <= ?2 ORDER BY n LIMIT ?3) AS next)
+           AS sized
+         WHERE coalesce(before, 0) < ?4 ORDER BY n",
+        &[
+            after.into(),
+            until.into(),
+            i64::from(at_most).into(),
+            AT_ONCE.into(),
+        ],
         |row| Ok((row.int("n")?, said(row)?)),
     )
 }
@@ -192,6 +207,16 @@ fn change_of(row: &dyn Row, kind: &str) -> Result<Change, DbFault> {
     })
 }
 
+/// Whether this reader is still waited for, and nobody else reads in its name.
+pub fn stands_at(tx: &impl Sql, reader: &str, number: i64) -> Result<bool, DbFault> {
+    let found = tx.rows(
+        "SELECT read_until FROM _ledger_readers WHERE reader = ?",
+        &[reader.into()],
+        |row| row.int("read_until"),
+    )?;
+    Ok(first(found) == Some(number))
+}
+
 /// This reader has what comes until there. What nobody waits for any more goes.
 pub fn read_until(tx: &impl Sql, reader: &str, number: i64) -> Result<(), DbFault> {
     tx.run(
@@ -225,6 +250,7 @@ fn clear(tx: &impl Sql) -> Result<(), DbFault> {
 /// sees that by being signed off.
 pub(crate) fn begin_anew(tx: &impl Sql) -> Result<(), DbFault> {
     lay_out(tx)?;
+    tx.run("INSERT INTO _ledger (kind) VALUES ('begin')", &[])?;
     write_end(tx)?;
     tx.run("DELETE FROM _ledger_readers", &[])?;
     clear(tx)

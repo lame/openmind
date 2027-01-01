@@ -15,7 +15,7 @@ use openmind_contract::problem::Param;
 use openmind_contract::sign_in::Token;
 use openmind_contract::upkeep::{BackupAsked, RestoreAnswer, RestoreRefusal};
 use openmind_core::access::OwnWork;
-use openmind_core::backup::{Manifest, Seal, TableSum, Tally, Unpacker};
+use openmind_core::backup::{Manifest, Seal};
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::{Purpose, RootKey, token_hash};
 use openmind_core::media::mark;
@@ -24,18 +24,18 @@ use openmind_core::secret::Secret;
 use openmind_core::variable::Values;
 use openmind_ports::ambient::Clock;
 use openmind_ports::backups::{
-    Archive, BucketEntry, BucketObject, BucketObjects, BucketPage, Copier, Replacer, TrialRestore,
+    Archive, BucketEntry, BucketObject, BucketObjects, BucketPage, Found, Replacer, TrialRestore,
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::moving::{OldFault, OldInstance, OldInstances, OldObject, OldRefusal};
 use openmind_ports::repos::moves::{MoveNow, MoveStood};
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
-use openmind_store::backup::restore as restore_in_trial;
 use openmind_store::repos::SqlStore;
 use openmind_testkit::ambient::SetClock;
 use openmind_testkit::sqlite::Sqlite;
 
+use super::backups::{NoBreath, restored};
 use super::office::{ANA, Office};
 use super::second_factor::read;
 use super::*;
@@ -217,39 +217,12 @@ struct Trial<'a> {
 
 #[async_trait(?Send)]
 impl TrialRestore for Trial<'_> {
-    async fn run(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault> {
+    async fn run(&self, manifest: &Manifest) -> Result<Option<Found>, ServiceFault> {
         let seal = Seal {
             root: &self.root,
             backup: &manifest.backup_id,
         };
-        let parts = crate::backups::fetch(self.bucket, seal, manifest.parts).await?;
-        let database = Sqlite::new().unwrap();
-        let when = (manifest.schema_version, Timestamp::UNIX_EPOCH);
-        let broken = |_| DbFault::Corrupt { column: "backup" };
-        let restored = restore_in_trial(&database, when, |each| {
-            let mut unpacker = Unpacker::default();
-            for part in &parts {
-                unpacker.add(part, each).map_err(broken)?;
-            }
-            unpacker.finish(each).map_err(broken)
-        });
-        if restored.is_err() {
-            return Ok(None);
-        }
-        if self.forgets.get() {
-            database
-                .transact(|tx| tx.script("DELETE FROM role_grants"))
-                .unwrap();
-        }
-        let mut tally = Tally::default();
-        let copied = SqlStore(database).copy_out(&mut |line| {
-            tally.add(line);
-            Ok(())
-        });
-        if copied.is_err() {
-            return Ok(None);
-        }
-        Ok(Some(tally.finish()))
+        restored((self.bucket, &NoBreath), seal, manifest, self.forgets.get()).await
     }
 }
 
@@ -257,7 +230,7 @@ struct NoTrial;
 
 #[async_trait(?Send)]
 impl TrialRestore for NoTrial {
-    async fn run(&self, _manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault> {
+    async fn run(&self, _manifest: &Manifest) -> Result<Option<Found>, ServiceFault> {
         Ok(None)
     }
 }
@@ -287,6 +260,7 @@ impl OldData {
             copier: &self.office.studio.store,
             archive: &self.bucket,
             trial: &NoTrial,
+            breath: &NoBreath,
         };
         let done = run_due(tools, &ask).now_or_never().expect("due jobs run");
         done.unwrap();
@@ -683,6 +657,7 @@ impl Test {
             archive: &*self.new_bucket,
             ours: &*self.new_bucket,
             trial,
+            breath: &NoBreath,
             replacer: &self.new.store,
             old_sides: factory,
             root: &self.new.secrets.root,
@@ -954,6 +929,7 @@ fn run_own_backup(test: &mut Test) {
         copier: &test.new.store,
         archive: &*test.new_bucket,
         trial: &trial,
+        breath: &NoBreath,
     };
     run_due(tools, &ask).now_or_never().unwrap().unwrap();
 }
@@ -1435,7 +1411,7 @@ struct HookTrial<'a> {
 
 #[async_trait(?Send)]
 impl TrialRestore for HookTrial<'_> {
-    async fn run(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>, ServiceFault> {
+    async fn run(&self, manifest: &Manifest) -> Result<Option<Found>, ServiceFault> {
         (self.hook)();
         let inner = Trial {
             bucket: self.bucket,
@@ -1595,6 +1571,7 @@ fn restore_old_side_with(
         copier: old_store,
         archive: &test.old.bucket,
         trial: &trial,
+        breath: &NoBreath,
     };
     let clock = SetClock::at(test.now);
     restore(
@@ -1636,6 +1613,7 @@ fn restore_new_side_with(
         copier: store,
         archive: &*test.new_bucket,
         trial: &trial,
+        breath: &NoBreath,
     };
     let clock = SetClock::at(test.now);
     restore(

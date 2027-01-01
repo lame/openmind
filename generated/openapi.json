@@ -640,7 +640,7 @@
             "items": {
               "$ref": "#/components/schemas/PublicEventKind"
             },
-            "maxItems": 5,
+            "maxItems": 6,
             "minItems": 1,
             "type": "array"
           }
@@ -7340,7 +7340,10 @@
         "properties": {
           "code": {
             "description": "The six digits the app shows now, as proof that it works.",
-            "type": "string"
+            "maxLength": 20,
+            "pattern": "^\\p{White_Space}*([0-9]\\p{White_Space}*){6}$",
+            "type": "string",
+            "x-typed": "app_code"
           }
         },
         "required": [
@@ -7709,7 +7712,10 @@
           {
             "properties": {
               "email": {
-                "type": "string"
+                "maxLength": 254,
+                "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+                "type": "string",
+                "x-typed": "email"
               },
               "type": {
                 "const": "email",
@@ -7726,7 +7732,10 @@
             "description": "With the country's code, such as `+1`.",
             "properties": {
               "phone": {
-                "type": "string"
+                "maxLength": 60,
+                "pattern": "^\\+[ .()\\-]*[1-9](?:[ .()\\-]*[0-9]){7,14}[ .()\\-]*$",
+                "type": "string",
+                "x-typed": "phone"
               },
               "type": {
                 "const": "phone",
@@ -8744,17 +8753,23 @@
           },
           "email": {
             "default": null,
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "email"
           },
           "phone": {
             "default": null,
+            "maxLength": 60,
+            "pattern": "^\\+[ .()\\-]*[1-9](?:[ .()\\-]*[0-9]){7,14}[ .()\\-]*$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "phone"
           }
         },
         "required": [
@@ -10452,6 +10467,110 @@
           }
         ]
       },
+      "EraseMe": {
+        "additionalProperties": false,
+        "description": "Erases oneself. It cannot be undone.",
+        "properties": {
+          "typed_name": {
+            "description": "The name on the record, typed again to be sure.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          }
+        },
+        "required": [
+          "typed_name"
+        ],
+        "type": "object"
+      },
+      "ErasePerson": {
+        "additionalProperties": false,
+        "description": "Erases a client. It cannot be undone.",
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "typed_name": {
+            "description": "The name on the record, typed again to be sure.",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          }
+        },
+        "required": [
+          "person_id",
+          "typed_name"
+        ],
+        "type": "object"
+      },
+      "ErasureInfo": {
+        "properties": {
+          "erased_at": {
+            "type": "string"
+          },
+          "is_kept": {
+            "description": "Whether the bucket of the backups says so too. Until then, a restore of a lost database could\nbring them back.",
+            "type": "boolean"
+          },
+          "open_at": {
+            "description": "The services that still have an errand to do for them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "erased_at",
+          "open_at",
+          "is_kept"
+        ],
+        "type": "object"
+      },
+      "ErasureLook": {
+        "properties": {
+          "mentions": {
+            "items": {
+              "$ref": "#/components/schemas/Mention"
+            },
+            "type": "array"
+          },
+          "unsettled": {
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unsettled",
+          "mentions"
+        ],
+        "type": "object"
+      },
+      "Erasures": {
+        "properties": {
+          "items": {
+            "description": "The newest first, and at most a hundred.",
+            "items": {
+              "$ref": "#/components/schemas/ErasureInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Every": {
         "description": "How often someone gets the numbers by email.",
         "enum": [
@@ -11560,7 +11679,10 @@
           },
           "code": {
             "description": "The eight digits of the email. Spaces do not matter.",
-            "type": "string"
+            "maxLength": 20,
+            "pattern": "^[\\p{White_Space}\\-]*([0-9][\\p{White_Space}\\-]*){8}$",
+            "type": "string",
+            "x-typed": "emailed_code"
           }
         },
         "required": [
@@ -11578,7 +11700,10 @@
             "type": "string"
           },
           "code": {
-            "type": "string"
+            "maxLength": 20,
+            "pattern": "^[\\p{White_Space}\\-]*([0-9][\\p{White_Space}\\-]*){8}$",
+            "type": "string",
+            "x-typed": "emailed_code"
           }
         },
         "required": [
@@ -11628,7 +11753,10 @@
           },
           "label": {
             "description": "What to call it, such as the name of the phone.",
-            "type": "string"
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "public_key": {
             "description": "What `getPublicKey()` gives. Nothing if the browser does not know this kind of key.",
@@ -11700,7 +11828,10 @@
                 "type": "string"
               },
               "code": {
-                "type": "string"
+                "maxLength": 20,
+                "pattern": "^[\\p{White_Space}\\-]*([0-9][\\p{White_Space}\\-]*){8}$",
+                "type": "string",
+                "x-typed": "emailed_code"
               },
               "type": {
                 "const": "code",
@@ -14338,6 +14469,105 @@
         ],
         "type": "object"
       },
+      "Health": {
+        "properties": {
+          "backup_at": {
+            "description": "When the newest good backup was made.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "database_bytes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "database_percent": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sending_failed": {
+            "description": "Given up within a day, or in need of a person.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sending_late_minutes": {
+            "description": "How long the oldest of them has been due.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sending_waits": {
+            "description": "Messages, payments and changes at other services that are due and not done.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "troubles": {
+            "description": "What needs a person. Empty when all is well.",
+            "items": {
+              "$ref": "#/components/schemas/HealthTrouble"
+            },
+            "type": "array"
+          },
+          "work": {
+            "description": "Timed work that is not well, by the names in the logs.",
+            "items": {
+              "$ref": "#/components/schemas/WorkHealth"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "troubles",
+          "work",
+          "sending_waits",
+          "sending_late_minutes",
+          "sending_failed",
+          "database_bytes",
+          "database_percent"
+        ],
+        "type": "object"
+      },
+      "HealthTrouble": {
+        "description": "What a person has to look at.",
+        "oneOf": [
+          {
+            "enum": [
+              "database_fills"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "backup_old",
+            "description": "The newest good backup is too old, or there never was one.",
+            "type": "string"
+          },
+          {
+            "const": "work_late",
+            "description": "Timed work has not begun when it should have.",
+            "type": "string"
+          },
+          {
+            "const": "work_fails",
+            "description": "Timed work fails again and again.",
+            "type": "string"
+          },
+          {
+            "const": "sending_stuck",
+            "description": "Messages, payments or changes at other services wait, and do not get through.",
+            "type": "string"
+          },
+          {
+            "const": "sending_failed",
+            "description": "Some of them were given up, or need a person to sign in to the service again.",
+            "type": "string"
+          }
+        ]
+      },
       "HearOldSystem": {
         "additionalProperties": false,
         "description": "Keeps the key that the old system signs its notices with. Without one it is forgotten.",
@@ -14485,6 +14715,7 @@
               "form_signed",
               "archived",
               "restored",
+              "erased",
               "booked",
               "waitlisted",
               "place_offered",
@@ -17452,6 +17683,10 @@
             ],
             "description": "As a client."
           },
+          "needs_second_factor": {
+            "description": "They work here, but this sign-in showed only one factor. Until it shows a second one, they are\nonly a client, and `roles` and `permissions` are empty.",
+            "type": "boolean"
+          },
           "permissions": {
             "description": "What the roles let them do. The app shows only that.",
             "items": {
@@ -17490,7 +17725,8 @@
           "permissions",
           "has_password",
           "second_ways",
-          "strong"
+          "strong",
+          "needs_second_factor"
         ],
         "type": "object"
       },
@@ -17822,6 +18058,47 @@
           "items"
         ],
         "type": "object"
+      },
+      "Mention": {
+        "properties": {
+          "about": {
+            "description": "Where the name stands, such as the title of a task or the person of a note.",
+            "type": "string"
+          },
+          "in": {
+            "$ref": "#/components/schemas/MentionIn"
+          }
+        },
+        "required": [
+          "in",
+          "about"
+        ],
+        "type": "object"
+      },
+      "MentionIn": {
+        "description": "Where the name of a client still stands in text that staff look at.",
+        "oneOf": [
+          {
+            "const": "task",
+            "description": "The title or notes of a task.",
+            "type": "string"
+          },
+          {
+            "const": "note",
+            "description": "A note about someone else.",
+            "type": "string"
+          },
+          {
+            "const": "pay",
+            "description": "What someone is paid extra, or why it is held.",
+            "type": "string"
+          },
+          {
+            "const": "expense",
+            "description": "The payee or note of an expense.",
+            "type": "string"
+          }
+        ]
       },
       "MerchantCards": {
         "properties": {
@@ -18842,6 +19119,20 @@
         ],
         "type": "object"
       },
+      "MyErasureLook": {
+        "properties": {
+          "unsettled": {
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "unsettled"
+        ],
+        "type": "object"
+      },
       "MyForms": {
         "properties": {
           "signed": {
@@ -19391,7 +19682,8 @@
           "text": {
             "maxLength": 2000,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           }
         },
         "required": [
@@ -21337,16 +21629,21 @@
         "description": "The person who may do everything. More owners can be added later.",
         "properties": {
           "email": {
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "family_name": {
             "maxLength": 80,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "given_name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -21873,7 +22170,10 @@
             "$ref": "#/components/schemas/Client"
           },
           "email": {
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "password": {
             "type": "string"
@@ -23448,33 +23748,42 @@
           "born_on": {
             "default": null,
             "description": "The day of birth, such as `1990-06-30`.",
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "day"
           },
           "family_name": {
             "default": "",
             "maxLength": 80,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "given_name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "language": {
             "default": null,
             "description": "The language they want to read, such as `en` or `es-US`.",
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "language"
           },
           "pronouns": {
             "default": "",
             "maxLength": 40,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -25040,6 +25349,11 @@
             "type": "string"
           },
           {
+            "const": "needs_second_factor",
+            "description": "They work here, and this sign-in showed only one factor. With a second one it goes on.",
+            "type": "string"
+          },
+          {
             "const": "sign_in_blocked",
             "description": "The studio keeps this person out. Only the studio can let them in again.",
             "type": "string"
@@ -25125,6 +25439,11 @@
             "type": "string"
           },
           {
+            "const": "last_second_factor",
+            "description": "Whoever works here keeps at least one second factor. Another one can be added first.",
+            "type": "string"
+          },
+          {
             "const": "wrong_moment",
             "description": "What was asked for does not fit the state it is in now, such as a post that is already out.",
             "type": "string"
@@ -25157,6 +25476,11 @@
           {
             "const": "cannot_join",
             "description": "Something stands in the way of joining two records. Comparing them says what.",
+            "type": "string"
+          },
+          {
+            "const": "not_settled",
+            "description": "Something has to be settled first, such as a membership or an order.",
             "type": "string"
           },
           {
@@ -26119,6 +26443,11 @@
           {
             "const": "offer.changed",
             "description": "What a website shows of the offer: products, prices, services, instructors, studios.",
+            "type": "string"
+          },
+          {
+            "const": "person.erased",
+            "description": "A client was erased. Whoever keeps something about this `person_id` deletes it too.",
             "type": "string"
           }
         ]
@@ -29409,7 +29738,10 @@
             "description": "The six digits the app shows now.",
             "properties": {
               "code": {
-                "type": "string"
+                "maxLength": 20,
+                "pattern": "^\\p{White_Space}*([0-9]\\p{White_Space}*){6}$",
+                "type": "string",
+                "x-typed": "app_code"
               },
               "type": {
                 "const": "authenticator",
@@ -29426,7 +29758,10 @@
             "description": "One of the ten codes that were shown once.",
             "properties": {
               "code": {
-                "type": "string"
+                "maxLength": 60,
+                "pattern": "^[^0-9A-Za-z]*([0-9A-Za-z][^0-9A-Za-z]*){16}$",
+                "type": "string",
+                "x-typed": "recovery_code"
               },
               "type": {
                 "const": "recovery_code",
@@ -30439,7 +30774,10 @@
         "properties": {
           "language": {
             "description": "One of those the page shows.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "token": {
             "type": "string"
@@ -30610,7 +30948,10 @@
         "properties": {
           "password": {
             "description": "Between 10 and 128 letters. No rules about signs, but not only digits.",
-            "type": "string"
+            "maxLength": 128,
+            "minLength": 10,
+            "type": "string",
+            "x-typed": "password"
           }
         },
         "required": [
@@ -30966,37 +31307,52 @@
         "properties": {
           "code": {
             "description": "The code the installer showed.",
-            "type": "string"
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
           },
           "company_name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "currency": {
             "description": "Three letters, such as `USD`.",
-            "type": "string"
+            "maxLength": 3,
+            "pattern": "^[A-Z]{3}$",
+            "type": "string",
+            "x-typed": "currency"
           },
           "language": {
             "description": "Such as `en` or `es-US`.",
-            "type": "string"
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
+            "type": "string",
+            "x-typed": "language"
           },
           "owner": {
             "$ref": "#/components/schemas/Owner"
           },
           "studio_name": {
             "description": "The first studio. Without a name it is called as the company is.",
+            "maxLength": 80,
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "line"
           },
           "studio_style": {
             "$ref": "#/components/schemas/StudioStyle"
           },
           "time_zone": {
             "description": "By its IANA name, such as `America/New_York`.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[A-Za-z0-9_+\\-]+(/[A-Za-z0-9_+\\-]+)*$",
+            "type": "string",
+            "x-typed": "time_zone"
           }
         },
         "required": [
@@ -32441,14 +32797,21 @@
         "additionalProperties": false,
         "properties": {
           "email": {
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "language": {
+            "default": null,
             "description": "For the email, such as `es`. Without it, the company's language is used.",
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "language"
           }
         },
         "required": [
@@ -32557,11 +32920,15 @@
             "x-typed": "email"
           },
           "language": {
+            "default": null,
             "description": "Of the email with the code. Without one, that of the company.",
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "language"
           }
         },
         "required": [
@@ -32655,15 +33022,21 @@
         "description": "Sends a code to an email address. It opens this website only.",
         "properties": {
           "email": {
-            "type": "string"
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": "string",
+            "x-typed": "email"
           },
           "language": {
             "default": null,
             "description": "Of the email with the code. Without one, that of the company.",
+            "maxLength": 6,
+            "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$",
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "x-typed": "language"
           }
         },
         "required": [
@@ -34894,6 +35267,66 @@
         ],
         "type": "object"
       },
+      "Unsettled": {
+        "description": "What has to be settled first, before a record can be erased.",
+        "oneOf": [
+          {
+            "const": "works_here",
+            "description": "They have or had a role, taught or were paid. What staff did stays under their name.",
+            "type": "string"
+          },
+          {
+            "const": "membership",
+            "description": "A membership that has not ended, as the member or as the payer.",
+            "type": "string"
+          },
+          {
+            "const": "coming",
+            "description": "A place, a wait or a hold in a session that is not over, or in a course that is not over.",
+            "type": "string"
+          },
+          {
+            "const": "standing_time",
+            "description": "A standing time that has not ended.",
+            "type": "string"
+          },
+          {
+            "const": "request",
+            "description": "An open appointment request.",
+            "type": "string"
+          },
+          {
+            "const": "unpaid",
+            "description": "An order that waits for payment or is open, a fee that is due, or a payment that the bank\ntook back and nobody settled.",
+            "type": "string"
+          },
+          {
+            "const": "payment_under_way",
+            "description": "A payment or a refund is not settled, or a card is being saved.",
+            "type": "string"
+          },
+          {
+            "const": "pass",
+            "description": "A pass that is active or paused.",
+            "type": "string"
+          },
+          {
+            "const": "credit",
+            "description": "The credit at a merchant is not zero.",
+            "type": "string"
+          },
+          {
+            "const": "only_guardian",
+            "description": "They look after someone who has no other guardian.",
+            "type": "string"
+          },
+          {
+            "const": "import",
+            "description": "An import still has work to do, or a file that was not read yet.",
+            "type": "string"
+          }
+        ]
+      },
       "UntagPerson": {
         "additionalProperties": false,
         "properties": {
@@ -36574,6 +37007,31 @@
           }
         ]
       },
+      "WorkHealth": {
+        "description": "One kind of timed work that is late or failed the last time.",
+        "properties": {
+          "faults_in_a_row": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "late_minutes": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Such as `back_up`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "late_minutes",
+          "faults_in_a_row"
+        ],
+        "type": "object"
+      },
       "WorkHours": {
         "additionalProperties": false,
         "description": "When someone works on tasks, on the clock of the studio.",
@@ -36931,7 +37389,7 @@
     },
     "/api/v1/accounts/reset-second-factor": {
       "post": {
-        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it.",
+        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it. It also takes away their password, their other addresses and the other services that sign them in, so only a code to their main email is left, and what their role allows stands still until they add a second factor.",
         "operationId": "reset_second_factor",
         "parameters": [
           {
@@ -38912,7 +39370,7 @@
     },
     "/api/v1/auth/authenticator/confirm": {
       "post": {
-        "description": "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped.",
+        "description": "Turns the authenticator app on as a second factor. With the first second factor come the recovery codes, every other browser and phone is signed out, and every program that acts for this person is stopped. Replacing an app signs out every other browser and phone too.",
         "operationId": "confirm_authenticator",
         "parameters": [
           {
@@ -38968,7 +39426,7 @@
     },
     "/api/v1/auth/authenticator/remove": {
       "post": {
-        "description": "Turns the authenticator app off. It needs the second factor of the last 10 minutes.",
+        "description": "Turns the authenticator app off. It needs the second factor of the last 10 minutes. Whoever works here keeps at least one second factor.",
         "operationId": "remove_authenticator",
         "parameters": [
           {
@@ -39022,7 +39480,7 @@
     },
     "/api/v1/auth/authenticator/start": {
       "post": {
-        "description": "Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent.",
+        "description": "Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent. Starting again while an app is on replaces it once the new one is confirmed, and needs the second factor of the last 10 minutes.",
         "operationId": "start_authenticator",
         "parameters": [
           {
@@ -39769,7 +40227,7 @@
     },
     "/api/v1/auth/passkeys/remove": {
       "post": {
-        "description": "Ends the use of one passkey. It needs the second factor of the last 10 minutes.",
+        "description": "Ends the use of one passkey. It needs the second factor of the last 10 minutes. Whoever works here keeps at least one second factor.",
         "operationId": "remove_passkey",
         "parameters": [
           {
@@ -44718,9 +45176,39 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/erasures": {
+      "get": {
+        "description": "The last clients whose records were erased, the newest first, and the services that still hold them.",
+        "operationId": "list_erasures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erasures"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who was erased",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/events": {
       "get": {
-        "description": "What happened after a number, the oldest first: bookings, classes, orders and the offer, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
+        "description": "What happened after a number, the oldest first: bookings, classes, orders, the offer and erased clients, by their ids. For a server that missed something it should have been told, or that asks instead of being told.",
         "operationId": "list_events",
         "parameters": [
           {
@@ -53447,6 +53935,92 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/me/erase": {
+      "post": {
+        "description": "Removes all that names the person who asks, while the books stay and point to a record without details. It cannot be undone.",
+        "operationId": "erase_me",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "typed_name": "Ana Diaz"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EraseMe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Erase my record",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/erasure": {
+      "get": {
+        "description": "What a client still has to settle before they can erase their own record.",
+        "operationId": "look_at_my_erasure",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyErasureLook"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What stands in the way of erasing me",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/family": {
       "get": {
         "description": "The people whom the person who asks looks after, such as their children, and whether they may book and pay for each.",
@@ -58254,6 +58828,104 @@
           }
         },
         "summary": "Say that two records are of different people",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/erase": {
+      "post": {
+        "description": "Removes all that names a client, while the books stay and point to a record without details. It cannot be undone.",
+        "operationId": "erase_person",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "typed_name": "Ana Diaz"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ErasePerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Erase a client",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/erasure": {
+      "get": {
+        "description": "What still has to be settled, and where their name stands in text that staff look at, before a client can be erased. It cannot be undone.",
+        "operationId": "look_at_erasure",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureLook"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What stands in the way of erasing a client",
         "x-studio-sites": false
       }
     },
@@ -66271,6 +66943,36 @@
           }
         },
         "summary": "Try a backup",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/upkeep/health": {
+      "get": {
+        "description": "Backups, timed work, outgoing messages and payments, and the size of the database, with what needs a person.",
+        "operationId": "get_health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How the installation does",
         "x-studio-sites": false
       }
     },

@@ -319,7 +319,7 @@ impl Command for SetLetterLanguage {
     fn example() -> Self {
         Self {
             token: MADE_UP.to_owned(),
-            language: "es".to_owned(),
+            language: "es".into(),
         }
     }
 
@@ -330,7 +330,7 @@ impl Command for SetLetterLanguage {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let person = open(&self.token, repos, ask)?.one.person;
         let mut spoken = languages(repos)?.into_iter();
-        let chosen = spoken.find(|one| one.as_str() == self.language);
+        let chosen = spoken.find(|one| one.as_str() == self.language.as_typed().trim());
         let mut form = Form::default();
         form.check("language", chosen.is_some());
         form.finish()?;

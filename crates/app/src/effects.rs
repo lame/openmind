@@ -97,7 +97,26 @@ pub async fn run_due(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     finish(outside, broken)
 }
 
-/// The same for connected apps, in a run beside the other one. No app waits for another here: what is
+/// Runs what is due for so long, and answers whether that was enough. What is left stays due, so that
+/// a service that answers slowly does not keep everything else waiting.
+pub async fn run_some(outside: Outside<'_>, most: SignedDuration) -> Result<bool, DbFault> {
+    let until = after(outside.clock.now(), most);
+    let mut broken = None;
+    loop {
+        let claimed = claim(outside, Lanes::AllOthers)?;
+        if claimed.is_empty() {
+            return broken.map_or(Ok(true), Err);
+        }
+        for effect in claimed {
+            broken = run_one(outside, &effect).await.err().or(broken);
+        }
+        if outside.clock.now() >= until {
+            return broken.map_or(Ok(false), Err);
+        }
+    }
+}
+
+/// The same as [`run_due`] for connected apps, in a run beside the other one. No app waits for another here: what is
 /// taken at once is always for different ones.
 pub async fn run_apps(outside: Outside<'_>) -> Result<Timestamp, DbFault> {
     sending_news::plan(outside)?;
@@ -296,11 +315,7 @@ fn write(
             request,
             version,
         } => telling::requests::letter(repos, person, (request, *version), now),
-        Effect::TellOfSubstitute {
-            person,
-            substitution,
-            news,
-        } => telling::substitutes::letter(repos, person, (substitution, *news), &beside),
+        Effect::TellOfSubstitute { .. } => substitute_letter(repos, &claimed.effect, &beside),
         Effect::SendReceipt { .. } | Effect::TellOfBill { .. } | Effect::RemindOfCard { .. } => {
             letter_about_money(repos, &claimed.effect, now)
         }
@@ -325,6 +340,7 @@ fn write(
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
+        | Effect::EraseOutside { .. }
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
         | Effect::TellServer(_)
@@ -336,6 +352,23 @@ fn write(
         | Effect::TellOldSide { .. } => Ok(None),
         Effect::SendLive(mail) => online::letters::write(repos, &outside.secrets.root, now, mail),
     }
+}
+
+/// What someone hears about a class that needs someone else.
+fn substitute_letter(
+    repos: &dyn Repos,
+    effect: &Effect,
+    beside: &Beside<'_>,
+) -> Result<Option<OutgoingMessage>, DbFault> {
+    let Effect::TellOfSubstitute {
+        person,
+        substitution,
+        news,
+    } = effect
+    else {
+        return Ok(None);
+    };
+    telling::substitutes::letter(repos, person, (substitution, *news), beside)
 }
 
 /// What was paid, what is to be paid, and a card that no longer pays.
@@ -411,6 +444,7 @@ fn is_news(effect: &Effect) -> bool {
         | Effect::FollowRefund { .. }
         | Effect::ReadBalance(_)
         | Effect::ReadCards { .. }
+        | Effect::EraseOutside { .. }
         | Effect::RemoveCard(_)
         | Effect::RebuildSite(_)
         | Effect::CatchUpApp(_)
@@ -460,7 +494,8 @@ async fn act_outside(
         | Effect::TendLiveRoom { .. }
         | Effect::TellServer(_)
         | Effect::CatchUpApp(_)
-        | Effect::GiveBackAccess { .. } => call_theirs(outside, &claimed.effect).await?,
+        | Effect::GiveBackAccess { .. }
+        | Effect::EraseOutside { .. } => call_theirs(outside, &claimed.effect).await?,
         Effect::SendSignInCode(_)
         | Effect::SendSiteCode(_)
         | Effect::SendAddressCode(_)
@@ -582,6 +617,9 @@ async fn call_theirs(
     }
     if let Effect::TendLiveRoom { event, work } = effect {
         return online::rooms::carry_out(outside, event, work.clone()).await;
+    }
+    if let Effect::EraseOutside { person } = effect {
+        return Ok(Some(crate::erasing::erase_outside(outside, person).await?));
     }
     linked::carry_out(outside, effect).await
 }

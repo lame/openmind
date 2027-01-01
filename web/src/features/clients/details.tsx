@@ -1,7 +1,11 @@
 import type { Schemas } from '../../api/client.ts';
+import { dayIn } from '../../domain/days.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { SelectField, TextField } from '../../parts/form.tsx';
+import type { Check } from '../../parts/live-check.ts';
+import { found } from '../../parts/use-rules.ts';
+import { usePlatform } from '../../platform/platform.ts';
 
 type Details = Schemas['PersonDetails'];
 
@@ -17,6 +21,19 @@ export const readDetails = (typed: Typed): Details => ({
   born_on: typed.maybe('details.born_on'),
   language: typed.maybe('details.language'),
 });
+
+/** Where a day begins first. What is not today there yet, is today nowhere. */
+const FIRST_ZONE = 'Pacific/Kiritimati';
+
+/** Nobody is born tomorrow. The server asks it for the studio's own day. */
+export function useBornLater(): Check {
+  const { now } = usePlatform();
+  const text = useMessages().fitting['later_day'];
+  return (typed) =>
+    typed.text('details.born_on') > dayIn(FIRST_ZONE, now())
+      ? [found('details.born_on', 'wrong_form', text)]
+      : [];
+}
 
 export function DetailFields({ now }: { now?: Details }) {
   const texts = useMessages().clientsPage;

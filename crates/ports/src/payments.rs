@@ -366,6 +366,8 @@ pub trait Payments {
     async fn save_method(&self, customer: &ProviderCustomer) -> Written<Secret>;
     async fn methods(&self, customer: &ProviderCustomer) -> Result<Vec<MethodSeen>, ServiceFault>;
     async fn remove_method(&self, method: &ProviderMethod) -> Written<()>;
+    /// Forgets a person at the provider, and with them the cards kept there.
+    async fn remove_customer(&self, customer: &ProviderCustomer) -> Written<()>;
     async fn moves(&self, ask: &MovesAsk) -> Result<MovesPage, ServiceFault>;
     /// `signature` is the header that the provider signs with.
     fn read_notice(

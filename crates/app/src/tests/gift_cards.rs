@@ -25,7 +25,7 @@ use super::sales::back;
 use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
-use crate::jobs::run_due;
+use crate::jobs::run_at_once;
 
 pub fn gift_card(lasts: Lasts) -> CreateProduct {
     CreateProduct {
@@ -129,7 +129,7 @@ impl Desk {
             now: self.office.now,
             ..self.office.studio.ask(&Actor::Job(OwnWork::TimedJobs))
         };
-        run_due(&self.office.studio.store, &ask).unwrap();
+        run_at_once(&self.office.studio.store, &ask).unwrap();
     }
 }
 

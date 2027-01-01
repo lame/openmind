@@ -1,9 +1,10 @@
 //! [`Database`] over the Durable Object's own `SQLite`. `tests/worker` runs the same tests on it
 //! as on rusqlite.
 
+use crate::recording;
 use openmind_ports::database::{
-    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table,
-    check_values,
+    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Stock, Table,
+    check_values, statements, stock,
 };
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
@@ -44,6 +45,7 @@ impl Statements {
         keep: Keep,
     ) -> Result<T, E> {
         let mut answer = None;
+        let before = recording::rows();
         let closed = self.storage.transaction_sync(|| {
             let result = work(self);
             let commit = keep == Keep::Changes && result.is_ok();
@@ -53,6 +55,7 @@ impl Statements {
             }
             Err(worker::Error::RustError("undo".to_owned()))
         });
+        recording::note(|work| work.transacted(before));
         let answer = answer.unwrap_or(Err(DbFault::Unavailable.into()))?;
         match (keep, closed) {
             (Keep::Changes, Err(error)) => Err(fault(&error).into()),
@@ -87,6 +90,12 @@ impl Statements {
     }
 }
 
+/// Counts a statement that is done.
+fn ran(cursor: &SqlCursor) {
+    let count = |rows: usize| u64::try_from(rows).unwrap_or(0);
+    recording::note(|work| work.ran(count(cursor.rows_read()), count(cursor.rows_written())));
+}
+
 fn bound(value: &SqlValue) -> SqlStorageValue {
     match value {
         SqlValue::Null => SqlStorageValue::Null,
@@ -114,13 +123,14 @@ impl Statements {
                 values: &values,
             })?;
         }
+        ran(&cursor);
         Ok(())
     }
 }
 
 impl Sql for Statements {
     fn run(&self, sql: &'static str, values: &[SqlValue]) -> Result<u64, DbFault> {
-        self.start(sql, values)?;
+        ran(&self.start(sql, values)?);
         // The cursor's own count includes the entries of each index.
         let counts = self.rows("SELECT changes() AS n", &[], |row| row.int("n"))?;
         let count = counts.first().ok_or(DbFault::Unavailable)?;
@@ -141,6 +151,10 @@ impl Sql for Statements {
         Ok(all)
     }
 
+    fn size_bytes(&self) -> Result<u64, DbFault> {
+        u64::try_from(self.sql.database_size()).map_err(|_| DbFault::TooLarge)
+    }
+
     fn script(&self, sql: &'static str) -> Result<(), DbFault> {
         self.start(sql, &[]).map(drop)
     }
@@ -157,11 +171,18 @@ impl Sql for Statements {
             .raw()
             .next();
         match page.transpose().map_err(|error| fault(&error))?.as_deref() {
-            Some([SqlStorageValue::String(rows), SqlStorageValue::String(last)]) => {
-                let (rows, last) = (rows.clone(), last.clone());
-                Ok(Some(Page { rows, last }))
-            }
-            Some([SqlStorageValue::Null, _]) => Ok(None),
+            Some(
+                [
+                    SqlStorageValue::String(rows),
+                    SqlStorageValue::String(last),
+                    SqlStorageValue::Integer(cut),
+                ],
+            ) => Ok(Some(Page {
+                rows: rows.clone(),
+                last: last.clone(),
+                is_cut: *cut != 0,
+            })),
+            Some([SqlStorageValue::Null, ..]) => Ok(None),
             _ => Err(DbFault::Corrupt { column: "rows" }),
         }
     }
@@ -170,13 +191,41 @@ impl Sql for Statements {
         self.start(&table.fill(), &[rows.into()]).map(drop)
     }
 
-    fn count(&self, table: &Table) -> Result<u64, DbFault> {
-        let count = self.start(&table.count(), &[])?.raw().next();
-        match count.transpose().map_err(|error| fault(&error))?.as_deref() {
-            Some([SqlStorageValue::Integer(count)]) => u64::try_from(*count).ok(),
+    fn size(&self, table: &Table) -> Result<u64, DbFault> {
+        let size = self.start(&table.size(), &[])?.raw().next();
+        match size.transpose().map_err(|error| fault(&error))?.as_deref() {
+            Some([SqlStorageValue::Integer(rows)]) => u64::try_from(*rows).ok(),
             _ => None,
         }
         .ok_or(DbFault::Corrupt { column: "n" })
+    }
+
+    fn count(&self, table: &Table, after: Option<&str>, at_most: u32) -> Result<Stock, DbFault> {
+        let values = [after.into(), i64::from(at_most).into()];
+        let count = self
+            .start(&table.count(after.is_none()), &values)?
+            .raw()
+            .next();
+        match count.transpose().map_err(|error| fault(&error))?.as_deref() {
+            Some(
+                [
+                    SqlStorageValue::Integer(rows),
+                    SqlStorageValue::Integer(sum),
+                    last,
+                ],
+            ) => {
+                let last = match last {
+                    SqlStorageValue::String(last) => Some(last.clone()),
+                    SqlStorageValue::Null
+                    | SqlStorageValue::Boolean(_)
+                    | SqlStorageValue::Integer(_)
+                    | SqlStorageValue::Float(_)
+                    | SqlStorageValue::Blob(_) => None,
+                };
+                stock((*rows, *sum, last), at_most)
+            }
+            _ => Err(DbFault::Corrupt { column: "n" }),
+        }
     }
 
     fn record(&self, table: &Table) -> Result<(), DbFault> {
@@ -187,14 +236,31 @@ impl Sql for Statements {
     }
 
     fn replay(&self, table: &Table, change: &Change) -> Result<(), DbFault> {
-        for (sql, values) in change.statements(table)? {
+        for (sql, values) in statements(change, table)? {
             self.start(&sql, &values)?;
         }
         Ok(())
     }
 
-    fn stage(&self, staged: &Table) -> Result<(), DbFault> {
-        self.start(&staged.create(), &[]).map(drop)
+    fn rests(&self, table: &Table, key: &str) -> Result<Vec<Change>, DbFault> {
+        let mut rests = Vec::new();
+        for (part, sql) in table.rests() {
+            let found = self.start(&sql, &[key.into()])?.raw().next();
+            let found = found.transpose().map_err(|error| fault(&error))?;
+            if let Some([SqlStorageValue::String(text)]) = found.as_deref() {
+                let (key, text) = (key.to_owned(), text.clone());
+                rests.push(Change::Rest { key, part, text });
+            }
+        }
+        Ok(rests)
+    }
+
+    fn stage(&self, table: &Table) -> Result<(), DbFault> {
+        self.start(&table.staged().create(), &[]).map(drop)
+    }
+
+    fn settle(&self, table: &Table) -> Result<(), DbFault> {
+        self.start(&table.settle(), &[]).map(drop)
     }
 
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {

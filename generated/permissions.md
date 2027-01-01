@@ -32,6 +32,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
 | `sign_out_elsewhere` | Access | `SignedIn` | only a person | OwnPages |
+| `look_at_my_erasure` | Reads | `SignedIn` | only a person | OwnPages |
+| `erase_me` | Access | `Strong(SignedIn)` | only a person | OwnPages |
 | `list_my_emails` | Reads | `SignedIn` | only a person | OwnPages |
 | `start_my_email` | ReachesPeople | `Fresh(SignedIn)` | only a person | OwnPages |
 | `finish_my_email` | Access | `Fresh(SignedIn)` | only a person | OwnPages |
@@ -189,6 +191,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `compare_records` | Reads | `CanSomewhere(PeopleEdit)` | ReadPeople | OwnPages |
 | `join_records` | Access | `Fresh(CanSomewhere(PeopleEdit))` | EditPeople | OwnPages |
 | `keep_apart` | Draft | `CanSomewhere(PeopleEdit)` | EditPeople | OwnPages |
+| `look_at_erasure` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `erase_person` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
+| `list_erasures` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `write_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
 | `change_note` | Draft | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
 | `remove_note` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | EditPeople | OwnPages |
@@ -529,6 +534,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_programs` | Reads | `Can(CompanyEdit, Company)` | only a person | OwnPages |
 | `add_program` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `remove_program` | Access | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `get_health` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
 | `list_backups` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
 | `compare_backup` | Reads | `Can(UpkeepAct, Company)` | only a person | OwnPages |
 | `make_backup` | Change | `Strong(Can(UpkeepAct, Company))` | only a person | OwnPages |

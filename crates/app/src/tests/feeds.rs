@@ -247,6 +247,7 @@ fn a_program_neither_chooses_the_small_copy_nor_says_that_people_agreed() {
     let agent = Actor::Agent {
         person,
         roles,
+        held_back: Vec::new(),
         grant: Id::example(1),
         scopes: vec![ApiScope::Draft, ApiScope::Publish],
     };

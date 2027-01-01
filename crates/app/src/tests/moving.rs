@@ -91,6 +91,7 @@ fn taken(office: &Office) -> (MoveTicket, String) {
 fn checked_backup(office: &Office, number: u8, at: Timestamp) -> Id<Backup> {
     let backup = id::<Backup>(number);
     let manifest = Manifest {
+        form: openmind_core::backup::FORM,
         backup_id: backup.clone(),
         schema_version: 1,
         parts: 0,
@@ -180,6 +181,7 @@ fn a_ticket_needs_an_owner_a_strong_sign_in_and_a_second_factor() {
             role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         strength: Strength::Usual,
     };
     assert_eq!(
@@ -206,6 +208,7 @@ fn a_ticket_needs_an_owner_a_strong_sign_in_and_a_second_factor() {
             role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::ReadStudio],
     };
@@ -236,6 +239,7 @@ fn a_ticket_is_refused_in_a_try_out() {
             role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         strength: Strength::Strong,
     };
     let ask = Ask {
@@ -803,6 +807,7 @@ fn bucket_of(backup: &Id<Backup>) -> FakeBucket {
     FakeBucket(vec![
         ("media/a.jpg".to_owned(), b"picture".to_vec()),
         ("upkeep/door/x".to_owned(), b"door".to_vec()),
+        ("upgrades/00001-00002.json".to_owned(), b"way".to_vec()),
         (format!("backups/{backup}/0000"), b"part".to_vec()),
         ("backups/bak_other/0000".to_owned(), b"old".to_vec()),
     ])
@@ -851,7 +856,12 @@ fn object_reads_only_plain_files_and_the_newest_checked_backup() {
             .unwrap()
             .is_ok()
     );
-    for refused in ["upkeep/door/x", "backups/bak_other/0000", "missing"] {
+    for refused in [
+        "upkeep/door/x",
+        "upgrades/00001-00002.json",
+        "backups/bak_other/0000",
+        "missing",
+    ] {
         assert_eq!(
             stop_code(
                 old::object(&bucket, store, &claim, refused, now)

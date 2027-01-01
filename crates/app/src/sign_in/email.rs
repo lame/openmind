@@ -38,8 +38,8 @@ impl Command for StartEmailSignIn {
 
     fn example() -> Self {
         Self {
-            email: "ana@example.com".to_owned(),
-            language: Some("en".to_owned()),
+            email: "ana@example.com".into(),
+            language: Some("en".into()),
         }
     }
 
@@ -101,13 +101,10 @@ pub(super) fn read_address(
 ) -> Result<(Email, Locale), Stop> {
     let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
     let mut form = Form::default();
-    let email: Result<Email, _> = form.read("email", &typed.email);
-    let language = typed.language.as_deref();
-    let language: Result<Locale, _> = language.map_or(Ok(company.default_locale), |language| {
-        form.read("language", language)
-    });
+    let email = form.take("email", &typed.email);
+    let language = form.take("language", &typed.language);
     form.finish()?;
-    Ok((email?, language?))
+    Ok((email?, language?.unwrap_or(company.default_locale)))
 }
 
 pub fn address_hash(email: &Email, ask: &Ask<'_>) -> String {
@@ -164,7 +161,7 @@ impl Command for FinishEmailSignIn {
     fn example() -> Self {
         Self {
             challenge_id: Id::example(1),
-            code: "0123 4567".to_owned(),
+            code: "0123 4567".into(),
             client: Client::Web,
         }
     }
@@ -179,7 +176,7 @@ impl Command for FinishEmailSignIn {
             .challenge(ChallengeKind::EmailCode, &self.challenge_id)?
             .ok_or(ProblemCode::CodeOver)?;
         let expected = code(&ask.secrets.root, &challenge.id);
-        match check_code(&expected, &self.code, challenge.facts, ask.now) {
+        match check_code(&expected, self.code.as_typed(), challenge.facts, ask.now) {
             CodeCheck::Over => return Err(ProblemCode::CodeOver.into()),
             CodeCheck::Wrong => {
                 repos.sign_in().spend_try(&challenge.id)?;

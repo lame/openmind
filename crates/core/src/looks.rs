@@ -181,6 +181,8 @@ typable! {
     );
     GiftCode: looks("gift_code", r"^[ \-]*([0-9A-Za-z][ \-]*){16}$", 60);
     EmailedCode: looks("emailed_code", r"^[\p{White_Space}\-]*([0-9][\p{White_Space}\-]*){8}$", 20);
+    AppCode: looks("app_code", r"^\p{White_Space}*([0-9]\p{White_Space}*){6}$", 20);
+    RecoveryCode: looks("recovery_code", r"^[^0-9A-Za-z]*([0-9A-Za-z][^0-9A-Za-z]*){16}$", 60);
     Color: looks("color", r"^#[0-9A-Fa-f]{6}$", 7);
 }
 
@@ -227,6 +229,14 @@ pub struct Color(String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EmailedCode;
 
+/// Six digits that an authenticator app shows. Spaces between them do not matter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppCode;
+
+/// Sixteen letters and digits for the day the phone is lost. Whatever stands between them does not matter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RecoveryCode;
+
 /// Two letters, such as `US`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Country(String);
@@ -263,11 +273,36 @@ impl FromStr for EmailedCode {
     type Err = OtherForm;
 
     fn from_str(text: &str) -> Result<Self, OtherForm> {
-        let digits = text
-            .chars()
-            .filter(|one| !one.is_whitespace() && *one != '-');
-        let is_code = digits.clone().count() == 8 && digits.clone().all(|one| one.is_ascii_digit());
+        let is_code = are_digits(text, 8, |one| one.is_whitespace() || one == '-');
         (is_code && text.chars().count() <= Self::LOOKS.longest)
+            .then_some(Self)
+            .ok_or(OtherForm)
+    }
+}
+
+/// Whether these are so many digits, apart from what does not matter.
+fn are_digits(text: &str, count: usize, is_between: impl Fn(char) -> bool) -> bool {
+    let digits: Vec<_> = text.chars().filter(|one| !is_between(*one)).collect();
+    digits.len() == count && digits.iter().all(char::is_ascii_digit)
+}
+
+impl FromStr for AppCode {
+    type Err = OtherForm;
+
+    fn from_str(text: &str) -> Result<Self, OtherForm> {
+        let is_code = are_digits(text, 6, char::is_whitespace);
+        (is_code && text.chars().count() <= Self::LOOKS.longest)
+            .then_some(Self)
+            .ok_or(OtherForm)
+    }
+}
+
+impl FromStr for RecoveryCode {
+    type Err = OtherForm;
+
+    fn from_str(text: &str) -> Result<Self, OtherForm> {
+        let letters = text.chars().filter(char::is_ascii_alphanumeric).count();
+        (letters == 16 && text.chars().count() <= Self::LOOKS.longest)
             .then_some(Self)
             .ok_or(OtherForm)
     }

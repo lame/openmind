@@ -9,6 +9,8 @@ export type Rule =
       readonly least?: number;
       readonly most?: number;
     }
+  /** A new password. Every letter counts, also spaces at its ends. */
+  | { readonly is: 'password'; readonly least?: number; readonly most?: number }
   /** Something with a form of its own, such as an email address: one of `Rules.kinds`. */
   | { readonly is: 'kind'; readonly kind: string; readonly maybe?: true }
   | { readonly is: 'whole'; readonly least: number; readonly most?: number }
@@ -32,7 +34,7 @@ export interface Rules {
 
 export interface Mistake {
   /** Those of the server that can be told from what was typed alone. */
-  readonly code: 'missing' | 'too_short' | 'too_long' | 'wrong_form';
+  readonly code: 'missing' | 'too_short' | 'too_long' | 'wrong_form' | 'well_known';
   /** What it should have been, for a text that says so. */
   readonly kind?: string | undefined;
   readonly least?: number | undefined;
@@ -90,6 +92,17 @@ function wrongWords(rule: Words, typed: string): Mistake[] {
       ? /[^\P{Cc}\n]/u.test(withEnds(typed))
       : rule.is === 'line' && /\p{Cc}/u.test(text);
   return odd ? [{ code: 'wrong_form', kind: rule.is }] : [];
+}
+
+/** Few different letters, or digits alone, are among the first that anyone tries. */
+function wrongPassword(rule: Extract<Rule, { is: 'password' }>, typed: string): Mistake[] {
+  const code = tooMany(typed, rule);
+  if (code !== null) {
+    return [{ code, least: rule.least, most: rule.most }];
+  }
+  const kinds = new Set(typed.toLowerCase().match(/[\p{Alphabetic}\p{N}]/gu));
+  const isOfDigits = [...kinds].every((one) => /[0-9]/.test(one));
+  return kinds.size < 4 || isOfDigits ? [{ code: 'well_known' }] : [];
 }
 
 /** Whether a text can be read as one of the kinds. */
@@ -206,6 +219,9 @@ export function hold(rules: Rules, rule: Rule, value: unknown, at: Place = START
   }
   if (rule.is === 'whole' || rule.is === 'money') {
     return typeof value === 'number' ? wrongNumber(rule, value, at) : [];
+  }
+  if (rule.is === 'password') {
+    return inPlace(at, value, (text) => wrongPassword(rule, text));
   }
   if (rule.is === 'kind') {
     const mayBeEmpty = rule.maybe === true;

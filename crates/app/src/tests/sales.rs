@@ -425,7 +425,7 @@ fn a_refund_of_a_pass_that_ran_out_takes_from_what_was_kept_of_it() {
         now: till.office.now,
         ..studio.ask(&Actor::Job(OwnWork::TimedJobs))
     };
-    assert!(crate::jobs::run_due(&studio.store, &ask).is_ok());
+    assert!(crate::jobs::run_at_once(&studio.store, &ask).is_ok());
     assert_eq!(till.holds("breakage_income"), -10_000);
     till.refunds(&back(&order, 0, 5_500));
     assert_eq!(till.holds("breakage_income"), -5_000);

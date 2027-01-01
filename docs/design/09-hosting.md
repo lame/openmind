@@ -113,26 +113,26 @@ The owner is to see the use and the expected invoice on one page, every day.
 
 ## Backups
 
-- **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly.
+- **Point-in-time recovery** from Cloudflare covers the last 30 days, for mistakes noticed quickly. Openmind keeps the bookmark of the moment before each upgrade that changes the database ([section 3](03-data-model.md#changing-the-schema)). With it, `cf durable-objects export` reads the database as it was then, and changes nothing. Bringing the live database itself back to a bookmark needs code in the object, which is not written. It would also undo everything since, and the release of that time has to be in place first, because the steps are undone too. **Neither was tried:** both need a real Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)).
 - **Our own backup** goes to R2 nightly, encrypted, and can be opened without Cloudflare's help.
 
-*How it is made:* the object reads all tables in one go, without a pause, so nothing can change in between. It packs and seals the rows as it reads them, in parts of 1 MB. Then it writes the parts to R2. For a database of 100 MB the studio waits a few seconds, at three at night. Only the packed parts stand in memory. A copy of more than 64 MB packed is refused, and the settings page says that it failed: the platform gives 128 MB of memory. Before a company comes near that, a larger method is built: the same read in pages, with changed rows read again at the end. The settings page shows the size.
+*How it is made:* the object reads the tables in pages, with a pause after each for everyone else, and takes along what was changed since the page before ([section 31](31-ledger.md#how-it-is-sent)). So the studio goes on working meanwhile, and the copy still shows one single moment. It packs and seals the rows as it reads them, in parts of 1 MB, and writes each to R2 at once. So its size has no limit of ours, only the time that Cloudflare gives one task: 15 minutes, and 5 minutes of computing, which `limits.cpu_ms` in `wrangler.jsonc` asks for. The settings page shows the size.
 
 *The form:* a gzip file of lines of JSON, cut into parts. Each part is sealed with a key made from `ROOT_SECRET`, for its backup and its place in it, so a part that is changed, swapped or missing is noticed. `tools/open-backup` opens a downloaded one on any computer. **Without `ROOT_SECRET` no backup opens,** so the recovery sheet of the installer matters.
 
 Cloudflare also has an export of an object's database, new this month. Its page says it is meant for debugging and not for backups, can miss the latest writes, and cannot be loaded back. So we do not use it for this.
 
-Then the copy is read back from R2: every part must open, and every table must have as many rows as were read. From M3 on the journal sums are compared too. Only then is the manifest written, read back too, and the copy called a backup. Each week one is restored in an empty database: a Durable Object of a class of its own (`TrialDatabase`), which can send nothing and is wiped afterwards. There the foreign keys are checked, and every table must come out with the same hash. A person can ask for both on the settings page.
+Then the copy is read back from R2: every part must open, and hold exactly the lines that were written. Only then is the manifest written, read back too, and the copy called a backup. Each week one is restored in an empty database: a Durable Object of a class of its own (`TrialDatabase`), which can send nothing and is wiped afterwards. There the foreign keys are checked, and every table must have as many rows, and the same sums of what is in them, as in the studio ([section 31](31-ledger.md#how-it-is-sent)). One trial or restore runs at a time, and a second one is refused. A person can ask for both on the settings page.
 
-An instance without a bucket makes no backups, and the settings page says that the last try failed.
+An instance without a bucket makes no backups, and the settings page says that the last try failed. It also can't take a release that changes the database, because the way back is kept there: until it has a bucket, or the release before is back, it answers nothing.
 
 ## Restore
 
 `npx openmind-host restore` lists the backups, shows what one would bring back, and with `--yes` puts it in the place of the data. It goes through the upkeep door, not through the app, because it must also work when the database was refused.
 
-1. **A backup of today first,** not older than 15 minutes. A person can say that it goes on without one, which is the only way when the database cannot be read.
-2. **A trial** in the empty database. If any table comes out with another hash, nothing happens.
-3. **The exchange,** in one transaction without a pause: every table goes, the old ones come with their rows, and the migrations since then run. If anything fails, all is as it was. The parts of the backup stand in memory meanwhile, so the limit is the same 64 MB.
+1. **A backup of today first,** not older than 15 minutes at the start. In a large studio the trial and the gathering then take minutes too. What is written between that backup and the exchange is in no backup, so restore when the studio is closed. Going back to a moment ([section 31](31-ledger.md)) will not have this gap. A person can say that it goes on without one, which is the only way when the database cannot be read.
+2. **A trial** in the empty database. If the number of rows of any table, or the sums of what is in them, come out different, nothing happens.
+3. **The exchange:** the rows are gathered beside the live tables, in small steps, while the studio still works. Then, in one transaction without a pause: every table goes, the old ones come with these rows, and the migrations since then run. If anything fails, all is as it was. Meanwhile the database needs room for both. **This step has a limit:** Cloudflare stops an object whose storage works for too long in one go. On one computer a database of 765 MB, one year of a large studio with 149,000 bookings, was exchanged in 21 seconds. One of 1.5 GB was stopped after about 30, and everything stayed as it was. Larger ones need it in steps: [#238](https://github.com/lame/openmind/issues/238).
 4. **The object ends** a moment after its answer, so that nothing in memory still knows the data from before.
 
 *What stays from today,* if today's data can be read and is of the same company: the list of backups, everyone's no to an email or text, the addresses whose mail came back, which messages went out, which automatic emails were turned off, which connections were ended, which months of a membership were paid, how each person signs in, who has left the team, and the money and access in the two lists below. A no counts more than an old yes, and a key of a stolen phone stays away. A month that was paid since is written down as paid with an amount of 0, because its money is known only at the card provider. Events go on with numbers that were never given out, because a server that is told of them passes over a number that it knows.
@@ -142,7 +142,7 @@ An instance without a bucket makes no backups, and the settings page says that t
 
 *The wrong backup, and then the right one:* a restore forgets what is newer than its backup, also that it was paid back. So a backup from between that one and the moment of the restore is refused until the newest one from before that moment has come back (`restores`). `--without-backup` goes on anyway.
 
-When a person can be erased, `erasures` stays too, and the erasures run again.
+Who was erased stays erased: `erasures` stays, and the last step of a restore erases them in the copy again. The bucket says it too, in `erasures/`, so this holds also when today's data is lost ([section 3](03-data-model.md#forgetting-a-person)).
 
 *What is held,* so that nothing is sent or charged twice:
 

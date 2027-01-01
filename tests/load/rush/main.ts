@@ -1,0 +1,164 @@
+// A large studio's busiest day: booking opens, and hundreds want the same few classes while the desk
+// works, passes are sold, a manager reads long reports and a backup is made. With a release build:
+// cd crates/api && worker-build --release && cd ../.. && npm run load:rush
+// What it found: docs/design/30-busiest-day.md.
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { parseArgs } from 'node:util';
+import { at, type Reachable } from '../../worker/studio.ts';
+import { databases, instance, sendTo, start } from '../instance.ts';
+import { isStudio } from '../seed.ts';
+import type { Client } from './clients.ts';
+import { fill } from './fill.ts';
+import { person, secretOf } from './ids.ts';
+import { addClient, openModel, sellPass } from './opening.ts';
+import { Crowd, type Place, play, type Rush } from './plan.ts';
+import { judge, type Outcome, summary, tell } from './report.ts';
+import { LARGE_COMPANY, LARGE_STUDIO, TEACHERS, WANTED_CLASSES } from './size.ts';
+
+const { values } = parseArgs({
+  options: {
+    company: { type: 'boolean', default: false },
+    people: { type: 'string', default: '200,600,1200,1500,2400' },
+    usual: { type: 'string', default: '600' },
+    seconds: { type: 'string', default: '60' },
+    // The address of an empty try-out studio. Its set-up code comes from the variable SETUP_CODE.
+    at: { type: 'string', default: '' },
+    only: { type: 'string', default: '' },
+    // How long the studio has been open. 0 is two years.
+    days: { type: 'string', default: '0' },
+  },
+});
+const say = (text: string): void => void process.stdout.write(`${text}\n`);
+const now = Math.floor(performance.timeOrigin + performance.now());
+
+const withinMs = Number(values.seconds) * 1_000;
+const usual = { people: Number(values.usual), withinMs, wantedClasses: WANTED_CLASSES };
+const oneClass = { withinMs: 0, wantedClasses: 1 };
+const rushes: readonly Rush[] = [
+  ...[50, 200, 1_000].map((people) => ({ name: 'one class at once', people, ...oneClass })),
+  ...values.people.split(',').map((people) => ({
+    ...usual,
+    name: 'booking opens',
+    people: Number(people),
+  })),
+  { ...usual, name: 'and long reports', withReports: true },
+  { ...usual, name: 'and a backup', withBackup: true },
+  { ...usual, name: 'and both', withReports: true, withBackup: true },
+].filter(({ name }) => name.includes(values.only));
+if (rushes.length === 0) {
+  throw new Error(`no rush has "${values.only}" in its name`);
+}
+
+/** Who books, who buys online, and who buys at the desk, in all rushes. Nobody comes to two. */
+const needed = rushes
+  .map(({ people, withinMs: ms }) => people + 2 * Math.floor(ms / 2_000))
+  .reduce((sum, count) => sum + count, 0);
+
+interface Ready extends Place {
+  /** Ends it. Answers what the made-up provider of cards has taken, where that can be seen. */
+  readonly close: () => Promise<readonly number[] | null>;
+}
+
+/** Here, with the whole past of a large studio. */
+async function here(): Promise<Ready> {
+  const usually = values.company ? LARGE_COMPANY : LARGE_STUDIO;
+  const days = Number(values.days) || usually.days;
+  // Everyone who ever came is on file, so there are fewer of them after a shorter time.
+  const active = needed + TEACHERS;
+  const people = Math.max(active, Math.round((usually.people * days) / usually.days));
+  const size = { ...usually, days, active, people };
+  const folder = mkdtempSync(join(tmpdir(), 'openmind-rush-'));
+  const stopEmpty = await start(folder, { TRY_OUT: 'yes' });
+  const { owner, model } = await openModel(instance, now);
+  await stopEmpty();
+  const file = databases(folder).find(isStudio);
+  if (file === undefined) {
+    throw new Error('no database was found');
+  }
+  const { today, bookings } = fill(file, size, model, now);
+  const space = () => `The database has ${String(Math.round(statSync(file).size / 1e6))} MB.`;
+  const facts = [size.studios, 'studios,', size.people, 'people,', bookings, 'bookings.'];
+  say(`${facts.join(' ')} ${space()}`);
+  const clients = Array.from({ length: size.active }, (_, number): Client => {
+    const ip = `10.${String(number >> 16)}.${String((number >> 8) & 255)}.${String(number & 255)}`;
+    const cookie = `__Host-openmind=${secretOf(number)}`;
+    return { person_id: person(number), cookie, ip, hasBrowser: true };
+  });
+  const stop = await start(folder, { TRY_OUT: 'yes' });
+  const close = async () => {
+    await stop();
+    say(space());
+    const charges = chargesIn(file);
+    rmSync(folder, { recursive: true });
+    return charges;
+  };
+  // The first ones teach.
+  const crowd = new Crowd(clients.slice(TEACHERS), today);
+  return { owner, model, crowd, now, isElsewhere: false, close };
+}
+
+/** What the made-up provider of cards took, in cents. It keeps its own list, apart from our books. */
+function chargesIn(file: string): readonly number[] {
+  const db = new DatabaseSync(file, { readOnly: true });
+  const known: unknown = JSON.parse(
+    String(db.prepare('SELECT known_json FROM try_out_cards').get()?.['known_json'] ?? '{}'),
+  );
+  db.close();
+  const sales = at(known, ['sales']);
+  return (Array.isArray(sales) ? sales : [])
+    .filter((sale) => at(sale, ['status']) === 'Paid')
+    .map((sale) => Number(at(sale, ['amount'])));
+}
+
+/**
+ * At an empty try-out studio that runs somewhere else, such as at Cloudflare. Nobody can sign in there
+ * as a made-up client, so the desk books for everyone: the same decision, by another door.
+ */
+async function elsewhere(address: string): Promise<Ready> {
+  const { origin } = new URL(address);
+  // Only a try-out studio answers this, also while it is still empty.
+  const { status } = await sendTo(origin, '/api/try-out/mail?to=nobody@example.com');
+  if (status !== 200) {
+    throw new Error(`${origin} is not a try-out studio. Nothing else may ever get this load.`);
+  }
+  const server: Reachable = {
+    listen: () => Promise.resolve({ url: new URL(origin) }),
+    fetch: (path, asked) => sendTo(origin, path, asked),
+  };
+  const code = process.env['SETUP_CODE'];
+  if (code === undefined) {
+    throw new Error('SETUP_CODE is missing: the set-up code of that try-out studio');
+  }
+  const { owner, model } = await openModel(server, now, code);
+  const { studio_id, product_id } = model;
+  const clients: Client[] = [];
+  for (let number = 1; number <= needed; number += 1) {
+    const person_id = await addClient(owner, number);
+    await sellPass(owner, { studio_id, product_id, person_id });
+    // The owner's browser gets another one when they show again who they are.
+    clients.push({
+      person_id,
+      get cookie() {
+        return owner.cookie();
+      },
+      ip: null,
+      hasBrowser: false,
+    });
+  }
+  const close = () => Promise.resolve(null);
+  return { owner, model, crowd: new Crowd(clients, []), now, isElsewhere: true, close };
+}
+
+const { close, ...place } = await (values.at === '' ? here() : elsewhere(values.at));
+const outcomes: Outcome[] = [];
+for (const rush of rushes) {
+  const outcome = await play(rush, place);
+  tell(outcome, say);
+  outcomes.push(outcome);
+}
+const charges = await close();
+summary(outcomes, say);
+judge(outcomes, charges, say);

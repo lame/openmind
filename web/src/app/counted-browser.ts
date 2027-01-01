@@ -5,8 +5,10 @@ import { usePlatform } from '../platform/platform.ts';
 
 const COUNTED = 'browser_counted';
 
+const isStaff = (me: Me): boolean => me.permissions.length > 0 || me.needs_second_factor;
+
 const kindOf = (me: Me | null): string =>
-  me === null ? 'visitor' : me.permissions.length > 0 ? 'staff' : 'client';
+  me === null ? 'visitor' : isStaff(me) ? 'staff' : 'client';
 
 /**
  * Counts this browser once a day, and once more when someone signs in, so that the studio sees how

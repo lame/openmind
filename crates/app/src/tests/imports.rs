@@ -15,7 +15,7 @@ use openmind_contract::sign_in::Token;
 use openmind_core::access::OwnWork;
 use openmind_core::backup::Line;
 use openmind_core::gift_card::code_from_elsewhere;
-use openmind_core::id::{Import, Person, StoredFile};
+use openmind_core::id::{Import, Person, StoredFile, Studio};
 use openmind_core::import::columns::Field;
 use openmind_core::import::plan::{ImportState, Layout, Measure};
 use openmind_core::import::record::Record;
@@ -87,6 +87,16 @@ mod practice;
 mod saved_cards;
 mod soon;
 
+pub(super) use direct::connected as direct_connected;
+pub(super) use heard::{
+    connection as notice_connection, created as notice_created, deliver as notice_deliver,
+    kept_notices as notice_count, put_key as notice_put_key,
+};
+
+pub(super) fn brought_moving() -> Moving {
+    Moving::brought()
+}
+
 pub(super) struct Moving {
     pub office: Office,
     files: MemoryFiles,
@@ -106,9 +116,13 @@ impl Moving {
     }
 
     fn begin_in(office: Office, source: ImportSource) -> Self {
+        Self::begin_at(office, source, Id::example(1))
+    }
+
+    pub(super) fn begin_at(office: Office, source: ImportSource, studio: Id<Studio>) -> Self {
         let start = StartImport {
+            studio_id: studio,
             source,
-            ..StartImport::example()
         };
         let started: ImportStarted = read(office.act(ANA, &start));
         let clock = Rc::new(SetClock::at(office.now));
@@ -123,7 +137,7 @@ impl Moving {
         }
     }
 
-    fn kept(&self) -> (&dyn Store, &dyn Files) {
+    pub(super) fn kept(&self) -> (&dyn Store, &dyn Files) {
         (&self.office.studio.store, &self.files)
     }
 
@@ -171,7 +185,7 @@ impl Moving {
         files.find(|file| file.file_id == *id).unwrap()
     }
 
-    fn view(&self) -> ImportInfo {
+    pub(super) fn view(&self) -> ImportInfo {
         let view: ImportView = read(self.office.look::<GetImport>(ANA));
         view.import.unwrap()
     }
@@ -237,7 +251,7 @@ impl Moving {
         self.view()
     }
 
-    fn rows(&self, part: ImportPart) -> ImportRows {
+    pub(super) fn rows(&self, part: ImportPart) -> ImportRows {
         let part = serde_json::to_string(&part).unwrap();
         let part = part.trim_matches('"').to_owned();
         let asked = format!("import_id={}&part={part}", self.import);
@@ -252,7 +266,7 @@ impl Moving {
     }
 
     /// All that the studio knows, by table.
-    fn all(&self) -> BTreeMap<String, Vec<String>> {
+    pub(super) fn all(&self) -> BTreeMap<String, Vec<String>> {
         everything(&self.office)
     }
 
@@ -273,8 +287,10 @@ fn everything(office: &Office) -> BTreeMap<String, Vec<String>> {
     let mut table = String::new();
     let copied = office.studio.store.copy_out(&mut |line| {
         match line {
-            Line::Table(name) => name.clone_into(&mut table),
+            Line::Table { name, .. } => name.clone_into(&mut table),
             Line::Row(row) => all.entry(table.clone()).or_default().push(row.to_owned()),
+            Line::Stock { .. } => {}
+            Line::Change { .. } => panic!("nothing changes meanwhile"),
         }
         Ok(())
     });
@@ -425,11 +441,11 @@ impl Moving {
         self.office.studio.holds(account)
     }
 
-    fn counts(&self, sql: &'static str) -> i64 {
+    pub(super) fn counts(&self, sql: &'static str) -> i64 {
         self.office.studio.count(sql)
     }
 
-    fn at(&mut self, now: &str) {
+    pub(super) fn at(&mut self, now: &str) {
         self.office.now = now.parse().unwrap();
         self.office.run_jobs();
         self.works();

@@ -39,6 +39,7 @@ use openmind_ports::repos::{Repos, Store};
 use openmind_ports::service::{FaultKind, ServiceFault};
 use serde::{Deserialize, Serialize};
 
+use super::erased;
 use super::job::{Went, change, in_step};
 use super::reading::{add_said_before, read_row};
 use super::round::{Not, Round};
@@ -1023,6 +1024,9 @@ fn keep(rows: &[ToldRow], from: &FromOld<'_>, round: &Round<'_>) -> Result<(), D
         let Some(mut said) = translate(&cells, reading) else {
             continue;
         };
+        if erased::is_erased(row.part, &said.record, round)? {
+            continue;
+        }
         if !row.part.is_history() && import.round > 1 {
             add_said_before(&mut said, (row.part, &columns), round)?;
         }

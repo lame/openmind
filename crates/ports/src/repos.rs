@@ -64,6 +64,7 @@ pub mod courses;
 pub mod credit;
 pub mod directory;
 pub mod discounts;
+pub mod erasing;
 pub mod expenses;
 pub mod experiments;
 pub mod exports;
@@ -122,6 +123,7 @@ pub mod time_cards;
 pub mod try_out;
 pub mod variables;
 pub mod videos;
+pub mod watch;
 pub mod webhooks;
 
 use accounts::AccountRepo;
@@ -147,6 +149,7 @@ use courses::CourseRepo;
 use credit::CreditRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
+use erasing::ErasingRepo;
 use expenses::ExpenseRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use exports::ExportRepo;
@@ -205,6 +208,7 @@ use time_cards::TimeCardRepo;
 use try_out::TryOutRepo;
 use variables::VariableRepo;
 use videos::VideoRepo;
+use watch::WatchRepo;
 use webhooks::WebhookRepo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -314,12 +318,14 @@ pub trait Repos {
     fn tags(&self) -> &dyn TagRepo;
     fn notes(&self) -> &dyn NoteRepo;
     fn joining(&self) -> &dyn JoiningRepo;
+    fn erasing(&self) -> &dyn ErasingRepo;
     fn history(&self) -> &dyn HistoryRepo;
     fn team(&self) -> &dyn TeamRepo;
     fn uploads(&self) -> &dyn UploadRepo;
     fn moves(&self) -> &dyn MoveRepo;
     fn try_out(&self) -> &dyn TryOutRepo;
     fn variables(&self) -> &dyn VariableRepo;
+    fn watch(&self) -> &dyn WatchRepo;
     fn webhooks(&self) -> &dyn WebhookRepo;
 
     /// Undoes whatever `work` writes, and leaves the rest of the transaction as it is.
@@ -470,6 +476,10 @@ pub enum DomainEvent {
         person: Id<Person>,
     },
     PersonRestored {
+        person: Id<Person>,
+    },
+    /// Their record was erased, and only a blank one stands in its place.
+    PersonErased {
         person: Id<Person>,
     },
     ContactsChanged {
@@ -960,6 +970,7 @@ impl DomainEvent {
             campaign campaign: CampaignChanged;
             auto_email email: AutoEmailAnswered;
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
+                | PersonErased
                 | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
                 | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
@@ -1011,4 +1022,6 @@ pub struct ReceiptKey {
 pub trait ReceiptRepo {
     fn find(&self, key: &ReceiptKey) -> Result<Option<Receipt>, DbFault>;
     fn keep(&self, key: &ReceiptKey, receipt: &Receipt, at: Timestamp) -> Result<(), DbFault>;
+    /// Deletes some of the answers older than this, because they may name people. How many there were.
+    fn forget(&self, before: Timestamp, most: u32) -> Result<u64, DbFault>;
 }

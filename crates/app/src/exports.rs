@@ -16,7 +16,7 @@ use openmind_core::import::write::{cells, fields};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::exports::{Era, ExportNote, ExportedRow, RowsWanted, Shape};
+use openmind_ports::repos::exports::{Era, ExportNote, ExportedRow, RowsWanted, Shape, WholeRows};
 use openmind_ports::repos::{DomainEvent, Repos};
 use serde_json::{Map, Value};
 
@@ -223,15 +223,10 @@ impl Query for ReadExport {
 /// One row by the names of its columns, without what stays here. `None` if all of it does.
 fn line(
     shape: &Shape,
-    row: &str,
+    values: Vec<Value>,
     root: &RootKey,
     with_sensitive: bool,
 ) -> Result<Option<String>, DbFault> {
-    let column_name = "rows";
-    let corrupt = |_| DbFault::Corrupt {
-        column: column_name,
-    };
-    let values: Vec<Value> = serde_json::from_str(row).map_err(corrupt)?;
     let all: Map<String, Value> = shape.columns.iter().cloned().zip(values).collect();
     let is_marked = all.get(SENSITIVE_MARK).and_then(Value::as_i64) == Some(1);
     if is_marked && !with_sensitive {
@@ -292,12 +287,12 @@ impl Query for ReadAllTables {
         for shape in shapes {
             let after = Some(after).filter(|after| !after.is_empty() && shape.name == from);
             let page = repos.exports().page(&shape.name, after, LINES_AT_ONCE)?;
-            let Some((rows, last)) = page else {
+            let Some(WholeRows { rows, last }) = page else {
                 continue;
             };
             let root = &ask.secrets.root;
             let lines = rows
-                .lines()
+                .into_iter()
                 .filter_map(|row| line(&shape, row, root, self.with_sensitive).transpose());
             return Ok(ExportLines {
                 lines: lines.collect::<Result<_, _>>()?,

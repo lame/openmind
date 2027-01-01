@@ -17,6 +17,7 @@ pub mod realtime;
 pub mod resend;
 pub mod stream;
 pub mod stripe;
+pub mod telemetry;
 pub mod turnstile;
 pub mod twilio;
 pub mod websites;

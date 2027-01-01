@@ -1,5 +1,6 @@
 //! The Worker: requests in, actions of `openmind-app`, answers out.
 
+mod breath;
 mod caller;
 mod company_store;
 mod connection;
@@ -8,12 +9,16 @@ mod forward;
 mod made_up_cards;
 mod move_door;
 mod moving;
+mod one_at_a_time;
+mod pause;
 mod public;
 mod records;
 mod routes;
 mod settings;
 mod standing;
+mod telemetry;
 mod trial_restore;
+mod trouble;
 mod upkeep;
 mod variables;
 
@@ -40,6 +45,8 @@ use openmind_platform::ambient::WorkerClock;
 use openmind_ports::ambient::Clock as _;
 use worker::{Context, Env, Headers, Method, Request, Response, Result, event};
 
+use crate::telemetry::{Asked, Telemetry, taken_over, watched};
+
 /// The name of a company's one object.
 const COMPANY: &str = "company";
 
@@ -48,13 +55,21 @@ const PUBLIC: &str = "/api/v1/public/";
 
 #[event(fetch)]
 async fn fetch(request: Request, env: Env, ctx: Context) -> Result<Response> {
+    let Some(telemetry) = Telemetry::of(&env) else {
+        return open(request, env, &ctx).await;
+    };
+    let asked = Asked::of(&request);
+    watched((telemetry, &ctx), asked, open(request, env, &ctx)).await
+}
+
+async fn open(request: Request, env: Env, ctx: &Context) -> Result<Response> {
     if !request.path().starts_with(PUBLIC) {
         return answer(request, env).await;
     }
     if request.method() == Method::Options {
         return public::may_ask();
     }
-    public::open(public::kept(request, env, &ctx).await?)
+    public::open(public::kept(request, env, ctx).await?)
 }
 
 async fn answer(request: Request, env: Env) -> Result<Response> {
@@ -85,12 +100,14 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
     if path == box_page::PAGE {
         return payment_box(request, &env, &origin).await;
     }
-    let response = env
-        .durable_object("COMPANY_STORE")?
-        .get_by_name(COMPANY)?
-        .fetch_with_request(request)
-        .await?;
+    let response = ask_object(request, &env).await?;
     cache_missing_picture(response, is_picture)
+}
+
+/// The only way to the company's object.
+async fn ask_object(request: Request, env: &Env) -> Result<Response> {
+    let object = env.durable_object("COMPANY_STORE")?.get_by_name(COMPANY)?;
+    taken_over(object.fetch_with_request(request).await)
 }
 
 /// A picture that is not shown any more may be kept for a short time, as one that is shown is.
@@ -109,11 +126,7 @@ async fn payment_box(request: Request, env: &Env, origin: &str) -> Result<Respon
     if request.method() != Method::Get {
         return routes::problem(ProblemCode::NotFound);
     }
-    let rules = env
-        .durable_object("COMPANY_STORE")?
-        .get_by_name(COMPANY)?
-        .fetch_with_request(request)
-        .await?;
+    let rules = ask_object(request, env).await?;
     if rules.status_code() != 200 {
         return Ok(rules);
     }
@@ -140,10 +153,7 @@ async fn stop_marketing(token: &str, request: Request, env: &Env) -> Result<Resp
     if !is_ours {
         return routes::problem(ProblemCode::NotFound);
     }
-    env.durable_object("COMPANY_STORE")?
-        .get_by_name(COMPANY)?
-        .fetch_with_request(request)
-        .await
+    ask_object(request, env).await
 }
 
 /// Many readers of one email load its pictures from the few addresses of an email service, so the

@@ -28,6 +28,8 @@ update_me: open.signed_in people.only
 list_sessions: open.signed_in pages.ours people.only
 end_session: open.signed_in pages.ours people.only risk.serious
 sign_out_elsewhere: open.signed_in pages.ours people.only risk.serious
+look_at_my_erasure: open.signed_in pages.ours people.only
+erase_me: open.signed_in step.strong pages.ours people.only risk.serious
 list_my_emails: open.signed_in pages.ours people.only
 start_my_email: open.signed_in step.fresh pages.ours people.only risk.serious
 finish_my_email: open.signed_in step.fresh pages.ours people.only risk.serious
@@ -185,6 +187,9 @@ list_doubles: any.people.edit pages.ours scope.read_people
 compare_records: any.people.edit pages.ours scope.read_people
 join_records: step.fresh by.about takes.anywhere pages.ours scope.edit_people people.only
 keep_apart: any.people.edit pages.ours scope.edit_people
+look_at_erasure: at.company.edit pages.ours people.only
+erase_person: at.company.edit step.strong pages.ours people.only risk.serious
+list_erasures: at.company.edit pages.ours people.only
 write_note: by.about hidden pages.ours scope.edit_people
 change_note: by.about hidden pages.ours scope.edit_people
 remove_note: by.about hidden pages.ours scope.edit_people
@@ -525,6 +530,7 @@ create_api_key: at.company.edit step.strong pages.ours people.only risk.serious
 list_programs: at.company.edit pages.ours people.only
 add_program: at.company.edit step.strong pages.ours people.only risk.serious
 remove_program: at.company.edit pages.ours people.only risk.serious
+get_health: at.upkeep.act pages.ours people.only
 list_backups: at.upkeep.act pages.ours people.only
 compare_backup: at.upkeep.act pages.ours people.only
 make_backup: at.upkeep.act step.strong pages.ours people.only

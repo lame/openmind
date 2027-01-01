@@ -10,8 +10,8 @@ use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
 use openmind_core::keys::{Purpose, token, token_hash};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{
-    CODE_LASTS, CODES_WITHIN, Client, Proof, SEEN_EVERY, SESSION_LASTS, STRONG_LASTS, TRIES, Used,
-    Works, after, strength,
+    CODE_LASTS, CODES_WITHIN, Client, Factors, Proof, SEEN_EVERY, SESSION_LASTS, STRONG_LASTS,
+    TRIES, Used, Works, after, counting, strength,
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect, Notice};
@@ -93,6 +93,7 @@ fn start_session(
     ask: &Ask<'_>,
     person: Id<Person>,
     (client, proof): (Client, Proof),
+    strong_for: SignedDuration,
 ) -> Result<SignedIn, Stop> {
     // Said only after a right proof, so no stranger learns it.
     if !may_sign_in(&person, repos)? {
@@ -108,7 +109,7 @@ fn start_session(
             token_hash: token_hash(secret.reveal()),
             client,
             proof,
-            strong_until: Some(after(ask.now, STRONG_LASTS)),
+            strong_until: Some(after(ask.now, strong_for)),
             expires_at: after(ask.now, SESSION_LASTS),
         },
         ask.now,
@@ -179,7 +180,7 @@ fn first_step_done(
 ) -> Result<SignInAnswer, Stop> {
     check_browser(&person, repos, ask)?;
     if second_step::ways(repos, &person)?.is_empty() {
-        start_session(repos, ask, person, (client, proof)).map(SignInAnswer::SignedIn)
+        start_session(repos, ask, person, (client, proof), STRONG_LASTS).map(SignInAnswer::SignedIn)
     } else {
         second_step::begin(repos, ask, person, None).map(SignInAnswer::SecondStep)
     }
@@ -358,12 +359,17 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
             None => None,
             Some(session) => {
                 let roles = repos.people().roles(&session.person)?;
-                Some((session, roles))
+                let two = !roles.is_empty()
+                    && session.proof.factors() == Factors::Two
+                    && recovery::has_any(&session.person, repos)?;
+                let shown = if two { Factors::Two } else { Factors::One };
+                let (roles, held_back) = counting(roles, shown);
+                Some((session, roles, held_back))
             }
         };
         Ok(())
     })?;
-    let Some((session, roles)) = found else {
+    let Some((session, roles, held_back)) = found else {
         return Ok(Caller::VISITOR);
     };
     if after(session.last_seen_at, SEEN_EVERY) <= now {
@@ -373,7 +379,7 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
             Ok(Ending::Keep)
         })?;
     }
-    let works = if roles.is_empty() {
+    let works = if roles.is_empty() && held_back.is_empty() {
         Works::No
     } else {
         Works::Here
@@ -383,6 +389,7 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
             strength: strength(works, session.proof, session.strong_until, now),
             id: session.person,
             roles,
+            held_back,
         },
         session: Some(session.id),
         at_box: None,

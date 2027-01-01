@@ -26,6 +26,7 @@ use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::credit::CreditRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
+use openmind_ports::repos::erasing::ErasingRepo;
 use openmind_ports::repos::expenses::ExpenseRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::exports::ExportRepo;
@@ -86,6 +87,7 @@ use openmind_ports::repos::time_cards::TimeCardRepo;
 use openmind_ports::repos::try_out::TryOutRepo;
 use openmind_ports::repos::variables::VariableRepo;
 use openmind_ports::repos::videos::VideoRepo;
+use openmind_ports::repos::watch::WatchRepo;
 use openmind_ports::repos::webhooks::WebhookRepo;
 use openmind_ports::repos::{CompanyRepo, Ending, EventRepo, ReceiptRepo, Repos, Store, Work};
 
@@ -115,6 +117,7 @@ mod credit;
 mod directory;
 mod discounts;
 mod effects;
+mod erasing;
 mod events;
 mod expenses;
 mod experiments;
@@ -181,6 +184,7 @@ mod time_cards;
 mod try_out;
 mod variables;
 mod videos;
+mod watch;
 mod webhooks;
 mod words;
 
@@ -477,6 +481,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
 
+    fn watch(&self) -> &dyn WatchRepo {
+        self
+    }
     fn webhooks(&self) -> &dyn WebhookRepo {
         self
     }
@@ -507,6 +514,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn joining(&self) -> &dyn JoiningRepo {
+        self
+    }
+    fn erasing(&self) -> &dyn ErasingRepo {
         self
     }
     fn history(&self) -> &dyn HistoryRepo {

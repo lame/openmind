@@ -1,9 +1,12 @@
 //! Who is in the list of a studio at Mailchimp, and who left it.
 
 use openmind_contract::consents::SetPersonConsents;
+use openmind_contract::erasing::ErasePerson;
 use openmind_contract::linked::ConnectWithKey;
 use openmind_core::consent::{ConsentState, Evidence};
 use openmind_core::id::Person;
+use openmind_core::secret::Secret;
+use openmind_core::sign_in::after;
 use openmind_core::variable::Values;
 
 use super::super::office::wrong;
@@ -533,4 +536,72 @@ fn both_apps_work_beside_each_other() {
     assert_eq!(rig.how(CALENDAR), (LinkState::Working, None));
     let down = (LinkState::Working, Some(LinkTrouble::NotReached));
     assert_eq!(rig.how(MAILCHIMP), down);
+}
+
+#[test]
+fn a_member_put_there_while_erased_leaves_an_errand_and_no_link() {
+    erased_while_mailchimp_works(false);
+}
+
+#[test]
+fn a_member_who_is_erased_while_the_answer_is_lost_becomes_an_errand() {
+    erased_while_mailchimp_works(true);
+}
+
+fn erased_while_mailchimp_works(is_lost: bool) {
+    let rig = Rig::open();
+    rig.comes(EVE, "eve@example.com");
+    rig.says(EVE, true);
+    rig.connects(MAILCHIMP);
+    rig.works();
+    rig.comes(FLO, "flo@example.com");
+    rig.says(FLO, true);
+    let connection_id = rig.state(MAILCHIMP).unwrap().connection_id;
+    let mut link = None;
+    rig.classes
+        .office
+        .studio
+        .store
+        .look(&mut |repos| {
+            link = repos.linked().link(&connection_id)?;
+            Ok(())
+        })
+        .unwrap();
+    let link = link.unwrap();
+    let access = Secret::new("token".to_owned());
+    let until = after(rig.clock.now(), SignedDuration::from_secs(15));
+    let turn = crate::linked::Turn {
+        link: &link,
+        access: &access,
+        root: &rig.classes.office.studio.secrets.root,
+        store: &rig.classes.office.studio.store,
+        clock: &*rig.clock,
+        apps: &rig.apps,
+        until,
+    };
+    let erase = ErasePerson {
+        person_id: id::<Person>(FLO),
+        typed_name: "Eve Ash".into(),
+    };
+    let between = || {
+        assert!(rig.act(&erase).is_ok());
+        rig.classes
+            .office
+            .studio
+            .script("DELETE FROM erasure_errands;");
+    };
+    let done =
+        crate::linked::mailchimp_seat_after_begin(&turn, "flo@example.com", (between, is_lost));
+    assert!(done.is_ok());
+    let studio = &rig.classes.office.studio;
+    let links = "SELECT count(*) AS n FROM audience_links WHERE address = 'flo@example.com'";
+    assert_eq!(studio.count(links), 0);
+    let errand = format!(
+        "SELECT count(*) AS n FROM erasure_errands WHERE service = 'mailchimp'
+           AND place = '{}' AND reference = 'flo@example.com' AND person_id = '{}'",
+        connection_id.as_str(),
+        id::<Person>(FLO).as_str()
+    );
+    let errand: &'static str = Box::leak(errand.into_boxed_str());
+    assert_eq!(studio.count(errand), 1);
 }

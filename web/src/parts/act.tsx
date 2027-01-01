@@ -5,6 +5,7 @@ import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
 import { Failed, Form } from './form.tsx';
+import type { Check } from './live-check.ts';
 import { found, useRules } from './use-rules.ts';
 
 /** So many digits as every number of ours has, or fewer. */
@@ -29,6 +30,7 @@ export function ActForm<Path extends ActPath>({
   needs,
   wholes = [],
   misfits = () => [],
+  check,
   isEither = false,
   marks,
   submit,
@@ -53,6 +55,8 @@ export function ActForm<Path extends ActPath>({
   wholes?: readonly string[];
   /** The names of filled fields that hold what the server could not even read. */
   misfits?: (typed: Typed) => readonly string[];
+  /** What else the form knows is wrong, in words of its own. */
+  check?: Check | undefined;
   /** One of what it needs is enough, so none of them is marked as needed. */
   isEither?: boolean;
   /** Where to show what the server says about a field that is asked for under other names. */
@@ -85,6 +89,7 @@ export function ActForm<Path extends ActPath>({
           needs?.(typed) ?? [],
           misfits(typed).concat(wholes.filter((name) => !isWhole(typed.text(name)))),
         ),
+        ...(check?.(typed) ?? []),
         ...byRules(typed),
       ]}
       onSend={(typed) => {

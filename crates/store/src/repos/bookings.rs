@@ -497,10 +497,11 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         most: u32,
     ) -> Result<Vec<Id<Session>>, DbFault> {
         self.0.rows(
+            // With `UNION` alone, SQLite would read every booking to put them in order.
             "SELECT session_id FROM sessions
              WHERE session_id IN (
                  SELECT session_id FROM bookings WHERE state = 'waitlisted'
-                 UNION SELECT session_id FROM bookings
+                 UNION ALL SELECT session_id FROM bookings
                  WHERE hold_expires_at IS NOT NULL AND state = 'offered')
                AND state = 'open' AND starts_at > ? AND session_id > ?
              ORDER BY session_id LIMIT ?",

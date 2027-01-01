@@ -32,15 +32,19 @@ pub enum PublicEventKind {
     /// What a website shows of the offer: products, prices, services, instructors, studios.
     #[serde(rename = "offer.changed")]
     OfferChanged,
+    /// A client was erased. Whoever keeps something about this `person_id` deletes it too.
+    #[serde(rename = "person.erased")]
+    PersonErased,
 }
 
 impl PublicEventKind {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::BookingChanged,
         Self::ClassChanged,
         Self::OrderPaid,
         Self::OrderRefunded,
         Self::OfferChanged,
+        Self::PersonErased,
     ];
 }
 
@@ -85,7 +89,7 @@ pub struct PublicEvents {
 pub struct AddWebhook {
     /// Whole, with `https`, on the open net, without a `?`.
     pub address: Typed<CalledAddress>,
-    #[schemars(length(min = 1, max = 5))]
+    #[schemars(length(min = 1, max = 6))]
     pub kinds: Vec<PublicEventKind>,
 }
 

@@ -5,6 +5,7 @@ import { courses } from './texts/courses.ts';
 import { credit } from './texts/credit.ts';
 import { discounts } from './texts/discounts.ts';
 import { emailsPage } from './texts/emails.ts';
+import { erasing } from './texts/erasing.ts';
 import { general } from './texts/general.ts';
 import { held } from './texts/held.ts';
 import { fitting, problems, wrongFields } from './texts/problems.ts';
@@ -29,6 +30,7 @@ export const client = (language: AppLanguage) => ({
   fitting: fitting[language],
   signInPage: signIn[language],
   accountPage: account[language],
+  erasingPage: erasing[language],
   programsPage: programs[language],
   websitesPage: websites[language],
   openIdPage: openId[language],

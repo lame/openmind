@@ -171,7 +171,7 @@ pub async fn take_part(
 }
 
 /// Deletes its bytes, soon.
-pub(super) fn remove(
+pub(crate) fn remove(
     file: &ImportFileRow,
     repos: &dyn Repos,
     ask: &Ask<'_>,

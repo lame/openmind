@@ -5,17 +5,17 @@ use std::collections::BTreeSet;
 use jiff::{SignedDuration, Timestamp};
 use openmind_contract::moving::MoveState;
 use openmind_contract::upkeep::KeptState;
-use openmind_core::backup::{Line, MANIFEST, Manifest, Seal, Stopped, Unpacker, part_name};
+use openmind_core::backup::{MANIFEST, Manifest, Seal, part_name};
 use openmind_core::keys::Purpose;
 use openmind_core::moving::{MoveFault, MoveReport, NewSide};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::after;
-use openmind_ports::backups::{How, MovedHere, ReplaceFault, Replacement};
+use openmind_ports::backups::{How, MovedHere, ReplaceFault};
 use openmind_ports::database::DbFault;
 use openmind_ports::moving::{OldFault, OldInstance, OldObject};
 
 use super::{Stuck, World};
-use crate::backups::{MOST_SEALED, Tools, fetch, place, restores};
+use crate::backups::{self, Tools, place, replace, restores};
 use crate::restore::read_manifest;
 
 const POLL: SignedDuration = SignedDuration::from_secs(2);
@@ -34,7 +34,6 @@ pub(crate) enum WaitOutcome {
 
 pub(crate) struct Copied {
     pub manifest: Manifest,
-    pub size: u64,
 }
 
 fn seconds_between(from: Timestamp, to: Timestamp) -> u64 {
@@ -118,26 +117,16 @@ pub(crate) async fn copy(
         .put(&manifest_name, manifest_old.bytes)
         .await
         .map_err(Stuck::Service)?;
-    let limit = u64::try_from(MOST_SEALED).unwrap_or(u64::MAX);
-    let mut total = 0_u64;
     for number in 0..manifest.parts {
         let name = place(&id) + &part_name(number);
         let part = read_object(old, &name).await?;
-        let length = u64::try_from(part.bytes.len()).unwrap_or(u64::MAX);
-        total = total.saturating_add(length);
-        if total > limit {
-            return Err(Stuck::Fault(MoveFault::TooLarge));
-        }
         world
             .archive
             .put(&name, part.bytes)
             .await
             .map_err(Stuck::Service)?;
     }
-    Ok(Copied {
-        manifest,
-        size: total,
-    })
+    Ok(Copied { manifest })
 }
 
 pub(crate) async fn trial(
@@ -151,6 +140,7 @@ pub(crate) async fn trial(
         copier: world.copier,
         archive: world.archive,
         trial: world.trial,
+        breath: world.breath,
     };
     let started = world.clock.now();
     let is_equal = restores(tools, world.root, manifest)
@@ -250,13 +240,6 @@ pub(crate) async fn remove_other_backups(
     Ok(())
 }
 
-fn stopped(stopped: Stopped<DbFault>) -> DbFault {
-    match stopped {
-        Stopped::Broken => DbFault::Corrupt { column: "backup" },
-        Stopped::By(fault) => fault,
-    }
-}
-
 fn seal_email_from(
     world: &World<'_>,
     email_from: Option<&String>,
@@ -278,43 +261,29 @@ pub(crate) async fn replace_move(
     world: &World<'_>,
     side: &NewSide,
     manifest: &Manifest,
-    bytes: u64,
     now: Timestamp,
 ) -> Result<(), Stuck> {
-    let seal = Seal {
-        root: world.root,
-        backup: &manifest.backup_id,
-    };
-    let parts = fetch(world.archive, seal, manifest.parts)
-        .await
-        .map_err(Stuck::Service)?;
     let email_from = seal_email_from(world, side.email_from.as_ref())?;
     let how = How::Move(Box::new(MovedHere {
         old_address: side.from.clone(),
         email_from,
         new_side: side.clone(),
     }));
-    let mut feed = |each: &mut dyn FnMut(Line<'_>) -> Result<(), DbFault>| {
-        let mut unpacker = Unpacker::default();
-        for part in &parts {
-            unpacker.add(part, each).map_err(stopped)?;
-        }
-        unpacker.finish(each).map_err(stopped)
-    };
-    world
-        .replacer
-        .replace(
-            manifest,
-            bytes,
-            now,
-            Replacement {
-                how,
-                feed: &mut feed,
-            },
-        )
-        .map_err(|fault| match fault {
-            ReplaceFault::Db(fault) => Stuck::Db(fault),
-            ReplaceFault::Moving => Stuck::Fault(MoveFault::Refused),
-        })?;
+    let went = replace(
+        (world.archive, world.breath),
+        world.replacer,
+        (world.root, manifest),
+        (&|| now, how, &[]),
+    )
+    .await;
+    let went = went.map_err(|stuck| match stuck {
+        backups::Stuck::Db(fault) => Stuck::Db(fault),
+        backups::Stuck::Service(fault) => Stuck::Service(fault),
+        backups::Stuck::Broken => Stuck::Db(DbFault::Corrupt { column: "backup" }),
+    })?;
+    went.map_err(|fault| match fault {
+        ReplaceFault::Db(fault) => Stuck::Db(fault),
+        ReplaceFault::Moving => Stuck::Fault(MoveFault::Refused),
+    })?;
     Ok(())
 }

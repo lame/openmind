@@ -1,6 +1,7 @@
 //! A server of the studio's own is told what happens, in order, and nobody else can.
 
 use futures_util::FutureExt;
+use openmind_contract::erasing::ErasePerson;
 use openmind_contract::webhooks::{
     AddWebhook, ListEvents, PublicEvent, PublicEventKind, PublicEvents, ReplaceWebhookSecret,
     ResumeWebhook, WebhookInfo, WebhookSecret, Webhooks,
@@ -198,6 +199,26 @@ fn both_secrets_sign_for_a_week() {
 }
 
 #[test]
+fn a_server_that_asked_hears_when_a_client_was_erased() {
+    let told = Told::of(&[PublicEventKind::PersonErased]);
+    told.desk.classes.office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000080000000000000000', 'Nia', 'Park', 'active', 0, 0);",
+    );
+    let erase = ErasePerson {
+        person_id: id::<openmind_core::id::Person>(8),
+        typed_name: "Nia Park".into(),
+    };
+    told.desk.act(ANA, &erase).unwrap();
+    assert_eq!(told.sends_at(FIRST), 1);
+    let heard = told.heard();
+    let event = &heard[0];
+    assert_eq!(event.kind, PublicEventKind::PersonErased);
+    let person = id::<openmind_core::id::Person>(8);
+    assert_eq!(event.ids["person_id"], person.as_str());
+}
+
+#[test]
 fn whoever_missed_something_asks_for_it() {
     let desk = Desk::open();
     let office = &desk.classes.office;
@@ -237,6 +258,7 @@ fn an_agent_sees_only_the_host_of_an_address() {
     let agent = Actor::Agent {
         person: id(ANA),
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::ReadStudio],
     };

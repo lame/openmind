@@ -20,9 +20,12 @@ const TOO_SLOW: ReadonlySet<unknown> = new Set<ReadPath>([
 export function useLiveUpdates(): void {
   const queries = useQueryClient();
   const { listen, chance } = usePlatform();
-  const person = useMe()?.person_id;
+  const me = useMe();
+  const person = me?.person_id;
+  // The server decides what it tells when the connection opens, so a change opens a new one.
+  const needsSecondFactor = me?.needs_second_factor;
   useEffect(() => {
-    if (person === undefined) {
+    if (person === undefined || needsSecondFactor === undefined) {
       return;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,5 +41,5 @@ export function useLiveUpdates(): void {
       clearTimeout(timer);
       stop();
     };
-  }, [person, listen, chance, queries]);
+  }, [person, needsSecondFactor, listen, chance, queries]);
 }

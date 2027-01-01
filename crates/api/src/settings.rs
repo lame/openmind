@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use crate::made_up_cards::MadeUpCards;
+use crate::made_up_cards::NowOrLater;
 use crate::records::Records;
 use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
@@ -32,6 +32,7 @@ use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
 use openmind_platform::http::{BoundHttp, WorkerHttp, WorkerPause};
 use openmind_platform::messages::CloudflareEmail;
+use openmind_platform::recording::note;
 use openmind_ports::ambient::Clock as _;
 use openmind_ports::http::{Answer, Http, Limits, NoAnswer, Request};
 use openmind_ports::messages::{MarketingMessage, MessageSender, OutgoingMessage};
@@ -108,6 +109,9 @@ struct Log;
 
 impl ServiceWatch for Log {
     fn saw(&self, report: CallReport) {
+        let times = (WorkerClock.now(), report.took, report.tries);
+        let fault = report.fault.map(FaultKind::as_str);
+        note(|work| work.called(report.step.0, fault, times));
         if report.fault.is_some() {
             worker::console_warn!("{report:?}");
         }
@@ -145,7 +149,7 @@ pub fn outside_sign_in(env: &Env) -> OpenIdConnect {
 }
 
 /// With the made-up cards of a try-out studio, if it is one.
-pub fn card_accounts(env: &Env, made_up: Option<Rc<MadeUpCards>>) -> StripeAccounts {
+pub fn card_accounts(env: &Env, made_up: Option<Rc<NowOrLater>>) -> StripeAccounts {
     let outside = outside(env);
     let http = made_up.map_or(outside.http, |cards| cards);
     StripeAccounts::new(Outside { http, ..outside })

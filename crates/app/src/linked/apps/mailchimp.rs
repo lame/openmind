@@ -536,7 +536,12 @@ fn seat(turn: &Turn<'_>, begun: Begun, seated: Seated) -> Result<Put, DbFault> {
         (Seated::Left(at), None | Some(MemberState::On)) => {
             let address = begun.done.address;
             let said = Said { address, at };
-            keep(turn, &|repos| heed_no((id, now), &said, repos))?;
+            keep(turn, &|repos| {
+                if crate::erasing::forget_member(repos, turn.root, (id, now, &said.address))? {
+                    return Ok(());
+                }
+                heed_no((id, now), &said, repos)
+            })?;
             return Ok(Put::Done);
         }
         // Someone new here whom the list had put away. The next step brings them back.
@@ -552,9 +557,37 @@ fn seat(turn: &Turn<'_>, begun: Begun, seated: Seated) -> Result<Put, DbFault> {
         }
     };
     keep(turn, &|repos| {
+        if crate::erasing::forget_member(repos, turn.root, (id, now, &link.address))? {
+            return Ok(());
+        }
         repos.audience_links().put_in_audience(id, &link)
     })?;
     Ok(Put::Done)
+}
+
+#[cfg(test)]
+pub(crate) fn seat_after_begin(
+    turn: &Turn<'_>,
+    address: &str,
+    (between, is_lost): (impl FnOnce(), bool),
+) -> Result<Put, DbFault> {
+    let Some(begun) = begin(turn, address)? else {
+        return Ok(Put::Done);
+    };
+    between();
+    if is_lost {
+        forget_if_erased(turn, address)?;
+        return Ok(Put::Done);
+    }
+    seat(turn, begun, Seated::On)
+}
+
+/// Mailchimp may have done what it did not answer, also after the errand of someone who was erased.
+fn forget_if_erased(turn: &Turn<'_>, address: &str) -> Result<(), DbFault> {
+    let about = (&turn.link.id, turn.clock.now(), address);
+    keep(turn, &|repos| {
+        crate::erasing::forget_member(repos, turn.root, about).map(|_| ())
+    })
 }
 
 /// Puts someone there. For someone new to us it asks first whether they left the list long ago.
@@ -608,10 +641,19 @@ async fn take(
     let link = match went {
         Ok(link) => link,
         Err(fault) if fault.kind == FaultKind::Refused => Some(refused(begun, turn.clock.now())),
-        Err(fault) => return Ok(Err(fault)),
+        Err(fault) => {
+            forget_if_erased(turn, address)?;
+            return Ok(Err(fault));
+        }
     };
+    let now = turn.clock.now();
     keep(turn, &|repos| match &link {
-        Some(link) => repos.audience_links().put_in_audience(id, link),
+        Some(link) => {
+            if crate::erasing::forget_member(repos, turn.root, (id, now, address))? {
+                return Ok(());
+            }
+            repos.audience_links().put_in_audience(id, link)
+        }
         None => repos.audience_links().out_of_audience(id, address),
     })?;
     Ok(Ok(Put::Done))

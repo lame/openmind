@@ -46,12 +46,19 @@ pub fn new_database() -> Sqlite {
 
 fn changes(tx: &impl Sql) -> Result<BTreeMap<String, Vec<Change>>, DbFault> {
     let mut changes: BTreeMap<_, Vec<_>> = BTreeMap::new();
-    for (_, said) in ledger::lines(tx, 0, u16::MAX)? {
-        if let Said::Row { table, change } = said {
-            changes.entry(table).or_default().push(change);
+    let mut number = 0;
+    loop {
+        let lines = ledger::lines(tx, number, 1_000)?;
+        let Some((last, _)) = lines.last() else {
+            return Ok(changes);
+        };
+        number = *last;
+        for (_, said) in lines {
+            if let Said::Row { table, change } = said {
+                changes.entry(table).or_default().push(change);
+            }
         }
     }
-    Ok(changes)
 }
 
 pub fn check(database: &Sqlite) {
@@ -75,7 +82,7 @@ pub fn check(database: &Sqlite) {
             let now = rows(tx, &real)?;
             let rebuilt = match changes.get(table.name()) {
                 None => before.clone(),
-                Some(changes) => rebuilt(tx, &real.staged(), before, changes)?,
+                Some(changes) => rebuilt(tx, &real, before, changes)?,
             };
             assert_eq!(rebuilt, now, "{}", table.name());
         }
@@ -86,11 +93,12 @@ pub fn check(database: &Sqlite) {
 
 fn rebuilt(
     tx: &impl Sql,
-    staged: &Table,
+    table: &Table,
     before: &Rows,
     changes: &[Change],
 ) -> Result<Rows, DbFault> {
-    tx.stage(staged)?;
+    tx.stage(table)?;
+    let staged = &table.staged();
     tx.fill(staged, &format!("[{}]", before.join(",")))?;
     for change in changes {
         tx.replay(staged, change)?;

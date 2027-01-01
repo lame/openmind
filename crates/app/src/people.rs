@@ -10,7 +10,6 @@ use openmind_contract::people::{
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::id::{Id, Person};
-use openmind_core::locale::Locale;
 use openmind_core::search::starts;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
@@ -23,12 +22,11 @@ use openmind_ports::repos::{DomainEvent, Repos, Saved};
 
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 use crate::memberships::is_member;
 use crate::plan::check_unused;
 use crate::run::require;
 
-const LONGEST_PRONOUNS: usize = 40;
 const USUAL_PAGE: u32 = 50;
 const LONGEST_PAGE: u32 = 200;
 
@@ -159,21 +157,21 @@ fn found(typed: &str, most: u32, repos: &dyn Repos) -> Result<People, DbFault> {
 
 fn details(row: Details) -> PersonDetails {
     PersonDetails {
-        given_name: row.name.given,
-        family_name: row.name.family,
-        pronouns: row.pronouns,
-        born_on: row.born_on.map(|day| day.to_string()),
-        language: row.locale.map(|locale| locale.as_str().to_owned()),
+        given_name: row.name.given.into(),
+        family_name: row.name.family.into(),
+        pronouns: row.pronouns.into(),
+        born_on: row.born_on.map(|day| day.to_string().into()),
+        language: row.locale.map(|locale| locale.as_str().into()),
     }
 }
 
 pub(crate) fn address(reach: Reach) -> ContactAddress {
     match reach {
         Reach::Email(email) => ContactAddress::Email {
-            email: email.as_str().to_owned(),
+            email: email.as_str().into(),
         },
         Reach::Phone(phone) => ContactAddress::Phone {
-            phone: phone.as_str().to_owned(),
+            phone: phone.as_str().into(),
         },
     }
 }
@@ -261,14 +259,6 @@ impl Query for GetPerson {
     }
 }
 
-fn maybe<T: std::str::FromStr>(
-    form: &mut Form,
-    field: &'static str,
-    typed: Option<&str>,
-) -> Result<Option<T>, Refusal> {
-    typed.map(|typed| form.read(field, typed)).transpose()
-}
-
 /// What was typed about a person. `more` reads the rest of the form, so all that is wrong is told
 /// at once.
 fn checked<T>(
@@ -278,16 +268,14 @@ fn checked<T>(
 ) -> Result<(Details, T), Refusal> {
     let mut form = Form::default();
     let name = PersonName {
-        given: form.text("details.given_name", &typed.given_name, LONGEST_NAME),
-        family: form.maybe_text("details.family_name", &typed.family_name, LONGEST_NAME),
+        given: form.words("details.given_name", &typed.given_name),
+        family: form.words("details.family_name", &typed.family_name),
     };
-    let pronouns = form.maybe_text("details.pronouns", &typed.pronouns, LONGEST_PRONOUNS);
-    let born_on: Result<Option<Date>, _> =
-        maybe(&mut form, "details.born_on", typed.born_on.as_deref());
+    let pronouns = form.words("details.pronouns", &typed.pronouns);
+    let born_on = form.take("details.born_on", &typed.born_on);
     let born = born_on.as_ref().ok().and_then(Option::as_ref);
     form.check("details.born_on", born.is_none_or(|day| *day <= today));
-    let locale: Result<Option<Locale>, _> =
-        maybe(&mut form, "details.language", typed.language.as_deref());
+    let locale = form.take("details.language", &typed.language);
     let more = more(&mut form);
     form.finish()?;
     let details = Details {
@@ -305,9 +293,9 @@ fn today(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Date, DbFault> {
 
 fn example_details() -> PersonDetails {
     PersonDetails {
-        given_name: "Bea".to_owned(),
-        family_name: "Chen".to_owned(),
-        pronouns: String::new(),
+        given_name: "Bea".into(),
+        family_name: "Chen".into(),
+        pronouns: "".into(),
         born_on: None,
         language: None,
     }
@@ -328,7 +316,7 @@ impl Command for CreatePerson {
     fn example() -> Self {
         Self {
             details: example_details(),
-            email: Some("bea@example.com".to_owned()),
+            email: Some("bea@example.com".into()),
             phone: None,
         }
     }
@@ -340,8 +328,8 @@ impl Command for CreatePerson {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PersonCreated, Stop> {
         let read = |form: &mut Form| {
             (
-                maybe(form, "email", self.email.as_deref()),
-                maybe(form, "phone", self.phone.as_deref()),
+                form.take("email", &self.email),
+                form.take("phone", &self.phone),
             )
         };
         let (details, (email, phone)) = checked(&self.details, today(repos, ask)?, read)?;

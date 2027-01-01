@@ -36,6 +36,15 @@ pub struct Account {
     pub namespace: String,
     pub token: Secret,
     pub api: Url,
+    /// Where each instance sends its measurements, if anywhere.
+    pub monitoring: Option<Monitoring>,
+}
+
+/// A receiver of OpenTelemetry, as the two standard variables say it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Monitoring {
+    pub endpoint: String,
+    pub headers: Option<Secret>,
 }
 
 /// A signed release package, as the control plane keeps it.

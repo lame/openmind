@@ -293,7 +293,8 @@ CREATE TABLE authenticators (              -- six digits from an app
   person_id TEXT PRIMARY KEY REFERENCES people,
   secret_sealed TEXT NOT NULL,
   last_step INTEGER NOT NULL,               -- a code works once
-  confirmed_at INTEGER
+  confirmed_at INTEGER,
+  next_sealed TEXT   -- a new app that waits for its first code; the old one counts until then
 ) STRICT;
 
 -- For someone whose phone is lost. Each works once.
@@ -1495,13 +1496,6 @@ CREATE INDEX texts_of_person ON texts (person_id, at);
 CREATE TABLE returned_mail (
   address TEXT PRIMARY KEY,                 -- as in contact_points
   since INTEGER NOT NULL
-) STRICT;
-
--- Of those who said no or are not here any more, so that no restore brings them back.
-CREATE TABLE suppressions (
-  address_hash TEXT PRIMARY KEY,
-  reason TEXT NOT NULL CHECK (reason IN ('bounce','complaint','unsubscribed','erased')),
-  at INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE templates (
@@ -2921,6 +2915,7 @@ CREATE TABLE time_lines (
 CREATE INDEX time_lines_day ON time_lines (person_id, day) WHERE removed_at IS NULL;
 CREATE INDEX time_lines_studio ON time_lines (studio_id, day) WHERE removed_at IS NULL;
 CREATE INDEX time_lines_task ON time_lines (task_id, minutes) WHERE removed_at IS NULL;
+CREATE INDEX time_lines_replaces ON time_lines (replaces) WHERE replaces IS NOT NULL;
 
 CREATE TABLE hour_limits (
   studio_id TEXT NOT NULL REFERENCES studios,
@@ -3225,11 +3220,28 @@ CREATE TABLE event_readers (
   seq INTEGER NOT NULL
 ) STRICT;
 
+-- Who was erased. It outlives a restore, so an old copy cannot bring them back.
 CREATE TABLE erasures (
-  subject_hash TEXT PRIMARY KEY,            -- keyed hash, so a restore can erase the person again
-  person_id TEXT NOT NULL,
-  asked_at INTEGER NOT NULL,
-  done_at INTEGER
+  person_id TEXT PRIMARY KEY,   -- no reference: an old copy may not have them yet, or any more
+  called TEXT NOT NULL,         -- what stands in the place of the name
+  erased_at INTEGER NOT NULL,
+  kept_at INTEGER               -- when the bucket got it too
+) STRICT;
+-- Keyed hashes of what another system may bring again. They cannot be read back.
+CREATE TABLE erased_marks (
+  mark TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES erasures (person_id)
+) STRICT, WITHOUT ROWID;
+-- What another company still has of them. A row goes once it is gone there.
+CREATE TABLE erasure_errands (
+  errand_id INTEGER PRIMARY KEY,
+  person_id TEXT NOT NULL REFERENCES erasures (person_id),
+  service TEXT NOT NULL CHECK (service IN ('stripe','mailchimp','twilio','files')),
+  place TEXT NOT NULL,          -- the merchant, or the connection of mailchimp
+  reference TEXT NOT NULL,
+  made_at INTEGER NOT NULL,
+  tried_at INTEGER,             -- when it last failed
+  UNIQUE (service, place, reference)
 ) STRICT;
 
 -- Copies of this whole database, kept in a bucket.

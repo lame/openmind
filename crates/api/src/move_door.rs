@@ -21,6 +21,7 @@ use openmind_ports::service::Written;
 use worker::{Method, Request, Response, Result};
 
 use crate::company_store::CompanyStore;
+use crate::pause::Pause;
 use crate::records::Records;
 use crate::routes;
 use crate::settings;
@@ -29,7 +30,7 @@ use crate::variables::Loaded;
 const MOST_CODE_TRIES: u32 = 5;
 
 fn trouble(fault: &DbFault) -> Result<Response> {
-    worker::console_error!("move: {fault}");
+    crate::trouble::log("move", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 
@@ -213,7 +214,7 @@ async fn begin(company: &CompanyStore, request: &mut Request) -> Result<Response
     if !addresses_fit(&asked, &origin) {
         return refused_word("wrong_address");
     }
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     if let Some(response) = begin_existing(company, store, &root, &asked).await? {
@@ -290,7 +291,7 @@ async fn rehearse(company: &CompanyStore, request: &mut Request) -> Result<Respo
     let Some(asked) = crate::moving::body::<MoveRehearse>(request).await? else {
         return routes::problem(ProblemCode::NotFound);
     };
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     let side = match find(store)? {
@@ -362,7 +363,7 @@ async fn go(company: &CompanyStore, request: &mut Request) -> Result<Response> {
     let Some(asked) = crate::moving::body::<MoveGo>(request).await? else {
         return routes::problem(ProblemCode::NotFound);
     };
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     let side = match find(store)? {
@@ -389,7 +390,7 @@ async fn go(company: &CompanyStore, request: &mut Request) -> Result<Response> {
 }
 
 fn standing(company: &CompanyStore) -> Result<Response> {
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     let side = match find(store)? {
@@ -400,7 +401,7 @@ fn standing(company: &CompanyStore) -> Result<Response> {
 }
 
 async fn call_off(company: &CompanyStore) -> Result<Response> {
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     let side = match find(store)? {
@@ -479,7 +480,7 @@ async fn call_off_arrived(
 }
 
 fn forget(company: &CompanyStore) -> Result<Response> {
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     let side = match find(store)? {
@@ -510,6 +511,7 @@ pub(crate) fn world<'a>(
         archive: company.archive(),
         ours: company.archive(),
         trial: &company.trial,
+        breath: &Pause,
         replacer: store,
         old_sides: &company.old_sides,
         root: &with.secrets.root,

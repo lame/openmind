@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { momentText } from '../../domain/days.ts';
+import { sizeText } from '../../domain/size.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, OpenForm } from '../../parts/act.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -78,13 +79,6 @@ function OneBackup({ backup }: { backup: Backup }) {
     </Item>
   );
 }
-
-const sizeText = (bytes: number, language: string): string =>
-  new Intl.NumberFormat(language, {
-    style: 'unit',
-    unit: 'megabyte',
-    maximumFractionDigits: bytes < 1e6 ? 3 : 0,
-  }).format(bytes / 1e6);
 
 /** What a person counts, not every table. */
 function Inside({ backupId, close }: { backupId: string; close: () => void }) {

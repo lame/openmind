@@ -32,7 +32,7 @@ fn it_tells_what_was_booked_and_changed_and_by_whom() {
     let add = AddContact {
         person_id: id(EVE),
         address: ContactAddress::Phone {
-            phone: "+12025550123".to_owned(),
+            phone: "+12025550123".into(),
         },
     };
     assert!(desk.act(CY, &add).is_ok());

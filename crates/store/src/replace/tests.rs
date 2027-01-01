@@ -1,12 +1,10 @@
 //! A move against a restore after an accident, a stopped copy, and what a move keeps.
 
 use openmind_core::access::Actor;
-use openmind_core::backup::{Line, Manifest};
+use openmind_core::backup::{FORM, Line, Manifest};
 use openmind_core::id::{Backup, EffectRow, Id};
 use openmind_core::moving::{NewSide, NewState};
-use openmind_ports::backups::{
-    Copier, HeldGoes, How, MovedHere, ReplaceFault, Replacement, Replacer,
-};
+use openmind_ports::backups::{Copier, HeldGoes, How, MovedHere, ReplaceFault, Replacer};
 use openmind_ports::database::{Database, DbFault, Sql, SqlValue};
 use openmind_ports::effects::Lanes;
 use openmind_ports::repos::Repos;
@@ -107,14 +105,11 @@ fn old_scene() -> SqlStore<Sqlite> {
     store
 }
 
-fn copy_lines(store: &SqlStore<Sqlite>) -> Vec<(bool, String)> {
+fn copy_lines(store: &SqlStore<Sqlite>) -> Vec<String> {
     let mut lines = Vec::new();
     store
         .copy_out(&mut |line| {
-            lines.push(match line {
-                Line::Table(name) => (true, name.to_owned()),
-                Line::Row(row) => (false, row.to_owned()),
-            });
+            lines.push(line.text().unwrap().into_owned());
             Ok(())
         })
         .unwrap();
@@ -123,6 +118,7 @@ fn copy_lines(store: &SqlStore<Sqlite>) -> Vec<(bool, String)> {
 
 fn manifest() -> Manifest {
     Manifest {
+        form: FORM,
         backup_id: Id::<Backup>::example(1),
         schema_version: u32::try_from(ALL.len()).unwrap(),
         parts: 1,
@@ -130,66 +126,37 @@ fn manifest() -> Manifest {
     }
 }
 
-fn feed_lines(
-    lines: &[(bool, String)],
-    each: &mut dyn FnMut(Line<'_>) -> Result<(), DbFault>,
-) -> Result<(), DbFault> {
-    for (is_table, text) in lines {
-        if *is_table {
-            each(Line::Table(text))?;
-        } else {
-            each(Line::Row(text))?;
-        }
-    }
-    Ok(())
+fn gather(store: &SqlStore<Sqlite>, lines: &[String]) {
+    let mut staging = store.begin_staging().unwrap();
+    let gathered = staging.take(&mut |each| {
+        let mut lines = lines.iter();
+        lines.try_for_each(|line| Line::read(line, &mut *each).unwrap())
+    });
+    gathered.unwrap();
 }
 
 fn replace_at(
     store: &SqlStore<Sqlite>,
-    lines: &[(bool, String)],
+    lines: &[String],
     how: How,
     at: jiff::Timestamp,
-) -> Result<(), ReplaceFault> {
-    store
-        .replace(
-            &manifest(),
-            100,
-            at,
-            Replacement {
-                how,
-                feed: &mut |each| feed_lines(lines, each),
-            },
-        )
-        .map(|_| ())
+) -> Result<openmind_ports::backups::Replaced, ReplaceFault> {
+    gather(store, lines);
+    store.replace(&manifest(), 100, at, (how, &[]))
 }
 
-fn replace_with(
-    store: &SqlStore<Sqlite>,
-    lines: &[(bool, String)],
-    how: How,
-) -> Result<(), ReplaceFault> {
-    replace_at(store, lines, how, now())
+fn replace_with(store: &SqlStore<Sqlite>, lines: &[String], how: How) -> Result<(), ReplaceFault> {
+    replace_at(store, lines, how, now()).map(drop)
 }
 
-fn restore_after(
-    lines: &[(bool, String)],
-) -> (SqlStore<Sqlite>, openmind_ports::backups::Replaced) {
+fn restore_after(lines: &[String]) -> (SqlStore<Sqlite>, openmind_ports::backups::Replaced) {
     let store = migrated();
-    let done = store
-        .replace(
-            &manifest(),
-            100,
-            now(),
-            Replacement {
-                how: How::AfterAccident(MoveStood::Works),
-                feed: &mut |each| feed_lines(lines, each),
-            },
-        )
-        .unwrap();
+    let how = How::AfterAccident(MoveStood::Works);
+    let done = replace_at(&store, lines, how, now()).unwrap();
     (store, done)
 }
 
-fn restore_moved(lines: &[(bool, String)]) -> SqlStore<Sqlite> {
+fn restore_moved(lines: &[String]) -> SqlStore<Sqlite> {
     let store = migrated();
     with_new_side(&store, NewState::Ready);
     replace_with(&store, lines, moved_here()).unwrap();

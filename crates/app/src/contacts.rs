@@ -26,8 +26,8 @@ use crate::sign_in::{tell, tell_at};
 fn reach(address: &ContactAddress) -> Result<Reach, Refusal> {
     let mut form = Form::default();
     match address {
-        ContactAddress::Email { email } => form.read("address.email", email).map(Reach::Email),
-        ContactAddress::Phone { phone } => form.read("address.phone", phone).map(Reach::Phone),
+        ContactAddress::Email { email } => form.take("address.email", email).map(Reach::Email),
+        ContactAddress::Phone { phone } => form.take("address.phone", phone).map(Reach::Phone),
     }
 }
 
@@ -107,7 +107,7 @@ impl Command for AddContact {
         Self {
             person_id: Id::example(1),
             address: ContactAddress::Phone {
-                phone: "+13055550123".to_owned(),
+                phone: "+13055550123".into(),
             },
         }
     }

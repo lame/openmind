@@ -12,7 +12,7 @@ import { keepCode } from '../../parts/brought-code.ts';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Alert, Page } from '../../ui/page.tsx';
+import { Alert, Onward, Page } from '../../ui/page.tsx';
 import { useCleanAddress } from './clean-address.ts';
 import { StripeForm } from './stripe-form.tsx';
 
@@ -201,7 +201,9 @@ function PaidPlace({ place }: { place: Place }) {
   return (
     <>
       <p role="status">{useOutcome(place)}</p>
-      <Link to="/bookings">{texts.toBookings}</Link>
+      <Onward>
+        <Link to="/bookings">{texts.toBookings}</Link>
+      </Onward>
     </>
   );
 }
@@ -227,14 +229,20 @@ function GoOn({ stage, form }: { stage: Stage; form: CardForm }) {
     ) : (
       <>
         {form.place.state === 'booked' && <p>{texts.placeBooked}</p>}
-        <Link to="/bookings">{texts.toBookings}</Link>
+        <Onward>
+          <Link to="/bookings">{texts.toBookings}</Link>
+        </Onward>
       </>
     );
   }
   return stage === 'paid' || form.is_bill ? (
-    <Link to="/account">{texts.toAccount}</Link>
+    <Onward>
+      <Link to="/account">{texts.toAccount}</Link>
+    </Onward>
   ) : (
-    <Link to="/prices">{texts.toShop}</Link>
+    <Onward>
+      <Link to="/prices">{texts.toShop}</Link>
+    </Onward>
   );
 }
 

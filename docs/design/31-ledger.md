@@ -2,7 +2,7 @@
 
 Ryan asked for this on 2026-12-31 ([#219](https://github.com/lame/openmind/issues/219)): no data may ever be lost, also when somebody deletes the database by mistake or on purpose, and a copy each night is not enough. So each change is also written to a ledger with another company, within seconds, and the database can be rebuilt from it as it was at any moment of about the last three months.
 
-> **Status:** a design, read three times by an agent that did not write it. It accepted the first piece. How far the building is, is in the issue. What was tried and what is unproven is below.
+> **Status:** piece 1 of the [order of building](#order-of-building) is built: every change goes into `_ledger`, and backups are made with it. Nothing leaves for another company yet. The rest is a design, read three times by an agent that did not write it. What was tried and what is unproven is below.
 
 ## In short
 
@@ -64,7 +64,7 @@ An outage of Cloudflare is not on the list: then everything waits, and nothing i
 |---|---|
 | **The sender** | Its lines are never dropped. If they pass 1 GB, because the storage company refuses for weeks, the owner is asked to choose another one, and a new full copy begins there |
 | **The copy for reports** that [#214](https://github.com/lame/openmind/issues/214) designs | It is dropped after 100,000 lines and begins anew. It names the tables it does not want: no secrets, sign-in data or texts of messages |
-| **A full copy that is being read** | It holds all lines from its first number until it is stored. After six hours or 1 GB it is given up and told as a failed backup. When a client is deleted meanwhile, it begins anew |
+| **A full copy that is being read** | It takes the changes along before each page, so only a few lines ever wait for it. After a restore or an upgrade in between it stops, and begins anew |
 
 **With PostgreSQL** ([section 29](29-data-store.md)) the same triggers work. Only the numbers are given after the commit, as for events there, because changes end in another order than they began.
 
@@ -118,12 +118,15 @@ The trial was with made-up data and small databases, and not in Cloudflare's run
 
 **How a full copy is made while the studio works.** This is also what [#108](https://github.com/lame/openmind/issues/108) needs for large backups, so **it is built once, for both, and first.**
 
-1. Sign up as a reader, and note the number of the last end line.
-2. Read all tables in pages, each in a moment of its own, with pauses for everyone else. Each part is sealed and stored at once, so memory does not limit the size.
-3. In one transaction: close lines of a change by hand that are still open, note the number again, and the count of rows of each table and the sums of the journal at that moment.
-4. Store the lines between the two numbers too. Then the copy is whole, and its manifest is written.
+1. Sign up as a reader.
+2. Read all tables in pages, each in a transaction of its own, with a pause after each. **Before each page come all changes since the one before** (if they are too many for one step, the page waits for the next), and then they leave `_ledger`. Each part is sealed and stored as soon as it is full, so neither memory nor the time limits the size.
+3. Sum up each table, 2,000 rows at a time, each in a transaction of its own: how many rows there are, where the last one is kept, and one number from the length of every text, some letters of the short ones, and every number in them. That is a line of the copy too, and says what those rows hold after all lines before it. So whoever reads the copy notices a value that is cut, missing or in another column, and nearly always one from before a change. It is no hash: two values of the same length with the same ends can look alike.
+4. In one last transaction: the rest of the changes. That is the moment that the copy shows.
+5. Write the manifest, with a hash of all lines about each table.
 
-Pages from different moments may contradict each other until the lines are applied. So whoever opens a copy (a restore, the weekly trial, `tools/open-backup`) fills **plain tables beside the real ones,** with the same columns, a key and no other rules, applies the lines there, compares with the counts and sums of step 3, and only then fills the real tables, where every rule is checked. The copy gets a new version number of its form. Backups of the old form can still be opened. If a restore or an upgrade comes in between, the copy begins anew.
+A page and the changes are written in the order in which they were read. So whoever reads a copy from the start to the end, and does what each line says, always has the newest state of each row. Until the last line, rows may point to others that are not there yet. So whoever opens a copy (a restore, the weekly trial) gathers it in **plain tables beside the real ones** (`_staged_…`), with the same columns, a key and no other rules, in short transactions. Where the copy says what some rows hold, the same rows are summed up there too. If anything differs, nothing is used. Only then it fills the real tables in one transaction, where every rule is checked. How large a database that can be, and what comes after, is in [section 9](09-hosting.md#restore). `tools/open-backup` writes out the lines, one after the other.
+
+The form of the copy has the number 2. The one before had none, and is refused: no release was ever made with it, so no studio has such a backup.
 
 **Files** that people upload (pictures, clips, files of an import) are copied there too, sealed. One that is removed in the app, or belongs to a deleted client, is marked as replaced there at once. The old events that [section 3](03-data-model.md) moves out of the database into our bucket go to the ledger as such files too. The weekly proof also compares the list of files. Videos are not copied at first, because they are large: a studio keeps its originals.
 
@@ -192,7 +195,7 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 
 **How long it takes:** one computer put 75,000 rows a second into a table with two indexes. A week of changes of a large studio is far fewer. The full copy takes the time of a restore.
 
-**The quicker way for a fresh mistake:** Cloudflare can set the database back in place to any moment of the last 30 days. A command for it uses the same two first questions and the same care afterwards. It is the first choice as long as the database exists.
+**The quicker way for a fresh mistake:** Cloudflare can set the database back in place to any moment of the last 30 days. A command for it uses the same two first questions and the same care afterwards: what stays from today and what is held, and **clients who were deleted since are deleted again.** It is the first choice as long as the database exists.
 
 ## How we know that it works
 
@@ -206,37 +209,35 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 |---|---|---|
 | 1 | `_ledger`, triggers, end lines; the full copy in pages, together with #108 | The eighth and ninth batch |
 | 2 | With Ryan's yes: port `Ledger`, sealing, sender, signs of life, health page and `doctor` | 1 |
-| 3 | Rebuild, weekly proof, marking as replaced, deleted clients | 2, #117 |
+| 3 | Rebuild, weekly proof, marking as replaced, deleted clients | 2, #117, and the exchange in steps, [#238](https://github.com/lame/openmind/issues/238) |
 | 4 | Set-up of the storage account with its rules and warnings, recovery sheet, guide | 2, an account at the storage company |
 | 5 | Back to a moment inside Cloudflare | The Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) |
 | 6 | Uploaded files | 2 |
 
-Migrations 0230 to 0234. Whether this belongs to v0.1 is Ryan's to decide. We propose 1 to 5 before a studio uses Openmind as its real system.
+Migrations 0231 to 0234, of which piece 1 uses none: the tables of the ledger are made in code, because they have to be there before any migration runs. Whether this belongs to v0.1 is Ryan's to decide. We propose 1 to 5 before a studio uses Openmind as its real system.
 
 ## Not proven yet
 
 | Point | If it is wrong |
 |---|---|
-| Triggers on every table in Cloudflare's runtime, with their time in a rush | Fewer tables, without those that hold nothing to keep, such as visits to a page |
 | Under a second from commit to the other company | The number is corrected. Nobody waits for it |
 | A lock with a limit, a key that only adds and marks, one writing for each name, and the rule for replaced files, all together at Amazon | One bucket for each, or another company. To be tried with a small script before piece 2 |
 | The connection from a Worker to Amazon is post-quantum | The content is sealed with a 256-bit key anyway |
-| What a booking costs in Cloudflare's runtime with triggers, and how large `_ledger` gets on the busiest day | Measured with the busiest-day test ([#211](https://github.com/lame/openmind/issues/211)) before piece 1 is merged |
 | A row near 2 MB, which is longer as JSON | See below |
 | Going back in time at Cloudflare | The rebuild does the same, more slowly |
-| A full copy in pages under load | [#108](https://github.com/lame/openmind/issues/108) |
+| A full copy of 5 GB and more within the 15 minutes of a timed task | It has to go on in the next one where this one stopped. That is not built ([section 13](13-open-points.md)) |
 
 **Long rows:** the line of a row has only the beginning of each text, as much as surely fits when every character grows sixfold in JSON: 250,000 characters shared by all its texts. What is longer goes into a line of its own for each text, with its place in `part`, and there it is no JSON and does not grow. Readers put the two together. Tested with quotes, control characters and emoji near 2 MB.
 
-**Marks that piece 1 has to reach** in Cloudflare's runtime, with the made-up large studio, before it is merged:
+**Marks for piece 1,** in Cloudflare's runtime on one computer, with the made-up large studio of the [busiest day](30-busiest-day.md) and 600 people who book within a minute. Measured on 2027-01-01:
 
-| Measured | Passes when |
-|---|---|
-| A whole booking request, with triggers and without | At most 5 ms more for half of them, 10 ms for 95 of 100 |
-| Rows written for a booking, with the lines and their removal | At most three times as many |
-| The object starts | At most 50 ms later than without triggers |
-| The longest that anyone waits while a full copy is read | 1 second |
-| `_ledger` at its largest, during a full copy in a rush and during a large import | 1 GB |
+| Measured | Passes when | Found |
+|---|---|---|
+| A whole booking request, with triggers and without | At most 5 ms more for half of them, 10 ms for 95 of 100 | 1 ms more for half of them, from 6 to 7. For 95 of 100: 21 and 33 ms in two runs without, 23 and 26 ms with |
+| Rows written for a booking, with the lines and their removal | At most three times as many | Follows from the form, not measured: a changed row is one line, written once and removed once, and most rows also have entries in indexes |
+| The object starts | At most 50 ms later than without triggers | 20 ms, from 68 to 88 |
+| The longest that anyone waits while a full copy is read | 1 second | 0.16 seconds |
+| `_ledger` at its largest, during a full copy in a rush and during a large import | 1 GB | The copy takes the lines before each page, so only those of the last moment wait. For the sender: the lines of 75,000 bookings with all that belongs to them are 320 MB, 4.3 kB for each. So a day of a large studio is about 2 MB |
 
 If one fails, tables that hold nothing to keep lose their triggers first.
 

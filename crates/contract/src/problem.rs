@@ -64,6 +64,8 @@ pub enum ProblemCode {
     NeedsFreshSignIn,
     /// A second factor is needed, or the last time is too long ago.
     NeedsStrongSignIn,
+    /// They work here, and this sign-in showed only one factor. With a second one it goes on.
+    NeedsSecondFactor,
     NotAllowed,
     /// The studio keeps this person out. Only the studio can let them in again.
     SignInBlocked,
@@ -105,6 +107,8 @@ pub enum ProblemCode {
     UnknownProgram,
     /// The company would have no owner left.
     LastOwner,
+    /// Whoever works here keeps at least one second factor. Another one can be added first.
+    LastSecondFactor,
     /// What was asked for does not fit the state it is in now, such as a post that is already out.
     WrongMoment,
     /// What is bought does not pay for the place that is kept, or that place is not the caller's.
@@ -119,6 +123,8 @@ pub enum ProblemCode {
     InUse,
     /// Something stands in the way of joining two records. Comparing them says what.
     CannotJoin,
+    /// Something has to be settled first, such as a membership or an order.
+    NotSettled,
     /// Something else is in the room then. `day` says when.
     RoomTaken,
     /// The instructor does something else then. `day` says when.
@@ -213,6 +219,15 @@ pub enum ProblemCode {
 }
 
 impl ProblemCode {
+    /// Whether the installation does what it should when it answers this, although its status says
+    /// that it can't do anything now.
+    pub fn is_expected(self) -> bool {
+        matches!(
+            self,
+            Self::NotSetUp | Self::Moving | Self::StudioReadOnly | Self::StudioClosed
+        )
+    }
+
     #[expect(clippy::too_many_lines, reason = "a list with one line for each code")]
     pub fn status(self) -> u16 {
         match self {
@@ -220,6 +235,7 @@ impl ProblemCode {
             Self::NeedsSignIn => 401,
             Self::NeedsFreshSignIn
             | Self::NeedsStrongSignIn
+            | Self::NeedsSecondFactor
             | Self::NotAllowed
             | Self::SignInBlocked
             | Self::NeedsReview
@@ -241,10 +257,12 @@ impl ProblemCode {
             | Self::ShownOnce
             | Self::UseEmailCode
             | Self::LastOwner
+            | Self::LastSecondFactor
             | Self::WrongMoment
             | Self::NeedsRobotCheck
             | Self::InUse
             | Self::CannotJoin
+            | Self::NotSettled
             | Self::RoomTaken
             | Self::InstructorTaken
             | Self::NotOpen

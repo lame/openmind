@@ -210,6 +210,7 @@ pub fn turn<'a>(
         until,
         link,
         access,
+        root: &outside.secrets.root,
         store: outside.store,
         clock: outside.clock,
         apps: outside.apps,

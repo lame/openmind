@@ -8,6 +8,7 @@ use openmind_app::variables::live_values;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::upkeep::{
     BackupAsked, DatabaseState, HeldBack, HeldKind, InstanceState, KeptBackups, Keys, MovingInfo,
+    WayBack,
 };
 use openmind_core::id::{Backup, Id};
 use openmind_core::keys::{RootKey, token_hash};
@@ -19,6 +20,7 @@ use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, Replacer};
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Store;
 use openmind_store::migrations;
+use openmind_store::way_back;
 use worker::{Env, Method, Request, Response, Result};
 
 use crate::company_store::CompanyStore;
@@ -76,7 +78,7 @@ async fn allowed(env: &Env, request: &Request) -> Result<bool> {
 }
 
 fn trouble(fault: &DbFault) -> Result<Response> {
-    worker::console_error!("upkeep: {fault}");
+    crate::trouble::log("upkeep", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 
@@ -84,7 +86,7 @@ fn trouble(fault: &DbFault) -> Result<Response> {
 async fn moving_of(
     company: &CompanyStore,
 ) -> std::result::Result<Option<MovingInfo>, openmind_ports::database::DbFault> {
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return Ok(None);
     };
     let now = WorkerClock.now();
@@ -95,7 +97,7 @@ async fn moving_of(
 async fn state(company: &CompanyStore) -> Result<Response> {
     let env = &company.env;
     let root = settings::root(env);
-    let (database, fault, steps_here, is_set_up, backup, held) = match &company.store {
+    let (database, fault, steps_here, is_set_up, backup, held) = match company.store() {
         Ok(store) => {
             let steps_here = match store.schema_version() {
                 Ok(version) => version,
@@ -118,16 +120,9 @@ async fn state(company: &CompanyStore) -> Result<Response> {
                 shown(held),
             )
         }
-        Err(fault) => (
-            DatabaseState::Refused,
-            Some(fault.clone()),
-            None,
-            None,
-            None,
-            None,
-        ),
+        Err(fault) => (DatabaseState::Refused, Some(fault), None, None, None, None),
     };
-    let store = company.store.as_ref().ok();
+    let store = company.store().ok();
     let values = values_for(env, store, root.as_ref());
     let moving = match moving_of(company).await {
         Ok(moving) => moving,
@@ -146,8 +141,19 @@ async fn state(company: &CompanyStore) -> Result<Response> {
         backup,
         held,
         moving,
+        way_back: way_back_of(company).await,
     };
     routes::json(200, serde_json::to_string(&state)?)
+}
+
+/// Whoever asks can do without it, so a bucket that does not answer stops nothing here.
+async fn way_back_of(company: &CompanyStore) -> Option<WayBack> {
+    let seen = migrations::seen(&company.database()).ok()?;
+    let last = way_back::of_last_change(company.archive(), seen).await;
+    last.unwrap_or_else(|fault| {
+        crate::trouble::log_platform("upkeep", &fault);
+        None
+    })
 }
 
 fn keys_of(env: &Env, root: Option<&RootKey>) -> Keys {
@@ -169,7 +175,7 @@ fn values_for(env: &Env, store: Option<&Records>, root: Option<&RootKey>) -> Val
 }
 
 async fn backup(company: &CompanyStore) -> Result<Response> {
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     if settings::root(&company.env).is_none() {
@@ -187,7 +193,7 @@ async fn backup(company: &CompanyStore) -> Result<Response> {
         return trouble(&fault);
     }
     let Ok(with) = company.in_use.now(store).await else {
-        worker::console_error!("upkeep: variables");
+        crate::trouble::log("upkeep", &"the variables could not be read");
         return routes::problem(ProblemCode::Unavailable);
     };
     drop(company.wake_for_next(store, &with).await?);
@@ -208,7 +214,7 @@ fn shown(held: Held) -> Option<HeldBack> {
 }
 
 fn stuck(fault: &RestoreFault) -> Result<Response> {
-    worker::console_error!("restore: {fault}");
+    crate::trouble::log("restore", fault);
     routes::problem(ProblemCode::Unavailable)
 }
 
@@ -244,7 +250,7 @@ async fn preview(company: &CompanyStore, request: &Request) -> Result<Response> 
         return routes::problem(ProblemCode::NotFound);
     };
     let archive: &dyn Archive = company.archive();
-    let store: Option<&dyn Store> = match &company.store {
+    let store: Option<&dyn Store> = match company.store() {
         Ok(store) => Some(store),
         Err(_) => None,
     };
@@ -275,7 +281,7 @@ async fn restore(company: &CompanyStore, request: &Request) -> Result<Response> 
 
 /// A person has seen what was held, and says what becomes of it.
 async fn held(company: &CompanyStore, request: &Request) -> Result<Response> {
-    let Ok(store) = &company.store else {
+    let Ok(store) = company.store() else {
         return routes::problem(ProblemCode::Unavailable);
     };
     match openmind_app::moving::old::is_shut_store(store) {
