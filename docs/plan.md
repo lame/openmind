@@ -8,9 +8,9 @@ The epics, the finish line of v0.1, the order, and how to take up work. As of 20
 - What each part should do is in the [design](design/README.md). Its [build plan](design/12-build-plan.md) says what
   belongs to which milestone, and this file says how far it is. Who decided what is in [decisions.md](decisions.md).
 
-**In short:** most of what a studio does each day is built and merged. **Nothing has run on a real Cloudflare account,
-with real payments, real emails, a studio's real data or a real phone.** So "built" means here: it passes its tests,
-against stand-ins for every outside service.
+**In short:** most of what a studio does each day is built and merged. Since 2027-01-01 it is **on trial in a real
+Cloudflare account, with a made-up studio**. Nothing has run with real payments, a studio's real data or a whole day on real
+phones. So "built" means here: it passes its tests, against stand-ins for most outside services.
 
 ## How to start
 
@@ -33,9 +33,9 @@ was seen to work for real.
 
 | # | Question | Today | Issue |
 |---|---|---|---|
-| 1 | Has someone who does not write code installed a signed release in a real Cloudflare account, with only [the guide](guide/host-it-yourself.md)? | No. Built, never run there. No release and no signing key exist | [#131](https://github.com/lame/openmind/issues/131), [#130](https://github.com/lame/openmind/issues/130) |
-| 2 | Was that instance upgraded once, and restored once from its own backup, with nothing lost? | No. Built | [#132](https://github.com/lame/openmind/issues/132) |
-| 3 | Did an owner, someone at the desk, an instructor and a client each sign in on their own phone, in Safari and in Chrome, with a code that came by email? | No. Built | [#109](https://github.com/lame/openmind/issues/109) |
+| 1 | Has someone who does not write code installed a signed release in a real Cloudflare account, with only [the guide](guide/host-it-yourself.md)? | No. Built. On trial in a real account since 2027-01-01, installed from the source with a key made for the trial. No signed release exists, and nobody who does not write code has tried it | [#131](https://github.com/lame/openmind/issues/131), [#130](https://github.com/lame/openmind/issues/130) |
+| 2 | Was that instance upgraded once, and restored once from its own backup, with nothing lost? | No. Built. In the trial it was restored, upgraded, taken back and upgraded again, and nothing was lost. It held no bookings and no money yet, and no upgrade changed its database | [#132](https://github.com/lame/openmind/issues/132) |
+| 3 | Did an owner, someone at the desk, an instructor and a client each sign in on their own phone, in Safari and in Chrome, with a code that came by email? | No. Built. In the trial a code came by email to the owner. The other three people are left, and both phones | [#109](https://github.com/lame/openmind/issues/109) |
 | 4 | Was a whole day played through there: a class and a private session booked, a place given from the waitlist, a cancel, check-in, a waiver, a pass sold for cash, a class called off, and the emails about them? | No. Built | [#109](https://github.com/lame/openmind/issues/109) |
 | 5 | Did a real Stripe account take a card, renew a membership, get a declined card and pay money back, and do the books match Stripe's balance to the cent? | No. Built | [#110](https://github.com/lame/openmind/issues/110) |
 | 6 | Was the first studio's real data brought over in a rehearsal, with every balance right or explained, and did a second run change nothing? | No. Built | [#125](https://github.com/lame/openmind/issues/125) |
@@ -81,7 +81,7 @@ The first studio is chosen.
 
 **Only Ryan can do.** The steps are in the issues, to be ticked there:
 
-1. Open an account at Cloudflare for a test studio, with a domain ([#131](https://github.com/lame/openmind/issues/131)).
+1. Before real client data goes in: an account at Cloudflare that is used for nothing else ([#125](https://github.com/lame/openmind/issues/125)). The trial with a made-up studio runs already ([#131](https://github.com/lame/openmind/issues/131)).
 2. Open a Stripe sandbox and make a restricted key ([#110](https://github.com/lame/openmind/issues/110)).
 3. [Make the key](ci-and-releases.md#the-key) that signs releases ([#130](https://github.com/lame/openmind/issues/130)).
 4. Have two phones and four email addresses at hand for the day that is played through ([#109](https://github.com/lame/openmind/issues/109)).
@@ -118,7 +118,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real, in [this order](trial-at-cloudflare.md): install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
-   This waits for accounts.
+   The trial in a real account runs ([its order](trial-at-cloudflare.md)). Stripe waits for an account.
 5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) is **done**. The first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
    the practice week ([#126](https://github.com/lame/openmind/issues/126)).
 6. **v0.1.**
@@ -152,6 +152,7 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 
 **For v0.1:**
 
+- [#259](https://github.com/lame/openmind/issues/259) v0.1: load test at Cloudflare with clients who sign in and pay online
 - [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long. Emails to groups, those that
   send themselves, expenses and the files to take along are done. The nightly check of the books, the people behind visits and the
   numbers by email came with the copy for reports. Left: deleting a client
@@ -162,6 +163,9 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet: an outside site, a private-only business, a paused membership,
   a month planned by an assistant, moving in, and a workshop that is joined as a whole
 - [#236](https://github.com/lame/openmind/issues/236) Actions that the check for slow work does not see yet
+- [#248](https://github.com/lame/openmind/issues/248) The receiver of the monitoring beside other work: built, a whole day of it is left
+- [#258](https://github.com/lame/openmind/issues/258) Bring the programs of the monitoring up to date
+- [#255](https://github.com/lame/openmind/issues/255) On a phone, the parts of the settings are hard to find
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
 
@@ -265,6 +269,7 @@ of two years of a large studio, 1.5 GB, in which only the names of the large tab
 - [#193](https://github.com/lame/openmind/issues/193) Keep the records in a PostgreSQL hosted elsewhere. Designed; only its check of new SQL is built. Its pieces, in order: [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
 - [#245](https://github.com/lame/openmind/issues/245) Small things left from the restore of large databases: a backup that runs out of time, and a late note about an erased client
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
+- [#256](https://github.com/lame/openmind/issues/256) Before that button is public: try whether the region survives a second deploy
 
 **Design:** [9](design/09-hosting.md), [29](design/29-data-store.md), [31](design/31-ledger.md)
 
@@ -351,6 +356,7 @@ Google Calendar, Google Drive and Mailchimp ([#60](https://github.com/lame/openm
 - [#175](https://github.com/lame/openmind/issues/175) Try a move between two real accounts
 - [#159](https://github.com/lame/openmind/issues/159) Before the first company: make the offline key
 - [#160](https://github.com/lame/openmind/issues/160) The relay: video, email and push for companies that we host
+- [#253](https://github.com/lame/openmind/issues/253) Say in which region a new studio's database is made
 - [#161](https://github.com/lame/openmind/issues/161) Rest of the managed service
 
 **Design:** [9](design/09-hosting.md)
@@ -395,8 +401,9 @@ Issues that can't go on yet are marked [waiting](https://github.com/lame/openmin
 
 [Section 13](design/13-open-points.md) lists each point, and what to do if it is wrong. The largest:
 
-- Anything at Cloudflare itself: start time, backup and restore, upgrades, queues, the speed of permission checks, and
-  whether a long report in the copy holds up bookings.
+- At Cloudflare: a studio with years of bookings, an upgrade that changes the database, queues, the speed of permission checks,
+  and whether a long report in the copy holds up bookings. In the trial 1,000 made-up people booked through the desk, in a
+  new studio; clients with their own sign-ins and cards are [#259](https://github.com/lame/openmind/issues/259).
 - Every outside service: Stripe, email, Twilio, Mindbody, Arketa, Google, Apple, Mailchimp, Stream, Realtime.
 - Screen readers, real phones, and Safari itself. The tests use the engines of Chrome, Safari and Firefox on a computer.
 - Stripe's form inside our box on another site, with Apple Pay and Google Pay, and sites made with Wix.
