@@ -129,9 +129,38 @@ pub struct InstanceState {
     pub held: Option<HeldBack>,
     /// Where a move stands, if there is one.
     pub moving: Option<MovingInfo>,
+    /// The copy of every change with another company.
+    pub ledger: LedgerFacts,
     /// The way back to before the newest steps, also if the database was refused. `None` if there
     /// were none since it is new, or nobody can tell.
     pub way_back: Option<WayBack>,
+}
+
+/// What the Worker was given for the ledger.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LedgerSet {
+    Off,
+    /// Something is missing or can't be right.
+    Wrong,
+    On,
+}
+
+/// How the copy of every change with another company stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LedgerFacts {
+    pub is_set: LedgerSet,
+    /// Changes do not arrive.
+    pub is_late: bool,
+    /// It was on not long ago and is not any more, or its settings can't be right.
+    pub is_off: bool,
+    pub is_copy_late: bool,
+    /// When something last arrived.
+    #[schemars(with = "Option<String>")]
+    pub arrived_at: Option<Timestamp>,
+    /// The moment that the newest full copy there shows.
+    #[schemars(with = "Option<String>")]
+    pub copied_at: Option<Timestamp>,
 }
 
 /// Where a database stood just before the steps of a newer release. It is kept outside of it,

@@ -10,6 +10,7 @@ pub mod database_suite;
 pub mod files;
 pub mod google;
 pub mod http;
+pub mod ledger;
 pub mod mailchimp;
 pub mod messages;
 pub mod mindbody;

@@ -4,6 +4,7 @@
 //! Triggers write the lines, so nothing can forget to. A line says what a row is now, and an end
 //! line closes each change. Without a reader no line is written at all.
 
+use openmind_core::ledger::{Mark, Place, Said};
 use openmind_ports::database::{Change, Database, DbFault, Dropped, Row, Sql};
 use openmind_ports::two_texts;
 
@@ -29,6 +30,34 @@ CREATE TABLE IF NOT EXISTS _ledger_readers (
 CREATE TABLE IF NOT EXISTS _ledger_triggers (
   only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
   form INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_recorded (
+  trigger_name TEXT PRIMARY KEY
+) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_sender (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  generation TEXT NOT NULL,
+  begun_at INTEGER NOT NULL,
+  begins_after INTEGER NOT NULL,
+  next_place INTEGER NOT NULL DEFAULT 0,
+  before_sha256 TEXT,
+  arrived_at INTEGER,
+  packed_until INTEGER,
+  tries INTEGER NOT NULL DEFAULT 0,
+  next_try_at INTEGER NOT NULL,
+  copied_at INTEGER,
+  copy_next_at INTEGER NOT NULL,
+  copy_asked_at INTEGER,
+  looked_over_at INTEGER,
+  off_at INTEGER
+) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_wrong (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  since INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_packed (
+  part INTEGER PRIMARY KEY,
+  body TEXT NOT NULL
 ) STRICT;
 ";
 
@@ -67,13 +96,6 @@ pub fn change<D: Database, T, E: From<DbFault>>(
 /// What has no end was not written by us, but by someone in the platform's own editor.
 fn close_by_hand(tx: &impl Sql) -> Result<(), DbFault> {
     tx.run(END, &["by_hand".into()]).map(drop)
-}
-
-/// The place where a reader begins, or has come to: the last line of a change.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Place {
-    pub number: i64,
-    pub mark: String,
 }
 
 /// From here on lines are kept until this reader has read them. It gets an end of its own, because
@@ -119,32 +141,6 @@ pub fn newest(tx: &impl Sql) -> Result<Option<Place>, DbFault> {
         },
     )?;
     Ok(first(found))
-}
-
-/// What a line of the ledger says.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Said {
-    Row {
-        table: String,
-        change: Change,
-    },
-    /// A step of the migrations ran here. Whoever reads this runs the same one.
-    Step {
-        name: String,
-        sha256: String,
-    },
-    /// Nothing before this line counts any more.
-    Begin,
-    /// The change is whole.
-    End(Mark),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Mark {
-    pub at_ms: i64,
-    pub mark: String,
-    /// Nobody knows who wrote it, because it did not go through [`change`].
-    pub is_by_hand: bool,
 }
 
 /// Characters of lines that are read at once, and the line that goes over it.
@@ -270,18 +266,61 @@ pub(crate) fn go_on_recording(tx: &impl Sql) -> Result<(), DbFault> {
     let form = tx.rows("SELECT form FROM _ledger_triggers", &[], |row| {
         row.int("form")
     })?;
-    if first(form) == Some(FORM) {
-        return Ok(());
+    match first(form) {
+        Some(FORM) => return Ok(()),
+        Some(_) => before_steps(tx)?,
+        None => stop_recording(tx)?,
     }
-    stop_recording(tx)?;
     for table in tables(tx)? {
         tx.record(&table)?;
+    }
+    tx.run("DELETE FROM _ledger_recorded", &[])?;
+    for recorder in tx.recorders()? {
+        tx.run(
+            "INSERT INTO _ledger_recorded (trigger_name) VALUES (?)",
+            &[recorder.as_str().into()],
+        )?;
     }
     tx.run(
         "INSERT INTO _ledger_triggers (only_one, form) VALUES (1, ?)",
         &[FORM.into()],
     )?;
     Ok(())
+}
+
+/// Whether every table still has the triggers that we gave it. If not, changes went by unseen, so
+/// whoever reads is signed off in the same transaction, and begins again with a full copy.
+fn saw_everything(tx: &impl Sql) -> Result<bool, DbFault> {
+    let mut ours = tx.rows("SELECT trigger_name FROM _ledger_recorded", &[], |row| {
+        row.text("trigger_name")
+    })?;
+    let mut here = tx.recorders()?;
+    ours.sort_unstable();
+    here.sort_unstable();
+    let for_each = tables(tx)?.len().saturating_mul(3);
+    if ours == here && here.len() == for_each {
+        return Ok(true);
+    }
+    tx.run("DELETE FROM _ledger_readers", &[])?;
+    clear(tx)?;
+    Ok(false)
+}
+
+/// Before steps take the triggers away and all of them come back, which would hide a missing one.
+pub(crate) fn before_steps(tx: &impl Sql) -> Result<(), DbFault> {
+    saw_everything(tx)?;
+    stop_recording(tx)
+}
+
+/// Closes what somebody wrote by hand, and puts missing triggers back. `false` if one was missing.
+fn look_over(tx: &impl Sql) -> Result<bool, DbFault> {
+    close_by_hand(tx)?;
+    if saw_everything(tx)? {
+        return Ok(true);
+    }
+    stop_recording(tx)?;
+    go_on_recording(tx)?;
+    Ok(false)
 }
 
 /// The rows that a step rewrote get no lines of their own.
@@ -294,5 +333,7 @@ pub(crate) fn note_step(tx: &impl Sql, name: &str, sha256: &str) -> Result<(), D
     Ok(())
 }
 
+mod sending;
+pub(crate) use sending::look;
 #[cfg(test)]
 mod tests;

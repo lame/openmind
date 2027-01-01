@@ -155,6 +155,7 @@ mod tests {
             schema_version: 1,
             parts: 1,
             tables: tally.finish().unwrap(),
+            until: None,
         };
         let manifest = serde_json::to_vec(&manifest).unwrap();
 

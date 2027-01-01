@@ -177,6 +177,8 @@ to change **before** the first studio.
 - When the steps of a release fail, nothing is answered until the release before is back. An earlier plan was to answer reads from the
   old shape. It would have meant that each release can read two shapes everywhere, for a case that the installer ends within minutes.
 - A new column on a table that grows with the years is a table beside it, because SQLite reads the whole table to add one.
+- The settings of the copy at another company are given to the Worker only, and not in the app. Whoever takes over an owner's sign-in can then neither turn it off nor send it elsewhere ([31](design/31-ledger.md#the-settings)).
+- Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
   Cloudflare, a small server beside the database runs the same rules.

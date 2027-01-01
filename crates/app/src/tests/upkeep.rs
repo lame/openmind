@@ -19,6 +19,7 @@ fn checked(studio: &Studio, id: &Id<Backup>, at: Timestamp) {
         schema_version: 1,
         parts: 0,
         tables: Vec::new(),
+        until: None,
     };
     studio
         .store

@@ -45,7 +45,27 @@ pub struct SendingLook {
     pub needs_person: u64,
 }
 
+/// How the copy of every change at another company stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LedgerLook {
+    pub begun_at: Timestamp,
+    /// When something last arrived.
+    pub arrived_at: Option<Timestamp>,
+    /// The moment that the newest full copy there shows.
+    pub copied_at: Option<Timestamp>,
+    /// It was on once, and is not any more.
+    pub off_at: Option<Timestamp>,
+    /// The settings are not whole, so nothing is sent.
+    pub is_wrong: bool,
+    /// Lines that have not arrived.
+    pub waits: u64,
+    /// When the oldest of them was saved.
+    pub waits_since: Option<Timestamp>,
+}
+
 pub trait WatchRepo {
+    /// `None` if nobody ever meant it to be on.
+    fn ledger(&self) -> Result<Option<LedgerLook>, DbFault>;
     fn jobs_now(&self) -> Result<Vec<JobLook>, DbFault>;
     fn sending_now(
         &self,

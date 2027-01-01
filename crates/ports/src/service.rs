@@ -27,6 +27,8 @@ pub enum Service {
     CloudflareEmail,
     Resend,
     AmazonSes,
+    /// The storage that keeps the ledger of every change.
+    AmazonS3,
     Twilio,
     RealtimeKit,
     CloudflareStream,

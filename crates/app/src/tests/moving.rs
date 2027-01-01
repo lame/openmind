@@ -18,6 +18,7 @@ use openmind_core::moving::{
 };
 use openmind_core::sign_in::after;
 use openmind_ports::backups::{BucketEntry, BucketObject, BucketObjects, BucketPage};
+use openmind_ports::ledger::LedgerBook as _;
 use openmind_ports::repos::moves::NoKind;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
@@ -96,6 +97,7 @@ fn checked_backup(office: &Office, number: u8, at: Timestamp) -> Id<Backup> {
         schema_version: 1,
         parts: 0,
         tables: Vec::new(),
+        until: None,
     };
     let store = &office.studio.store;
     store
@@ -381,6 +383,25 @@ fn get_move_shows_who_made_it_who_took_it_and_who_needs_a_passkey() {
         code(office.look::<GetMove>(CY)),
         Some(ProblemCode::NotAllowed)
     );
+}
+
+#[test]
+fn the_settings_of_the_ledger_are_named_while_it_is_on() {
+    let office = Office::open();
+    with_factor(&office);
+    make(&office);
+    let named = || {
+        let state: MoveState = read(office.look::<GetMove>(ANA));
+        let names = state.settings_at_cloudflare.into_iter();
+        names.filter(|name| name.starts_with("LEDGER_")).count()
+    };
+    assert_eq!(named(), 0);
+    let store = &office.studio.store;
+    let generation = "gen_00000000010000000000000000".parse().unwrap();
+    store.begin(&generation, office.now).unwrap();
+    assert_eq!(named(), 4);
+    store.turn_off(office.now).unwrap();
+    assert_eq!(named(), 0);
 }
 
 #[test]

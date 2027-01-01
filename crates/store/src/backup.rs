@@ -5,12 +5,13 @@
 //! one, and then all of them take their place at once.
 
 use openmind_core::backup::Line;
+use openmind_core::ledger::{Place, Said};
 use openmind_ports::backups::{Copier, Copying, Each, Feed, Staging};
 use openmind_ports::database::{Change, Database, DbFault, Sql, Table};
 use openmind_ports::two_texts;
 
 use crate::exchange;
-use crate::ledger::{self, Said};
+use crate::ledger;
 use crate::migrations;
 use crate::repos::SqlStore;
 
@@ -178,11 +179,11 @@ impl<D: Database> Copying for Reading<'_, D> {
         })
     }
 
-    fn finish(mut self: Box<Self>, each: Each<'_>) -> Result<(), DbFault> {
+    fn finish(mut self: Box<Self>, each: Each<'_>) -> Result<Place, DbFault> {
         let database = self.database;
         ledger::change(database, |tx| {
             while self.changes(tx, each)? || self.rows(tx, each)? || self.count(tx, each)? {}
-            Ok(())
+            ledger::newest(tx)?.ok_or(DbFault::Corrupt { column: "n" })
         })
     }
 }

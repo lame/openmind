@@ -6,15 +6,16 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_contract::health::{Health, WorkHealth};
 use openmind_contract::upkeep::BackupState;
 use openmind_core::access::{Need, Permission, Scope};
+use openmind_core::ledger::{COPY_EVERY, SIGN_OF_LIFE};
 use openmind_core::sign_in::after;
 use openmind_core::telemetry::{Gauge, Plain};
 use openmind_core::watch::{
-    FAILED_TRIES, LATE_WORK, MANY_TRIES, Seen, Trouble, percent_full, troubles,
+    FAILED_TRIES, LATE_WORK, LedgerSeen, MANY_TRIES, Seen, Trouble, percent_full, troubles,
 };
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::Repos;
 use openmind_ports::repos::jobs::JobName;
-use openmind_ports::repos::watch::{JobLook, SendingLook};
+use openmind_ports::repos::watch::{JobLook, LedgerLook, SendingLook};
+use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +23,7 @@ pub(crate) mod telling;
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Stop};
 
+const SAYS_IT_IS_OFF: SignedDuration = SignedDuration::from_hours(30 * 24);
 const A_DAY_AGO: SignedDuration = SignedDuration::from_hours(-24);
 
 /// Everything that the page and the alerts need, read at one moment.
@@ -31,11 +33,39 @@ pub struct Looked {
     pub jobs: Vec<JobLook>,
     pub sending: SendingLook,
     pub backup_at: Option<Timestamp>,
+    pub ledger: Option<LedgerLook>,
 }
 
 /// How long ago something was due. Nothing if it is not due yet.
 pub fn late_by(due: Timestamp, now: Timestamp) -> SignedDuration {
     now.duration_since(due).max(SignedDuration::ZERO)
+}
+
+/// After a month whoever turned it off on purpose has heard it often enough.
+fn is_lately_off(look: &LedgerLook, now: Timestamp) -> bool {
+    look.off_at
+        .is_some_and(|at| now < after(at, SAYS_IT_IS_OFF))
+}
+
+fn ledger_seen(look: &LedgerLook, now: Timestamp) -> LedgerSeen {
+    // While it is off, nothing is to come.
+    if look.off_at.is_some() {
+        return LedgerSeen {
+            late: SignedDuration::ZERO,
+            copy_late: SignedDuration::ZERO,
+            has_copy: look.copied_at.is_some(),
+            is_off: look.is_wrong || is_lately_off(look, now),
+        };
+    }
+    let sign_due = after(look.arrived_at.unwrap_or(look.begun_at), SIGN_OF_LIFE);
+    let change_due = look.waits_since.unwrap_or(Timestamp::MAX);
+    let copy_due = look.copied_at.map(|at| after(at, COPY_EVERY));
+    LedgerSeen {
+        late: late_by(sign_due.min(change_due), now),
+        copy_late: late_by(copy_due.unwrap_or(look.begun_at), now),
+        has_copy: look.copied_at.is_some(),
+        is_off: look.is_wrong,
+    }
 }
 
 /// `None` before the set-up, when nothing is expected yet.
@@ -54,7 +84,9 @@ pub fn look(repos: &dyn Repos, now: Timestamp) -> Result<Option<Looked>, DbFault
             .max()
             .unwrap_or(SignedDuration::ZERO)
     };
+    let ledger = watch.ledger()?;
     let seen = Seen {
+        ledger: ledger.as_ref().map(|look| ledger_seen(look, now)),
         backup_age: late_by(backup_at.unwrap_or(set_up_at), now),
         work_late: latest(&mut jobs.iter().map(|job| job.next_at)),
         most_faults: jobs
@@ -74,7 +106,18 @@ pub fn look(repos: &dyn Repos, now: Timestamp) -> Result<Option<Looked>, DbFault
         jobs,
         sending,
         backup_at,
+        ledger,
     }))
+}
+
+/// Whether changes wait to be sent to the ledger.
+pub fn ledger_waits(store: &dyn Store) -> Result<bool, DbFault> {
+    let mut waits = false;
+    store.look(&mut |repos| {
+        waits = repos.watch().ledger()?.is_some_and(|look| look.waits > 0);
+        Ok(())
+    })?;
+    Ok(waits)
 }
 
 /// The name that the logs and the database have for it.
@@ -90,6 +133,7 @@ pub fn gauges(looked: &Looked, now: Timestamp) -> Vec<Gauge> {
         seen,
         jobs,
         sending,
+        ledger,
         ..
     } = looked;
     let seconds = SignedDuration::as_secs;
@@ -112,6 +156,13 @@ pub fn gauges(looked: &Looked, now: Timestamp) -> Vec<Gauge> {
         of: Some(("trouble", trouble.as_str().to_owned())),
         ..Gauge::new("openmind.trouble", "", i64::from(here.contains(&trouble)))
     }));
+    if let (Some(look), Some(seen)) = (ledger, seen.ledger) {
+        all.extend([
+            Gauge::new("openmind.ledger.waits", "", look.waits),
+            Gauge::new("openmind.ledger.late", "s", seconds(&seen.late)),
+            Gauge::new("openmind.ledger.copy_late", "s", seconds(&seen.copy_late)),
+        ]);
+    }
     for job in jobs {
         // Not `job`: Prometheus has that name for the program it hears from.
         let of = Some(("work", job_name(job.name)));
@@ -183,6 +234,7 @@ impl Query for GetHealth {
             jobs,
             sending,
             backup_at,
+            ledger,
         }) = looked
         else {
             return Err(openmind_contract::problem::ProblemCode::NotSetUp.into());
@@ -198,6 +250,7 @@ impl Query for GetHealth {
         Ok(Health {
             troubles: troubles(&seen),
             backup_at,
+            ledger_at: ledger.and_then(|look| look.arrived_at),
             work: work.collect(),
             sending_waits: sending.due,
             sending_late_minutes: minutes(seen.sending_late),

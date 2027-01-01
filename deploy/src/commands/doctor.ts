@@ -9,6 +9,7 @@ import {
   type WorkerRef,
 } from '../cloudflare.ts';
 import { withDoor, type InstanceState } from '../door.ts';
+import { ledgerWords } from '../ledger-state.ts';
 import { compareVersions } from '../manifest.ts';
 import { newestRelease } from '../release-source.ts';
 import { setUpAddress, type Hosted } from '../settings.ts';
@@ -422,7 +423,8 @@ export async function doctor(world: World, options: DoctorOptions): Promise<numb
   mark(setupCheck(probe));
   mark(emailCheck(probe));
   mark(backupCheck(world, probe));
-  for (const check of [...wayBackCheck(world, probe), ...heldCheck(probe)]) {
+  const copied = ledgerWords(probe.state?.ledger ?? null);
+  for (const check of [...copied, ...wayBackCheck(world, probe), ...heldCheck(probe)]) {
     mark(check);
   }
   mark(await releaseCheck(world, options.trust, currentRelease(worker.now, probe)));

@@ -594,7 +594,7 @@ pub fn migrate_from(
         }
         if done.len() < steps.len() {
             // What a step does to the rows is told by its name alone.
-            ledger::stop_recording(tx)?;
+            ledger::before_steps(tx)?;
         }
         let mut ran = 0_usize;
         for (version, step) in (1_i64..).zip(steps) {

@@ -15765,6 +15765,8 @@ export interface components {
             readonly database_bytes: number;
             /** Format: uint64 */
             readonly database_percent: number;
+            /** @description When something last arrived at the ledger with another company. `None` also if there is none. */
+            readonly ledger_at?: string | null;
             /**
              * Format: uint64
              * @description Given up within a day, or in need of a person.
@@ -15786,7 +15788,7 @@ export interface components {
             readonly work: readonly components["schemas"]["WorkHealth"][];
         };
         /** @description What a person has to look at. */
-        readonly HealthTrouble: "database_fills" | "backup_old" | "work_late" | "work_fails" | "sending_stuck" | "sending_failed" | "work_held";
+        readonly HealthTrouble: "database_fills" | "backup_old" | "work_late" | "work_fails" | "sending_stuck" | "sending_failed" | "work_held" | "ledger_late" | "ledger_copy_late" | "ledger_off";
         /** @description Keeps the key that the old system signs its notices with. Without one it is forgotten. */
         readonly HearOldSystem: {
             readonly import_id: string;

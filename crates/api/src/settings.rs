@@ -6,6 +6,7 @@ use crate::made_up_cards::NowOrLater;
 use crate::records::Records;
 use async_trait::async_trait;
 use openmind_adapters::amazon::news::Topic;
+use openmind_adapters::amazon::storage::{AmazonS3, StorageAccount};
 use openmind_adapters::amazon::{self, AmazonAccount, AmazonSes};
 use openmind_adapters::client::Outside;
 use openmind_adapters::linked::AllApps;
@@ -309,4 +310,47 @@ pub fn archive(env: &Env) -> BucketArchive {
     BucketArchive {
         bucket: env.bucket("FILES").ok(),
     }
+}
+
+/// Whether every change is copied to another company.
+#[derive(Clone, Copy, Debug)]
+pub enum LedgerSetting<L> {
+    /// Nothing of it is set, or this is a try-out or a deployment for tests.
+    Off,
+    /// Something is missing or can't be right.
+    Wrong,
+    On(L),
+}
+
+/// Only whoever can change the Worker sets this, and no role in the app: nobody who takes over an
+/// owner's account can turn it off or send it elsewhere.
+pub fn ledger(env: &Env) -> LedgerSetting<AmazonS3> {
+    if is_try_out(env) || said(env, "TEST_OF").is_some() {
+        return LedgerSetting::Off;
+    }
+    let names = [
+        "LEDGER_BUCKET",
+        "LEDGER_REGION",
+        "LEDGER_KEY_ID",
+        "LEDGER_KEY",
+    ];
+    let said_there = names.map(|name| said(env, name));
+    if said_there.iter().all(Option::is_none) {
+        return LedgerSetting::Off;
+    }
+    let account = match said_there {
+        [Some(bucket), Some(region), Some(key_id), Some(key)] => {
+            let keys = (Secret::new(key_id), Secret::new(key));
+            let endpoint = said(env, "LEDGER_ENDPOINT");
+            StorageAccount::read(keys, (&region, &bucket), endpoint.as_deref())
+        }
+        _ => None,
+    };
+    let Some(account) = account.filter(|_| root(env).is_some()) else {
+        worker::console_error!(
+            "the settings of the ledger are not whole, so nothing is sent there"
+        );
+        return LedgerSetting::Wrong;
+    };
+    LedgerSetting::On(AmazonS3::new(outside(env), account))
 }

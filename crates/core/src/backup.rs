@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 
 use crate::id::{Backup, Id};
 use crate::keys::{NONCE_BYTES, Purpose, RootKey, hex};
+use crate::ledger::Place;
 
 /// Of one part, before it is sealed. Small, because others wait while one is opened.
 const PART: usize = 1 << 20;
@@ -216,6 +217,9 @@ pub struct Manifest {
     pub schema_version: u32,
     pub parts: u32,
     pub tables: Vec<TableSum>,
+    /// The last line of the ledger that it took in. What comes after it in the ledger is newer.
+    #[serde(default)]
+    pub until: Option<Place>,
 }
 
 #[derive(Debug, Default)]

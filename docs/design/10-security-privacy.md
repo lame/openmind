@@ -71,7 +71,7 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 
 | For | We use | State |
 |---|---|---|
-| Sealing with our own key: backups, the files of an import, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
+| Sealing with our own key: backups, the [ledger](31-ledger.md) at another company, the files of an import, addresses, form answers, secrets of other services | XChaCha20-Poly1305, 256-bit key | in use |
 | Sealing a root key for a move: the ticket's *wrap* key | ChaCha20-Poly1305 (RFC 8439), 256-bit key, used once with a random nonce | in use for the move ([section 28](28-moving.md)). The installer can open it with Node alone, and its shorter nonce is no risk because the key seals one message ever. XChaCha would need another crate there. The additional data is `openmind-move-1` and the old instance's address |
 | Marks, signed links, keys made from the root | HMAC-SHA-256 and HKDF-SHA-256, 256-bit key | in use |
 | Tokens, sums of files and tables | SHA-256; tokens hold 256 random bits | in use |
@@ -105,7 +105,7 @@ A backup needs no pair of keys, because the instance that seals it also opens it
 | Email and texts on their way | Whatever the mail services and phone companies use | We cannot require more. So nothing in an email or a text counts as secret for good. A sign-in code in one ends after ten minutes |
 | HTTPS, the certificates | RSA or elliptic curves | Browsers trust no post-quantum certificates yet. This matters only once such a computer exists: what is recorded today stays closed wherever the exchange above was used |
 | Webhooks from Stripe and others | HMAC-SHA-256 | Theirs, and good |
-| Requests to Amazon for email | HMAC-SHA-256 with Amazon's key | Theirs, and good. Its notices to us carry a key of ours in the address, and we do not rely on Amazon's own signature |
+| Requests to Amazon, for email and for the ledger | HMAC-SHA-256 with Amazon's key | Theirs, and good. Its notices to us carry a key of ours in the address, and we do not rely on Amazon's own signature |
 | Signing in on a website with its own server (OpenID Connect) | HMAC-SHA-256 (`HS256`), with the website's key of 256 bits | Good, and the only method we offer. Most libraries know it. A program that insists on RSA or elliptic curves cannot be used |
 | Answers to texts, from Twilio | A mark in the address, HMAC-SHA-256 | Twilio signs with SHA-1 only, so we do not rely on that. The address can end texts and do nothing else |
 | Push messages and the app stores | whatever Apple and Google ask for | when it is built |
@@ -158,6 +158,7 @@ secret too.** So the account itself is the innermost wall, and [the checklist](.
 | Bucket, `<file>/<number>` | Files of an import: a studio's whole list of clients | **Yes,** each part for its place | Only the import. No route gives them out again | Deleted when a person takes the file away, when a newer one took its place, when the import is taken back, or 60 days after the change over, and then not before the first bills of the memberships that came over were let go. Without any of these they stay |
 | Database, tables of the import | The same rows, translated, and what the old system said | No | Owners and admins. Past visits also everyone who may see clients, and programs that such a person let read them | As the files |
 | Bucket, `backups/` | A copy of the whole database, each night | **Yes** | Who has the root secret and the bucket | 30 days, the first of a month a year. What was deleted in the app stays in them that long. A restore erases again who was erased |
+| The [ledger](31-ledger.md) at another company, only where an installation was given an account there | Every change, and a copy of the whole database each week | **Yes** | Who has the root secret and a key to that account. That company sees names of files, sizes and times | Each file is locked for 90 days. What is no longer needed goes after that by the company's own rule. That rule is not built yet, so no real installation uses this |
 | Bucket, `erasures/` | For each client who was erased: their id here, the day, and keyed hashes of their addresses and of their number in the old system | **Yes** | Who has the root secret and the bucket, and even they find no address in it | For good, or an old backup could bring them back |
 | Bucket, `<file>/<number>` | Pictures and clips that staff upload | No, they are made to be shown | Staff, and everyone once published. The bucket has no public address, and `doctor` looks for one | Until deleted |
 | Bucket, `upkeep/door/` | The hash of the installer's key | It is a hash | Of no use to a reader. **Whoever can write into the bucket can make such a key at any time,** and has the installer's rights with it, which include a restore | A key works for an hour. The installer deletes it after each visit |

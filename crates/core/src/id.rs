@@ -102,6 +102,7 @@ kinds! {
     PassUse = "use",
     ChangeSet = "chg",
     Backup = "bak",
+    Generation = "gen",
     Membership = "mbr",
     PaymentMethod = "pmt",
     CardReader = "rdr",

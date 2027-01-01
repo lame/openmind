@@ -14488,6 +14488,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "ledger_at": {
+            "description": "When something last arrived at the ledger with another company. `None` also if there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sending_failed": {
             "description": "Given up within a day, or in need of a person.",
             "format": "uint64",
@@ -14569,6 +14576,21 @@
           {
             "const": "work_held",
             "description": "A backup was put back, and bills, reminders and old messages wait for a word.",
+            "type": "string"
+          },
+          {
+            "const": "ledger_late",
+            "description": "Changes do not reach the ledger at the other company. They wait here.",
+            "type": "string"
+          },
+          {
+            "const": "ledger_copy_late",
+            "description": "The ledger has no full copy yet, or no new one.",
+            "type": "string"
+          },
+          {
+            "const": "ledger_off",
+            "description": "The settings of the ledger were taken away or can't be right, so nothing is sent.",
             "type": "string"
           }
         ]
