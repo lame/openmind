@@ -107,7 +107,7 @@ Then the installation writes to its owners by email when something needs a perso
 - **As root inside, but without its rights.** In a folder of the operator's the programs could not write under their own users. So they run as root in their container, and may do nothing of what root may but read and write files.
 - **Docker and Podman** both run the same file. So it has no profiles, no default inside a default and no short names of images: the `podman-compose` of Ubuntu 24.04 does not know the first two, and Podman may refuse the third.
 
-**Tried on 2027-01-01,** with Docker and with Podman at the same time, on one computer with 4 processors: 50 made-up requests a second for 40 minutes, then 400 a second for 5, while someone had the dashboard open. That is about 240,000 requests for each. None was refused, and no program was stopped. Tempo took up to 718 MiB of its 768, the others about half of theirs or less. Not tried: a whole day, a server with other work on it, and Podman without root.
+**Tried on 2027-01-01** on one computer with 4 processors: 50 made-up requests a second for 21 minutes, then 400 a second for 5, while someone had the dashboard open. Docker got about 180,000 requests. None was refused, and no program was stopped. Tempo took up to 651 MiB of its 768, Grafana 329 of 384, the others less than half of theirs. With Tempo away for 45 seconds, what came for it waited in the collector. An older version of the programs had a longer run like it with Docker and with Podman. The present ones ran with Podman for half a minute only. Not tried: a whole day, a server with other work on it, and Podman without root.
 
 ## The dashboard
 

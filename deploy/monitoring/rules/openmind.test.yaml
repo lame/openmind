@@ -1,7 +1,7 @@
 # A fault made on purpose for each alert, and a usual day on which none of them may speak.
 #
 #   docker run --rm -v "$PWD/deploy/monitoring/rules:/rules" --entrypoint promtool \
-#     prom/prometheus:v3.8.0 test rules /rules/openmind.test.yaml
+#     prom/prometheus:v3.17.0 test rules /rules/openmind.test.yaml
 #
 # In `values`, 1+0x20 is 1 and then 1 again 20 times, and `_` is a minute in which nothing came.
 rule_files: [openmind.yaml]

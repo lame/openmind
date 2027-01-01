@@ -11,7 +11,7 @@ receivers:
         auth: { authenticator: bearertokenauth }
         max_request_body_size: 4194304
   # From outside, because what is down can't say so itself.
-  httpcheck/sites:
+  http_check/sites:
     collection_interval: 60s
     targets:
       - endpoints: ${env:SITES}
@@ -21,10 +21,9 @@ receivers:
 
 processors:
   memory_limiter: { check_interval: 1s, limit_percentage: 75, spike_limit_percentage: 15 }
-  batch: {}
 
 connectors:
-  spanmetrics:
+  span_metrics:
     namespace: openmind.span
     resource_metrics_key_attributes: [service.name, service.version, deployment.environment.name]
     exclude_dimensions: [status.code]
@@ -39,10 +38,26 @@ connectors:
     metrics_flush_interval: 15s
     aggregation_cardinality_limit: 20000
 
+# While one of these is down, it keeps what came for it: up to 10,000 requests, if the memory lasts.
 exporters:
-  otlphttp/numbers: { endpoint: "http://prometheus:9090/api/v1/otlp", tls: { insecure: true } }
-  otlphttp/faults: { endpoint: "http://loki:3100/otlp", tls: { insecure: true } }
-  otlp/traces: { endpoint: "tempo:4317", tls: { insecure: true } }
+  otlp_http/numbers:
+    {
+      endpoint: "http://prometheus:9090/api/v1/otlp",
+      tls: { insecure: true },
+      sending_queue: { queue_size: 10000, batch: {} },
+    }
+  otlp_http/faults:
+    {
+      endpoint: "http://loki:3100/otlp",
+      tls: { insecure: true },
+      sending_queue: { queue_size: 10000, batch: {} },
+    }
+  otlp_grpc/traces:
+    {
+      endpoint: "tempo:4317",
+      tls: { insecure: true },
+      sending_queue: { queue_size: 10000, batch: {} },
+    }
 
 service:
   extensions: [bearertokenauth]
@@ -51,13 +66,13 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlp/traces, spanmetrics]
+      processors: [memory_limiter]
+      exporters: [otlp_grpc/traces, span_metrics]
     metrics:
-      receivers: [otlp, spanmetrics, httpcheck/sites]
-      processors: [memory_limiter, batch]
-      exporters: [otlphttp/numbers]
+      receivers: [otlp, span_metrics, http_check/sites]
+      processors: [memory_limiter]
+      exporters: [otlp_http/numbers]
     logs:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [otlphttp/faults]
+      processors: [memory_limiter]
+      exporters: [otlp_http/faults]

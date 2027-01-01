@@ -213,6 +213,7 @@ to change **before** the first studio.
 - Words of a fault leave the installation only if they are our own. Of what another program wrote, only the place is sent.
 - An installation that no monitoring watches emails its owners what needs a person: after an hour, each trouble once, and never more than
   one email a day, also for the end. Where a monitoring is connected it stays silent, so that nobody is told twice.
+- The programs that receive the measurements are pinned, and renewed by hand with a run under load, because their limits fit only what was tried. Tempo stays at 2.10 for now.
 - The receiver of the measurements may take 2 GB of memory in all, with a limit for each program, and runs with Docker and with Podman. So it can
   share a server with other work.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
