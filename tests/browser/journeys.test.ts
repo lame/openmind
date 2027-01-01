@@ -48,9 +48,7 @@ async function sayName({ page, hands, check }: Visitor, given: string): Promise<
 }
 
 async function payWith({ page, hands }: Visitor, card: string): Promise<void> {
-  const field = page.getByLabel('Card number');
-  await field.clear();
-  await hands.type(field, card);
+  await hands.type(page.getByLabel('Card number'), card);
   await hands.press(button(page, 'Pay $150.00'));
 }
 
@@ -152,7 +150,6 @@ test('the owner signs in with a second step', async ({ page, hands, studio, hasT
   await hands.press(button(page, 'Continue'));
   await expect(page.getByRole('alert')).toBeVisible();
   await ana.check('a wrong code');
-  await code.clear();
   await hands.type(code, await studio.codeFor(email));
   await hands.press(button(page, 'Continue'));
   const second = page.getByLabel('Code from your authenticator app');
@@ -161,7 +158,7 @@ test('the owner signs in with a second step', async ({ page, hands, studio, hasT
   await hands.type(second, nextCode());
   await hands.press(button(page, 'Continue'));
   await expect(page.getByRole('link', { name: 'Account' })).toBeAttached();
-  await page.goto('/today');
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.goto(`/today?day=${studio.day}`);
+  await expect(page.getByText(/Morning flow/)).toBeVisible();
   await ana.check('today');
 });

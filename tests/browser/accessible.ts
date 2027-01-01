@@ -2,7 +2,8 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
 // The level is WCAG 2.2 AA, and on a phone two things more: what one touches is 44 pixels high and
-// wide, and nothing is cut off at 320. See docs/design/11-quality-gates.md, "Accessibility".
+// wide, and nothing is cut off at 320. See docs/design/11-quality-gates.md,
+// "Browsers and accessibility".
 const LEVEL = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 /**
@@ -10,11 +11,13 @@ const LEVEL = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-pra
  * busy does nothing, so it may be pale.
  */
 async function faults(page: Page): Promise<string[]> {
-  const { violations } = await new AxeBuilder({ page })
+  const { violations, incomplete } = await new AxeBuilder({ page })
     .withTags(LEVEL)
     .exclude('[aria-busy="true"]')
     .analyze();
-  return violations.flatMap(({ id, nodes }) =>
+  // Where it can't tell the colour behind a text, somebody has to look.
+  const unsure = incomplete.filter(({ id }) => id === 'color-contrast');
+  return [...violations, ...unsure].flatMap(({ id, nodes }) =>
     nodes.map(({ target, failureSummary }) => `${id}: ${target.join(' ')}\n${failureSummary}`),
   );
 }
@@ -28,15 +31,16 @@ const tooSmall = (page: Page): Promise<string[]> =>
       [...(one.parentElement?.childNodes ?? [])].some(
         (beside) => beside.nodeType === Node.TEXT_NODE && beside.textContent?.trim() !== '',
       );
-    const touched = (one: Element) => (one.matches('input') ? (one.closest('label') ?? one) : one);
+    const touched = (one: Element) =>
+      one.matches('[type="checkbox"], [type="radio"]') ? (one.closest('label') ?? one) : one;
     const around = document.querySelector('dialog:modal') ?? document;
     return (
-      [...around.querySelectorAll('a[href], button, input, select, textarea')]
+      [...around.querySelectorAll('a[href], button, input, select, textarea, summary')]
         .filter((one) => one.checkVisibility() && !isInText(one))
         // The way past the menu is cut off until the keyboard is on it.
         .filter((one) => getComputedStyle(one).clipPath === 'none')
         .map((one) => ({ one, box: touched(one).getBoundingClientRect() }))
-        .filter(({ box }) => box.bottom > 0 && (box.width < LEAST || box.height < LEAST))
+        .filter(({ box }) => box.width < LEAST || box.height < LEAST)
         .map(({ one, box }) => {
           const size = `${Math.round(box.width)} × ${Math.round(box.height)}`;
           return `${size}: ${one.outerHTML.slice(0, 160)}`;
@@ -44,12 +48,15 @@ const tooSmall = (page: Page): Promise<string[]> =>
     );
   });
 
-/** By how many pixels the page is wider than the narrowest phone. */
+/** By how many pixels the page, or the dialog over it, is wider than the narrowest phone. */
 async function beyondNarrow(page: Page): Promise<number> {
   const size = page.viewportSize();
   await page.setViewportSize({ width: 320, height: size?.height ?? 568 });
-  const beyond = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  const beyond = await page.evaluate(() =>
+    // A dialog scrolls by itself, and the page does not get wider by it.
+    [document.documentElement, ...document.querySelectorAll('dialog:modal')]
+      .map((one) => one.scrollWidth - one.clientWidth)
+      .reduce((most, one) => Math.max(most, one), 0),
   );
   if (size !== null) {
     await page.setViewportSize(size);

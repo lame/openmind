@@ -39,11 +39,11 @@ The standard is the accessibility guide of `modern-web-guidance`, as Ryan asked.
 | What | How | Where |
 |---|---|---|
 | Names, labels, contrast, headings, landmarks, language, size of what one clicks (24 pixels) | `axe-core`, its rules for A, AA and best practice, with light and with dark colours | everywhere |
-| The keyboard alone | One journey with nothing but Tab, letters and Enter: each stop it uses has a mark that one sees and is on the screen. Escape closes a dialog, and the focus goes back | computer |
+| The keyboard alone | One journey with nothing but Tab, letters and Enter: each control it uses is reached by Tab, gets a mark that was not there before, and is on the screen with nothing over it. Escape closes a dialog, and the focus goes back | computer |
 | What a finger touches is 44 pixels high and wide, but for a link within a sentence | Measured | phone |
-| Nothing is cut off at 320 pixels | Measured | phone |
+| Neither the page nor a dialog is wider than 320 pixels | Measured | phone |
 
-**What it can't show:** how a screen reader sounds, whether the words are clear, and a real phone. WebKit on Linux is Safari's engine, and not Safari. Apple Pay, passkeys and the form of Stripe are not in it. The screens of staff are not either, but for Today.
+**What it can't show:** what is cut off inside a box that hides the rest, how a screen reader sounds, whether the words are clear, and a real phone. WebKit on Linux is Safari's engine, and not Safari. Apple Pay, passkeys and the form of Stripe are not in it. The screens of staff are not either, but for Today.
 
 Write a test with what a person reads, such as `getByRole('button', { name: 'Book' })`. Then it also proves that the name is there.
 

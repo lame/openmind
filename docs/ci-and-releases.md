@@ -92,10 +92,12 @@ and `tools/gates` first.
 [checks for accessibility](design/11-quality-gates.md#browsers-and-accessibility).
 
 - **When:** with the six checks, so once for each batch. For a draft that changes a screen, the label `browser tests` starts
-  it alone, without the six. To start it again, take the label off and put it on.
+  it alone, without the six. To start it again, take the label off and put it on. Any other label leaves a skipped run
+  on the page, so open the last one that ran.
 - **It is not one of the six,** and `main` does not wait for it. Whoever joins a batch looks at it before the merge, and mends
   what it found first.
-- Its times are measured with the first run.
+- **Measured on 2026-12-31** with two processors: 10.5 minutes with an empty cache. 3 of them are the tests, and 6 compile the
+  Worker and the tool that builds it.
 
 ### Where they run
 
