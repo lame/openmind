@@ -44,13 +44,15 @@ export async function comes(
   client: Client,
   classes: Classes,
   { below, after, isReady }: { below: Below; after: number; isReady: boolean },
-): Promise<Told> {
+): Promise<readonly Told[]> {
   const session_id = choice(below, classes);
   const habits = {
     waits: below(2) === 0,
     isImpatient: below(20) === 0,
     hasTwoTabs: below(30) === 0,
     thinksAgain: below(20) === 0,
+    changes: below(20) === 0,
+    instead: choice(below, classes),
   };
   await sleep(after);
   const { studio_id } = classes;
@@ -69,11 +71,36 @@ export async function comes(
   if (client.hasBrowser) {
     await asking.ask({ kind: 'my bookings', who: client, path: '/api/v1/me/bookings' });
   }
-  if (state === 'booked' && habits.thinksAgain) {
+  return state === 'booked'
+    ? later(asking, client, { ...habits, classes, session_id, answer })
+    : [{ client, session_id, state }];
+}
+
+interface HasBooked {
+  readonly classes: Classes;
+  readonly session_id: string;
+  readonly answer: Answered;
+  /** What they ask for where no page tells them what fits. */
+  readonly instead: string;
+}
+
+/** What some do soon after they booked. */
+async function later(
+  asking: Asking,
+  client: Client,
+  about: HasBooked & { thinksAgain: boolean; changes: boolean },
+): Promise<readonly Told[]> {
+  const { classes, session_id, answer } = about;
+  if (about.thinksAgain) {
     await sleep(2_000);
-    return { client, session_id, state: await cancels(asking, client, { studio_id, answer }) };
+    const { studio_id } = classes;
+    return [{ client, session_id, state: await cancels(asking, client, { studio_id, answer }) }];
   }
-  return { client, session_id, state };
+  if (about.changes) {
+    await sleep(1_000);
+    return changes(asking, client, about);
+  }
+  return [{ client, session_id, state: 'booked' }];
 }
 
 /** What the pages ask for until the button to book is there. */
@@ -134,4 +161,53 @@ async function cancels(
   const path = client.hasBrowser ? '/api/v1/bookings/cancel' : '/api/v1/desk/cancel';
   const { status } = await asking.ask({ kind: 'cancel', who: client, path, input });
   return status === 200 ? 'cancelled' : 'broken';
+}
+
+/** To one of the other wanted classes, if there is a place. Otherwise they keep what they have. */
+async function changes(asking: Asking, client: Client, about: HasBooked): Promise<readonly Told[]> {
+  const { classes, session_id } = about;
+  const { studio_id } = classes;
+  const booking_id = at(about.answer.answer, ['booking_id']);
+  const to = client.hasBrowser
+    ? await fitting(asking, client, { classes, booking_id: String(booking_id) })
+    : about.instead;
+  const before = { client, session_id };
+  if (to === undefined || to === session_id) {
+    return [{ ...before, state: 'booked' }];
+  }
+  const input = { booking_id, session_id: to };
+  const { status } = await asking.ask({
+    kind: 'change class',
+    who: client,
+    path: client.hasBrowser ? '/api/v1/bookings/change' : '/api/v1/desk/change',
+    input: client.hasBrowser ? input : { ...input, studio_id },
+  });
+  switch (status) {
+    case 200:
+      return [
+        { ...before, state: 'cancelled' },
+        { client, session_id: to, state: 'booked' },
+      ];
+    case 409:
+      // Somebody was faster.
+      return [{ ...before, state: 'booked' }];
+    default:
+      return [{ ...before, state: 'broken' }];
+  }
+}
+
+/** The first of the wanted classes that the page offers them. */
+async function fitting(
+  asking: Asking,
+  who: Client,
+  { classes, booking_id }: { classes: Classes; booking_id: string },
+): Promise<string | undefined> {
+  const { from, to, session_ids } = classes;
+  const path = `/api/v1/bookings/change-to?booking_id=${booking_id}&from=${from}&to=${to}`;
+  const { answer } = await asking.ask({ kind: 'what to change to', who, path });
+  const items = at(answer, ['items']);
+  const offered = Array.isArray(items)
+    ? items.map((one: unknown) => String(at(one, ['session_id'])))
+    : [];
+  return offered.find((id) => session_ids.includes(id));
 }

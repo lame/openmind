@@ -635,7 +635,7 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         self.0.rows(
             visits!(
                 "WHERE b.person_id = ? AND s.ends_at > ?
-                   AND (b.state NOT IN ('cancelled', 'late_cancelled')
+                   AND (b.state <> 'cancelled'
                      OR (s.state = 'cancelled' AND s.capacity + s.online_capacity > 0))
                  ORDER BY s.starts_at, b.booking_id LIMIT ?"
             ),

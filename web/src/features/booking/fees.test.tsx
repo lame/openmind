@@ -86,13 +86,22 @@ it('says who gets the bill where someone else pays', async () => {
   expect(await screen.findByText(/Whoever pays for them would get a bill/)).toBeTruthy();
 });
 
-it('names the fee before a late cancel', async () => {
-  const late = { ...visit, cancel_until: '2027-01-05T13:00:00Z' };
-  open('/bookings', {
-    ...client,
-    '/api/v1/me/bookings': { coming: [late], past: [] },
-    [FEES]: fees,
-  });
-  await press('Cancel it: Slow Flow');
-  expect(await screen.findByText(/A late cancel costs \$15.00/)).toBeTruthy();
+it('says all that a late cancel costs, before it is done', async () => {
+  const visitOf = { ...visit, cancel_until: '2027-01-05T13:00:00Z' };
+  const fee = { amount: cents(1_605), currency: 'USD', due_at: '2027-01-08T05:00:00Z' };
+  const says = async (late: Schemas['LateCost'], text: RegExp) => {
+    open('/bookings', {
+      ...client,
+      '/api/v1/me/bookings': { coming: [visitOf], past: [] },
+      [FEES]: { ...fees, late },
+    });
+    await press('Cancel it: Slow Flow');
+    expect(await screen.findByText(text)).toBeTruthy();
+    cleanup();
+  };
+  await says({ loss: 'visit', fee: null }, /too late to cancel for free. The visit is used up/);
+  await says({ loss: 'fee', fee }, /costs a fee of \$16.05. The visit itself is not used/);
+  await says({ loss: 'nothing', fee: null }, /^It costs nothing\.$/);
+  await says({ loss: 'deposit', fee: null }, /It costs the deposit/);
+  await says({ loss: 'price', fee: null }, /The whole price is billed/);
 });

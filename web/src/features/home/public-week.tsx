@@ -79,15 +79,19 @@ function placesText(session: Session, texts: Messages['bookingPage']): string | 
   return left <= FEW ? texts.placesLeft(left) : null;
 }
 
-/** What the reader has booked, by the class. */
+/** What the reader has booked, by the class. What they cancelled late they may book again. */
 function useBooked(): (session: Session) => string | undefined {
   const texts = useMessages().bookingPage;
   const me = useMe();
   const person_id = me?.person_id ?? null;
-  const { outcome } = useReadIf(person_id !== null, '/api/v1/me/bookings', { person_id });
+  const { outcome } = useReadIf(person_id !== null, '/api/v1/me/bookings', {
+    person_id,
+  });
   const coming = outcome?.type === 'ok' ? outcome.value.coming : [];
   return ({ session_id }) => {
-    const visit = coming.find((one) => one.session_id === session_id);
+    const visit = coming.find(
+      (one) => one.session_id === session_id && one.state !== 'late_cancelled',
+    );
     return visit && texts.states[visit.state];
   };
 }

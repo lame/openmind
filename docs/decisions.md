@@ -57,6 +57,10 @@ to change **before** the first studio.
 - Going live can't be undone.
 - A pass for "any class" does not pay for a private session.
 - An offered private time is kept for a day.
+- Whoever changes a booked class gives the old one up by the rule of a cancel: free in time, and after that at the price of a late cancel. The new
+  class is paid in the same way as the old one, so a change never asks for money for the new class. Clients stay within one studio.
+  In an A/B test the new class counts as a class that they booked.
+- What was cancelled late stays in the lists of the client and of staff with what it cost. Before it is done, the page says exactly what it will cost.
 - A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
 - A course is joined as a whole. Cancelling one pays nothing back by itself.
 - Reminders go 24 hours before, and each person can change it.

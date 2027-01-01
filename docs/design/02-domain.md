@@ -161,6 +161,11 @@ Until a line has changed over, it *follows*: in a merchant that is live, the rul
 - When a seat opens, the first in line is booked or offered it, by studio policy. After the cancellation deadline they are always asked first, because they could not give it back for free. An offer lasts `offer_minutes`, but never past the moment booking closes or the last `quiet_minutes` begin. Then nobody is moved, and whoever comes first can book. When the class or the rules move, open offers are shortened to match.
 - Whoever joins the line says how they pay (a pass, or at the desk when staff add them), and that still counts when their turn comes.
 - A waitlisted person's pass, and whether they are free, is checked again when a place opens for them, never while it is still full. If it no longer works, they are skipped and told why.
+- **Changing to another class** is a cancel and a booking in one transaction, by the rules of both. If the new class can't be booked, the old one stays as it was. The first in line gets the place that it leaves, as after any cancel.
+  - It is paid in the same way: by the same pass, or by another of theirs if that one is of no use there. Who was to pay at the desk still does. It never turns into a place that has to be paid first.
+  - Until the last moment to cancel for free it costs nothing. After that, giving up the old class costs what a late cancel costs, and the page says so first. Staff can let it pass.
+  - Clients change within one studio, and never to a class that they have already. A private session is moved, not changed.
+- What was cancelled late stays among the bookings, for the client and for staff, with what it cost. It goes once the same class is booked again, or staff let it pass.
 - Who cancels late and then books the same class again pays once: the first visit is given back.
 - When the studio cancels a class, whoever had cancelled late gets the visit back too.
 - A use is earned once (`earned_uses`), when the outcome is final or at a late cancel. Giving it back later undoes that. Sessions from before the studio went live are never earned here.

@@ -166,7 +166,7 @@ async function all(
   const notes = await other;
   isOver = true;
   await beats;
-  return { told, notes };
+  return { told: told.flat(), notes };
 }
 
 async function beside(

@@ -4,12 +4,15 @@
 use std::collections::BTreeMap;
 use std::iter;
 
-use openmind_contract::bookings::{AgreedFees, FeeTerms, GetFeeTerms, WaitingFee};
+use openmind_contract::bookings::{
+    AgreedFees, FeeTerms, GetFeeTerms, GetLateCost, LateCost, LateCostNow, LateFee, LateLoss,
+    WaitingFee,
+};
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::products::ProductCopy;
 use openmind_core::access::{Actor, ApiScope, Need};
 use openmind_core::booking::policy::{BookingPolicy, FeeFor, FeeReason};
-use openmind_core::booking::{BookingEvent, BookingState, Ended, TO_SET_RIGHT, Uses};
+use openmind_core::booking::{BookingEvent, BookingState, CancelledBy, Ended, TO_SET_RIGHT, Uses};
 use openmind_core::books::SoldAs;
 use openmind_core::id::{Booking, Id, Merchant, Person, Product};
 use openmind_core::merchant::LiveMerchant;
@@ -31,10 +34,11 @@ use openmind_ports::repos::{DomainEvent, Repos};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
 use crate::bills::{is_open_bill, let_go, merchant_of, note_sale, payer, seller_of};
-use crate::booking::{Over, Place, end};
+use crate::booking::cancel::{cancel, found};
+use crate::booking::{Over, Place, end, works_the_desk};
 use crate::card_accounts::takes_cards;
 use crate::checkout::{With, begin};
-use crate::deposits::{deposit_of, has_money};
+use crate::deposits::{deposit_of, has_money, own_order_of};
 use crate::family::on_behalf_of;
 use crate::lines::of_session;
 use crate::plan::setting;
@@ -162,6 +166,59 @@ pub fn waiting(
         currency: seller.currency.to_string(),
         due_at: due.due_at,
     }))
+}
+
+/// What a cancel costs now, by the rules of the studio. Nothing while it is free. It does cancel, so
+/// only a question may ask, which keeps nothing of it. That way it can't say one thing and do another.
+pub fn cancel_costs(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<LateCost>, Stop> {
+    let over = cancel(row.clone(), place, CancelledBy::Staff, repos, ask)?;
+    if over.state != BookingState::LateCancelled {
+        return Ok(None);
+    }
+    let seller = merchant_of(&place.rules.merchant, repos)?;
+    late_did_cost(&row.id, &seller, repos, ask).map(Some)
+}
+
+/// What a booking that was cancelled late did cost.
+pub fn late_did_cost(
+    booking: &Id<Booking>,
+    seller: &MerchantRow,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<LateCost, Stop> {
+    let costs_fee = |amount, due_at| LateCost {
+        loss: LateLoss::Fee,
+        fee: Some(LateFee {
+            amount,
+            currency: seller.currency.to_string(),
+            due_at,
+        }),
+    };
+    if let Some(due) = repos.fees().waits(booking)? {
+        let amount = with_tax(due.amount, due.reason, seller, repos, ask)?;
+        return Ok(costs_fee(amount, Some(due.due_at)));
+    }
+    let mut fees = orders(booking, repos)?.into_iter();
+    if let Some(order) = fees.find(|order| is_open_bill(order) || has_money(order)) {
+        return Ok(costs_fee(order.total, None));
+    }
+    let loss = what_is_held(booking, repos)?;
+    Ok(LateCost { loss, fee: None })
+}
+
+/// What a booking has taken, and keeps if nothing gives it back.
+fn what_is_held(booking: &Id<Booking>, repos: &dyn Repos) -> Result<LateLoss, DbFault> {
+    Ok(match own_order_of(booking, repos)? {
+        Some((BookingPart::Deposit, _)) => LateLoss::Deposit,
+        Some(_) => LateLoss::Price,
+        None if repos.passes().used_by(booking)?.is_some() => LateLoss::Visit,
+        None => LateLoss::Nothing,
+    })
 }
 
 fn orders(booking: &Id<Booking>, repos: &dyn Repos) -> Result<Vec<OrderRow>, DbFault> {
@@ -423,6 +480,51 @@ fn can_cost(
     Ok(is_ours && pays_a_fee(&row.id, policy, repos)?)
 }
 
+/// What a late cancel of a booking costs, if it is too late to cancel it for free.
+fn late_of(
+    row: &BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Option<LateCost>, Stop> {
+    let is_late = row.state == BookingState::Booked && ask.now > place.cancel_until();
+    if !is_late || place.check_ours().is_err() {
+        return Ok(None);
+    }
+    cancel_costs(row, place, repos, ask)
+}
+
+impl Query for GetLateCost {
+    type Answer = LateCostNow;
+    const FACTS: Facts = Facts {
+        name: "get_late_cost",
+        path: "/api/v1/desk/late-cost",
+        title: "What it costs a client to cancel now",
+        description: "What a client loses or pays if this booking is cancelled, or changed to another class, now and by the studio's rules.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadPeople),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            booking_id: Id::example(1),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        works_the_desk(&self.studio_id)
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<LateCostNow, Stop> {
+        let row = found(&self.booking_id, repos)?;
+        let place = Place::in_studio(&row.session, &self.studio_id, repos)?;
+        Ok(LateCostNow {
+            late: late_of(&row, &place, repos, ask)?,
+        })
+    }
+}
+
 impl Query for GetFeeTerms {
     type Answer = FeeTerms;
     const FACTS: Facts = Facts {
@@ -481,13 +583,25 @@ impl Query for GetFeeTerms {
         } else {
             None
         };
+        let late_cancel = told(FeeReason::LateCancel)?;
+        let no_show = told(FeeReason::NoShow)?;
+        // Last, because nothing is as it was after it.
+        let late = match &self.booking_id {
+            Some(booking) => {
+                let row = found(booking, repos)?;
+                let place = Place::read(&row.session, repos)?;
+                late_of(&row, &place, repos, ask)?
+            }
+            None => None,
+        };
         Ok(FeeTerms {
-            late_cancel: told(FeeReason::LateCancel)?,
-            no_show: told(FeeReason::NoShow)?,
+            late_cancel,
+            no_show,
             fee_for: rules.booking.fee_for,
             currency: seller.currency.to_string(),
             card: card.map(shown),
             is_yours,
+            late,
         })
     }
 }

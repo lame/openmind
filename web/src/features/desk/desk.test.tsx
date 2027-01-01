@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { manager, office, tuesday } from '../../testing/harbour-week.ts';
@@ -155,6 +155,58 @@ it('does what is rarer behind one button', async () => {
   expect(sent[3]?.input).toMatchObject({ booking_id: 'bok_1', forgive: true });
 });
 
+it('takes a client to another class, and shows both', async () => {
+  const at = (time: string) => ({ ...tuesday.when, time, starts_at: `2027-01-05T${time}:00Z` });
+  const noon = { ...tuesday, session_id: 'ses_2', booked: 4, when: at('17:00') };
+  const items = [
+    { ...tuesday, booked: 2 },
+    noon,
+    { ...noon, session_id: 'ses_3', when: at('18:00') },
+    // Over, called off, and private.
+    { ...noon, session_id: 'ses_4', when: at('13:00') },
+    { ...noon, session_id: 'ses_5', state: 'cancelled' },
+    { ...noon, session_id: 'ses_6', appointment_option_id: 'apo_1' },
+  ];
+  const sent = open(AT, {
+    ...answers,
+    '/api/v1/schedule/office': { items, time_zone: 'America/New_York' },
+    '/api/v1/desk/change': {},
+    '/api/v1/desk/late-cost': { late: { loss: 'visit', fee: null } },
+  });
+  await press('More: Eve Hill');
+  const isLate = 'It is too late to cancel for free. The visit is used up.';
+  expect(await screen.findByText(isLate)).toBeTruthy();
+  await press('Change the class');
+  const choice = await screen.findByLabelText<HTMLSelectElement>('New class');
+  expect([...choice.options].map(({ value }) => value)).toEqual(['ses_2', 'ses_3']);
+  expect(choice.options[0]?.textContent).toMatch(/Slow Flow · 4 of 10 booked/);
+  const both = within(screen.getByRole('dialog')).getByRole('status');
+  expect(both.textContent).toMatch(
+    /^NowSlow Flow, .*9:30\sAMNewSlow Flow, .*January 5, 12:00\sPM$/,
+  );
+  await pick('New class', 'ses_3');
+  expect(both.textContent).toMatch(/NewSlow Flow, .*January 5, 1:00\sPM$/);
+  expect(await screen.findByText(isLate)).toBeTruthy();
+  fireEvent.click(screen.getByLabelText(/It costs them nothing/));
+  await press('Change the class');
+  expect(sent).toMatchObject([
+    {
+      path: '/api/v1/desk/change',
+      input: { studio_id: 'stu_1', booking_id: 'bok_1', session_id: 'ses_3', forgive: true },
+    },
+  ]);
+});
+
+it('says when a day has no other class to change to', async () => {
+  open(AT, answers);
+  await press('More: Eve Hill');
+  await press('Change the class');
+  expect(await screen.findByText('There is no other class on this day.')).toBeTruthy();
+  await press('Something else');
+  expect(await screen.findByRole('button', { name: 'Cancel the booking' })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'More' }));
+});
+
 it('books someone into a full class', async () => {
   const sent = open(AT, {
     ...answers,
@@ -212,7 +264,10 @@ it('shows where a home visit is only when asked, and moves it', async () => {
   expect(await screen.findByText('1 Example Street')).toBeTruthy();
   await press('Close');
   await press('More: Eve Hill');
+  const both = within(screen.getByRole('dialog')).getByRole('status');
+  expect(both.textContent).toBe('');
   await type('Time', '14:00');
+  expect(both.textContent).toMatch(/^Now.*January 5, 9:30\sAMNew.*January 5, 2:00\sPM$/);
   await press('Move it');
   expect(sent).toMatchObject([
     {
