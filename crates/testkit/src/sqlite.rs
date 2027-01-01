@@ -1,14 +1,17 @@
 //! [`Database`] over rusqlite: the real `SQLite`, with the platform's limits.
 
 use std::cell::Cell;
+use std::ffi::c_int;
+use std::time::Duration;
 
+use rusqlite::backup::Backup;
 use rusqlite::limits::Limit;
 use rusqlite::types::{Assign, Null, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table, check_values,
-    is_safe,
+    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table,
+    check_values, is_safe,
 };
 
 /// The platform takes no longer text or row.
@@ -33,7 +36,20 @@ fn fault(error: &rusqlite::Error) -> DbFault {
 
 impl Sqlite {
     pub fn new() -> Result<Self, DbFault> {
-        let connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
+        Self::open(|_| Ok(()))
+    }
+
+    /// Another database that holds the same.
+    pub fn copy(&self) -> Result<Self, DbFault> {
+        Self::open(|to| {
+            let copy = Backup::new(&self.0.0, to)?;
+            copy.run_to_completion(c_int::MAX, Duration::ZERO, None)
+        })
+    }
+
+    fn open(fill: impl FnOnce(&mut Connection) -> rusqlite::Result<()>) -> Result<Self, DbFault> {
+        let mut connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
+        fill(&mut connection).map_err(|error| fault(&error))?;
         let database = Self(Statements(connection, Cell::new(0)));
         let connection = &database.0.0;
         connection
@@ -189,6 +205,26 @@ impl Sql for Statements {
         let count = self.0.query_row(&table.count(), [], |row| row.get("n"));
         let count: i64 = count.map_err(|error| fault(&error))?;
         u64::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
+    }
+
+    fn record(&self, table: &Table) -> Result<(), DbFault> {
+        let recorders = table.recorders();
+        let made = self.0.execute_batch(&recorders.join(";\n"));
+        made.map_err(|error| fault(&error))
+    }
+
+    fn replay(&self, table: &Table, change: &Change) -> Result<(), DbFault> {
+        for (sql, values) in change.statements(table)? {
+            let mut statement = self.0.prepare_cached(&sql).map_err(|error| fault(&error))?;
+            let done = statement.execute(params_from_iter(values.iter().map(Bound)));
+            done.map_err(|error| fault(&error))?;
+        }
+        Ok(())
+    }
+
+    fn stage(&self, staged: &Table) -> Result<(), DbFault> {
+        let made = self.0.execute(&staged.create(), []);
+        made.map(drop).map_err(|error| fault(&error))
     }
 
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {

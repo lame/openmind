@@ -1,0 +1,272 @@
+//! Every change of every row, in the order they happened, for whoever keeps a copy
+//! (`docs/design/31-ledger.md`).
+//!
+//! Triggers write the lines, so nothing can forget to. A line says what a row is now, and an end
+//! line closes each change. Without a reader no line is written at all.
+
+use openmind_ports::database::{Change, Database, DbFault, Dropped, Row, Sql};
+use openmind_ports::two_texts;
+
+use crate::backup::tables;
+use crate::columns::{first, number};
+
+/// The names begin with `_`, so a backup passes over them and nothing records what happens in them.
+const TABLES: &str = "
+CREATE TABLE IF NOT EXISTS _ledger (
+  n INTEGER PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('put','rest','gone','step','begin','end','by_hand')),
+  tbl TEXT,
+  key_json TEXT,
+  part INTEGER,
+  body TEXT,
+  at INTEGER,
+  mark TEXT
+) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_readers (
+  reader TEXT PRIMARY KEY,
+  read_until INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_triggers (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  form INTEGER NOT NULL
+) STRICT;
+";
+
+/// Raised whenever the text of the triggers changes. Then each database gets the new ones.
+const FORM: i64 = 1;
+
+/// The end of a change, if it wrote anything. Its mark tells it from any other with its number,
+/// also after the database went back in time.
+const END: &str = two_texts!(
+    sqlite: "INSERT INTO _ledger (kind, at, mark)
+       SELECT ?1, CAST(unixepoch('subsec') * 1000 AS INTEGER), hex(randomblob(16))
+       WHERE (SELECT kind FROM _ledger ORDER BY n DESC LIMIT 1) NOT IN ('end', 'by_hand')",
+    postgres: "INSERT INTO _ledger (kind, at, mark)
+       SELECT ?1, CAST(extract(epoch FROM clock_timestamp()) * 1000 AS BIGINT), gen_random_uuid()
+       WHERE (SELECT kind FROM _ledger ORDER BY n DESC LIMIT 1) NOT IN ('end', 'by_hand')",
+);
+
+/// Makes the tables of the ledger if they are not there.
+pub(crate) fn lay_out(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.script(TABLES)
+}
+
+/// One change, all or nothing, with its end in the ledger. Whatever writes goes through here.
+pub fn change<D: Database, T, E: From<DbFault>>(
+    database: &D,
+    work: impl FnOnce(&D::Tx) -> Result<T, E>,
+) -> Result<T, E> {
+    database.transact(|tx| {
+        close_by_hand(tx)?;
+        let answer = work(tx)?;
+        tx.run(END, &["end".into()])?;
+        Ok(answer)
+    })
+}
+
+/// What has no end was not written by us, but by someone in the platform's own editor.
+fn close_by_hand(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.run(END, &["by_hand".into()]).map(drop)
+}
+
+/// The place where a reader begins, or has come to: the last line of a change.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub number: i64,
+    pub mark: String,
+}
+
+/// From here on lines are kept until this reader has read them.
+pub fn sign_up(tx: &impl Sql, reader: &str) -> Result<Place, DbFault> {
+    close_by_hand(tx)?;
+    let place = match newest(tx)? {
+        Some(place) => place,
+        None => first_end(tx)?,
+    };
+    tx.run(
+        "INSERT INTO _ledger_readers (reader, read_until) VALUES (?1, ?2)
+         ON CONFLICT (reader) DO UPDATE SET read_until = excluded.read_until",
+        &[reader.into(), place.number.into()],
+    )?;
+    Ok(place)
+}
+
+fn first_end(tx: &impl Sql) -> Result<Place, DbFault> {
+    write_end(tx)?;
+    newest(tx)?.ok_or(DbFault::Corrupt { column: "n" })
+}
+
+/// An end line, also where no change is before it.
+fn write_end(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.run("INSERT INTO _ledger (kind) VALUES ('begin')", &[])?;
+    tx.run(END, &["end".into()]).map(drop)
+}
+
+/// The end of the newest whole change. `None` if nobody ever read.
+pub fn newest(tx: &impl Sql) -> Result<Option<Place>, DbFault> {
+    let found = tx.rows(
+        "SELECT n, mark FROM _ledger WHERE kind IN ('end', 'by_hand')
+         ORDER BY n DESC LIMIT 1",
+        &[],
+        |row| {
+            Ok(Place {
+                number: row.int("n")?,
+                mark: row.text("mark")?,
+            })
+        },
+    )?;
+    Ok(first(found))
+}
+
+/// What a line of the ledger says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    Row {
+        table: String,
+        change: Change,
+    },
+    /// A step of the migrations ran here. Whoever reads this runs the same one.
+    Step {
+        name: String,
+        sha256: String,
+    },
+    /// Nothing before this line counts any more.
+    Begin,
+    /// The change is whole.
+    End(Mark),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Mark {
+    pub at_ms: i64,
+    pub mark: String,
+    /// Nobody knows who wrote it, because it did not go through [`change`].
+    pub is_by_hand: bool,
+}
+
+/// The next lines of whole changes after a place, no more than `at_most`.
+pub fn lines(tx: &impl Sql, after: i64, at_most: u16) -> Result<Vec<(i64, Said)>, DbFault> {
+    let until = newest(tx)?.map_or(0, |place| place.number);
+    tx.rows(
+        "SELECT n, kind, tbl, key_json, part, body, at, mark FROM _ledger
+         WHERE n > ?1 AND n <= ?2 ORDER BY n LIMIT ?3",
+        &[after.into(), until.into(), i64::from(at_most).into()],
+        |row| Ok((row.int("n")?, said(row)?)),
+    )
+}
+
+fn said(row: &dyn Row) -> Result<Said, DbFault> {
+    let kind = row.text("kind")?;
+    Ok(match kind.as_str() {
+        "begin" => Said::Begin,
+        "step" => Said::Step {
+            name: row.text("tbl")?,
+            sha256: row.text("body")?,
+        },
+        "end" | "by_hand" => Said::End(Mark {
+            at_ms: row.int("at")?,
+            mark: row.text("mark")?,
+            is_by_hand: kind == "by_hand",
+        }),
+        kind => Said::Row {
+            table: row.text("tbl")?,
+            change: change_of(row, kind)?,
+        },
+    })
+}
+
+fn change_of(row: &dyn Row, kind: &str) -> Result<Change, DbFault> {
+    Ok(match kind {
+        "put" => Change::Put {
+            was: row.maybe_text("key_json")?,
+            row: row.text("body")?,
+        },
+        "rest" => Change::Rest {
+            key: row.text("key_json")?,
+            part: number(row, "part")?,
+            text: row.text("body")?,
+        },
+        _ => Change::Gone {
+            key: row.text("key_json")?,
+        },
+    })
+}
+
+/// This reader has what comes until there. What nobody waits for any more goes.
+pub fn read_until(tx: &impl Sql, reader: &str, number: i64) -> Result<(), DbFault> {
+    tx.run(
+        "UPDATE _ledger_readers SET read_until = ?2 WHERE reader = ?1",
+        &[reader.into(), number.into()],
+    )?;
+    clear(tx)
+}
+
+/// Nothing is kept for this reader any more.
+pub fn sign_off(tx: &impl Sql, reader: &str) -> Result<(), DbFault> {
+    tx.run(
+        "DELETE FROM _ledger_readers WHERE reader = ?",
+        &[reader.into()],
+    )?;
+    clear(tx)
+}
+
+/// The newest line always stays, so that no number is ever given twice.
+fn clear(tx: &impl Sql) -> Result<(), DbFault> {
+    tx.run(
+        "DELETE FROM _ledger WHERE n < (SELECT max(n) FROM _ledger)
+           AND n <= coalesce((SELECT min(read_until) FROM _ledger_readers),
+             (SELECT max(n) FROM _ledger))",
+        &[],
+    )?;
+    Ok(())
+}
+
+/// Before everything is exchanged. Whoever read until now has to begin again with a full copy, and
+/// sees that by being signed off.
+pub(crate) fn begin_anew(tx: &impl Sql) -> Result<(), DbFault> {
+    lay_out(tx)?;
+    write_end(tx)?;
+    tx.run("DELETE FROM _ledger_readers", &[])?;
+    clear(tx)
+}
+
+/// Takes the triggers away, so that a step may change tables and rows.
+pub(crate) fn stop_recording(tx: &impl Sql) -> Result<(), DbFault> {
+    for recorder in tx.recorders()? {
+        tx.drop_one(Dropped::Recorder(&recorder))?;
+    }
+    tx.run("DELETE FROM _ledger_triggers", &[])?;
+    Ok(())
+}
+
+/// Gives every table its triggers, unless they are there.
+pub(crate) fn go_on_recording(tx: &impl Sql) -> Result<(), DbFault> {
+    let form = tx.rows("SELECT form FROM _ledger_triggers", &[], |row| {
+        row.int("form")
+    })?;
+    if first(form) == Some(FORM) {
+        return Ok(());
+    }
+    stop_recording(tx)?;
+    for table in tables(tx)? {
+        tx.record(&table)?;
+    }
+    tx.run(
+        "INSERT INTO _ledger_triggers (only_one, form) VALUES (1, ?)",
+        &[FORM.into()],
+    )?;
+    Ok(())
+}
+
+/// The rows that a step rewrote get no lines of their own.
+pub(crate) fn note_step(tx: &impl Sql, name: &str, sha256: &str) -> Result<(), DbFault> {
+    tx.run(
+        "INSERT INTO _ledger (kind, tbl, body)
+         SELECT 'step', ?1, ?2 WHERE EXISTS (SELECT 1 FROM _ledger_readers)",
+        &[name.into(), sha256.into()],
+    )?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

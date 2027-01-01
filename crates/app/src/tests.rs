@@ -10,7 +10,6 @@ use openmind_core::secret::Secret;
 use openmind_core::variable::{Values, Variable};
 use openmind_ports::ambient::IdSource;
 use openmind_ports::database::{Database, DbFault, Sql};
-use openmind_store::migrations;
 use openmind_store::repos::SqlStore;
 use openmind_testkit::ambient::{CountedBytes, CountedIds, EXAMPLE_ROOT};
 use openmind_testkit::google::{APP_ID, APP_SECRET};
@@ -83,6 +82,7 @@ mod permissions;
 mod places;
 mod private;
 mod products;
+mod recorded;
 mod reports;
 mod requests;
 mod restore;
@@ -189,10 +189,8 @@ impl Studio {
     }
 
     fn empty() -> Self {
-        let database = Sqlite::new().unwrap();
-        migrations::migrate(&database, migrations::ALL, Timestamp::UNIX_EPOCH).unwrap();
         Self {
-            store: SqlStore(database),
+            store: SqlStore(recorded::new_database()),
             ids: CountedIds::default(),
             bytes: CountedBytes::default(),
             secrets: secrets(),

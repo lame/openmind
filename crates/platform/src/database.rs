@@ -2,7 +2,8 @@
 //! as on rusqlite.
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table, check_values,
+    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table,
+    check_values,
 };
 use worker::{SqlCursor, SqlStorage, SqlStorageValue, State, Storage};
 
@@ -176,6 +177,24 @@ impl Sql for Statements {
             _ => None,
         }
         .ok_or(DbFault::Corrupt { column: "n" })
+    }
+
+    fn record(&self, table: &Table) -> Result<(), DbFault> {
+        let recorders = table.recorders();
+        recorders
+            .iter()
+            .try_for_each(|recorder| self.start(recorder, &[]).map(drop))
+    }
+
+    fn replay(&self, table: &Table, change: &Change) -> Result<(), DbFault> {
+        for (sql, values) in change.statements(table)? {
+            self.start(&sql, &values)?;
+        }
+        Ok(())
+    }
+
+    fn stage(&self, staged: &Table) -> Result<(), DbFault> {
+        self.start(&staged.create(), &[]).map(drop)
     }
 
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {

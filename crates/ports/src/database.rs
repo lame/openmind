@@ -124,6 +124,10 @@ pub struct Table {
     order: Vec<String>,
     /// The tables that its rows point to.
     parents: Vec<String>,
+    /// Its primary key, which is the order unless its rows have a number.
+    primary: Vec<String>,
+    /// The columns that hold text.
+    texts: Vec<String>,
 }
 
 impl Table {
@@ -176,6 +180,165 @@ impl Table {
         format!("INSERT INTO \"{name}\" ({columns}) SELECT {values} FROM json_each(?)")
     }
 
+    /// The same table with the number of each row as its first column, where its rows have one.
+    /// Lists that are read in that order stay as they are only if it is kept.
+    #[must_use]
+    pub fn numbered(&self) -> Self {
+        let mut numbered = self.clone();
+        if self.order == [NUMBER] {
+            numbered.columns.insert(0, NUMBER.to_owned());
+        }
+        numbered
+    }
+
+    /// Where its rows are gathered before they are put in their place. It has no rules but the
+    /// key, so what is not whole yet may lie there.
+    #[must_use]
+    pub fn staged(&self) -> Self {
+        let mut staged = self.clone();
+        staged.name = format!("_staged_{}", self.name);
+        staged
+    }
+
+    /// Makes such a table.
+    pub fn create(&self) -> String {
+        let columns = self.columns.iter().filter(|column| *column != NUMBER);
+        let columns: Vec<_> = columns.cloned().collect();
+        let key = match &self.primary[..] {
+            [] => String::new(),
+            key => format!(", PRIMARY KEY ({})", quoted(key)),
+        };
+        let end = if self.order == [NUMBER] {
+            ""
+        } else {
+            " WITHOUT ROWID"
+        };
+        format!(
+            "CREATE TABLE \"{}\" ({}{key}){end}",
+            self.name,
+            quoted(&columns)
+        )
+    }
+
+    /// The triggers that write a line in `_ledger` for each row that comes, changes or goes, as
+    /// long as somebody reads the ledger.
+    pub fn recorders(&self) -> [String; 3] {
+        let table = self.numbered();
+        let name = &self.name;
+        let trigger = |on: &str, lines: &str| {
+            format!(
+                "CREATE TRIGGER \"{RECORDER}{on}_{name}\" AFTER {on} ON \"{name}\"
+                 WHEN EXISTS (SELECT 1 FROM _ledger_readers) BEGIN {lines} END"
+            )
+        };
+        let (new, old) = (self.key("NEW"), self.key("OLD"));
+        let put = |was: &str| {
+            format!(
+                "INSERT INTO _ledger (kind, tbl, key_json, body)
+                 VALUES ('put', '{name}', {was}, {}); {}",
+                table.image(),
+                table.rest(&new)
+            )
+        };
+        let moved = format!("CASE WHEN {old} <> {new} THEN {old} END");
+        let gone =
+            format!("INSERT INTO _ledger (kind, tbl, key_json) VALUES ('gone', '{name}', {old});");
+        [
+            trigger("INSERT", &put("NULL")),
+            trigger("UPDATE", &put(&moved)),
+            trigger("DELETE", &gone),
+        ]
+    }
+
+    /// The new row as JSON, in groups, because the platform takes at most 32 values in a function.
+    /// Of a long text it has only the beginning.
+    fn image(&self) -> String {
+        let most = self.most_of_a_text();
+        let value = |column: &String| {
+            if self.texts.contains(column) {
+                // This also takes the mark off that the result of a JSON function keeps in a
+                // trigger. With it the text would be nested as JSON.
+                format!("substr(NEW.\"{column}\", 1, {most})")
+            } else {
+                format!("NEW.\"{column}\"")
+            }
+        };
+        let values: Vec<_> = self.columns.iter().map(value).collect();
+        let groups = values.chunks(GROUP);
+        let groups: Vec<_> = groups.map(json_array).collect();
+        json_array(&groups)
+    }
+
+    /// The line for the rest of each long text, as it is. As JSON it could be six times as long,
+    /// which is more than the platform takes.
+    fn rest(&self, key: &str) -> String {
+        let from = self.most_of_a_text().saturating_add(1);
+        let texts = self.columns.iter().enumerate();
+        let texts = texts.filter(|(_, column)| self.texts.contains(column));
+        let rests: Vec<_> = texts
+            .map(|(at, column)| format!("({at}, substr(NEW.\"{column}\", {from}))"))
+            .collect();
+        if rests.is_empty() {
+            return String::new();
+        }
+        format!(
+            "INSERT INTO _ledger (kind, tbl, key_json, part, body)
+             SELECT 'rest', '{}', {key}, column1, column2 FROM (VALUES {}) WHERE column2 <> '';",
+            self.name,
+            rests.join(", ")
+        )
+    }
+
+    /// Characters of each text that a line surely has room for.
+    fn most_of_a_text(&self) -> usize {
+        ROOM.checked_div(self.texts.len()).unwrap_or(ROOM)
+    }
+
+    fn key(&self, of: &str) -> String {
+        let plain = |column: &String| {
+            let end = if self.texts.contains(column) {
+                " || ''"
+            } else {
+                ""
+            };
+            format!("{of}.\"{column}\"{end}")
+        };
+        json_array(&self.order.iter().map(plain).collect::<Vec<_>>())
+    }
+
+    /// Puts the row of a line in `_ledger` in its place, whatever is there.
+    pub fn put(&self) -> String {
+        let values: Vec<_> = (0..self.columns.len())
+            .map(|at| format!("?1 ->> '$[{}][{}]'", at / GROUP, at % GROUP))
+            .collect();
+        let (columns, values) = (quoted(&self.columns), values.join(", "));
+        format!(
+            "INSERT OR REPLACE INTO \"{}\" ({columns}) VALUES ({values})",
+            self.name
+        )
+    }
+
+    /// Adds the rest of a long text to the row with the key `?1`.
+    pub fn lengthen(&self, part: usize) -> Option<String> {
+        let column = self.columns.get(part)?;
+        Some(format!(
+            "UPDATE \"{}\" SET \"{column}\" = \"{column}\" || ?2 WHERE {}",
+            self.name,
+            self.has_key()
+        ))
+    }
+
+    /// Takes the row with the key `?1` away, if it is there.
+    pub fn take_away(&self) -> String {
+        format!("DELETE FROM \"{}\" WHERE {}", self.name, self.has_key())
+    }
+
+    fn has_key(&self) -> String {
+        let keys = self.order.iter().enumerate();
+        let keys = keys.map(|(at, column)| format!("\"{column}\" = ?1 ->> {at}"));
+        keys.collect::<Vec<_>>().join(" AND ")
+    }
+
     pub fn count(&self) -> String {
         format!("SELECT count(*) AS n FROM \"{}\"", self.name)
     }
@@ -187,6 +350,19 @@ pub struct Page {
     pub rows: String,
     /// Where the last one is kept. The next page begins after it.
     pub last: String,
+}
+
+/// Values in one JSON function.
+const GROUP: usize = 30;
+/// Characters of the texts of a row in one line of the ledger. In JSON each may become six.
+const ROOM: usize = 250_000;
+/// What SQLite calls the number of a row.
+const NUMBER: &str = "rowid";
+/// How the names of our triggers that write in `_ledger` begin.
+const RECORDER: &str = "_ledger_";
+
+fn json_array(values: &[String]) -> String {
+    format!("json_array({})", values.join(", "))
 }
 
 fn quoted(columns: &[String]) -> String {
@@ -230,7 +406,9 @@ pub trait Sql {
                  json_group_array(c.name ORDER BY c.pk) FILTER (WHERE c.pk > 0)
                END AS row_order,
                (SELECT json_group_array(DISTINCT f.\"table\") FROM pragma_foreign_key_list(t.name) f
-                WHERE f.\"table\" <> t.name) AS parents
+                WHERE f.\"table\" <> t.name) AS parents,
+               json_group_array(c.name) FILTER (WHERE c.type = 'TEXT') AS texts,
+               json_group_array(c.name ORDER BY c.pk) FILTER (WHERE c.pk > 0) AS primary_key
              FROM pragma_table_list t JOIN pragma_table_info(t.name) c
              WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT GLOB 'sqlite_*'
                AND t.name NOT GLOB '_*'
@@ -246,6 +424,8 @@ pub trait Sql {
                     columns: names("columns")?,
                     order: names("row_order")?,
                     parents: names("parents")?,
+                    primary: names("primary_key")?,
+                    texts: names("texts")?,
                 })
             },
         )
@@ -265,11 +445,29 @@ pub trait Sql {
 
     fn count(&self, table: &Table) -> Result<u64, DbFault>;
 
+    /// Has the table write its changes in `_ledger`.
+    fn record(&self, table: &Table) -> Result<(), DbFault>;
+
+    /// Does to the table what a line of `_ledger` says.
+    fn replay(&self, table: &Table, change: &Change) -> Result<(), DbFault>;
+
+    /// Makes a table from [`Table::staged`].
+    fn stage(&self, staged: &Table) -> Result<(), DbFault>;
+
     /// Every view of ours, by name.
     fn views(&self) -> Result<Vec<String>, DbFault> {
         self.rows(
             "SELECT name FROM pragma_table_list
              WHERE schema = 'main' AND type = 'view' AND name NOT GLOB '_*' ORDER BY name",
+            &[],
+            |row| row.text("name"),
+        )
+    }
+
+    /// Our triggers that write in `_ledger`, by name.
+    fn recorders(&self) -> Result<Vec<String>, DbFault> {
+        self.rows(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name GLOB '_ledger_*'",
             &[],
             |row| row.text("name"),
         )
@@ -283,11 +481,54 @@ pub trait Sql {
     fn aside<T, E: From<DbFault>>(&self, work: impl FnOnce(&Self) -> Result<T, E>) -> Result<T, E>;
 }
 
+/// A statement with its values.
+pub type Bound = (String, Vec<SqlValue>);
+
+/// What a line of `_ledger` says of one row. A key is a JSON array.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Change {
+    /// The row as it is now. `was` is its key from before, if that changed.
+    Put {
+        was: Option<String>,
+        row: String,
+    },
+    /// More of a long text, which goes on from what is there. `part` is the place of its column.
+    Rest {
+        key: String,
+        part: usize,
+        text: String,
+    },
+    Gone {
+        key: String,
+    },
+}
+
+impl Change {
+    /// The statements for it, each with its values.
+    pub fn statements(&self, table: &Table) -> Result<Vec<Bound>, DbFault> {
+        let away = |key: &String| (table.take_away(), vec![key.as_str().into()]);
+        Ok(match self {
+            Self::Put { was, row } => {
+                let put = (table.put(), vec![row.as_str().into()]);
+                was.iter().map(away).chain([put]).collect()
+            }
+            Self::Rest { key, part, text } => {
+                let sql = table.lengthen(*part);
+                let sql = sql.ok_or(DbFault::Corrupt { column: "part" })?;
+                vec![(sql, vec![key.as_str().into(), text.as_str().into()])]
+            }
+            Self::Gone { key } => vec![away(key)],
+        })
+    }
+}
+
 /// What a restore takes away before it brings the old one back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dropped<'a> {
     Table(&'a Table),
     View(&'a str),
+    /// A trigger that writes in `_ledger`.
+    Recorder(&'a str),
 }
 
 impl Dropped<'_> {
@@ -295,6 +536,7 @@ impl Dropped<'_> {
         match self {
             Self::Table(table) => format!("DROP TABLE \"{}\"", table.name),
             Self::View(name) => format!("DROP VIEW \"{name}\""),
+            Self::Recorder(name) => format!("DROP TRIGGER \"{name}\""),
         }
     }
 }

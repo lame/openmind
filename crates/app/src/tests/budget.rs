@@ -16,18 +16,21 @@ use super::sales;
 use super::schedule::pairs;
 use super::*;
 
+/// Two of each that writes are for the ledger: it looks whether someone wrote by hand, and ends the
+/// change.
+///
 /// Fewer is always welcome: then the number here goes down with it. One more needs a good reason.
 const BUDGET: [(&str, usize); 10] = [
     ("get_schedule", 6),
     ("get_booking_options", 20),
-    ("book_session", 42),
+    ("book_session", 44),
     ("list_my_bookings", 8),
-    ("cancel_booking", 36),
-    ("book_for_client", 38),
+    ("cancel_booking", 38),
+    ("book_for_client", 40),
     ("get_roster", 9),
-    ("check_in", 15),
+    ("check_in", 17),
     ("list_people", 1),
-    ("pay_sale", 44),
+    ("pay_sale", 46),
 ];
 
 /// What an action sent, with its name.

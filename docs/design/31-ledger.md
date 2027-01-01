@@ -45,7 +45,7 @@ An outage of Cloudflare is not on the list: then everything waits, and nothing i
   └───────────────────────────────┘
 ```
 
-**Each table has three triggers,** for rows that are added, changed and removed. They write a line in `_ledger`: a rising number that is never used twice (`AUTOINCREMENT`), the table, the key of the row if it went or its key changed, and the whole new row as JSON, with its `rowid` where the table has one, because some lists are read in that order. The write path adds a last line with the time of the live clock and a random mark, which is the end of the change. The newest end line always stays. A reader outside the database keeps the number and mark of the last one it read. If the database now has an older number, or another mark under the same one, it went back in time, and the reader begins anew. A reader takes only whole changes, so nobody ever sees half of one.
+**Each table has three triggers,** for rows that are added, changed and removed. They write a line in `_ledger`, but only while somebody reads it, so without a reader a change costs nothing more: a rising number, the table, the key of the row if it went or its key changed, and the whole new row as JSON, with its `rowid` where the table has one, because some lists are read in that order. The write path adds a last line with the time of the live clock and a random mark, which is the end of the change. The newest end line always stays, so no number is given twice. A reader outside the database keeps the number and mark of the last one it read. If the database now has an older number, or another mark under the same one, it went back in time, and the reader begins anew. A reader takes only whole changes, so nobody ever sees half of one.
 
 **Why triggers.** They also catch what goes past our code, such as a change by hand in Cloudflare's own editor. Such a change has no end line of ours. The next change or upgrade closes it before its own first line, or else the alarm does within an hour, with an end line that says "by hand". The owner is told. Dropping a table or a trigger makes no line, so the list of tables and triggers is compared each hour too. That puts missing triggers back, and a full copy and a new generation begin, because changes were missed meanwhile. And nobody can forget them: they are made from the database's own list of tables, as the last act of `migrate`, and a test fails for a table without them.
 
@@ -85,7 +85,7 @@ Commands and jobs change data in one place, `SqlStore::change` in `crates/store/
 - **A reader keeps its place in a table that begins with `_`.** Those have no triggers, or reading would itself make lines.
 - **Migrations** go: recovery point outside the database, then in one transaction take the triggers off, run the steps, write a line for each with its name and hash, and make the triggers again. Without a new step nothing is touched: the triggers are made only when the stored hash of their text differs. Rows that a step rewrites make no lines: **a reader that comes to such a line runs the same step itself.** So steps hold nothing but SQL whose result depends only on the data, which is true today and gets a check. A reader that does not know the step stops there and asks for a newer release. The reports' copy does not have all tables, so it may begin anew instead.
 - **`INSERT OR REPLACE`** may only meet a row with the same primary key, as all eight of today do. Otherwise SQLite removes another row without a line. A check refuses new ones that could.
-- **A restore** exchanges all tables in one transaction. The triggers come last, after the rows, what stays from today and the deleted clients, so a restore writes no lines. Then a new generation begins.
+- **A restore** exchanges all tables in one transaction. Before that it signs every reader off, so it writes no lines, and each of them has to begin again with a full copy. Then a new generation begins.
 
 ### What the trial showed
 
@@ -226,7 +226,7 @@ Migrations 0230 to 0234. Whether this belongs to v0.1 is Ryan's to decide. We pr
 | Going back in time at Cloudflare | The rebuild does the same, more slowly |
 | A full copy in pages under load | [#108](https://github.com/lame/openmind/issues/108) |
 
-**Long rows:** a line has a column `part`. It is empty for nearly all. A row whose JSON would pass 1 MB is written as several lines with parts 1, 2, 3, each with some of its columns, and readers put them together. A part can also hold a piece of one long column, cut by characters. Tested with quotes and control characters, which grow the most in JSON.
+**Long rows:** the line of a row has only the beginning of each text, as much as surely fits when every character grows sixfold in JSON: 250,000 characters shared by all its texts. What is longer goes into a line of its own for each text, with its place in `part`, and there it is no JSON and does not grow. Readers put the two together. Tested with quotes, control characters and emoji near 2 MB.
 
 **Marks that piece 1 has to reach** in Cloudflare's runtime, with the made-up large studio, before it is merged:
 

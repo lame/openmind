@@ -7,6 +7,8 @@ use openmind_ports::database::{
     Database, DbFault, Dropped, MAX_INT, MAX_VALUES, Row, Sql, SqlValue,
 };
 
+mod recorded;
+
 /// Why a case failed, in words.
 pub type Outcome = Result<(), String>;
 pub type Case<D> = fn(&D) -> Outcome;
@@ -40,6 +42,7 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
         ("a failed script leaves nothing", failed_script),
         ("whole tables come out and go in again", whole_tables),
         ("rows that are long together come one by one", long_rows),
+        ("the ledger alone tells every row", recorded::tells),
     ]
 }
 

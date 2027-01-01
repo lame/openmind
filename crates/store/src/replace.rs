@@ -17,6 +17,7 @@ use openmind_ports::two_texts;
 
 use crate::backup::{Filling, restore, tables};
 use crate::columns::{as_json, at, first, number, word};
+use crate::ledger;
 use crate::migrations::{self, MigrateFault};
 use crate::repos::SqlStore;
 use crate::repos::{STANDS_STILL, SqlRepos};
@@ -752,7 +753,8 @@ impl<D: Database> Replacer for SqlStore<D> {
         let database = &self.0;
         let Replacement { how, feed } = replacement;
         // Everything in it is one transaction, also what has one of its own inside.
-        database.transact(|tx| {
+        ledger::change(database, |tx| {
+            ledger::begin_anew(tx)?;
             Filling::check_later(tx)?;
             match how {
                 How::AfterAccident(stood) => {
@@ -788,7 +790,7 @@ impl<D: Database> Replacer for SqlStore<D> {
     }
 
     fn let_go(&self, goes: HeldGoes, now: Timestamp) -> Result<(), DbFault> {
-        self.0.transact(|tx| {
+        ledger::change(&self.0, |tx| {
             if goes == HeldGoes::Away {
                 drop_messages(tx)?;
             }
@@ -814,7 +816,7 @@ impl<D: Database> Replacer for SqlStore<D> {
         new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
         carry_out: openmind_ports::backups::CarryOut<'_>,
     ) -> Result<(), DbFault> {
-        self.0.transact(|tx| {
+        ledger::change(&self.0, |tx| {
             let side = new_side_at(tx)?;
             tx.run("DELETE FROM moves WHERE only_one = 1", &[])?;
             tx.run(
@@ -844,11 +846,12 @@ impl<D: Database> Replacer for SqlStore<D> {
 
     fn throw_away(&self, now: Timestamp, side: &NewSide) -> Result<(), DbFault> {
         let database = &self.0;
-        database.transact(|tx| {
+        ledger::change(database, |tx| {
             if side_of(tx)?.as_deref() != Some("new") {
                 return Err(DbFault::Corrupt { column: "side" });
             }
             check_turn(tx, side)?;
+            ledger::begin_anew(tx)?;
             take_all_away(tx)?;
             migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
             let json = serde_json::to_string(side).map_err(|_| DbFault::TooLarge)?;
