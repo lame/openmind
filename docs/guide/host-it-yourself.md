@@ -41,7 +41,7 @@ There are two ways. The browser way is first, and it works for most people. The 
    npx openmind-host create --domain book.yourstudio.com
    ```
 
-   Leave `--domain …` away if you have none.
+   Leave `--domain …` away if you have none. If the address leads somewhere already, the installer stops and says so, because it would replace what is there.
 3. Your browser opens, and Cloudflare asks whether the installer may work in your account. Agree.
 4. Wait. A new address can take a few minutes. If the installer says that the address does not answer yet, run the same command again later. It goes on where it stopped, and never makes anything twice.
 5. The installer prints a **recovery sheet**. Print it or put it in your password manager **now**. It is shown once.

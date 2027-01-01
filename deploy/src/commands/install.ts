@@ -16,6 +16,8 @@ export interface InstallOptions {
   readonly name: string;
   readonly account: string | undefined;
   readonly domain: string | undefined;
+  /** The person knows that the domain leads elsewhere, and wants it for Openmind. */
+  readonly take_address: boolean;
   readonly release: string | undefined;
   readonly trust: readonly string[];
 }
@@ -55,6 +57,23 @@ export function printRecoverySheet(
   }
   world.say('Without this root secret, no backup opens. Keep it somewhere safe.');
   world.say('--- End of recovery sheet ---');
+}
+
+/**
+ * Wrangler replaces what is at a domain without a question when no person sits at it: the record, and also
+ * the domain of another Worker. So a domain that leads somewhere is taken only when a person says so.
+ */
+export async function checkDomain(ctx: InstallContext, now: WorkerNow): Promise<void> {
+  const { domain, take_address: isWanted } = ctx.options;
+  const isOurs = now.kind === 'openmind' && now.hosted.domain === domain;
+  if (domain === undefined || isWanted || isOurs) {
+    return;
+  }
+  if (await ctx.world.leads_somewhere(domain)) {
+    throw new Stopped(
+      `The address ${domain} leads somewhere already, and installing would replace that. Nothing was changed. Choose another address, or look at Cloudflare under DNS what it is for. If you want Openmind there instead, run the same command again with --take-address.`,
+    );
+  }
 }
 
 /** Deploys once more when only the first deploy tells the address. */

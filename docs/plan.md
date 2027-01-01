@@ -114,7 +114,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
-4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
+4. Try v0.1 for real, in [this order](trial-at-cloudflare.md): install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
    This waits for accounts.
 5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) is **done**. The first signed release ([#130](https://github.com/lame/openmind/issues/130)), then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
    the practice week ([#126](https://github.com/lame/openmind/issues/126)).

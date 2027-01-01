@@ -8,6 +8,7 @@ import type { World } from '../world.ts';
 import { notOpenmind, workerRef } from './common.ts';
 import {
   bucketOf,
+  checkDomain,
   checkState,
   FIRST_ANSWER_MS,
   installed,
@@ -113,6 +114,7 @@ export async function create(world: World, options: CreateOptions): Promise<numb
   if (now.kind === 'foreign') {
     throw notOpenmind(ref.name);
   }
+  await checkDomain(ctx, now);
   const bucket = bucketOf(ctx, now);
   await ensureBucket(world, ref, bucket);
   const first = await installed(ctx, now);

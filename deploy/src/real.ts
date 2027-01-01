@@ -11,6 +11,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { lookup } from 'node:dns/promises';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { createRequire } from 'node:module';
@@ -106,6 +107,15 @@ async function askRequest(address: string, request: AskRequest): Promise<AskAnsw
     });
     asked.end(request.body);
   });
+}
+
+async function leadsSomewhere(host: string): Promise<boolean> {
+  try {
+    await lookup(host);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function downloadFile(address: string): Promise<Uint8Array | null> {
@@ -457,6 +467,7 @@ async function waitFor(ms: number): Promise<void> {
 export const realWorld: World = {
   wrangler: runWrangler,
   ask: askRequest,
+  leads_somewhere: leadsSomewhere,
   download: downloadFile,
   knows_hybrid: () => knowsHybrid(),
   key_exchange: async (address) => await keyExchangeOf(address),

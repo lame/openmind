@@ -140,6 +140,20 @@ describe('create', () => {
     assertHygiene(fake);
   });
 
+  it('takes a domain that leads elsewhere only when a person says so', async () => {
+    const release = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(release, { taken: ['book.example.com'] });
+    const args = createArgs(['--domain', 'book.example.com']);
+    expect(await run(args, fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('leads somewhere already');
+    expect(fake.deployCount()).toBe(0);
+    expect(fake.buckets()).toEqual([]);
+    expect(await run([...args, '--take-address'], fake)).toBe(0);
+    // Now it leads here, so nobody is asked again.
+    expect(await run(args, fake)).toBe(0);
+    expect(fake.deployCount()).toBe(1);
+  });
+
   it('ends in the same state after a cut off at each outside call, and sets the root secret once', async () => {
     const release = makeRelease({ version: '1.2.3', schema_version: 4 });
     const baseline = fakeFor(release);

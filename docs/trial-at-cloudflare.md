@@ -1,0 +1,57 @@
+# The first trial at Cloudflare
+
+The order in which Openmind is tried in a real account, for [#131](https://github.com/lame/openmind/issues/131),
+[#132](https://github.com/lame/openmind/issues/132) and [#109](https://github.com/lame/openmind/issues/109). Each step says when it is
+done. What broke gets an issue of its own. The studio is made up. **No real client's data goes in:** that has
+[its own list](real-data-checklist.md), and needs an account that is used for nothing else.
+
+## Before the first step
+
+- The account has the Workers Paid plan, R2, and the address set up for sending email.
+- Nothing in the account is named `openmind` or `openmind-files`, and the address leads nowhere.
+- A normal sign-in to Cloudflare reaches everything in the account, not only Openmind. In an account that
+  runs other things, create and change only what the table below names.
+
+| What the installer makes | Name |
+|---|---|
+| A Worker with two kinds of Durable Objects, where the database is | `openmind` |
+| A bucket, for pictures, backups and short-lived keys of the installer | `openmind-files` |
+| The custom domain, with its DNS record and certificate | the address after `--domain` |
+
+The limits on requests have the numbers 1001 to 1005. Cloudflare counts them for the whole account, so another
+Worker there with one of these numbers would share the count.
+
+## The steps
+
+1. **Install from the source.** Build and pack a release ([how](ci-and-releases.md)), signed with a key that
+   is made for the trial and never trusted by anyone else. Then `create --domain … --release … --trust …`.
+   *Done when* the address answers and the recovery sheet is put away.
+2. **Look.** `doctor`, and how long the first and the tenth answer take. *Done when* each line is fine or has an issue.
+3. **Sign in as owner.** Set up the studio, a passkey or an authenticator app, and a password.
+   *Done when* the owner is in after signing out once.
+4. **A few emails.** Set `EMAIL_FROM`, then send a code to sign in and one confirmation, only to addresses of
+   the person who tries it. Cloudflare counts emails for the whole account. *Done when* both arrived and did not land in spam.
+5. **Play a day** with a few made-up clients, so that there are people, bookings and money to compare.
+   Write down the three numbers.
+6. **Back up and restore.** `backup`, one booking more, then `restore --backup … --yes` and `held`.
+   *Done when* the three numbers are those of the backup, and `tools/open-backup` opens it with the root secret alone.
+7. **Upgrade.** Install a second release, `go-back`, and `upgrade` again. Then read the database at the bookmark
+   from before the upgrade. *Done when* the three numbers stayed the same each time.
+8. **The busiest day,** in an installation of its own, named `openmind-load`, with `TRY_OUT` set, which keeps its
+   emails and sends none. It needs a yes of its own from whoever pays, because Cloudflare bills by use and has no
+   limit that stops one Worker alone. The test [ends by itself](design/30-busiest-day.md#to-run-it-again) after so
+   many requests or minutes. Begin with `--people 200 --only opens`, look at the use in the dashboard, and only then go on.
+   *Done when* the times are in section 30.
+9. **Phones.** The whole day again, on an iPhone and an Android phone.
+
+## Taking it down
+
+In this order, and only these names. Deleting is for a person to do, or to say yes to.
+
+1. Export what should stay.
+2. Delete the Worker `openmind-load`, and then its bucket `openmind-load-files`. This can go as soon as step 8 is done.
+3. Delete the Worker `openmind`. Its database goes with it. Look under Durable Objects whether that is so, because we have
+   not seen it yet.
+4. Empty and delete the bucket `openmind-files`.
+5. Look under DNS that the record of the address is gone, and remove the address from Email Sending if nothing else uses it.
+6. Throw away the recovery sheet and the key of the trial.

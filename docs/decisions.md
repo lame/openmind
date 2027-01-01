@@ -219,3 +219,7 @@ to change **before** the first studio.
   minutes after its time. Otherwise nobody could book for seconds.
 - SQL that reads all of a large table is refused before it is committed, by what SQLite says it would do. What was there before is in
   a list that only gets shorter.
+- The installer takes an address that leads somewhere already only with `--take-address`. Wrangler itself replaces the record, or
+  the domain of another Worker, without a question when it does not run in a terminal of its own.
+- A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
+  person allows more.

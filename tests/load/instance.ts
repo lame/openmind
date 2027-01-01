@@ -6,6 +6,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { experimental_readRawConfig } from 'wrangler';
 import { ROOT_SECRET, SETUP_CODE } from '../worker/server.ts';
 import type { Reachable } from '../worker/studio.ts';
+import type { Budget } from './budget.ts';
 
 const PORT = 8790;
 const ORIGIN = `http://127.0.0.1:${String(PORT)}`;
@@ -24,9 +25,17 @@ interface Asked {
 export const send = async (path: string, asked: Asked = {}) =>
   answerTo(request(`${ORIGIN}${path}`, { ...asked, agent }), asked.body);
 
+let budget: Budget | null = null;
+
+/** From now on, each request elsewhere counts against this. */
+export function keepWithin(most: Budget): void {
+  budget = most;
+}
+
 /** The same from a crowd, and to wherever the instance runs. */
 export const sendTo = async (origin: string, path: string, asked: Asked = {}) => {
   const isSecure = origin.startsWith('https:');
+  budget?.spend();
   const asking = isSecure
     ? requestSecurely(`${origin}${path}`, { ...asked, agent: secureCrowd })
     : request(`${origin}${path}`, { ...asked, agent: crowd });

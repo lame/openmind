@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { at, type Reachable } from '../../worker/studio.ts';
-import { databases, instance, sendTo, start } from '../instance.ts';
+import { Budget } from '../budget.ts';
+import { databases, instance, keepWithin, sendTo, start } from '../instance.ts';
 import { isStudio } from '../seed.ts';
 import type { Client } from './clients.ts';
 import { fill } from './fill.ts';
@@ -26,6 +27,9 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '60' },
     // The address of an empty try-out studio. Its set-up code comes from the variable SETUP_CODE.
     at: { type: 'string', default: '' },
+    // Somebody pays for what runs elsewhere, so the test ends at once when it has asked this much.
+    requests: { type: 'string', default: '60000' },
+    minutes: { type: 'string', default: '30' },
     only: { type: 'string', default: '' },
     // How long the studio has been open. 0 is two years.
     days: { type: 'string', default: '0' },
@@ -119,6 +123,16 @@ function chargesIn(file: string): readonly number[] {
  */
 async function elsewhere(address: string): Promise<Ready> {
   const { origin } = new URL(address);
+  const most = { requests: Number(values.requests), minutes: Number(values.minutes) };
+  const budget = new Budget(
+    most,
+    () => performance.now(),
+    (why) => {
+      say(`STOPPED: ${why}. Nothing more is asked. What was still running has no result.`);
+      process.exit(2);
+    },
+  );
+  keepWithin(budget);
   // Only a try-out studio answers this, also while it is still empty.
   const { status } = await sendTo(origin, '/api/try-out/mail?to=nobody@example.com');
   if (status !== 200) {
@@ -148,7 +162,10 @@ async function elsewhere(address: string): Promise<Ready> {
       hasBrowser: false,
     });
   }
-  const close = () => Promise.resolve(null);
+  const close = () => {
+    say(`It asked ${String(budget.asked)} times.`);
+    return Promise.resolve(null);
+  };
   return { owner, model, crowd: new Crowd(clients, []), now, isElsewhere: true, close };
 }
 

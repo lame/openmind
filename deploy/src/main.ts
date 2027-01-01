@@ -42,6 +42,7 @@ interface Raw {
   folder: string | undefined;
   report: string | undefined;
   without_backup: boolean;
+  take_address: boolean;
   other_side_is_gone: boolean;
   call_off: boolean;
   forget: boolean;
@@ -53,7 +54,7 @@ interface Raw {
 
 /** What each command takes beside --name and --account. */
 const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
-  create: ['--domain', '--release', '--trust', '--root-secret'],
+  create: ['--domain', '--take-address', '--release', '--trust', '--root-secret'],
   doctor: ['--trust'],
   upgrade: ['--release', '--trust', '--without-backup'],
   propose: ['--folder', '--report', '--release', '--trust'],
@@ -61,7 +62,7 @@ const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
   backup: [],
   restore: ['--backup', '--yes', '--without-backup', '--other-side-is-gone'],
   held: ['--then'],
-  'move-in': ['--domain', '--release', '--trust', '--call-off', '--forget'],
+  'move-in': ['--domain', '--take-address', '--release', '--trust', '--call-off', '--forget'],
 };
 
 type CommandParsed =
@@ -91,6 +92,7 @@ function emptyRaw(): Raw {
     folder: undefined,
     report: undefined,
     without_backup: false,
+    take_address: false,
     other_side_is_gone: false,
     call_off: false,
     forget: false,
@@ -102,10 +104,14 @@ function emptyRaw(): Raw {
 }
 
 const FLAGS: Readonly<
-  Record<string, 'yes' | 'without_backup' | 'other_side_is_gone' | 'call_off' | 'forget'>
+  Record<
+    string,
+    'yes' | 'without_backup' | 'take_address' | 'other_side_is_gone' | 'call_off' | 'forget'
+  >
 > = {
   '--yes': 'yes',
   '--without-backup': 'without_backup',
+  '--take-address': 'take_address',
   '--other-side-is-gone': 'other_side_is_gone',
   '--call-off': 'call_off',
   '--forget': 'forget',
@@ -213,6 +219,7 @@ function given(raw: Raw): readonly string[] {
     ['--report', raw.report !== undefined],
     ['--yes', raw.yes],
     ['--without-backup', raw.without_backup],
+    ['--take-address', raw.take_address],
     ['--other-side-is-gone', raw.other_side_is_gone],
     ['--call-off', raw.call_off],
     ['--forget', raw.forget],
@@ -248,7 +255,9 @@ function moveInProblem(raw: Raw): string | null {
     return null;
   }
   const option = raw.call_off ? '--call-off' : '--forget';
-  const also = ['--domain', '--release', '--trust'].find((flag) => given(raw).includes(flag));
+  const also = ['--domain', '--take-address', '--release', '--trust'].find((flag) =>
+    given(raw).includes(flag),
+  );
   if (also !== undefined) {
     return `${option} cannot be used with ${also}. Run with --help to see its options.`;
   }
@@ -284,11 +293,18 @@ function heldOptions(
 }
 
 function commandParsed(raw: Raw, command: CommandName, name: string): CommandParsed {
-  const { account, domain, release, trust, backup: id, yes, without_backup } = raw;
+  const { account, domain, take_address, release, trust, backup: id, yes, without_backup } = raw;
   const whose = { name, account };
   switch (command) {
     case 'create': {
-      const options = { ...whose, domain, release, trust, root_secret: raw.root_secret };
+      const options = {
+        ...whose,
+        domain,
+        take_address,
+        release,
+        trust,
+        root_secret: raw.root_secret,
+      };
       return { kind: 'create', options };
     }
     case 'doctor':
@@ -320,6 +336,7 @@ function commandParsed(raw: Raw, command: CommandName, name: string): CommandPar
         options: {
           ...whose,
           domain,
+          take_address,
           release,
           trust,
           call_off: raw.call_off,
@@ -365,9 +382,11 @@ function sayHelp(world: World): void {
   world.say('openmind-host installs and looks after an Openmind in your own Cloudflare account.');
   world.say('Usage:');
   world.say(
-    '  openmind-host create [--domain <host>] [--release <file>] [--trust <file>] [--root-secret <file>]',
+    '  openmind-host create [--domain <host> [--take-address]] [--release <file>] [--trust <file>] [--root-secret <file>]',
   );
-  world.say('    Installs it, or finishes and repairs what is there.');
+  world.say(
+    '    Installs it, or finishes and repairs what is there. With --take-address also at an address that leads elsewhere now.',
+  );
   world.say('  openmind-host doctor [--trust <file>]');
   world.say('  openmind-host upgrade [--release <file>] [--trust <file>] [--without-backup]');
   world.say(
@@ -387,7 +406,7 @@ function sayHelp(world: World): void {
   world.say('  openmind-host held [--then send|drop]');
   world.say('    Shows what a restore holds back, or lets it go.');
   world.say(
-    '  openmind-host move-in [--domain <host>] [--release <file>] [--trust <file>] [--call-off | --forget]',
+    '  openmind-host move-in [--domain <host> [--take-address]] [--release <file>] [--trust <file>] [--call-off | --forget]',
   );
   world.say(
     '    Moves a studio here with the owner’s ticket, or calls the move off or forgets it.',
