@@ -26,9 +26,28 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 
 `tools/hooks` tests the hooks: it makes real commits in a copy of the repository and checks that each kind of bad commit is refused, for the right reason.
 
-**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines, accessibility, speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests.
+**In CI only,** because they take minutes: the tests of the hooks, browser tests on three engines with accessibility (below), speed budgets, dependency checks, coverage, mutation tests on `core` (weekly), release build and its size, and the self-hosted and managed install tests.
 
 `--no-verify` is not used. CI is required to merge, and it checks everything again.
+
+## Browsers and accessibility
+
+`npm run test:browser` plays the journeys of `tests/browser` in Chromium, WebKit and Firefox, each in the size of a computer and of a phone. The studio is a try-out one, in the real Worker on this machine, so cards and mail are made up. It is served over https, because Safari's engine keeps no secure cookie otherwise.
+
+The standard is the accessibility guide of `modern-web-guidance`, as Ryan asked. Where it names no level, it is **WCAG 2.2 AA**. Each screen on the way is checked, and one that breaks a rule fails the run:
+
+| What | How | Where |
+|---|---|---|
+| Names, labels, contrast, headings, landmarks, language, size of what one clicks (24 pixels) | `axe-core`, its rules for A, AA and best practice, with light and with dark colours | everywhere |
+| The keyboard alone | One journey with nothing but Tab, letters and Enter: each stop it uses has a mark that one sees and is on the screen. Escape closes a dialog, and the focus goes back | computer |
+| What a finger touches is 44 pixels high and wide, but for a link within a sentence | Measured | phone |
+| Nothing is cut off at 320 pixels | Measured | phone |
+
+**What it can't show:** how a screen reader sounds, whether the words are clear, and a real phone. WebKit on Linux is Safari's engine, and not Safari. Apple Pay, passkeys and the form of Stripe are not in it. The screens of staff are not either, but for Today.
+
+Write a test with what a person reads, such as `getByRole('button', { name: 'Book' })`. Then it also proves that the name is there.
+
+`@playwright/test` is pinned. A new version brings new browsers, so it is a change of its own.
 
 ## Rust settings
 
@@ -119,7 +138,7 @@ Type assertions are banned, with one exempt file for brands. `eslint-disable` ne
 | **Contracts** | Each port | One suite, run on the fake and on the adapter against recorded, made-up answers: success, sign-in refused, rate limit, lost answer, changed format, short list. Asserts that `Never` writes are sent once |
 | **Store and app** | Commands, jobs, effects | Real SQLite through `rusqlite`, the same SQL as in production, fake outside. A small scheduler stops at each await point and "crashes" there, then checks nothing is lost or doubled |
 | **Worker** | `api` | The compiled wasm in `workerd` through Miniflare: sign-in, booking, checkout with a fake Stripe, alarm, WebSocket, migration, backup and restore |
-| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker |
+| **Web** | `web` | Vitest and Testing Library for features with a fake `Api`. Playwright for the journeys of section 17 against the real Worker (`tests/browser`) |
 | **Sites** | `packages` | Each example of the guide: sign in, book, buy, cancel, from a same-site and a cross-site address, in the engines of Chrome, Safari and Firefox. Every route is called with a site session, and only those on a checked-in list answer. A made-up bad script on the page tries what section 16 says it cannot do |
 | **Agents** | `/mcp` | The official MCP conformance tests; each tool's example; a scripted agent that tries what it may not do, and reads a client message with orders in it |
 | **Compile-fail** | Types | `trybuild`: mixing ids, waiting inside a transaction, or building an unbalanced entry must not compile |

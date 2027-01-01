@@ -417,7 +417,7 @@ export function plan(time: string, capacity: number, instructor_id?: string): ob
 }
 
 export async function classOn(
-  caller: Caller,
+  caller: Pick<Caller, 'post'>,
   where: {
     studio_id: string;
     service_id: string;
@@ -448,7 +448,7 @@ export async function book(
 }
 
 export async function makeService(
-  caller: Caller,
+  caller: Pick<Caller, 'post'>,
   what: { name: string; kind?: string; capacity?: number },
 ) {
   const { name, kind = 'class', capacity = 12 } = what;

@@ -196,7 +196,7 @@ const isMovingFailure = (failure: Failure | undefined): boolean =>
 function Bar({ instance }: { instance: Instance }) {
   const messages = useMessages();
   return (
-    <>
+    <header>
       <SkipMenu />
       {instance.features.includes('try_out') && <TryOut />}
       <Links
@@ -212,7 +212,7 @@ function Bar({ instance }: { instance: Instance }) {
       >
         <Menu />
       </Links>
-    </>
+    </header>
   );
 }
 

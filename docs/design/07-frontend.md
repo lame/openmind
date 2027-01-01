@@ -116,6 +116,7 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 What every screen gets from the shared parts, so none has to do it itself:
 
 - **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
+- **A link that stands alone** goes into `Onward`. On a touch screen it is then 44 pixels high, like buttons, fields and the links of a list. A link in the middle of a sentence stays as it is.
 - **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
 - **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`.
 - **`Links`,** and `Tabs` made from it, fold into one button where they would fill too many lines: more than two for the menu, more than three for tabs. It measures that, so no width is written down anywhere. A page with many tabs passes `open`, which the button then says.

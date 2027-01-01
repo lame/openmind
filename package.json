@@ -23,14 +23,17 @@
     "release:button": "node tools/release/button.ts",
     "test": "vitest run --project unit --project web",
     "test:worker": "vitest run --project worker",
+    "test:browser": "node tests/browser/build.ts && playwright test --config tests/browser/playwright.config.ts",
     "load": "node tests/load/run.ts",
     "load:import": "node tests/load/import.ts",
     "test:hooks": "vitest run --project hooks"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.12",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@modelcontextprotocol/conformance": "0.2.0",
+    "@playwright/test": "1.63.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
     "@types/node": "22.20.8",
@@ -54,6 +57,9 @@
     "yaml": "2.9.1"
   },
   "overrides": {
+    "@axe-core/playwright": {
+      "playwright-core": "$@playwright/test"
+    },
     "openapi-typescript": {
       "typescript": "$typescript"
     },

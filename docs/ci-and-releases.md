@@ -62,7 +62,7 @@ one new agent that gets the branch and what the change is for, and not the autho
 
 ## The six checks
 
-`.github/workflows/ci.yml` runs on pull requests and on nothing else.
+`.github/workflows/ci.yml` runs on pull requests and on nothing else. Beside it there are the [tests in browsers](#tests-in-browsers), which `main` does not require.
 
 | Check | What it runs |
 |---|---|
@@ -85,6 +85,17 @@ Nothing updates the pinned actions by itself.
 A pull request runs the workflow as it is in that pull request, so it can also change what the checks do. Green
 checks alone prove nothing about code from outside. Read changes to `.github`, `lefthook.yml`, `package.json`
 and `tools/gates` first.
+
+### Tests in browsers
+
+`.github/workflows/browsers.yml` runs `npm run test:browser`: booking, paying and signing in, in three engines, with the
+[checks for accessibility](design/11-quality-gates.md#browsers-and-accessibility).
+
+- **When:** with the six checks, so once for each batch. For a draft that changes a screen, the label `browser tests` starts
+  it alone, without the six. To start it again, take the label off and put it on.
+- **It is not one of the six,** and `main` does not wait for it. Whoever joins a batch looks at it before the merge, and mends
+  what it found first.
+- Its times are measured with the first run.
 
 ### Where they run
 

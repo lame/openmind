@@ -30,6 +30,7 @@ serve the iPhone and Android apps too.
 | `packages/sdk` | Sign-in, booking and buying on a studio's own website. [How to use it](packages/sdk/README.md) |
 | `generated` | Made from the list of actions by `npm run gen`: API description, agent tools, table of permissions |
 | `tests/worker` | Tests inside Cloudflare's runtime, on your own machine. `journeys` follows each role through its work |
+| `tests/browser` | Booking, paying and signing in, as a person does it, in the engines of Chrome, Safari and Firefox, on a computer and on a phone. Each screen on the way is checked for accessibility |
 | `tools/complexity` | Counts the branches of every Rust function; more than 10 is refused |
 | `tools/gen` | Makes the files in `generated` |
 | `deploy` | The installer for people who host Openmind themselves. It creates, checks, upgrades, repairs and restores an instance in their own Cloudflare account. Not yet run against a real one. For whoever uses it: [the guide](docs/guide/host-it-yourself.md) |
@@ -56,6 +57,7 @@ npm run format                 # fix the format
 npm run board                  # the progress towards v0.1, at http://127.0.0.1:8788. It needs `gh`, signed in
 npm run gen                    # after a change to an action: API description, web types, agent tools
 npm run test:worker            # only the tests inside Cloudflare's runtime
+npm run test:browser           # in real browsers. First: npx playwright install chromium webkit firefox
 npm run test:hooks             # does the hook refuse bad commits? takes minutes
 npm run build:cli              # the command line tool, as one file: packages/cli/dist/openmind.js
 npm run load -- 600            # is it fast enough with 100,000 people? after worker-build --release

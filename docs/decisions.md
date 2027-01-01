@@ -154,5 +154,6 @@ to change **before** the first studio.
 - The limit for the size of the Worker is ours, 4,200 kB compressed. It makes a jump in size a decision; the start does not get slower
   up to there. `docs/design/13-open-points.md`, (h), has the figures.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
+- The standard for accessibility is the guide of `modern-web-guidance` (Ryan, 2026-12-31). Where it names no level, WCAG 2.2 AA.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

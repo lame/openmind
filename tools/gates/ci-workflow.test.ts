@@ -117,6 +117,33 @@ describe('the CI workflow', () => {
   });
 });
 
+describe('the tests in browsers', () => {
+  const browsers = workflowOf(read(`${FOLDER}/browsers.yml`));
+  const [found, ...others] = jobsOf(browsers);
+
+  it('run with the six checks, and for a draft only when its label asks for them', () => {
+    const types = ['opened', 'synchronize', 'reopened', 'ready_for_review', 'labeled'];
+    expect(browsers['on']).toEqual({ pull_request: { types } });
+    expect(others).toEqual([]);
+    expect(found?.job['runs-on']).toBe(RUNNER);
+    const isAsked =
+      "github.event.action == 'labeled' && github.event.label.name == 'browser tests'";
+    const isReady = "github.event.action != 'labeled' && !github.event.pull_request.draft";
+    expect(found?.job['if']).toBe(`\${{ ${isAsked} || ${isReady} }}`);
+  });
+
+  it('use all three engines, and the versions of the other checks', () => {
+    const runs = stepsOf(browsers).flatMap(({ run }) => (typeof run === 'string' ? [run] : []));
+    expect(runs).toEqual([
+      INSTALL.run,
+      WORKER_BUILD.run,
+      'npx playwright install --with-deps --only-shell chromium webkit firefox',
+      'npm run test:browser',
+    ]);
+    expect(browsers['env']).toEqual(ci['env']);
+  });
+});
+
 describe('the rules for main', () => {
   it('require a pull request and the same six checks, up to date, from everyone', () => {
     const { rules, ...rest } = workflowOf(read('.github/main-ruleset.json')); // JSON is YAML too

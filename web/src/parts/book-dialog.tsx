@@ -14,7 +14,7 @@ import { type Entry, Known } from './known.tsx';
 import { Shown } from './shown.tsx';
 import { usePlatform } from '../platform/platform.ts';
 import { Choices } from '../ui/field.tsx';
-import { Button, Dialog, Note, Row, Stack } from '../ui/page.tsx';
+import { Button, Dialog, Note, Onward, Row, Stack } from '../ui/page.tsx';
 import { ForWhom } from './for-whom.tsx';
 import { PayForPlace } from './offers.tsx';
 import { usePassText } from './passes.ts';
@@ -255,9 +255,9 @@ function Booked({ options, ...about }: About & { options: Options }) {
           offers={offers}
         />
       )}
-      <p>
+      <Onward>
         <Link to="/bookings">{texts.toBookings}</Link>
-      </p>
+      </Onward>
     </>
   );
 }
