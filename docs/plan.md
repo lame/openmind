@@ -152,6 +152,7 @@ jobs pause, reports and the check of the books are answered by a copy of their o
 the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
 Its receiver can share a server with other work ([#248](https://github.com/lame/openmind/issues/248)).
 Where nothing else watches an installation, it emails its owners what needs a person ([#227](https://github.com/lame/openmind/issues/227)).
+The settings and marketing open with a list of all their parts in groups, on a phone too ([#255](https://github.com/lame/openmind/issues/255), a part of [#280](https://github.com/lame/openmind/issues/280)).
 
 **For v0.1:**
 
@@ -165,7 +166,6 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#236](https://github.com/lame/openmind/issues/236) Actions that the check for slow work does not see yet
 - [#248](https://github.com/lame/openmind/issues/248) The receiver of the monitoring beside other work: built, a whole day of it is left
 - [#258](https://github.com/lame/openmind/issues/258) Bring the programs of the monitoring up to date
-- [#255](https://github.com/lame/openmind/issues/255) On a phone, the parts of the settings are hard to find
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
 

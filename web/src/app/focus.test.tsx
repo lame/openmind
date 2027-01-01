@@ -29,12 +29,13 @@ const follow = async (name: string) => {
   fireEvent.click(link);
 };
 
-it('names the window after the page, and after the open tab', async () => {
+it('names the window after the page, and after what it is a part of', async () => {
   open('/clients', answers);
   await waitFor(() => {
     expect(document.title).toBe('Clients · Harbour Yoga');
   });
   await follow('Settings');
+  await follow('Business');
   await waitFor(() => {
     expect(document.title).toBe('Business · Settings · Harbour Yoga');
   });
@@ -52,16 +53,19 @@ it('goes to the title of the next page, and leaves the first one alone', async (
   expect(first.isConnected).toBe(false);
 });
 
-it('stays on a tab, whose page is the same', async () => {
-  open('/settings/company', answers);
-  const tabs = await screen.findByRole('navigation', { name: 'Settings' });
-  const tab = await within(tabs).findByRole('link', { name: 'Assistants' });
-  tab.focus();
-  fireEvent.click(tab);
+it('goes to the title of each part, and back to the list', async () => {
+  open('/settings', answers);
+  await follow('Assistants');
+  const part = await screen.findByRole('heading', { level: 1, name: 'Assistants' });
   await waitFor(() => {
-    expect(tab.getAttribute('aria-current')).toBe('page');
+    expect(focused()).toBe(part);
   });
-  expect(focused()).toBe(tab);
+  const page = within(screen.getByRole('main'));
+  fireEvent.click(page.getByRole('link', { name: 'Settings' }));
+  const list = await screen.findByRole('heading', { level: 1, name: 'Settings' });
+  await waitFor(() => {
+    expect(focused()).toBe(list);
+  });
 });
 
 it('skips the menu', async () => {

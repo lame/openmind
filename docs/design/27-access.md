@@ -509,7 +509,7 @@ The answers are worked out by asking the same rules, not by a second set. For "w
 
 **Screens**
 
-- *Settings, Team:* roles with limits, invitations, "what can this person do".
+- *People and roles:* roles with limits, invitations, "what can this person do".
 - *Settings, Agents:* everyone's agents, the policy, the switch for all.
 - *My account, My agents:* mine, their limits, what they did, their sign-ins.
 - *Settings, Tablets:* register and end.

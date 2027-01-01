@@ -14,7 +14,7 @@ const write = async (label: string, text: string) => {
 
 it('counts along for each network that was picked', async () => {
   const tiktok = { ...instagram, channel_id: 'cha_2', network: 'tiktok', name: 'bay' };
-  open('/marketing', {
+  open('/marketing/posts', {
     ...hub([]),
     '/api/v1/marketing/channels': { items: [instagram, tiktok] },
   });
@@ -31,7 +31,7 @@ it('counts along for each network that was picked', async () => {
 });
 
 it('says at once when a network does not take such a post', async () => {
-  open('/marketing', hub([]));
+  open('/marketing/posts', hub([]));
   await press('Write a post');
   expect(await screen.findByText('Instagram: 0 of 20 characters')).toBeTruthy();
   fireEvent.input(await screen.findByLabelText('What kind of post'), { target: { value: 'reel' } });
@@ -39,7 +39,7 @@ it('says at once when a network does not take such a post', async () => {
 });
 
 it('says it aloud only when something does not fit', async () => {
-  open('/marketing', hub([]));
+  open('/marketing/posts', hub([]));
   await press('Write a post');
   await write('Text', 'Short');
   await screen.findByText('Instagram: 5 of 20 characters');

@@ -54,7 +54,7 @@ function Unwell({ work }: Pick<Health, 'work'>) {
   const texts = useMessages().healthPage;
   return (
     <>
-      <h3>{texts.workTitle}</h3>
+      <h2>{texts.workTitle}</h2>
       <List>
         {work.map(({ name, late_minutes, faults_in_a_row }) => (
           <Item key={name}>

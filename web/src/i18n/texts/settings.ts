@@ -3,6 +3,7 @@ import { both } from '../both.ts';
 export const settings = both(
   {
     title: 'Settings',
+    signingIn: 'Signing in',
     company: 'Business',
     oldBrowsers: 'Old browsers',
     oldBrowsersWhy:
@@ -35,10 +36,10 @@ export const settings = both(
     showStudios: 'They only see studios that you show to everyone, under "Studios and rooms".',
     studios: 'Studios and rooms',
     offer: 'What you offer',
-    private: 'Private sessions',
+    private: 'How private sessions are booked',
     rules: 'Booking rules',
     forms: 'Forms and waivers',
-    team: 'Team',
+    team: 'People and roles',
     programs: 'Assistants',
     websites: 'Websites',
     backups: 'Backups',
@@ -187,6 +188,7 @@ export const settings = both(
   },
   {
     title: 'Ajustes',
+    signingIn: 'Cómo se entra',
     company: 'Negocio',
     oldBrowsers: 'Navegadores viejos',
     oldBrowsersWhy:
@@ -226,10 +228,10 @@ export const settings = both(
     showStudios: 'Solo ven los estudios que muestras a todos, en "Estudios y salas".',
     studios: 'Estudios y salas',
     offer: 'Lo que ofreces',
-    private: 'Sesiones privadas',
+    private: 'Cómo se reservan las sesiones privadas',
     rules: 'Reglas de reserva',
     forms: 'Formularios',
-    team: 'Equipo',
+    team: 'Personas y roles',
     programs: 'Asistentes',
     websites: 'Sitios web',
     backups: 'Copias de seguridad',

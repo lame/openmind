@@ -288,9 +288,10 @@ it('keeps what is read after a step at the sign-in, also when it says the same',
   await press('Sign out there');
   await screen.findByRole('button', { name: 'Sign out there', busy: false });
   fireEvent.click(await screen.findByRole('link', { name: 'Marketing' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Posts' }));
   await press('Good morning');
   await press('Cancel the post');
   await press('Cancel the post');
   expect(await screen.findByText(/may be out of date/)).toBeTruthy();
-  expect(await screen.findByRole('link', { name: 'Marketing' })).toBeTruthy();
+  expect((await screen.findAllByRole('link', { name: 'Marketing' })).length).toBeGreaterThan(0);
 });

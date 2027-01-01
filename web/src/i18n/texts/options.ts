@@ -2,7 +2,7 @@ import { both } from '../both.ts';
 
 export const options = both(
   {
-    title: 'How private sessions are booked',
+    title: 'Kinds of session',
     companyOnly: 'Only someone who runs the whole business can change this.',
     prices: 'Prices of private sessions',
     pricesWhy: 'Each is one visit. Choose below which one a kind of session costs.',
@@ -57,7 +57,7 @@ export const options = both(
     aroundHint: 'They are kept free, and clients do not see them.',
   },
   {
-    title: 'Cómo se reservan las sesiones privadas',
+    title: 'Tipos de sesión',
     companyOnly: 'Solo quien dirige todo el negocio puede cambiar esto.',
     prices: 'Precios de las sesiones privadas',
     pricesWhy: 'Cada uno es una visita. Elige abajo cuál cuesta cada tipo de sesión.',

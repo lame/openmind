@@ -129,8 +129,6 @@ it('puts a metric of several steps in words', async () => {
 
 it('does not take a part of more than everyone, nor a rule without a question', async () => {
   const sent = showSegments({ [`${SEGMENTS}/save`]: {} });
-  const link = await screen.findByRole('link', { name: 'Flags' });
-  expect(link.getAttribute('aria-current')).toBe('page');
   await press('Add a rule: Gold members');
   await screen.findByRole('group', { name: 'Question 1' });
   expect(screen.queryByRole('button', { name: 'Remove: Question 1' })).toBeNull();

@@ -243,3 +243,12 @@ to change **before** the first studio.
   Worker before it makes anything.
 - A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
   person allows more.
+
+### Screens
+
+- The settings and marketing open with a list of their parts in groups. Before, 20 and 11 links stood in a row or behind a button, and on a
+  phone nobody found them.
+- The team and its roles are at `/team`, tags and levels at `/clients/tags`. They are about people, not about how the system is set up.
+  The old addresses lead nowhere, because nothing was released with them.
+- Discount codes are made under "What is sold". Marketing shows only what they brought in.
+- Posts that wait for somebody stand above the week, because they need something and the week does not.

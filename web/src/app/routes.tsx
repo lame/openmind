@@ -304,6 +304,20 @@ const doubles = createRoute({
   },
 });
 
+const tags = createRoute({
+  getParentRoute: () => root,
+  path: '/clients/tags',
+  component: lazyRouteComponent(
+    () => import('../features/settings/client-settings.tsx'),
+    'TagsPage',
+  ),
+});
+const team = createRoute({
+  getParentRoute: () => root,
+  path: '/team',
+  component: lazyRouteComponent(() => import('../features/settings/team-settings.tsx'), 'TeamPage'),
+});
+
 const Sell = lazyRouteComponent(() => import('../features/sales/sell-page.tsx'), 'SellPage');
 const sell = createRoute({
   getParentRoute: () => root,
@@ -575,17 +589,15 @@ const accounts = createRoute({
   },
 });
 
-const Settings = lazyRouteComponent(
-  () => import('../features/settings/settings-page.tsx'),
-  'SettingsPage',
-);
+const Hub = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubPage');
+const HubParts = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubParts');
 const settings = createRoute({
   getParentRoute: () => root,
   path: '/settings',
   component: () => (
-    <Settings>
+    <Hub hub="settings">
       <Outlet />
-    </Settings>
+    </Hub>
   ),
 });
 const Websites = lazyRouteComponent(
@@ -641,10 +653,7 @@ const settingsParts = [
   createRoute({
     getParentRoute: () => settings,
     path: '/',
-    component: lazyRouteComponent(
-      () => import('../features/settings/settings-page.tsx'),
-      'FirstSettings',
-    ),
+    component: () => <HubParts hub="settings" />,
   }),
   createRoute({
     getParentRoute: () => settings,
@@ -652,6 +661,14 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/company-settings.tsx'),
       'CompanySettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/sign-in',
+    component: lazyRouteComponent(
+      () => import('../features/settings/sign-in-settings.tsx'),
+      'SignInSettings',
     ),
   }),
   createRoute({
@@ -724,22 +741,6 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/forms-settings.tsx'),
       'FormsSettings',
-    ),
-  }),
-  createRoute({
-    getParentRoute: () => settings,
-    path: '/team',
-    component: lazyRouteComponent(
-      () => import('../features/settings/team-settings.tsx'),
-      'TeamSettings',
-    ),
-  }),
-  createRoute({
-    getParentRoute: () => settings,
-    path: '/clients',
-    component: lazyRouteComponent(
-      () => import('../features/settings/client-settings.tsx'),
-      'ClientSettings',
     ),
   }),
   createRoute({
@@ -884,23 +885,19 @@ const staffPay = createRoute({
   },
 });
 
-const Marketing = lazyRouteComponent(
-  () => import('../features/marketing/marketing-page.tsx'),
-  'MarketingPage',
-);
 const marketing = createRoute({
   getParentRoute: () => root,
   path: '/marketing',
   component: () => (
-    <Marketing>
+    <Hub hub="marketing">
       <Outlet />
-    </Marketing>
+    </Hub>
   ),
 });
 const Posts = lazyRouteComponent(() => import('../features/marketing/posts-tab.tsx'), 'PostsTab');
 const posts = createRoute({
   getParentRoute: () => marketing,
-  path: '/',
+  path: '/posts',
   validateSearch: (search: Record<string, unknown>): { day?: string } => {
     const day = text(search['day']);
     return isDay(day) ? { day } : {};
@@ -912,7 +909,7 @@ const posts = createRoute({
         day={posts.useSearch().day}
         onGo={(day) =>
           void navigate({
-            to: '/marketing',
+            to: '/marketing/posts',
             search: day === undefined ? {} : { day },
           })
         }
@@ -939,6 +936,11 @@ const flag = createRoute({
   },
 });
 const marketingParts = [
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/',
+    component: () => <HubParts hub="marketing" />,
+  }),
   posts,
   plan,
   flag,
@@ -1223,6 +1225,8 @@ const routeTree = root.addChildren([
   clients,
   client,
   doubles,
+  tags,
+  team,
   sell,
   sales,
   books,

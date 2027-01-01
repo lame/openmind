@@ -12,7 +12,7 @@ import {
   soon,
 } from '../worker/journeys/cast.ts';
 import { codeNow, numberAt, textAt } from '../worker/studio.ts';
-import { type Desk, expectMenu, goTo, test } from './team.ts';
+import { type Desk, expectMenu, goTo, test, toPart } from './team.ts';
 import { button } from './visitor.ts';
 
 // What each who works there sees and does, where tests/worker/journeys speaks to the Worker alone.
@@ -223,7 +223,7 @@ async function writesPost(desk: Desk, mara: Person): Promise<void> {
   await hands.press(inDialog(page, 'Save'));
   await expect(line(page, 'Harbour Facebook')).toBeVisible();
 
-  await goTo(desk, 'Posts', 'Marketing');
+  await toPart(desk, 'Marketing', 'Posts');
   await hands.press(button(page, 'Write a post'));
   await page.getByLabel('What kind of post').selectOption('Only text');
   await hands.type(page.getByLabel('Text', { exact: true }), POST);
@@ -244,7 +244,7 @@ test('a marketer writes a post and an email, and a manager approves both', async
   const mara = await cast.hires('Mara', 'marketer');
   const miles = await cast.hires('Miles', 'manager');
   await writesPost(desk, mara);
-  await goTo(desk, 'Emails', 'Marketing');
+  await toPart(desk, 'Marketing', 'Emails');
   await hands.press(button(page, 'Write an email'));
   await hands.type(page.getByLabel('Name'), 'Winter news');
   await hands.type(page.getByLabel('Subject'), 'Winter workshop');
@@ -255,16 +255,16 @@ test('a marketer writes a post and an email, and a manager approves both', async
   await expect(line(page, 'Winter news')).toContainText('Draft');
   await expect(button(page, 'Approve and send: Winter news')).toBeHidden();
 
-  await sitsDown(miles, '/marketing');
+  await sitsDown(miles, '/marketing/posts');
   await hands.press(page.getByRole('button', { name: POST, exact: true }));
   await hands.press(button(page, 'Approve it'));
   await check('approving a post');
   await hands.press(button(page, 'Approve it'));
   await expect(heading(page, 'Waits for approval')).toBeHidden();
   // Without a time of their own it goes out a day from now.
-  await page.goto(`/marketing?day=${dayPlus(localDay(), 1)}`);
+  await page.goto(`/marketing/posts?day=${dayPlus(localDay(), 1)}`);
   await expect(page.getByRole('button').filter({ hasText: POST })).toContainText('Planned');
-  await goTo(desk, 'Emails', 'Marketing');
+  await toPart(desk, 'Marketing', 'Emails');
   await hands.press(button(page, 'Approve and send: Winter news'));
   await check('approving an email');
   await hands.press(inDialog(page, 'Approve and send'));

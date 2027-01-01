@@ -74,29 +74,10 @@ function Posts({
   const all = [...calendar.posts, ...waiting.flatMap(({ reading }) => known(reading) ?? [])];
   return (
     <>
+      <OpenForm label={texts.write}>
+        {(close, cancel) => <WriteForm cancel={cancel} onDone={close} />}
+      </OpenForm>
       {zone !== undefined && zone !== timeZone && <Note>{schedule.clock(zone)}</Note>}
-      <Week
-        wide
-        title={schedule.weekOf(dayText(days[0] ?? '', language))}
-        days={days.map((day) => [day, dayText(day, language)])}
-        cards={calendar.posts.flatMap((one) => toCard(one, setOpened))}
-        pending={pending}
-        empty={texts.nothingDay}
-        controls={
-          <WeekSteps first={days[0] ?? ''} onGo={onGo}>
-            <OpenForm label={texts.write}>
-              {(close, cancel) => <WriteForm cancel={cancel} onDone={close} />}
-            </OpenForm>
-          </WeekSteps>
-        }
-      />
-      {calendar.plans.map(({ plan_id, name }) => (
-        <Onward key={plan_id}>
-          <Link to="/marketing/plans/$plan" params={{ plan: plan_id }}>
-            {texts.plan(name)}
-          </Link>
-        </Onward>
-      ))}
       {zone !== undefined &&
         waiting.map(({ state, reading }) => (
           <PostList
@@ -107,6 +88,22 @@ function Posts({
             onOpen={setOpened}
           />
         ))}
+      <Week
+        wide
+        title={schedule.weekOf(dayText(days[0] ?? '', language))}
+        days={days.map((day) => [day, dayText(day, language)])}
+        cards={calendar.posts.flatMap((one) => toCard(one, setOpened))}
+        pending={pending}
+        empty={texts.nothingDay}
+        controls={<WeekSteps first={days[0] ?? ''} onGo={onGo}></WeekSteps>}
+      />
+      {calendar.plans.map(({ plan_id, name }) => (
+        <Onward key={plan_id}>
+          <Link to="/marketing/plans/$plan" params={{ plan: plan_id }}>
+            {texts.plan(name)}
+          </Link>
+        </Onward>
+      ))}
       {opened !== undefined && zone !== undefined && (
         <OpenedPost
           key={opened.post_id}

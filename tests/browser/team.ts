@@ -34,7 +34,6 @@ const MENUS = {
     'Tasks',
     'Hours',
     'Pay',
-    'Settings',
   ],
   instructor: ['Today', 'Calendar', 'Substitutes', 'Tasks', 'Hours', 'Pay'],
   manager: [
@@ -94,6 +93,16 @@ export async function goTo({ page, hands }: Desk, name: string, menu = 'Main men
   const link = around.getByRole('link', { name, exact: true });
   await hands.press(link);
   await expect(around.locator('[aria-current="page"]')).toHaveText(name);
+}
+
+/** From one part of the settings or of marketing to another, by the list of all. */
+export async function toPart({ page, hands }: Desk, hub: string, name: string): Promise<void> {
+  const main = page.getByRole('main');
+  await hands.press(main.getByRole('link', { name: hub, exact: true }));
+  // Beside a part are some of the others too, so first it has to be the list.
+  await expect(page.getByRole('heading', { level: 1, name: hub, exact: true })).toBeVisible();
+  await hands.press(main.getByRole('link', { name, exact: true }));
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
 
 /** A studio where people with each role work. It is made once for all tests of an engine and size. */

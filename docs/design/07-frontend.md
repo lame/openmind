@@ -85,7 +85,9 @@ After each action everything on the screen is read again, and its button is busy
 
 ## Where one can go
 
-`parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the tabs of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
+`parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the lists of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
+
+**The settings and marketing** each open with a list of all their parts (`parts/hub.tsx`), in a few groups (`bucket`), and each part says in one line what it is for (`i18n/texts/parts.ts`). It is the same list on a phone and on a computer, so nothing is behind a button. A part has its own name as its title and a link back to the list; where there is room, the others of its group stand beside it. What is about clients or the team stands with them and not in the settings, and nothing stands in two places.
 
 ## Three areas, one app
 
@@ -121,7 +123,7 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 
 What every screen gets from the shared parts, so none has to do it itself:
 
-- **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
+- **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one. A page that is part of another passes `of` and `back`, the link above the title. A page about one thing, such as a plan, calls `usePageTitle` once it knows the name. A `Section` with the same title as its page shows no second heading.
 - **A link that stands alone** goes into `Onward`. On a touch screen it is then 44 pixels high, like buttons, fields and the links of a list. A link in the middle of a sentence stays as it is.
 - **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
 - **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`. They also say what is wrong while someone types: see _Fields and what fits in them_.

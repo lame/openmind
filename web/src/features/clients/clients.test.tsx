@@ -217,7 +217,7 @@ it('makes tags and puts levels in order', async () => {
     client_level_id: `lev_${String(at)}`,
     name,
   }));
-  const sent = open('/settings/clients', {
+  const sent = open('/clients/tags', {
     ...answers,
     '/api/v1/me': { ...desk, permissions: [...desk.permissions, { permission: 'company.edit' }] },
     '/api/v1/client-levels': { items: levels },

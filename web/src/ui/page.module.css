@@ -16,6 +16,38 @@
   text-wrap: balance;
 }
 
+.back {
+  margin: 0;
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  color: var(--ink);
+}
+
+.back a::before {
+  margin-inline-end: 0.4rem;
+  content: "‹";
+}
+
+/* Read aloud, the arrow says nothing. */
+@supports (content: "*" / "") {
+  .back a::before {
+    content: "‹" / "";
+  }
+}
+
+.first h2 {
+  font-size: 1.2rem;
+}
+
+.first > p:first-child {
+  margin-top: 0;
+}
+
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;

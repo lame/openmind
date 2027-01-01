@@ -25,6 +25,18 @@ export interface Has {
   readonly webinars: boolean | undefined;
 }
 
+/** The headed groups on the first page of the settings and of marketing, each in its order. */
+export const BUCKETS = {
+  settings: ['business', 'offer', 'paying', 'data', 'technical'],
+  marketing: ['plan', 'send', 'offers', 'trying'],
+} as const;
+/** A page that is a list of its parts. */
+export type Hub = keyof typeof BUCKETS;
+export type Bucket = (typeof BUCKETS)[Hub][number];
+interface InBucket {
+  readonly bucket: Bucket;
+}
+
 type Who = Me | null | undefined;
 /** Whether someone may go there. */
 type May = (me: Who, has: Has | undefined) => boolean;
@@ -67,163 +79,219 @@ const isOwner = (me: Who): boolean =>
 const SETTINGS = [
   {
     key: 'settings-company',
+    bucket: 'business',
     to: '/settings/company',
     name: ({ settingsPage }) => settingsPage.company,
     may: needs('company.edit'),
   },
   {
     key: 'settings-studios',
+    bucket: 'business',
     to: '/settings/studios',
     name: ({ settingsPage }) => settingsPage.studios,
     may: needs('offer.edit'),
   },
   {
+    key: 'settings-websites',
+    bucket: 'business',
+    to: '/settings/websites',
+    name: ({ settingsPage }) => settingsPage.websites,
+    may: needs('company.edit'),
+  },
+  {
     key: 'settings-offer',
+    bucket: 'offer',
     to: '/settings/offer',
     name: ({ settingsPage }) => settingsPage.offer,
     may: needs('offer.edit'),
   },
   {
     key: 'settings-private',
+    bucket: 'offer',
     to: '/settings/private',
     name: ({ settingsPage }) => settingsPage.private,
     may: needs('offer.edit'),
   },
   {
     key: 'settings-rules',
+    bucket: 'offer',
     to: '/settings/rules',
     name: ({ settingsPage }) => settingsPage.rules,
     may: needs('offer.edit'),
   },
   {
     key: 'settings-forms',
+    bucket: 'offer',
     to: '/settings/forms',
     name: ({ settingsPage }) => settingsPage.forms,
     may: needs('offer.edit'),
   },
   {
     key: 'settings-products',
+    bucket: 'offer',
     to: '/settings/products',
     name: ({ settingsPage }) => settingsPage.products,
     may: needs('offer.edit', 'money.edit'),
   },
   {
     key: 'settings-payments',
+    bucket: 'paying',
     to: '/settings/payments',
     name: ({ settingsPage }) => settingsPage.payments,
     may: needs('connections.edit'),
   },
   {
     key: 'settings-connections',
+    bucket: 'paying',
     to: '/settings/connections',
     name: ({ settingsPage }) => settingsPage.connections,
     may: needs('connections.edit'),
   },
   {
     key: 'settings-texts',
+    bucket: 'paying',
     to: '/settings/texts',
     name: ({ settingsPage }) => settingsPage.texts,
     may: needs('connections.edit'),
   },
   {
-    key: 'settings-team',
-    to: '/settings/team',
-    name: ({ settingsPage }) => settingsPage.team,
-    may: needs('roles.edit'),
-  },
-  {
-    key: 'settings-clients',
-    to: '/settings/clients',
-    name: ({ settingsPage }) => settingsPage.clients,
-    may: needs('people.edit'),
-  },
-  {
-    key: 'settings-websites',
-    to: '/settings/websites',
-    name: ({ settingsPage }) => settingsPage.websites,
-    may: needs('company.edit'),
-  },
-  {
-    key: 'settings-programs',
-    to: '/settings/programs',
-    name: ({ settingsPage }) => settingsPage.programs,
-    may: needs('company.edit'),
-  },
-  {
     key: 'settings-import',
+    bucket: 'data',
     to: '/settings/import',
     name: ({ settingsPage }) => settingsPage.imports,
     may: needs('company.edit'),
   },
   {
     key: 'settings-export',
+    bucket: 'data',
     to: '/settings/export',
     name: ({ settingsPage }) => settingsPage.exports,
     may: needs('company.edit'),
   },
   {
-    key: 'settings-moving',
-    to: '/settings/moving',
-    name: ({ settingsPage }) => settingsPage.moving,
-    may: (me) => can(me, 'company.edit') && isOwner(me),
-  },
-  {
-    key: 'settings-variables',
-    to: '/settings/variables',
-    name: ({ settingsPage }) => settingsPage.variables,
-    may: needs('connections.edit'),
-  },
-  {
     key: 'settings-backups',
+    bucket: 'data',
     to: '/settings/backups',
     name: ({ settingsPage }) => settingsPage.backups,
     may: needs('upkeep.act'),
   },
   {
+    key: 'settings-sign-in',
+    bucket: 'technical',
+    to: '/settings/sign-in',
+    name: ({ settingsPage }) => settingsPage.signingIn,
+    may: needs('company.edit'),
+  },
+  {
+    key: 'settings-programs',
+    bucket: 'technical',
+    to: '/settings/programs',
+    name: ({ settingsPage }) => settingsPage.programs,
+    may: needs('company.edit'),
+  },
+  {
+    key: 'settings-variables',
+    bucket: 'technical',
+    to: '/settings/variables',
+    name: ({ settingsPage }) => settingsPage.variables,
+    may: needs('connections.edit'),
+  },
+  {
     key: 'settings-health',
+    bucket: 'technical',
     to: '/settings/health',
     name: ({ settingsPage }) => settingsPage.health,
     may: needs('upkeep.act'),
   },
-] as const satisfies readonly Omit<Facts, 'kind' | 'group' | 'under'>[];
+  {
+    key: 'settings-moving',
+    bucket: 'technical',
+    to: '/settings/moving',
+    name: ({ settingsPage }) => settingsPage.moving,
+    may: (me) => can(me, 'company.edit') && isOwner(me),
+  },
+] as const satisfies readonly (Omit<Facts, 'kind' | 'group' | 'under'> & InBucket)[];
 
 const MARKETING = [
   {
     key: 'marketing-posts',
-    to: '/marketing',
+    bucket: 'plan',
+    to: '/marketing/posts',
     name: ({ marketingPage }) => marketingPage.calendar,
   },
   {
     key: 'marketing-plans',
+    bucket: 'plan',
     to: '/marketing/plans',
     name: ({ marketingPage }) => marketingPage.plans,
   },
   {
     key: 'marketing-ideas',
+    bucket: 'plan',
     to: '/marketing/ideas',
     name: ({ marketingPage }) => marketingPage.ideas,
   },
   {
     key: 'marketing-media',
+    bucket: 'plan',
     to: '/marketing/media',
     name: ({ marketingPage }) => marketingPage.media,
   },
-  { key: 'marketing-emails', to: '/marketing/emails', name: ({ emailsPage }) => emailsPage.title },
-  { key: 'marketing-codes', to: '/marketing/codes', name: ({ codesPage }) => codesPage.title },
   {
-    key: 'marketing-friends',
-    to: '/marketing/friends',
-    name: ({ referralsPage }) => referralsPage.tab,
+    key: 'marketing-emails',
+    bucket: 'send',
+    to: '/marketing/emails',
+    name: ({ emailsPage }) => emailsPage.title,
   },
   {
     key: 'marketing-channels',
+    bucket: 'send',
     to: '/marketing/channels',
     name: ({ marketingPage }) => marketingPage.channels,
   },
-  { key: 'marketing-feeds', to: '/marketing/feeds', name: ({ feedsPage }) => feedsPage.title },
-  { key: 'marketing-tests', to: '/marketing/tests', name: ({ testsPage }) => testsPage.title },
-  { key: 'marketing-flags', to: '/marketing/flags', name: ({ flagsPage }) => flagsPage.title },
-] as const satisfies readonly Pick<Facts, 'key' | 'to' | 'name'>[];
+  {
+    key: 'marketing-feeds',
+    bucket: 'send',
+    to: '/marketing/feeds',
+    name: ({ feedsPage }) => feedsPage.title,
+  },
+  {
+    key: 'marketing-codes',
+    bucket: 'offers',
+    to: '/marketing/codes',
+    name: ({ codesPage }) => codesPage.title,
+  },
+  {
+    key: 'marketing-friends',
+    bucket: 'offers',
+    to: '/marketing/friends',
+    name: ({ referralsPage }) => referralsPage.heading,
+  },
+  {
+    key: 'marketing-tests',
+    bucket: 'trying',
+    to: '/marketing/tests',
+    name: ({ testsPage }) => testsPage.title,
+  },
+  {
+    key: 'marketing-flags',
+    bucket: 'trying',
+    to: '/marketing/flags',
+    name: ({ flagsPage }) => flagsPage.title,
+  },
+  {
+    key: 'marketing-segments',
+    bucket: 'trying',
+    to: '/marketing/segments',
+    name: ({ flagsPage }) => flagsPage.segments,
+  },
+  {
+    key: 'marketing-metrics',
+    bucket: 'trying',
+    to: '/marketing/metrics',
+    name: ({ flagsPage }) => flagsPage.metrics,
+  },
+] as const satisfies readonly (Pick<Facts, 'key' | 'to' | 'name'> & InBucket)[];
 
 const PAGES = [
   {
@@ -321,6 +389,14 @@ const PAGES = [
     may: needs('people.edit'),
   },
   {
+    key: 'settings-clients',
+    group: 'clients',
+    under: 'clients',
+    to: '/clients/tags',
+    name: ({ settingsPage }) => settingsPage.clients,
+    may: needs('people.edit'),
+  },
+  {
     key: 'tasks',
     group: 'team',
     to: '/board',
@@ -340,6 +416,13 @@ const PAGES = [
     to: '/staff-pay',
     name: ({ staffPayPage }) => staffPayPage.title,
     may: needs('tasks.edit', 'pay.view'),
+  },
+  {
+    key: 'settings-team',
+    group: 'team',
+    to: '/team',
+    name: ({ settingsPage }) => settingsPage.team,
+    may: needs('roles.edit'),
   },
   {
     key: 'reports',
@@ -428,7 +511,7 @@ export interface Destination extends Facts {
 
 /**
  * Every page that someone goes to by itself, in the order of the menu. What leads to pages is made
- * from it: the menu, the tabs of the settings and of marketing, and the favorites. A page that needs
+ * from it: the menu, the lists of the settings and of marketing, and the favorites. A page that needs
  * to know which one, such as a client or a sale, is not here.
  */
 export const DESTINATIONS: readonly Destination[] = [
@@ -443,7 +526,7 @@ export const DESTINATIONS: readonly Destination[] = [
     kind: 'page' as const,
     group: 'marketing' as const,
     under: 'marketing' as const,
-    may: needs('marketing.edit', 'marketing.approve'),
+    may: needs('marketing.edit'),
     ...one,
   })),
 ];
@@ -455,6 +538,21 @@ export const destinationsFor = (me: Who, has: Has | undefined): readonly Destina
 /** The details of a page that this person may see. */
 export const under = (key: Destination['key'], me: Who): readonly Destination[] =>
   DESTINATIONS.filter((one) => one.under === key && one.may(me, undefined));
+
+type Part = (typeof SETTINGS | typeof MARKETING)[number];
+/** One part of the settings or of marketing. */
+export interface PartOfHub extends Destination {
+  readonly key: Part['key'];
+  readonly bucket: Bucket;
+}
+
+/** The parts of a hub, each in its bucket. */
+export const allPartsOf = (hub: Hub): readonly PartOfHub[] =>
+  DESTINATIONS.filter((one): one is PartOfHub => 'bucket' in one && one.under === hub);
+
+/** Those that this person may see. */
+export const partsOf = (hub: Hub, me: Who): readonly PartOfHub[] =>
+  allPartsOf(hub).filter(({ may }) => may(me, undefined));
 
 const isAt = (pathname: string, { to }: Destination): boolean =>
   pathname === to || pathname.startsWith(`${to}/`);

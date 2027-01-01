@@ -41,7 +41,7 @@ export function WeekSteps({
   /** The first day that is shown. */
   first: string;
   onGo: (day: string | undefined) => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const texts = useMessages().schedulePage;
   const go = (day: string | undefined) => () => {

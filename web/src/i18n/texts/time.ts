@@ -18,7 +18,7 @@ export const time = both(
   {
     title: 'Hours',
     which: 'Which hours',
-    views: { card: 'My hours', team: 'Team', pay: 'Pay' },
+    views: { card: 'My hours', team: 'Team', pay: 'For payroll' },
     states,
     hours: (hours: string) => `${hours} h`,
     cardOf: (name: string) => `The hours of ${name}`,
@@ -94,7 +94,7 @@ export const time = both(
   {
     title: 'Horas',
     which: 'Qué horas',
-    views: { card: 'Mis horas', team: 'Equipo', pay: 'Pago' },
+    views: { card: 'Mis horas', team: 'Equipo', pay: 'Para la nómina' },
     states: estados,
     hours: (hours: string) => `${hours} h`,
     cardOf: (name: string) => `Las horas de ${name}`,
