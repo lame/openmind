@@ -1,5 +1,5 @@
 import { type QueryClient, useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useState } from 'react';
 import type {
   ActAnswer,
   ActInput,
@@ -77,6 +77,15 @@ function forget(queries: QueryClient): void {
   }
   queries.removeQueries({ type: 'inactive' });
   lostKeys.delete(queries);
+}
+
+/** For when the screen is left without signing out, such as by nobody touching it for long. */
+export function useForget(): () => void {
+  const queries = useQueryClient();
+  return useCallback(() => {
+    forget(queries);
+    void queries.invalidateQueries();
+  }, [queries]);
 }
 
 /** Never what was read before a sign-in, because that may have been someone else. */

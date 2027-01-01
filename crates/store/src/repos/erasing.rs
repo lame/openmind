@@ -328,6 +328,8 @@ pub(super) const ERASES: &[&str] = &[
     "DELETE FROM site_sessions WHERE person_id = ?1",
     "DELETE FROM site_challenges WHERE person_id = ?1",
     "DELETE FROM auth_sessions WHERE person_id = ?1",
+    "DELETE FROM desk_turns WHERE person_id = ?1",
+    "DELETE FROM desk_pins WHERE person_id = ?1",
     "DELETE FROM change_sets WHERE api_grant_id IN (
        SELECT api_grant_id FROM api_grants WHERE person_id = ?1)",
     "DELETE FROM api_tokens WHERE api_grant_id IN (
@@ -874,7 +876,8 @@ mod tests {
         "appointment_requests.instructor_id appointment_requests.offered_instructor_id
          appointment_staff.person_id auto_emails.approved_by book_closings.closed_by
          booking_rules.person_id campaigns.approved_by campaigns.author_id cash_counts.counted_by
-         change_sets.decided_by credit_moves.by_person_id entitlement_uses.actor_id
+         change_sets.decided_by credit_moves.by_person_id desk_computers.added_by
+         entitlement_uses.actor_id
          expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by
          flag_plans.made_by flag_settings.changed_by flag_triggers.made_by flags.keeper_id
          form_answers.noted_by hour_limits.person_id ideas.author_id import_names.decided_by

@@ -208,6 +208,30 @@ const PEOPLE: &str = "SELECT count(*) AS n FROM people";
 const REFUSED: &str = "SELECT count(*) AS n FROM consents WHERE state = 'refused'";
 const SIGNED_IN: &str = "SELECT count(*) AS n FROM auth_sessions WHERE revoked_at IS NULL";
 
+/// Whoever can still come in at a desk, where a PIN or a computer may have been taken away since.
+#[test]
+fn nobody_comes_in_at_a_desk_after_a_restore() {
+    let mut past = Past::new();
+    past.office.studio.script(
+        "INSERT INTO desk_computers (desk_computer_id, studio_id, name, secret_hash, lock_minutes,
+           added_by, added_at, used_at)
+         SELECT 'c', studio_id, 'Front desk', 'h', 15, 'per_00000000020000000000000000', 0, 0
+         FROM studios LIMIT 1;
+         INSERT INTO desk_pins (person_id, pin_hash, set_at)
+         VALUES ('per_00000000020000000000000000', 'p', 0);
+         INSERT INTO desk_turns VALUES
+           ('t', 'c', 'per_00000000020000000000000000', 'h', 1, 'desk_pin', 0, 0, 0, 0, 9, NULL);",
+    );
+    let open = "SELECT (SELECT count(*) FROM desk_computers WHERE ended_at IS NULL)
+                  + (SELECT count(*) FROM desk_pins)
+                  + (SELECT count(*) FROM desk_turns WHERE ended_at IS NULL) AS n";
+    assert_eq!(past.count(open), 3);
+    let old = past.back_up();
+    past.go_to("2027-01-08T14:00:00Z");
+    assert_eq!(past.refusal(&old, false), None);
+    assert_eq!(past.count(open), 0);
+}
+
 #[test]
 fn an_old_backup_comes_back_and_what_was_refused_since_stays_refused() {
     let mut past = Past::new();

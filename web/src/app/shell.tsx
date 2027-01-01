@@ -7,7 +7,7 @@ import { AskAgain } from '../features/sign-in/confirm.tsx';
 import { settingsFor } from '../features/settings/parts.ts';
 import { useMessages } from '../i18n/context.ts';
 import { useOffer } from '../parts/company.ts';
-import { can, canFor, useMe } from '../parts/me.ts';
+import { can, canFor, isDeskOnly, useMe } from '../parts/me.ts';
 import { OutagesAtWork } from '../parts/outages.tsx';
 import { TryOut } from '../parts/try-out.tsx';
 import { Links } from '../ui/links.tsx';
@@ -20,6 +20,7 @@ import { keepFocus, pageTaker, toPage } from './focus.ts';
 import { useLiveUpdates } from './live-updates.ts';
 import { useMoved } from './moved.ts';
 import { MovedPage, MovingPage } from './moved-page.tsx';
+import { AtDesk, DeskGate } from './desk-gate.tsx';
 import { useCountedBrowser } from './counted-browser.ts';
 import { OlderBrowserLine, OlderBrowserPage } from './older-browser.tsx';
 import { useStandingStill } from './standing.ts';
@@ -107,7 +108,7 @@ function ToWork() {
       {can(me, 'people.view') && <Link to="/clients">{clientsPage.title}</Link>}
       {can(me, 'tasks.edit') && <Link to="/board">{boardPage.title}</Link>}
       {(can(me, 'tasks.edit') || can(me, 'team.view')) && <Link to="/hours">{timePage.title}</Link>}
-      {(can(me, 'tasks.edit') || can(me, 'pay.view')) && (
+      {((can(me, 'tasks.edit') && !isDeskOnly(me)) || can(me, 'pay.view')) && (
         <Link to="/staff-pay">{staffPayPage.title}</Link>
       )}
       {can(me, 'reports.view') && <Link to="/reports">{reportsPage.title}</Link>}
@@ -145,6 +146,8 @@ function Menu() {
   const me = useMe();
   const { pathname, href } = useLocation();
   // Where one arrives by itself, or already is.
+  // At the desk, with a PIN alone, what is their own stays closed.
+  const isOwnOpen = me != null && !isDeskOnly(me);
   const isHere = ['/', '/sign-in', '/sign-in/return'].includes(pathname);
   return (
     <>
@@ -152,10 +155,10 @@ function Menu() {
       <Guard instead={() => null}>
         <Suspense fallback={null}>
           {(me?.permissions.length ?? 0) > 0 && <StaffMenu />}
-          {me != null && <ToDecide />}
+          {isOwnOpen && <ToDecide />}
         </Suspense>
       </Guard>
-      {me != null && <Link to="/bookings">{messages.bookingPage.title}</Link>}
+      {isOwnOpen && <Link to="/bookings">{messages.bookingPage.title}</Link>}
       <Link to="/prices">{messages.shopPage.title}</Link>
       <ToWatch />
       {me === null && (
@@ -163,7 +166,7 @@ function Menu() {
           {messages.signIn}
         </Link>
       )}
-      {me != null && <Link to="/account">{messages.account}</Link>}
+      {isOwnOpen && <Link to="/account">{messages.account}</Link>}
     </>
   );
 }
@@ -237,6 +240,9 @@ function OldLine({ isMoving }: { isMoving: boolean }) {
   return <p role="status">{isMoving ? messages.problems.moving : messages.outOfDate}</p>;
 }
 
+/** Whoever wants no more emails must be able to say so with any browser. */
+const isForAnyBrowser = (path: string): boolean => /^\/(stop|pause)\//.test(path);
+
 function Frame({
   outcome,
   isOld,
@@ -256,31 +262,31 @@ function Frame({
     <Branded color={instance?.brand.color}>
       <WordsProvider value={messages.words}>
         <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
-          <AskAgain
-            toSecond={() => {
-              void navigate({
-                to: '/staff-side',
-                search: { to: `${pathname}${searchStr}` },
-              });
-            }}
-          >
-            {instance !== undefined && <Bar instance={instance} />}
-            {instance?.connection === 'older' && <OlderBrowserLine />}
-            <NeedsSecond />
-            <AtWork />
-            {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
-            <Suspense fallback={<p role="status">{messages.loading}</p>}>
-              <Outlet />
-            </Suspense>
-          </AskAgain>
+          <DeskGate isOpen={instance?.desk_computer !== true || isForAnyBrowser(pathname)}>
+            <AskAgain
+              toSecond={() => {
+                void navigate({
+                  to: '/staff-side',
+                  search: { to: `${pathname}${searchStr}` },
+                });
+              }}
+            >
+              {instance !== undefined && <Bar instance={instance} />}
+              {instance?.connection === 'older' && <OlderBrowserLine />}
+              <NeedsSecond />
+              <AtDesk />
+              <AtWork />
+              {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
+              <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                <Outlet />
+              </Suspense>
+            </AskAgain>
+          </DeskGate>
         </AroundPagesProvider>
       </WordsProvider>
     </Branded>
   );
 }
-
-/** Whoever wants no more emails must be able to say so with any browser. */
-const isForAnyBrowser = (path: string): boolean => /^\/(stop|pause)\//.test(path);
 
 /** What is around every screen. */
 export function Shell() {

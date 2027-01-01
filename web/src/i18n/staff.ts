@@ -7,6 +7,7 @@ import { month } from './texts/month.ts';
 import { accounts } from './texts/accounts.ts';
 import { clients } from './texts/clients.ts';
 import { connections } from './texts/connections.ts';
+import { deskComputers } from './texts/desk-computers.ts';
 import { desk } from './texts/desk.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { flagsPage } from './texts/flags.ts';
@@ -50,6 +51,7 @@ export const staff = (language: AppLanguage) => ({
   boardPage: board[language],
   timePage: time[language],
   deskPage: desk[language],
+  deskComputersPage: deskComputers[language],
   optionsPage: options[language],
   rulesPage: rules[language],
   formsPage: forms[language],

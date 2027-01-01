@@ -1,5 +1,6 @@
 //! What a person sees and changes about themselves.
 
+use crate::desk_computers::AtDesk;
 use crate::levels::LevelNow;
 use crate::sign_in::SecondWay;
 use crate::site_sessions::SiteSessionInfo;
@@ -13,6 +14,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a fact of its own about one person"
+)]
 pub struct Me {
     pub person_id: Id<Person>,
     pub given_name: String,
@@ -31,6 +36,10 @@ pub struct Me {
     /// They work here, but this sign-in showed only one factor. Until it shows a second one, they are
     /// only a client, and `roles` and `permissions` are empty.
     pub needs_second_factor: bool,
+    /// Whether they have a PIN for the computers of the front desk.
+    pub has_desk_pin: bool,
+    /// Only on such a computer. With a PIN alone, `roles` and `permissions` are those of the work there.
+    pub desk: Option<AtDesk>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

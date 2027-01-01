@@ -116,6 +116,7 @@ pub(crate) fn end_ways_in(
 ) -> Result<(), Stop> {
     repos.directory().close_emails(person, but)?;
     repos.factors().remove_password(person)?;
+    repos.desk_computers().remove_pin(person)?;
     recovery::take_all(person, repos)?;
     for service in repos.accounts().services_of(person)? {
         repos.outside().remove_identities(person, service)?;

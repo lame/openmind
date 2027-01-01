@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { ReadPath } from '../api/client.ts';
-import { useMe } from '../parts/me.ts';
+import { isDeskOnly, useMe } from '../parts/me.ts';
 import { usePlatform } from '../platform/platform.ts';
 
 /** Many screens hear of a change at once. They do not all ask at once. */
@@ -24,6 +24,7 @@ export function useLiveUpdates(): void {
   const person = me?.person_id;
   // The server decides what it tells when the connection opens, so a change opens a new one.
   const needsSecondFactor = me?.needs_second_factor;
+  const isAtDesk = isDeskOnly(me);
   useEffect(() => {
     if (person === undefined || needsSecondFactor === undefined) {
       return;
@@ -41,5 +42,5 @@ export function useLiveUpdates(): void {
       clearTimeout(timer);
       stop();
     };
-  }, [person, needsSecondFactor, listen, chance, queries]);
+  }, [person, needsSecondFactor, isAtDesk, listen, chance, queries]);
 }

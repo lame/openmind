@@ -773,6 +773,21 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "ChangeDeskComputer": {
+   "is": "fields",
+   "of": {
+    "lock_minutes": {
+     "is": "whole",
+     "least": 5,
+     "most": 60
+    },
+    "name": {
+     "is": "line",
+     "least": 1,
+     "most": 80
+    }
+   }
+  },
   "ChangeDiscount": {
    "is": "fields",
    "of": {
@@ -3886,6 +3901,21 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "RegisterDeskComputer": {
+   "is": "fields",
+   "of": {
+    "lock_minutes": {
+     "is": "whole",
+     "least": 5,
+     "most": 60
+    },
+    "name": {
+     "is": "line",
+     "least": 1,
+     "most": 80
+    }
+   }
+  },
   "ReleasePay": {
    "is": "fields",
    "of": {
@@ -4308,6 +4338,15 @@ export const rules: Rules = { kinds, ...{
      "is": "whole",
      "least": 0,
      "most": 4294967295
+    }
+   }
+  },
+  "SetDeskPin": {
+   "is": "fields",
+   "of": {
+    "pin": {
+     "is": "kind",
+     "kind": "desk_pin"
     }
    }
   },
@@ -5070,6 +5109,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "UnlockDesk": {
+   "is": "fields",
+   "of": {
+    "pin": {
+     "is": "kind",
+     "kind": "desk_pin"
+    }
+   }
+  },
   "UpdateMe": {
    "is": "fields",
    "of": {
@@ -5310,6 +5358,22 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/auth/authenticator/confirm": {
    "is": "shared",
    "name": "ConfirmAuthenticator"
+  },
+  "/api/v1/auth/desk/computers/change": {
+   "is": "shared",
+   "name": "ChangeDeskComputer"
+  },
+  "/api/v1/auth/desk/computers/register": {
+   "is": "shared",
+   "name": "RegisterDeskComputer"
+  },
+  "/api/v1/auth/desk/pin/set": {
+   "is": "shared",
+   "name": "SetDeskPin"
+  },
+  "/api/v1/auth/desk/unlock": {
+   "is": "shared",
+   "name": "UnlockDesk"
   },
   "/api/v1/auth/email/finish": {
    "is": "shared",

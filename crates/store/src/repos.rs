@@ -25,6 +25,7 @@ use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::consents::ConsentRepo;
 use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::credit::CreditRepo;
+use openmind_ports::repos::desk_computers::DeskComputerRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::erasing::ErasingRepo;
@@ -117,6 +118,7 @@ mod connections;
 mod consents;
 mod courses;
 mod credit;
+mod desk_computers;
 mod directory;
 mod discounts;
 mod effects;
@@ -510,6 +512,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn accounts(&self) -> &dyn AccountRepo {
         self
     }
+    fn desk_computers(&self) -> &dyn DeskComputerRepo {
+        self
+    }
+
     fn directory(&self) -> &dyn DirectoryRepo {
         self
     }

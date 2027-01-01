@@ -735,6 +735,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/desks',
+    component: lazyRouteComponent(
+      () => import('../features/settings/desk-computers.tsx'),
+      'DeskComputers',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/clients',
     component: lazyRouteComponent(
       () => import('../features/settings/client-settings.tsx'),

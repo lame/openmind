@@ -126,6 +126,9 @@ to change **before** the first studio.
 - After the set-up, the owner has a day to add the first second factor. Without email there is no other way back in.
 - Joining numbers ([#121](https://github.com/lame/openmind/issues/121)) come later, as a second check when someone new adds the first
   factor. The person is also told by email.
+- A computer at the front desk stays ready: a manager approves it once, and each person comes in with their name and a PIN.
+  A PIN opens the work of the desk at that studio and nothing else. For more, the second factor opens everything for 10 minutes.
+- It locks after 15 minutes without a touch. The studio chooses from 5 to 60.
 
 ### Team
 

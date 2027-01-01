@@ -54,6 +54,16 @@ set_my_work_hours: any.tasks.edit pages.ours people.only
 disconnect_app: by.about hidden pages.ours people.only risk.serious
 set_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
 remove_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
+get_desk: open.anyone pages.ours people.only
+unlock_desk: open.anyone pages.ours people.only
+stay_at_desk: open.signed_in pages.ours people.only
+set_desk_pin: any.bookings.edit step.strong pages.ours people.only risk.serious
+remove_desk_pin: open.signed_in pages.ours people.only risk.serious
+list_desk_computers: at.team.edit pages.ours people.only
+register_desk_computer: at.team.edit step.strong pages.ours people.only risk.serious
+change_desk_computer: at.team.edit step.fresh pages.ours people.only risk.serious
+open_desk_computer: at.team.edit step.fresh pages.ours people.only risk.serious
+end_desk_computer: at.team.edit pages.ours people.only risk.serious
 list_sites: at.company.edit pages.ours scope.read_studio
 start_site_sign_in: open.anyone people.only risk.serious
 finish_site_sign_in: open.anyone people.only

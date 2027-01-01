@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -6,7 +6,7 @@ import { momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
-import type { Me } from '../../parts/me.ts';
+import { can, type Me } from '../../parts/me.ts';
 import { GrantList } from '../../parts/grants.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useRules } from '../../parts/use-rules.ts';
@@ -22,6 +22,11 @@ import { News } from './news.tsx';
 import { OwnTexts } from './texts.tsx';
 import { OwnData } from './own-data.tsx';
 import { Passkeys } from './passkeys.tsx';
+
+const DeskPin = lazy(async () => {
+  const { DeskPin: Part } = await import('./desk-pin.tsx');
+  return { default: Part };
+});
 
 export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
   const texts = useMessages().accountPage;
@@ -46,6 +51,11 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Password me={me} />
             <Passkeys me={me} onCodes={setCodes} />
             <Authenticator me={me} onCodes={setCodes} />
+            {can(me, 'bookings.edit') && (
+              <Suspense fallback={null}>
+                <DeskPin me={me} />
+              </Suspense>
+            )}
             <Recovery me={me} codes={codes} onCodes={setCodes} />
             <Programs me={me} />
             <Sessions />

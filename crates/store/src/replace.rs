@@ -211,6 +211,17 @@ fn end_sessions(tx: &impl Sql, now: Timestamp) -> Result<(), DbFault> {
         &now,
     )?;
     tx.run("DELETE FROM api_tokens", &[])?;
+    // One that was ended since, or a PIN that was taken away, would count again. So the computers at
+    // the desk are set up anew, and everyone there chooses a PIN again.
+    tx.run(
+        "UPDATE desk_computers SET ended_at = ? WHERE ended_at IS NULL",
+        &now,
+    )?;
+    tx.run(
+        "UPDATE desk_turns SET ended_at = ? WHERE ended_at IS NULL",
+        &now,
+    )?;
+    tx.run("DELETE FROM desk_pins", &[])?;
     Ok(())
 }
 

@@ -56,6 +56,10 @@ use openmind_contract::courses::{
     ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
 };
 use openmind_contract::credit::{ChangeCredit, ListClientCredit, ListMyCredit};
+use openmind_contract::desk_computers::{
+    ChangeDeskComputer, EndDeskComputer, OpenDeskComputer, RegisterDeskComputer, RemoveDeskPin,
+    SetDeskPin, StayAtDesk, UnlockDesk,
+};
 use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
 use openmind_contract::erasing::{
     EraseMe, ErasePerson, ListErasures, LookAtErasure, LookAtMyErasure,
@@ -216,6 +220,7 @@ use crate::cash::GetCashDrawer;
 use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
+use crate::desk_computers::{GetDesk, ListDeskComputers};
 use crate::discounts::ListDiscounts;
 use crate::expenses::ListExpenses;
 use crate::flags::ListFlags;
@@ -291,6 +296,7 @@ pub trait Visit {
 /// A new action is added to its part of the list, and nowhere else.
 pub fn visit(visitor: &mut impl Visit) {
     sign_in(visitor);
+    desk_computers(visitor);
     websites(visitor);
     roles(visitor);
     offer(visitor);
@@ -570,6 +576,19 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+}
+
+fn desk_computers(visitor: &mut impl Visit) {
+    visitor.query::<GetDesk>();
+    visitor.command::<UnlockDesk>();
+    visitor.command::<StayAtDesk>();
+    visitor.command::<SetDeskPin>();
+    visitor.command::<RemoveDeskPin>();
+    visitor.query::<ListDeskComputers>();
+    visitor.command::<RegisterDeskComputer>();
+    visitor.command::<ChangeDeskComputer>();
+    visitor.command::<OpenDeskComputer>();
+    visitor.command::<EndDeskComputer>();
 }
 
 fn websites(visitor: &mut impl Visit) {

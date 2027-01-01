@@ -1806,6 +1806,41 @@
           }
         ]
       },
+      "AtDesk": {
+        "description": "The computer of the desk at which someone is now.",
+        "properties": {
+          "computer": {
+            "type": "string"
+          },
+          "full": {
+            "description": "Whether all that their role allows is open, and not only the work at the desk.",
+            "type": "boolean"
+          },
+          "full_until": {
+            "description": "Until when, if they came in with a PIN and showed a second factor since.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "computer",
+          "studio_id",
+          "lock_minutes",
+          "full"
+        ],
+        "type": "object"
+      },
       "AtReader": {
         "properties": {
           "order": {
@@ -5026,6 +5061,38 @@
           "person_id",
           "amount",
           "note"
+        ],
+        "type": "object"
+      },
+      "ChangeDeskComputer": {
+        "additionalProperties": false,
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "lock_minutes": {
+            "maximum": 60,
+            "minimum": 5,
+            "type": "integer",
+            "x-typed": "whole"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "desk_computer_id",
+          "name",
+          "lock_minutes"
         ],
         "type": "object"
       },
@@ -9753,6 +9820,97 @@
           }
         ]
       },
+      "Desk": {
+        "description": "What a computer of the desk shows while nobody is at it.",
+        "properties": {
+          "computer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeskShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing in any other browser."
+          }
+        },
+        "type": "object"
+      },
+      "DeskComputerInfo": {
+        "properties": {
+          "added_at": {
+            "type": "string"
+          },
+          "at_it": {
+            "description": "The first name of whoever is at it now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "The one that asks.",
+            "type": "boolean"
+          },
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "lock_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shut": {
+            "description": "There were too many wrong PINs, so it takes none until someone opens it.",
+            "type": "boolean"
+          },
+          "used_at": {
+            "description": "When someone last came in there.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk_computer_id",
+          "name",
+          "lock_minutes",
+          "added_at",
+          "used_at",
+          "shut",
+          "current"
+        ],
+        "type": "object"
+      },
+      "DeskComputerRegistered": {
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk_computer_id"
+        ],
+        "type": "object"
+      },
+      "DeskComputers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeskComputerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "DeskPayment": {
         "additionalProperties": false,
         "properties": {
@@ -9770,6 +9928,23 @@
         "required": [
           "with",
           "amount"
+        ],
+        "type": "object"
+      },
+      "DeskPerson": {
+        "properties": {
+          "name": {
+            "description": "The first name, with a letter of the family name where two share it.",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
         ],
         "type": "object"
       },
@@ -9834,6 +10009,29 @@
         "required": [
           "rules",
           "version"
+        ],
+        "type": "object"
+      },
+      "DeskShown": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "description": "Who can come in there with a PIN.",
+            "items": {
+              "$ref": "#/components/schemas/DeskPerson"
+            },
+            "type": "array"
+          },
+          "shut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "shut",
+          "people"
         ],
         "type": "object"
       },
@@ -10175,6 +10373,25 @@
         },
         "required": [
           "person_level_id"
+        ],
+        "type": "object"
+      },
+      "EndDeskComputer": {
+        "additionalProperties": false,
+        "description": "From now on it is a browser like any other, and whoever is at it is signed out.",
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "desk_computer_id"
         ],
         "type": "object"
       },
@@ -15662,6 +15879,11 @@
             "$ref": "#/components/schemas/Connection",
             "description": "How this browser reached the instance. With an `older` connection a client should be told to\nupdate it, and whoever works here cannot sign in."
           },
+          "desk_computer": {
+            "default": false,
+            "description": "Whether the studio keeps this browser ready at its front desk. While nobody is at it, the app\nasks there for a name and a PIN.",
+            "type": "boolean"
+          },
           "features": {
             "description": "What this instance offers beyond the basics. An app hides what is not here, and ignores\na word it does not know.",
             "items": {
@@ -17700,11 +17922,26 @@
       },
       "Me": {
         "properties": {
+          "desk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AtDesk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only on such a computer. With a PIN alone, `roles` and `permissions` are those of the work there."
+          },
           "family_name": {
             "type": "string"
           },
           "given_name": {
             "type": "string"
+          },
+          "has_desk_pin": {
+            "description": "Whether they have a PIN for the computers of the front desk.",
+            "type": "boolean"
           },
           "has_password": {
             "type": "boolean"
@@ -17763,7 +18000,8 @@
           "has_password",
           "second_ways",
           "strong",
-          "needs_second_factor"
+          "needs_second_factor",
+          "has_desk_pin"
         ],
         "type": "object"
       },
@@ -20661,6 +20899,25 @@
         "required": [
           "studio_id",
           "course_run_id"
+        ],
+        "type": "object"
+      },
+      "OpenDeskComputer": {
+        "additionalProperties": false,
+        "description": "It takes PINs again after too many wrong ones.",
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "desk_computer_id"
         ],
         "type": "object"
       },
@@ -26301,6 +26558,11 @@
             "const": "outside",
             "description": "Another service, such as Google, said who they are.",
             "type": "string"
+          },
+          {
+            "const": "desk_pin",
+            "description": "A PIN at a computer that the studio trusts. It opens the work at the desk, and never more.",
+            "type": "string"
           }
         ]
       },
@@ -27329,6 +27591,36 @@
         ],
         "type": "object"
       },
+      "RegisterDeskComputer": {
+        "additionalProperties": false,
+        "description": "Makes this browser a computer of the desk.",
+        "properties": {
+          "lock_minutes": {
+            "description": "After so long without a touch it locks itself.",
+            "maximum": 60,
+            "minimum": 5,
+            "type": "integer",
+            "x-typed": "whole"
+          },
+          "name": {
+            "description": "Such as `Front desk`.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name",
+          "lock_minutes"
+        ],
+        "type": "object"
+      },
       "Registration": {
         "description": "How far the studio is with registering at the phone companies of the United States. They stop texts\nfrom local numbers of whoever did not. Free-phone and short numbers are registered elsewhere.",
         "oneOf": [
@@ -27446,6 +27738,10 @@
           "person_id",
           "contact_point_id"
         ],
+        "type": "object"
+      },
+      "RemoveDeskPin": {
+        "additionalProperties": false,
         "type": "object"
       },
       "RemoveExpense": {
@@ -30637,6 +30933,23 @@
         ],
         "type": "object"
       },
+      "SetDeskPin": {
+        "additionalProperties": false,
+        "description": "Sets the PIN of whoever asks, or another one.",
+        "properties": {
+          "pin": {
+            "description": "Six digits that are not among the first anyone would try.",
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "type": "string",
+            "x-typed": "desk_pin"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "type": "object"
+      },
       "SetDeskRules": {
         "additionalProperties": false,
         "properties": {
@@ -33297,6 +33610,11 @@
         ],
         "type": "object"
       },
+      "StayAtDesk": {
+        "additionalProperties": false,
+        "description": "Someone touched the computer, so it does not lock itself yet.",
+        "type": "object"
+      },
       "Step": {
         "additionalProperties": false,
         "properties": {
@@ -35384,6 +35702,26 @@
         },
         "required": [
           "pass_id"
+        ],
+        "type": "object"
+      },
+      "UnlockDesk": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "type": "string",
+            "x-typed": "desk_pin"
+          }
+        },
+        "required": [
+          "person_id",
+          "pin"
         ],
         "type": "object"
       },
@@ -39649,6 +39987,529 @@
           }
         },
         "summary": "Add an authenticator app",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk": {
+      "get": {
+        "description": "On a computer that the studio trusts at its desk, the first names of who can come in there with a PIN. In any other browser, nothing.",
+        "operationId": "get_desk",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Desk"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who can come in at this computer",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers": {
+      "get": {
+        "description": "The browsers that a studio trusts at its desk, and who is at them now.",
+        "operationId": "list_desk_computers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskComputers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The computers of the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/change": {
+      "post": {
+        "description": "Its name, and how long it waits for a touch before it locks itself.",
+        "operationId": "change_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "desk_computer_id": "dkc_00000000010000000000000000",
+                "lock_minutes": 30,
+                "name": "Front desk",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a computer of the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/end": {
+      "post": {
+        "description": "For one that was stolen, sold or is no longer at the desk. It works from anywhere and at once: whoever is at it is signed out, and it takes no PIN any more.",
+        "operationId": "end_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "desk_computer_id": "dkc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Trust a computer no more",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/open": {
+      "post": {
+        "description": "For one that was shut after too many wrong PINs. Find out first who tried them.",
+        "operationId": "open_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "desk_computer_id": "dkc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OpenDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Open a computer of the front desk again",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/register": {
+      "post": {
+        "description": "The studio trusts this browser from now on. Whoever works at the desk comes in there with their name and a PIN. It ends after 90 days without use, after 400 days, or when someone ends it.",
+        "operationId": "register_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "lock_minutes": 15,
+                "name": "Front desk",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskComputerRegistered"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep this computer ready for the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/pin/remove": {
+      "post": {
+        "description": "The person who asks no longer comes in with a PIN at any desk.",
+        "operationId": "remove_desk_pin",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RemoveDeskPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove my PIN for the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/pin/set": {
+      "post": {
+        "description": "Six digits with which the person who asks comes in at a computer that the studio trusts at its desk. Nowhere else is it of any use.",
+        "operationId": "set_desk_pin",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pin": "204918"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetDeskPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set my PIN for the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/stay": {
+      "post": {
+        "description": "Sent once a minute while someone touches a computer of the desk, so that it does not lock itself. Anywhere else it does nothing.",
+        "operationId": "stay_at_desk",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StayAtDesk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Someone is still at the desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/unlock": {
+      "post": {
+        "description": "On a computer that the studio trusts, someone who works at its desk comes in with their PIN, in the place of whoever was there. That opens the work at the desk. Everything else their role allows opens for 10 minutes with a second factor.",
+        "operationId": "unlock_desk",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "pin": "204918"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UnlockDesk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Come in at the front desk",
         "x-studio-sites": false
       }
     },

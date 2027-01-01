@@ -275,3 +275,45 @@ test('a marketer writes a post and an email, and a manager approves both', async
   cast.mails.expect(email, 'Winter workshop', 'Hello Yara, come in.');
   await expect.poll(() => cast.mails.missing(), { timeout: 30_000 }).toEqual([]);
 });
+
+/** A computer at the desk that stays ready, as a manager sets it up. */
+test('the desk stays ready: a name and a PIN, and everything else after a second step', async ({
+  desk,
+}) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const PIN = '204918';
+  const dora = await cast.hires('Dora', 'front_desk');
+  await dora.post('/api/v1/auth/desk/pin/set', { pin: PIN });
+  await sitsDown(await cast.hires('Mia', 'manager'), '/settings/desks');
+  await hands.press(button(page, 'Use this computer at the desk'));
+  await check('a new desk computer');
+  await hands.press(inDialog(page, 'Use this computer at the desk'));
+  await expect(page.getByText('Mia is at Front desk.')).toBeVisible();
+  await expect(line(page, 'Front desk')).toContainText('This computer');
+  await check('the desk computers');
+  await page.screenshot({
+    fullPage: true,
+  });
+
+  await page.goto('/today');
+  await hands.press(button(page, 'Lock or switch'));
+  await expect(heading(page, 'Front desk')).toBeVisible();
+  await check('the lock screen');
+  await hands.press(button(page, 'Dora'));
+  await hands.type(page.getByLabel('PIN of Dora'), '204919');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await check('a wrong PIN');
+  await hands.type(page.getByLabel('PIN of Dora'), PIN);
+  await expect(page.getByText('Dora is at Front desk.')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
+  await check('the desk with a PIN');
+
+  await hands.press(button(page, 'Open everything'));
+  await expect(page.getByRole('dialog')).toContainText('Code');
+  await page.keyboard.press('Escape');
+  // It is still the same after it was turned off for the night.
+  await page.reload();
+  await expect(page.getByText('Dora is at Front desk.')).toBeVisible();
+  await hands.press(button(page, 'Lock or switch'));
+  await expect(button(page, 'Dora')).toBeVisible();
+});

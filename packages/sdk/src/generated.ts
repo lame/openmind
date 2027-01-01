@@ -1900,6 +1900,12 @@ export interface components {
              */
             readonly connection: components["schemas"]["Connection"];
             /**
+             * @description Whether the studio keeps this browser ready at its front desk. While nobody is at it, the app
+             *     asks there for a name and a PIN.
+             * @default false
+             */
+            readonly desk_computer?: boolean;
+            /**
              * @description What this instance offers beyond the basics. An app hides what is not here, and ignores
              *     a word it does not know.
              */

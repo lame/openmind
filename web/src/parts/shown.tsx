@@ -1,12 +1,30 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import type { Failure } from '../api/client.ts';
-import type { Reading } from '../api/hooks.ts';
+import { Confirmation, needed, type Reading } from '../api/hooks.ts';
 import { useMessages } from '../i18n/context.ts';
-import { Button } from '../ui/page.tsx';
+import { Button, Note } from '../ui/page.tsx';
 import { Failed } from './form.tsx';
+import { isDeskOnly, useMe } from './me.ts';
 
 const isNotFound = (failure: Failure): boolean =>
   failure.type === 'problem' && failure.problem.code === 'not_found';
+
+/** At the front desk, with a PIN alone, what the work there does not need is closed. */
+function Closed({ again }: { again: () => void }) {
+  const messages = useMessages();
+  const confirm = useContext(Confirmation);
+  const openAll = async () => {
+    if (await confirm('strong')) {
+      again();
+    }
+  };
+  return (
+    <>
+      <Note>{messages.notAtDesk}</Note>
+      <Button onPress={() => void openAll()}>{messages.openAll}</Button>
+    </>
+  );
+}
 
 /** What was read, or why it is not there yet. */
 export function Shown<T>({
@@ -33,9 +51,17 @@ export function Shown<T>({
   if (missing !== undefined && isNotFound(outcome)) {
     return missing;
   }
-  return (
+  return <NotShown failure={outcome} again={again} />;
+}
+
+function NotShown({ failure, again }: { failure: Failure; again: () => void }) {
+  const messages = useMessages();
+  const isAtDesk = isDeskOnly(useMe());
+  return isAtDesk && needed(failure) === 'strong' ? (
+    <Closed again={again} />
+  ) : (
     <>
-      <Failed failure={outcome} />
+      <Failed failure={failure} />
       <Button onPress={again}>{messages.tryAgain}</Button>
     </>
   );

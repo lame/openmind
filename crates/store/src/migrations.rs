@@ -429,6 +429,10 @@ pub const ALL: &[Migration] = &[
         name: "short_reads",
         sql: include_str!("../migrations/0240_short_reads.sql"),
     },
+    Migration {
+        name: "desk_computers",
+        sql: include_str!("../migrations/0270_desk_computers.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. New steps leave it

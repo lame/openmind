@@ -114,6 +114,7 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   'of the settings': [
     settings('connections', 'Connected apps'),
     settings('team', 'Team'),
+    settings('desks', 'Desk computers'),
     settings('clients', 'Tags and levels'),
     settings('websites', 'Websites'),
     settings('programs', 'Assistants'),

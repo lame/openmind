@@ -85,7 +85,8 @@ pub enum Actor {
         id: Id<Person>,
         /// The roles that count in this sign-in.
         roles: Vec<RoleAt>,
-        /// Roles they hold that do not count in this sign-in, because it showed only one factor.
+        /// Roles they hold that do not count in this sign-in, because it showed only one factor. Beside
+        /// roles that do count, it is a sign-in with a PIN at the desk: [`Actor::is_at_desk`].
         held_back: Vec<RoleAt>,
         strength: Strength,
     },
@@ -209,9 +210,17 @@ impl Actor {
         }
     }
 
+    /// Whether they came in with a PIN at a computer of the front desk. Then only the work at that desk
+    /// is open, and nothing of their own.
+    pub fn is_at_desk(&self) -> bool {
+        matches!(self, Self::Person { roles, held_back, .. }
+            if !roles.is_empty() && !held_back.is_empty())
+    }
+
     pub fn meets(&self, need: &Need) -> Result<(), Denied> {
         match need {
             Need::Public => Ok(()),
+            Need::SignedIn if self.is_at_desk() => Err(Denied::SecondFactor),
             Need::SignedIn => self.when(|_, _| true),
             Need::Own(person) => match self.when(|id, _| id == person) {
                 Ok(()) if self.is_held_back() => Err(Denied::SecondFactor),
@@ -572,6 +581,36 @@ mod tests {
             Err(Denied::StrongSignIn)
         );
         assert_eq!(held.meets(&Need::Fresh(Box::new(Need::SignedIn))), Ok(()));
+    }
+
+    #[test]
+    fn at_the_desk_only_its_work_is_open() {
+        let here = Scope::Studio(id(1));
+        let role = |role, at| RoleAt {
+            role: HeldRole::Named(role),
+            at,
+        };
+        let desk = Actor::Person {
+            id: id(1),
+            roles: vec![role(Role::FrontDesk, here.clone())],
+            held_back: vec![role(Role::Manager, here.clone())],
+            strength: Strength::Usual,
+        };
+        let can = |permission| Need::Can(permission, here.clone());
+        assert!(desk.is_at_desk() && desk.works_here());
+        assert_eq!(desk.meets(&can(Permission::BookingsEdit)), Ok(()));
+        for more in [
+            can(Permission::MoneyRefund),
+            Need::SignedIn,
+            Need::Own(id(1)),
+            Need::Strong(Box::new(Need::SignedIn)),
+        ] {
+            assert_eq!(desk.meets(&more), Err(Denied::SecondFactor), "{more:?}");
+        }
+        assert_eq!(desk.meets(&edit(Scope::Company)), Err(Denied::NotAllowed));
+        let owner = [(Role::Owner, Scope::Company)];
+        assert!(!held_back(1, &owner, Strength::Usual).is_at_desk());
+        assert!(!person(1, &owner, Strength::Usual).is_at_desk());
     }
 
     #[test]

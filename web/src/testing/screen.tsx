@@ -40,6 +40,7 @@ export const harbour: Schemas['Instance'] = {
   api: { oldest: 1, newest: 1 },
   connection: 'post_quantum',
   features: [],
+  desk_computer: false,
 };
 
 export const ana: Schemas['Me'] = {
@@ -52,6 +53,7 @@ export const ana: Schemas['Me'] = {
   needs_second_factor: false,
   second_ways: [],
   strong: false,
+  has_desk_pin: false,
 };
 
 export const noPasskeys: Platform['passkeys'] = {

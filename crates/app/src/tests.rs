@@ -45,6 +45,7 @@ mod courses;
 mod credit;
 mod deposits;
 mod desk;
+mod desk_computers;
 mod discounts;
 mod due;
 mod erasing;
@@ -254,6 +255,7 @@ impl Studio {
             origin: "https://studio.example",
             ids: &self.ids,
             session: None,
+            desk: None,
             entropy: &self.bytes,
             secrets: &self.secrets,
             sends_marketing: true,
@@ -544,6 +546,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     // Only a website's server gets them.
     ("get_flag_rules", ProblemCode::NotAllowed),
     ("finish_second_step", ProblemCode::CodeOver),
+    // Each needs a browser that is a computer of the desk.
+    ("unlock_desk", ProblemCode::NotFound),
+    ("register_desk_computer", ProblemCode::NotFound),
+    ("change_desk_computer", ProblemCode::NotFound),
+    ("open_desk_computer", ProblemCode::NotFound),
+    ("end_desk_computer", ProblemCode::NotFound),
     ("confirm_authenticator", ProblemCode::NotFound),
     ("renew_recovery_codes", ProblemCode::NotFound),
     ("remove_authenticator", ProblemCode::NotFound),

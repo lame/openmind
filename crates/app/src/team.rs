@@ -486,6 +486,8 @@ impl Command for TakeRole {
         repos.team().take(&grant.id, ask.now)?;
         if repos.people().roles(&grant.person)?.is_empty() {
             end_with_role(&grant.person, repos, ask)?;
+            // It would count again with a later role.
+            repos.desk_computers().remove_pin(&grant.person)?;
         }
         let event = DomainEvent::RoleTaken {
             person: grant.person.clone(),

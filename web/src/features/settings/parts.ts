@@ -17,6 +17,7 @@ const PARTS = [
   { to: '/settings/connections', name: 'connections', needs: 'connections.edit' },
   { to: '/settings/texts', name: 'texts', needs: 'connections.edit' },
   { to: '/settings/team', name: 'team', needs: 'roles.edit' },
+  { to: '/settings/desks', name: 'desks', needs: 'team.edit' },
   { to: '/settings/clients', name: 'clients', needs: 'people.edit' },
   { to: '/settings/websites', name: 'websites', needs: 'company.edit' },
   { to: '/settings/programs', name: 'programs', needs: 'company.edit' },

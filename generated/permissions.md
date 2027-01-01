@@ -58,6 +58,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `disconnect_app` | Access | `AnyOf([Strong(Can(ConnectionsEdit, Company)), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_desk` | Reads | `Public` | only a person | OwnPages |
+| `unlock_desk` | Change | `Public` | only a person | OwnPages |
+| `stay_at_desk` | Change | `SignedIn` | only a person | OwnPages |
+| `set_desk_pin` | Access | `Strong(CanSomewhere(BookingsEdit))` | only a person | OwnPages |
+| `remove_desk_pin` | Access | `SignedIn` | only a person | OwnPages |
+| `list_desk_computers` | Reads | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `register_desk_computer` | Access | `Strong(Can(TeamEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `change_desk_computer` | Access | `Fresh(Can(TeamEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `open_desk_computer` | Access | `Fresh(Can(TeamEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `end_desk_computer` | Access | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `start_site_sign_in` | ReachesPeople | `Public` | only a person | StudioSites |
 | `finish_site_sign_in` | Change | `Public` | only a person | StudioSites |

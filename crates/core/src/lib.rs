@@ -26,6 +26,7 @@ pub mod credit;
 pub mod csv;
 pub mod day_blocks;
 pub mod desk;
+pub mod desk_computer;
 pub mod discount;
 pub mod erasing;
 pub mod expense;

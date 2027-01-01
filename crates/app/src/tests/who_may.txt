@@ -216,6 +216,7 @@ agents: proposes with EditPeople
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: again, with all factors
 agents: never
+  set_desk_pin
   reset_second_factor *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
@@ -494,8 +495,21 @@ agents: with ReadPeople
   list_flag_test_visitors *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: again
+agents: never
+  change_desk_computer *
+  open_desk_computer *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: again, with all factors
+agents: never
+  register_desk_computer *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: never
+  list_desk_computers
+  end_desk_computer *
   list_office_live
   turn_auto_email
   approve_week
@@ -753,6 +767,8 @@ agents: never
   start_outside_sign_in *
   finish_outside_sign_in
   finish_second_step
+  get_desk
+  unlock_desk *
   start_site_sign_in
   finish_site_sign_in
   renew_site_session
@@ -839,6 +855,8 @@ agents: never
   look_at_my_erasure
   list_my_emails
   sign_out *
+  stay_at_desk
+  remove_desk_pin
   get_site_visitor *
   allow_openid
   allow_site_sign_in

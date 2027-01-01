@@ -107,9 +107,9 @@ replace::today::money::VISITS | 57728d2e7a31 | column "at" is of type bigint but
 replace::today::money::VISITS | c302a90baca4 | could not determine data type of parameter $7
 replace::today::put_into | d6f82fce3ac4 | operator does not exist: text ->> unknown
 replace::write_own_row | 14d14bbce810 | ON CONFLICT DO UPDATE requires inference specification or constraint name
-repos::accounts::blocked | ba7a56b1c635 | function max(bigint, bigint) does not exist
-repos::accounts::last_seen | 483dcf74aca7 | column "seen_at" does not exist
-repos::accounts::recent | 7ccdec518d8d | function max(bigint, bigint) does not exist
+repos::accounts::blocked | 23bac35bfdc8 | function max(bigint, bigint, bigint) does not exist
+repos::accounts::last_seen | 8ef3ddbae746 | column "seen_at" does not exist
+repos::accounts::recent | 61595b1135fd | function max(bigint, bigint, bigint) does not exist
 repos::accounts::set_block | 3bc15a3c29e7 | syntax error at or near "OR"
 repos::agents::LIVE_GRANTS | 5313e4395070 | could not determine data type of parameter $2
 repos::agents::PROGRAMS | 5bf3de68c2f8 | collation "nocase" for encoding "UTF8" does not exist

@@ -1190,7 +1190,12 @@ fn who_asks(
         Some(visitor) => visitor.to_string(),
         None => caller::network(request, Some(&secrets.root), now)?,
     };
+    let desk = match from {
+        Some(_) => None,
+        None => caller::desk(request)?,
+    };
     Ok(Ok(Caller {
+        desk,
         at_box,
         connection,
         network: Some(network),

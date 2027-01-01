@@ -25,6 +25,7 @@ pub mod contacts;
 mod courses;
 pub mod credit;
 mod deposits;
+pub mod desk_computers;
 pub mod discounts;
 mod due;
 pub mod effects;

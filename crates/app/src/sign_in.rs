@@ -6,6 +6,7 @@ use openmind_contract::sign_in::{SignInAnswer, SignedIn, Token};
 use openmind_core::access::{Actor, OwnWork};
 use openmind_core::connection::Connection;
 use openmind_core::contact::Email;
+use openmind_core::desk_computer::TURN;
 use openmind_core::id::{AuthSession, Challenge, ContactPoint, Id, Person};
 use openmind_core::keys::{Purpose, token, token_hash};
 use openmind_core::role::RoleAt;
@@ -18,12 +19,13 @@ use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect, Notice};
 use openmind_ports::repos::people::{NewEmail, NewPerson, PersonName, SignsIn};
 use openmind_ports::repos::sign_in::{
-    ChallengeData, ChallengeKind, ChallengeRow, NewChallenge, NewSession,
+    ChallengeData, ChallengeKind, ChallengeRow, NewChallenge, NewSession, SessionRow,
 };
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 
 use crate::action::{Ask, AtBox, Page, SessionChange, Stop};
 use crate::agents;
+use crate::desk_computers::{computer_here, is_full, take_over, with_pin_only};
 use crate::older_browsers::check_works_here;
 
 pub mod addresses;
@@ -124,7 +126,11 @@ impl Standing {
 }
 
 /// Whoever works here has to come with a browser whose connection withstands quantum computers.
-fn check_browser(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(crate) fn check_browser(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let works_here = !repos.people().roles(person)?.is_empty();
     check_works_here(works_here, ask)
 }
@@ -141,20 +147,16 @@ fn start_session(
         return Err(Stop::RefusedAndNoted(ProblemCode::SignInBlocked.into()));
     }
     check_browser(&person, repos, ask)?;
-    let secret = token(ask.random());
-    let session: Id<AuthSession> = ask.new_id()?;
-    repos.sign_in().add_session(
-        &NewSession {
-            id: session.clone(),
-            person: person.clone(),
-            token_hash: token_hash(secret.reveal()),
-            client,
-            proof,
-            strong_until: Some(after(ask.now, strong_for)),
-            expires_at: after(ask.now, SESSION_LASTS),
-        },
-        ask.now,
-    )?;
+    let strong_until = after(ask.now, strong_for);
+    // At the desk anyone may walk up later, so there a sign-in locks itself like any other.
+    let desk = match client {
+        Client::Web => computer_here(repos, ask)?,
+        Client::Ios | Client::Android => None,
+    };
+    let (secret, session) = match desk {
+        Some(desk) => take_over(&desk.id, (&person, proof), strong_until, repos, ask)?,
+        None => keep_session(&person, (client, proof), strong_until, repos, ask)?,
+    };
     let event = DomainEvent::SignedIn {
         person: person.clone(),
         session,
@@ -172,6 +174,30 @@ fn start_session(
         token,
         cookie,
     })
+}
+
+fn keep_session(
+    person: &Id<Person>,
+    (client, proof): (Client, Proof),
+    strong_until: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(Secret, Id<AuthSession>), DbFault> {
+    let secret = token(ask.random());
+    let session: Id<AuthSession> = ask.new_id()?;
+    repos.sign_in().add_session(
+        &NewSession {
+            id: session.clone(),
+            person: person.clone(),
+            token_hash: token_hash(secret.reveal()),
+            client,
+            proof,
+            strong_until: Some(strong_until),
+            expires_at: after(ask.now, SESSION_LASTS),
+        },
+        ask.now,
+    )?;
+    Ok((secret, session))
 }
 
 /// For a way that needs no address to begin with.
@@ -324,7 +350,7 @@ fn started_by(answer: &SignInAnswer) -> SessionChange {
     }
 }
 
-fn started(done: &SignedIn) -> SessionChange {
+pub(crate) fn started(done: &SignedIn) -> SessionChange {
     let cookie = done.cookie.clone();
     cookie.map_or(SessionChange::None, SessionChange::Start)
 }
@@ -338,6 +364,8 @@ pub struct Caller {
     pub at_box: Option<AtBox>,
     pub connection: Connection,
     pub network: Option<String>,
+    /// What a browser keeps that a studio trusts at its desk. Only some actions look whether it is good.
+    pub desk: Option<Secret>,
 }
 
 impl Caller {
@@ -348,6 +376,7 @@ impl Caller {
         at_box: None,
         connection: Connection::Unknown,
         network: None,
+        desk: None,
     };
     /// Another service, at an address that turns a flag on or off.
     pub const TRIGGER: Self = Self {
@@ -357,6 +386,7 @@ impl Caller {
         at_box: None,
         connection: Connection::Unknown,
         network: None,
+        desk: None,
     };
     /// An email service, with news of the emails it took.
     pub const MAIL: Self = Self {
@@ -366,6 +396,7 @@ impl Caller {
         at_box: None,
         connection: Connection::Unknown,
         network: None,
+        desk: None,
     };
     /// Our own timed work.
     pub const JOB: Self = Self {
@@ -375,6 +406,7 @@ impl Caller {
         at_box: None,
         connection: Connection::Unknown,
         network: None,
+        desk: None,
     };
 }
 
@@ -388,8 +420,55 @@ pub fn caller(
     match token {
         None => Ok(Caller::VISITOR),
         Some(token) if agents::is_ours(token) => agents::caller(store, token, (now, origin)),
+        Some(token) if token.starts_with(TURN) => at_desk(store, token, now),
         Some(token) => person_of(store, token, now),
     }
+}
+
+/// Whoever is at a computer of the desk. Asking does not keep it open: only a touch does.
+fn at_desk(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, DbFault> {
+    let hash = token_hash(token);
+    let mut found = Caller::VISITOR;
+    store.look(&mut |repos| {
+        let Some(turn) = repos.desk_computers().turn(&hash, now)? else {
+            return Ok(());
+        };
+        let actor = if is_full(&turn, now) {
+            person(&turn.session, repos, now)?
+        } else {
+            with_pin_only(&turn.session.person, &turn.studio, repos)?
+        };
+        if actor != Actor::Visitor {
+            found = Caller {
+                actor,
+                session: Some(turn.session.id),
+                ..Caller::VISITOR
+            };
+        }
+        Ok(())
+    })?;
+    Ok(found)
+}
+
+/// Someone with this sign-in, with the roles that count in it now.
+fn person(session: &SessionRow, repos: &dyn Repos, now: Timestamp) -> Result<Actor, DbFault> {
+    let roles = repos.people().roles(&session.person)?;
+    let works = if roles.is_empty() {
+        Works::No
+    } else {
+        Works::Here
+    };
+    let two = works == Works::Here
+        && session.proof.factors() == Factors::Two
+        && recovery::has_any(&session.person, repos)?;
+    let shown = if two { Factors::Two } else { Factors::One };
+    let (roles, held_back) = counting(roles, shown);
+    Ok(Actor::Person {
+        id: session.person.clone(),
+        strength: strength(works, session.proof, session.strong_until, now),
+        roles,
+        held_back,
+    })
 }
 
 fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, DbFault> {
@@ -399,18 +478,13 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
         found = match repos.sign_in().session(&hash, now)? {
             None => None,
             Some(session) => {
-                let roles = repos.people().roles(&session.person)?;
-                let two = !roles.is_empty()
-                    && session.proof.factors() == Factors::Two
-                    && recovery::has_any(&session.person, repos)?;
-                let shown = if two { Factors::Two } else { Factors::One };
-                let (roles, held_back) = counting(roles, shown);
-                Some((session, roles, held_back))
+                let actor = person(&session, repos, now)?;
+                Some((session, actor))
             }
         };
         Ok(())
     })?;
-    let Some((session, roles, held_back)) = found else {
+    let Some((session, actor)) = found else {
         return Ok(Caller::VISITOR);
     };
     if after(session.last_seen_at, SEEN_EVERY) <= now {
@@ -420,22 +494,9 @@ fn person_of(store: &dyn Store, token: &str, now: Timestamp) -> Result<Caller, D
             Ok(Ending::Keep)
         })?;
     }
-    let works = if roles.is_empty() && held_back.is_empty() {
-        Works::No
-    } else {
-        Works::Here
-    };
     Ok(Caller {
-        actor: Actor::Person {
-            strength: strength(works, session.proof, session.strong_until, now),
-            id: session.person,
-            roles,
-            held_back,
-        },
+        actor,
         session: Some(session.id),
-        at_box: None,
-        page: None,
-        connection: Connection::Unknown,
-        network: None,
+        ..Caller::VISITOR
     })
 }

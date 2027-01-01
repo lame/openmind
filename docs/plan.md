@@ -40,7 +40,7 @@ was seen to work for real.
 | 5 | Did a real Stripe account take a card, renew a membership, get a declined card and pay money back, and do the books match Stripe's balance to the cent? | No. Built | [#110](https://github.com/lame/openmind/issues/110) |
 | 6 | Was the first studio's real data brought over in a rehearsal, with every balance right or explained, and did a second run change nothing? | No. Built | [#125](https://github.com/lame/openmind/issues/125) |
 | 7 | Did that studio practise for a week beside its old system, with what its clients do reaching both, and every difference explained? | No. Built, also what brings it the bookings and cancels. Not tried with a real studio | [#126](https://github.com/lame/openmind/issues/126), [#170](https://github.com/lame/openmind/issues/170) |
-| 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Built: with one factor a member of staff is only a client, and the app leads them to a second. Not tried on a real phone | [#116](https://github.com/lame/openmind/issues/116) |
+| 8 | Does every member of staff need a second factor before they can use what their role allows? | No. Built: with one factor a member of staff is only a client, and the app leads them to a second. At a computer that the studio keeps ready at its desk, a PIN opens the work of the desk alone ([#284](https://github.com/lame/openmind/issues/284)). Not tried on a real phone | [#116](https://github.com/lame/openmind/issues/116) |
 | 9 | Can the studio delete a client's data when the client asks, also after a restore? | No. Built, and tried only with made-up data | [#117](https://github.com/lame/openmind/issues/117) |
 | 10 | Has someone who did not write it reviewed sign-in, money and access to data as a whole, with no serious finding open? | Yes, 2027-01-01. Both halves, with the second factor of [#116](https://github.com/lame/openmind/issues/116). What is small and remains is [#241](https://github.com/lame/openmind/issues/241) | [#118](https://github.com/lame/openmind/issues/118) |
 
@@ -53,13 +53,13 @@ and not proven, and anything else is not built. Being built and being proven eac
 So nothing of these lines is still to build, and one thing is to make (a signed release). The rest is to try for real and to mend what that
 shows. Beside the lines, this is still to build before v0.1: the rest of the copy of every change outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and a clearer
 interface: screens arranged by what each role wants to do ([#280](https://github.com/lame/openmind/issues/280)), long procedures in steps that are kept ([#281](https://github.com/lame/openmind/issues/281)), a home page of one's own
-([#282](https://github.com/lame/openmind/issues/282)), a review of its code ([#283](https://github.com/lame/openmind/issues/283)), and a computer at the front desk that stays signed in ([#284](https://github.com/lame/openmind/issues/284)). The percentage does not count them. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
+([#282](https://github.com/lame/openmind/issues/282)), and a review of its code ([#283](https://github.com/lame/openmind/issues/283)). The computer at the front desk that stays ready ([#284](https://github.com/lame/openmind/issues/284)) is built. The percentage does not count them. All of it is in the milestone [v0.1](https://github.com/lame/openmind/milestone/1).
 
 **On the line, and why:**
 
 | Item | Side | Reason |
 |---|---|---|
-| Permissions: steps 3, 4, 6, 7, 9 and 10, the rest of 5 (invitations, who may help whom), and of 11 children, support and lasting identifiers | Later | Today's checks already decide every action, and step 2 compares them with the new rules. The [accepted design](design/27-access.md#order-of-work) wants these before the first studio, so this changes it. Ryan agreed |
+| Permissions: steps 3, 4, 6, 7 and 10, the rest of 5 (invitations, who may help whom), and of 11 children, support and lasting identifiers | Later | Today's checks already decide every action, and step 2 compares them with the new rules. The [accepted design](design/27-access.md#order-of-work) wants these before the first studio, so this changes it. Ryan agreed |
 | Second factor for all staff (part of step 5) | v0.1 | Someone who never added one can work with a code by email alone. Then their mailbox opens the list of clients |
 | Deleting a client's data | v0.1 | A request can come on the first day, and there is no way around it by hand. Laws often give about a month to do it |
 | Requests that reach both systems | v0.1 | Ryan wants the first studio to practise this way. The old system stays the real one, and Openmind only works out its own answer ([#170](https://github.com/lame/openmind/issues/170), [#128](https://github.com/lame/openmind/issues/128)) |
@@ -118,7 +118,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
    Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108), **built**), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
-   Still to build: the rest of the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and the clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284)).
+   Still to build: the rest of the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and the clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#283](https://github.com/lame/openmind/issues/283)).
    [#229](https://github.com/lame/openmind/issues/229), [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270) and [#271](https://github.com/lame/openmind/issues/271) are **built**.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
@@ -214,11 +214,8 @@ what staff and clients see and can still do while Stripe, emails or texts are do
 sign people in with Openmind, and staff manage accounts ([#87](https://github.com/lame/openmind/pull/87)). The rules in Cedar beside the present check ([#90](https://github.com/lame/openmind/pull/90)). Every action says what it is about
 and is compared with the rules ([#174](https://github.com/lame/openmind/pull/174)). What a role allows waits for a second factor ([#116](https://github.com/lame/openmind/issues/116)). A client can be erased, by an owner or by themself, also at connected services, and stays
 erased after a restore and an import ([#117](https://github.com/lame/openmind/issues/117)).
+A computer at the front desk that stays ready, where people come in with a name and a PIN ([#284](https://github.com/lame/openmind/issues/284)).
 Sign-in, money and access reviewed as a whole, by someone who wrote none of it ([#118](https://github.com/lame/openmind/issues/118)).
-
-**For v0.1:**
-
-- [#284](https://github.com/lame/openmind/issues/284) Keep the computer at the front desk signed in
 
 **Later:**
 
@@ -454,7 +451,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | |
 | 0260 to 0264 | Where the pages are, for links in emails ([#260](https://github.com/lame/openmind/issues/260)) | 0260 |
 | 0265 to 0269 | The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#282](https://github.com/lame/openmind/issues/282)) | |
-| 0270 to 0274 | The computer at the front desk ([#284](https://github.com/lame/openmind/issues/284)) | |
+| 0270 to 0274 | The computer at the front desk ([#284](https://github.com/lame/openmind/issues/284)) | 0270 |
 | **From 0275** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file stays as it is: [when it is raised](ci-and-releases.md#the-signed-package).

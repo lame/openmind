@@ -362,6 +362,7 @@ pub enum Notice {
     ServiceRemoved,
     RecoveryCodesRenewed,
     RecoveryCodeUsed,
+    DeskPinSet,
     /// A program or an API key acts for them from now on.
     ProgramAllowed,
     Card(CardNews),

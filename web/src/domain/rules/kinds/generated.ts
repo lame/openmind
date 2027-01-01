@@ -22,6 +22,10 @@ export const kinds = {
   "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
   "most": 10
  },
+ "desk_pin": {
+  "pattern": "^[0-9]{6}$",
+  "most": 6
+ },
  "discount_code": {
   "pattern": "^(?=.*[A-Za-z])[A-Za-z0-9\\-]{3,20}$",
   "most": 20
