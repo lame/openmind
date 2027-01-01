@@ -15,6 +15,7 @@ function issueNode(number: number, more: Record<string, unknown> = {}): Record<s
     labels: { nodes: [] },
     milestone: null,
     parent: null,
+    timelineItems: { nodes: [] },
     ...more,
   };
 }
@@ -31,6 +32,7 @@ function pullNode(number: number, more: Record<string, unknown> = {}): Record<st
     headRefName: `branch-${number}`,
     isCrossRepository: false,
     closingIssuesReferences: { nodes: [] },
+    mergeCommit: null,
     ...more,
   };
 }
@@ -69,6 +71,10 @@ describe('QUERY', () => {
     expect(QUERY).toContain('authorAssociation');
     expect(QUERY).toContain('parent{number}');
     expect(QUERY).toContain('closingIssuesReferences(first:20)');
+    expect(QUERY).toContain(
+      'timelineItems(itemTypes:[LABELED_EVENT],first:100){nodes{... on LabeledEvent{createdAt label{name}}}}',
+    );
+    expect(QUERY).toContain('mergeCommit{oid messageHeadline}');
   });
 });
 
@@ -84,6 +90,15 @@ describe('readPage', () => {
             labels: { nodes: [{ name: 'epic' }, { name: 'waiting' }] },
             milestone: { title: 'v0.1' },
             parent: { number: 90 },
+            timelineItems: {
+              nodes: [
+                {},
+                { label: null },
+                { createdAt: '2026-01-04T00:00:00Z', label: { name: 'waiting' } },
+                { createdAt: '2026-01-03T00:00:00Z', label: { name: 'in progress' } },
+                { createdAt: '2026-01-02T00:00:00Z', label: { name: 'in progress' } },
+              ],
+            },
           }),
           issueNode(2, { stateReason: 'DUPLICATE', authorAssociation: 'NONE' }),
           issueNode(3, { stateReason: 'COMPLETED', authorAssociation: 'MEMBER' }),
@@ -104,6 +119,7 @@ describe('readPage', () => {
       labels: ['epic', 'waiting'],
       milestone: 'v0.1',
       parent: 90,
+      started: '2026-01-02T00:00:00Z',
     });
     expect(page.issues[1]?.notPlanned).toBe(true);
     expect(page.issues[2]?.notPlanned).toBe(false);
@@ -124,8 +140,17 @@ describe('readPage', () => {
             mergedAt: '2026-01-03T00:00:00Z',
             isCrossRepository: true,
             closingIssuesReferences: { nodes: [{ number: 1 }, { number: 2 }] },
+            mergeCommit: {
+              oid: 'abc123',
+              messageHeadline: 'Merge pull request #42 from o/r/branch',
+            },
           }),
           pullNode(12, { state: 'CLOSED' }),
+          pullNode(13, {
+            state: 'MERGED',
+            mergedAt: '2026-01-04T00:00:00Z',
+            mergeCommit: { oid: 'def456', messageHeadline: "Merge branch 'main'" },
+          }),
         ],
       }),
     );
@@ -140,11 +165,35 @@ describe('readPage', () => {
       branch: 'branch-10',
       outside: false,
       closes: [],
+      merge: null,
     });
     expect(page.pulls[1]?.state).toBe('merged');
     expect(page.pulls[1]?.outside).toBe(true);
     expect(page.pulls[1]?.closes).toEqual([1, 2]);
+    expect(page.pulls[1]?.merge).toEqual({ commit: 'abc123', by: 42 });
     expect(page.pulls[2]?.state).toBe('closed');
+    expect(page.pulls[3]?.merge).toEqual({ commit: 'def456', by: null });
+  });
+
+  it('reads the started time from the earliest in progress label, tolerating missing labels', () => {
+    const page = readPage(answer({ issues: [issueNode(5)] }));
+    expect(page.issues[0]?.started).toBeNull();
+    const labelled = readPage(
+      answer({
+        issues: [
+          issueNode(6, {
+            timelineItems: {
+              nodes: [
+                { label: { name: 'waiting' }, createdAt: '2026-01-01T00:00:00Z' },
+                { label: { name: 'in progress' }, createdAt: '2026-01-05T00:00:00Z' },
+                { label: { name: 'in progress' }, createdAt: '2026-01-03T00:00:00Z' },
+              ],
+            },
+          }),
+        ],
+      }),
+    );
+    expect(labelled.issues[0]?.started).toBe('2026-01-03T00:00:00Z');
   });
 
   it('gives the next cursors only when there is a next page', () => {
