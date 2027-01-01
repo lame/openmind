@@ -18,6 +18,19 @@ async function once(world: World, address: string, asked: Asked): Promise<Tried>
   }
 }
 
+/** What is recorded of a token on its way should never open, also not to a quantum computer. */
+function mustKnowHybrid(world: World, address: string): void {
+  if (new URL(address).protocol !== 'https:' || world.knowsHybrid()) {
+    return;
+  }
+  throw new Failure(
+    EXIT.refused,
+    'old_node',
+    'This Node.js cannot make connections that withstand quantum computers.',
+    { next: ['Install the newest Node.js 22 or 24 from https://nodejs.org.'] },
+  );
+}
+
 /**
  * Asks, and tries again when there was no answer. `tries` is 1 for what must not arrive twice. A
  * change has a key of its own, so it may.
@@ -28,6 +41,7 @@ export async function ask(
   asked: Asked,
   tries = TRIES,
 ): Promise<Answer> {
+  mustKnowHybrid(world, address);
   let last: Tried = { answer: null, why: '' };
   for (let tried = 1; tried <= tries; tried += 1) {
     last = await once(world, address, asked);

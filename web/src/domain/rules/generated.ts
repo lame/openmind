@@ -108,9 +108,17 @@ export const rules: Rules = { kinds, ...{
    "is": "fields",
    "of": {
     "name": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 80
+    },
+    "redirect_uris": {
+     "is": "list",
+     "of": {
+      "is": "line",
+      "least": 1,
+      "most": 500
+     }
     }
    }
   },
@@ -137,8 +145,8 @@ export const rules: Rules = { kinds, ...{
    "is": "fields",
    "of": {
     "address": {
-     "is": "text",
-     "most": 500
+     "is": "kind",
+     "kind": "web_address"
     }
    }
   },
@@ -634,7 +642,7 @@ export const rules: Rules = { kinds, ...{
     },
     "link": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "number": {
@@ -684,7 +692,7 @@ export const rules: Rules = { kinds, ...{
    "of": {
     "link": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "name": {
@@ -750,7 +758,7 @@ export const rules: Rules = { kinds, ...{
      "most": 9007199254740991
     },
     "note": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 300
     }
@@ -1219,7 +1227,7 @@ export const rules: Rules = { kinds, ...{
    "of": {
     "target": {
      "is": "kind",
-     "kind": "web_address"
+     "kind": "web_address_2"
     }
    }
   },
@@ -1242,7 +1250,7 @@ export const rules: Rules = { kinds, ...{
      "is": "list",
      "of": {
       "is": "kind",
-      "kind": "web_address"
+      "kind": "web_address_2"
      }
     },
     "version": {
@@ -1461,7 +1469,7 @@ export const rules: Rules = { kinds, ...{
      "most": 365
     },
     "name": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 80
     }
@@ -1502,7 +1510,7 @@ export const rules: Rules = { kinds, ...{
    "of": {
     "link": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "name": {
@@ -1887,7 +1895,7 @@ export const rules: Rules = { kinds, ...{
     },
     "target": {
      "is": "kind",
-     "kind": "web_address"
+     "kind": "web_address_2"
     }
    }
   },
@@ -1910,7 +1918,7 @@ export const rules: Rules = { kinds, ...{
      "is": "list",
      "of": {
       "is": "kind",
-      "kind": "web_address"
+      "kind": "web_address_2"
      }
     }
    }
@@ -2037,6 +2045,16 @@ export const rules: Rules = { kinds, ...{
      "is": "money",
      "least": -9007199254740991,
      "most": 9007199254740991
+    }
+   }
+  },
+  "DeskPolicy": {
+   "is": "fields",
+   "of": {
+    "discount_most": {
+     "is": "whole",
+     "least": 0,
+     "most": 10000
     }
    }
   },
@@ -2356,11 +2374,11 @@ export const rules: Rules = { kinds, ...{
    "is": "fields",
    "of": {
     "text": {
-     "is": "text",
+     "is": "lines",
      "most": 20000
     },
     "title": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 80
     }
@@ -2445,6 +2463,16 @@ export const rules: Rules = { kinds, ...{
     "last_day": {
      "is": "kind",
      "kind": "day",
+     "maybe": true
+    }
+   }
+  },
+  "GiveRole": {
+   "is": "fields",
+   "of": {
+    "email": {
+     "is": "kind",
+     "kind": "email",
      "maybe": true
     }
    }
@@ -2617,7 +2645,7 @@ export const rules: Rules = { kinds, ...{
     },
     "handout": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "title": {
@@ -2649,7 +2677,7 @@ export const rules: Rules = { kinds, ...{
     },
     "elsewhere": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "gift": {
@@ -2721,7 +2749,7 @@ export const rules: Rules = { kinds, ...{
    "of": {
     "link": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "version": {
@@ -2935,8 +2963,8 @@ export const rules: Rules = { kinds, ...{
    "is": "fields",
    "of": {
     "code": {
-     "is": "text",
-     "most": 20
+     "is": "kind",
+     "kind": "emailed_code"
     }
    }
   },
@@ -3237,8 +3265,9 @@ export const rules: Rules = { kinds, ...{
        "most": 255
       },
       "email": {
-       "is": "text",
-       "most": 254
+       "is": "kind",
+       "kind": "email",
+       "maybe": true
       },
       "type": {
        "is": "word",
@@ -3685,7 +3714,7 @@ export const rules: Rules = { kinds, ...{
      "most": 9007199254740991
     },
     "reason": {
-     "is": "text",
+     "is": "line",
      "least": 1,
      "most": 300
     }
@@ -3774,17 +3803,17 @@ export const rules: Rules = { kinds, ...{
     "cancel_minutes": {
      "is": "whole",
      "least": 0,
-     "most": 4294967295
+     "most": 20160
     },
     "closes_minutes": {
      "is": "whole",
      "least": 0,
-     "most": 4294967295
+     "most": 10080
     },
     "extra_days": {
      "is": "whole",
      "least": 0,
-     "most": 65535
+     "most": 366
     },
     "late_fee": {
      "is": "money",
@@ -3798,28 +3827,28 @@ export const rules: Rules = { kinds, ...{
     },
     "offer_minutes": {
      "is": "whole",
-     "least": 0,
-     "most": 4294967295
+     "least": 5,
+     "most": 2880
     },
     "opens_days": {
      "is": "whole",
-     "least": 0,
-     "most": 65535
+     "least": 1,
+     "most": 366
     },
     "quiet_minutes": {
      "is": "whole",
      "least": 0,
-     "most": 4294967295
+     "most": 2880
     },
     "remind_hours": {
      "is": "whole",
      "least": 0,
-     "most": 65535
+     "most": 168
     },
     "waitlist_most": {
      "is": "whole",
-     "least": 0,
-     "most": 65535
+     "least": 1,
+     "most": 500
     }
    }
   },
@@ -3858,7 +3887,7 @@ export const rules: Rules = { kinds, ...{
      "is": "fields",
      "of": {
       "code": {
-       "is": "text",
+       "is": "line",
        "most": 40
       },
       "type": {
@@ -4076,6 +4105,20 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "SetDeskRules": {
+   "is": "fields",
+   "of": {
+    "rules": {
+     "is": "shared",
+     "name": "DeskPolicy"
+    },
+    "version": {
+     "is": "whole",
+     "least": 0,
+     "most": 4294967295
+    }
+   }
+  },
   "SetFlag": {
    "is": "fields",
    "of": {
@@ -4191,6 +4234,15 @@ export const rules: Rules = { kinds, ...{
     "hours": {
      "is": "shared",
      "name": "WorkHours"
+    }
+   }
+  },
+  "SetPassEnd": {
+   "is": "fields",
+   "of": {
+    "until": {
+     "is": "kind",
+     "kind": "day"
     }
    }
   },
@@ -4367,6 +4419,16 @@ export const rules: Rules = { kinds, ...{
       "is": "shared",
       "name": "Rule"
      }
+    }
+   }
+  },
+  "SettleDispute": {
+   "is": "fields",
+   "of": {
+    "reason": {
+     "is": "line",
+     "least": 1,
+     "most": 300
     }
    }
   },
@@ -4743,6 +4805,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "UseGiftCard": {
+   "is": "fields",
+   "of": {
+    "code": {
+     "is": "kind",
+     "kind": "gift_code"
+    }
+   }
+  },
   "UsesPerPeriod": {
    "is": "either",
    "of": [
@@ -4806,7 +4877,7 @@ export const rules: Rules = { kinds, ...{
     },
     "link": {
      "is": "kind",
-     "kind": "web_address",
+     "kind": "web_address_2",
      "maybe": true
     },
     "text": {
@@ -5117,6 +5188,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "SetFormServices"
   },
+  "/api/v1/gift-cards/use": {
+   "is": "shared",
+   "name": "UseGiftCard"
+  },
   "/api/v1/imports/connect": {
    "is": "shared",
    "name": "ConnectOldSystem"
@@ -5357,6 +5432,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "ChangeCredit"
   },
+  "/api/v1/money/dispute/settle": {
+   "is": "shared",
+   "name": "SettleDispute"
+  },
   "/api/v1/money/expenses/add": {
    "is": "shared",
    "name": "AddExpense"
@@ -5368,6 +5447,10 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/money/unused/returned": {
    "is": "shared",
    "name": "NoteMoneyReturned"
+  },
+  "/api/v1/passes/end-day": {
+   "is": "shared",
+   "name": "SetPassEnd"
   },
   "/api/v1/passes/visits": {
    "is": "shared",
@@ -5521,6 +5604,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "CreateStudio"
   },
+  "/api/v1/studios/desk-rules/set": {
+   "is": "shared",
+   "name": "SetDeskRules"
+  },
   "/api/v1/studios/substitute-rules/set": {
    "is": "shared",
    "name": "SetSubstituteRules"
@@ -5572,6 +5659,10 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/tax-rates/end": {
    "is": "shared",
    "name": "EndTaxRate"
+  },
+  "/api/v1/team/give-role": {
+   "is": "shared",
+   "name": "GiveRole"
   },
   "/api/v1/text-accounts/connect": {
    "is": "shared",

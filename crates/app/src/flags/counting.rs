@@ -10,6 +10,7 @@ use openmind_core::flag::{PERSON, VISITOR, Who};
 use openmind_core::id::{FlagTest, Id, Person};
 use openmind_core::keys::Purpose;
 use openmind_core::measure::{ORDER_PAID, Tally, is_own_event};
+use openmind_core::money::Cents;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
@@ -282,7 +283,7 @@ fn listening(event: &str, repos: &dyn Repos) -> Result<Vec<MetricInfo>, DbFault>
 pub fn happened(
     person: &Id<Person>,
     event: &str,
-    amount: Option<i64>,
+    amount: Option<Cents>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), DbFault> {
@@ -293,7 +294,7 @@ pub fn happened(
     let metrics = listening(event, repos)?;
     let what = Happened {
         event,
-        amount,
+        amount: amount.map(Cents::get),
         metrics: &metrics,
     };
     for test in tests {

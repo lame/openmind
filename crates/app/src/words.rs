@@ -119,6 +119,13 @@ fn is_by_staff(change: Change) -> bool {
         Change::EmailAdded
         | Change::EmailRemoved
         | Change::MainEmailChanged
+        | Change::RecordsJoined
+        | Change::LetIn
+        | Change::WorksHere
+        | Change::GuardianSet
+        | Change::GuardianAdded
+        | Change::LooksAfter
+        | Change::LooksAfterNoMore
         | Change::FactorsReset => true,
         Change::Password
         | Change::FactorAdded
@@ -144,6 +151,13 @@ pub fn notice(locale: &Locale, company: &str, notice: Notice) -> Letter {
         Notice::EmailAdded => ways_changed(locale, company, Change::EmailAdded),
         Notice::EmailRemoved => ways_changed(locale, company, Change::EmailRemoved),
         Notice::MainEmailChanged => ways_changed(locale, company, Change::MainEmailChanged),
+        Notice::RecordsJoined => ways_changed(locale, company, Change::RecordsJoined),
+        Notice::LetIn => ways_changed(locale, company, Change::LetIn),
+        Notice::WorksHere => ways_changed(locale, company, Change::WorksHere),
+        Notice::GuardianSet => ways_changed(locale, company, Change::GuardianSet),
+        Notice::GuardianAdded => ways_changed(locale, company, Change::GuardianAdded),
+        Notice::LooksAfter => ways_changed(locale, company, Change::LooksAfter),
+        Notice::LooksAfterNoMore => ways_changed(locale, company, Change::LooksAfterNoMore),
         Notice::MoveTicketMade => move_ticket_made(locale, company),
         Notice::MoveTicketTaken { address } => move_ticket_taken(locale, company, &address),
         Notice::SecondFactorReset => ways_changed(locale, company, Change::FactorsReset),
@@ -329,6 +343,13 @@ enum Change {
     EmailAdded,
     EmailRemoved,
     MainEmailChanged,
+    RecordsJoined,
+    LetIn,
+    WorksHere,
+    GuardianSet,
+    GuardianAdded,
+    LooksAfter,
+    LooksAfterNoMore,
     FactorsReset,
     OwnEmailAdded,
     OwnEmailRemoved,
@@ -346,6 +367,17 @@ fn what_changed(change: Change) -> &'static str {
         Change::EmailAdded => "The studio added another email address for you",
         Change::EmailRemoved => "The studio removed this email address from your account",
         Change::MainEmailChanged => "The studio now writes to another email address of yours",
+        Change::RecordsJoined => "The studio joined two records of you into one",
+        Change::LetIn => {
+            "The studio let another email address sign in to your account, and removed your saved cards"
+        }
+        Change::WorksHere => {
+            "The studio gave you a role, and only the email address it chose now signs you in"
+        }
+        Change::GuardianSet => "Someone else can now book or pay for you",
+        Change::GuardianAdded => "Someone else can now book or pay for someone you look after",
+        Change::LooksAfter => "You can now book or pay for someone else",
+        Change::LooksAfterNoMore => "You no longer book or pay for someone else",
         Change::FactorsReset => "The studio took away your passkeys and authenticator app",
         Change::OwnEmailAdded => "Another email address was added to your account",
         Change::OwnEmailRemoved => "This email address was removed from your account",
@@ -364,6 +396,19 @@ fn what_changed_in_spanish(change: Change) -> &'static str {
         Change::EmailAdded => "El estudio añadió otra dirección de correo para ti",
         Change::EmailRemoved => "El estudio quitó esta dirección de correo de tu cuenta",
         Change::MainEmailChanged => "El estudio ahora te escribe a otra dirección de correo",
+        Change::RecordsJoined => "El estudio unió dos fichas tuyas en una",
+        Change::LetIn => {
+            "El estudio dejó entrar a tu cuenta con otra dirección de correo y quitó tus tarjetas guardadas"
+        }
+        Change::WorksHere => {
+            "El estudio te dio un rol, y ahora solo entras con la dirección de correo que eligió"
+        }
+        Change::GuardianSet => "Otra persona ya puede reservar o pagar por ti",
+        Change::GuardianAdded => {
+            "Otra persona ya puede reservar o pagar por alguien a quien cuidas"
+        }
+        Change::LooksAfter => "Ya puedes reservar o pagar por otra persona",
+        Change::LooksAfterNoMore => "Ya no reservas ni pagas por otra persona",
         Change::FactorsReset => {
             "El estudio quitó tus llaves de acceso y tu aplicación de autenticación"
         }

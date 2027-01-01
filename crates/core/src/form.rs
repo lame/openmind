@@ -8,7 +8,7 @@ use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::looks::Words;
+use crate::looks::{Words, WordsInLines};
 
 pub const MOST_QUESTIONS: usize = 40;
 pub const MOST_OPTIONS: usize = 20;
@@ -40,11 +40,11 @@ pub struct FormBody {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FormCopy {
-    #[schemars(length(min = 1, max = 80))]
+    #[schemars(with = "Words<80>")]
     pub title: String,
     /// What is agreed to, or why it is asked.
     #[serde(default)]
-    #[schemars(length(max = 20_000))]
+    #[schemars(with = "WordsInLines<20_000>")]
     pub text: String,
 }
 

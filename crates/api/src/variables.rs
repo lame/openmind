@@ -38,6 +38,7 @@ impl Loaded {
         Ask {
             actor: &who.actor,
             page: who.page.as_ref(),
+            connection: who.connection,
             at_box: who.at_box.as_ref(),
             session: who.session.as_ref(),
             now,

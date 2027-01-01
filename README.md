@@ -45,7 +45,7 @@ serve the iPhone and Android apps too.
 
 ## Commands
 
-You need [rustup](https://rustup.rs) and Node 22.18 or newer (CI uses Node 22.24.0). The Rust version is pinned in
+You need [rustup](https://rustup.rs) and Node 22.20 or newer (of 24, from 24.5 on) (CI uses Node 22.24.0). The Rust version is pinned in
 `rust-toolchain.toml`. `npm install` also sets up the commit hooks.
 
 ```bash

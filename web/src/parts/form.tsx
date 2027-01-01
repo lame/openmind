@@ -205,10 +205,15 @@ export function Form({
   const [isStopped, setIsStopped] = useState(false);
   const failure = isStopped ? wrongIn([]) : acting.failure;
   const all = saidByServer(acting.failure, { marks, names }, messages);
-  // What was changed since. Whether it is right now, the next try tells.
-  const [changed, setChanged] = useState<readonly string[]>([]);
+  // What was changed since the server said so. Whether it is right now, its next answer tells. A try
+  // may end before it is sent, such as for a card that is not complete.
+  const [{ since, changed }, setChanged] = useState<{
+    since: Failure | undefined;
+    changed: readonly string[];
+  }>({ since: undefined, changed: [] });
+  const isMine = since === acting.failure;
   const isChanged = (field: string) =>
-    [field, ...placesOf({ field }, names, marks)].some((name) => changed.includes(name));
+    [field, ...placesOf({ field }, names, marks)].some((name) => isMine && changed.includes(name));
   const told = [...all].filter(([name]) => !isStopped && !isChanged(name));
   const wrong = new Map([
     ...told,
@@ -239,7 +244,7 @@ export function Form({
         sentFrom.current = null;
         const name = nameOf(event.target);
         if (name !== null) {
-          setChanged([...changed, name]);
+          setChanged({ since: acting.failure, changed: isMine ? [...changed, name] : [name] });
           live.onType(name);
           // Nobody types on in a file that was picked.
           if (event.target instanceof HTMLInputElement && event.target.type === 'file') {
@@ -250,7 +255,6 @@ export function Form({
       onSubmit={(event) => {
         event.preventDefault();
         sentFrom.current = document.activeElement;
-        setChanged([]);
         const isRight = live.onTry();
         setIsStopped(!isRight);
         if (isRight) {

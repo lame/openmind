@@ -94,7 +94,9 @@ fn said(office: &Office, export: &Id<Export>, part: ImportPart) -> Said {
 /// Everyone of the office has an address of their own, so that they are known in both.
 fn with_addresses(moving: Moving) -> Moving {
     moving.office.studio.script(
-        "INSERT INTO contact_points SELECT 'cnt_' || substr(person_id, 5), person_id, 'email',
+        "INSERT INTO contact_points (contact_point_id, person_id, kind, value, sign_in,
+           is_primary, verified_at)
+         SELECT 'cnt_' || substr(person_id, 5), person_id, 'email',
            lower(given_name) || '@example.org', 0, 1, NULL
          FROM people WHERE NOT EXISTS (SELECT 1 FROM contact_points AS c
            WHERE c.person_id = people.person_id AND kind = 'email');",

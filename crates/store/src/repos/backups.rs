@@ -85,6 +85,16 @@ impl<S: Sql> BackupRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn is_too_early(&self, id: &Id<Backup>) -> Result<bool, DbFault> {
+        // The names of backups are in the order of their time.
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM restores WHERE ?1 > backup_id AND ?1 < newest_id LIMIT 1",
+            &[id.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn rows_now(&self) -> Result<Vec<(String, u64)>, DbFault> {
         let tables = self.0.tables()?;
         let tables = tables.iter();

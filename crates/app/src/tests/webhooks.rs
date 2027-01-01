@@ -212,12 +212,36 @@ fn whoever_missed_something_asks_for_it() {
     };
     assert_eq!(event.ids["session_id"], class.as_str());
 
-    let odd = AddWebhook {
-        address: "https://localhost/hook".to_owned(),
+    let nothing = AddWebhook {
         kinds: Vec::new(),
+        ..AddWebhook::example()
     };
-    let fields = wrong(desk.act(ANA, &odd))
-        .into_iter()
-        .map(|(field, _)| field);
-    assert_eq!(fields.collect::<Vec<_>>(), ["address", "kinds"]);
+    let odd = AddWebhook {
+        address: "https://localhost/hook".into(),
+        ..AddWebhook::example()
+    };
+    for (asked, field) in [(nothing, "kinds"), (odd, "address")] {
+        assert_eq!(wrong(desk.act(ANA, &asked))[0].0, field);
+    }
+}
+
+#[test]
+fn an_agent_sees_only_the_host_of_an_address() {
+    let told = Told::of(&[PublicEventKind::OrderPaid]);
+    let office = &told.desk.classes.office;
+    let whole = AddWebhook::example().address;
+    assert_eq!(told.info().address, whole.as_typed());
+    let Actor::Person { roles, .. } = office.person(ANA) else {
+        panic!("Ana is a person");
+    };
+    let agent = Actor::Agent {
+        person: id(ANA),
+        roles,
+        grant: id(1),
+        scopes: vec![ApiScope::ReadStudio],
+    };
+    let ask = office.studio.ask(&agent);
+    let listed = answer::<ListWebhooks>(&office.studio.store, &ask, pairs(""));
+    let seen = read::<Webhooks>(listed).items.remove(0);
+    assert_eq!(seen.address, "www.example.com");
 }

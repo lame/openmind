@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import type { Cents } from '../../domain/cents.ts';
 import { dateText, momentText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -44,7 +45,7 @@ export function AtStripe({ merchant }: { merchant: string }) {
 function Balance({ payouts, readUntil }: { payouts: Payouts; readUntil: string }) {
   const texts = useMessages().booksPage;
   const language = useLanguage();
-  const priced = (amount: number) => moneyText(amount, payouts.currency, language);
+  const priced = (amount: Cents) => moneyText(amount, payouts.currency, language);
   const { waiting, waiting_elsewhere, items, is_behind } = payouts;
   return (
     <>

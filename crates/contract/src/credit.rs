@@ -7,6 +7,8 @@ use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::Line;
+
 /// The credit of a client.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -35,7 +37,10 @@ pub struct CreditInfo {
     pub currency: String,
     /// The clock of the merchant, such as `America/New_York`.
     pub time_zone: String,
+    /// What they can spend.
     pub left: Cents,
+    /// What stands still besides, because a bank took back the money that it came from.
+    pub stopped: Cents,
     /// The old system still keeps it, so it cannot be spent here yet.
     pub followed: bool,
     /// The last 50, the newest first.
@@ -63,6 +68,5 @@ pub struct ChangeCredit {
     /// Below zero to take some back.
     pub amount: Cents,
     /// Why, for staff.
-    #[schemars(length(min = 1, max = 300))]
-    pub note: String,
+    pub note: Line<1, 300>,
 }

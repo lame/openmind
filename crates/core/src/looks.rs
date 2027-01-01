@@ -13,6 +13,7 @@ use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use crate::contact::{Email, Phone};
 use crate::discount::DiscountCode;
 use crate::feed::Hashtag;
+use crate::gift_card::GiftCode;
 use crate::locale::Locale;
 use crate::money::Currency;
 use crate::site::CalledAddress;
@@ -79,6 +80,24 @@ impl<const MAX: usize> JsonSchema for Words<MAX> {
 
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({ "type": "string", "minLength": 1, "maxLength": MAX, "x-typed": "line" })
+    }
+}
+
+/// The same on several lines, which may be empty.
+#[derive(Debug)]
+pub struct WordsInLines<const MAX: usize>;
+
+impl<const MAX: usize> JsonSchema for WordsInLines<MAX> {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        format!("WordsInLines{MAX}").into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({ "type": "string", "maxLength": MAX, "x-typed": "lines" })
     }
 }
 
@@ -160,6 +179,8 @@ typable! {
         r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}(:?[0-9]{2}){0,2}([.,][0-9]+)?([Zz]|[+\-][0-9:]+)$",
         40,
     );
+    GiftCode: looks("gift_code", r"^[ \-]*([0-9A-Za-z][ \-]*){16}$", 60);
+    EmailedCode: looks("emailed_code", r"^[\p{White_Space}\-]*([0-9][\p{White_Space}\-]*){8}$", 20);
     Color: looks("color", r"^#[0-9A-Fa-f]{6}$", 7);
 }
 
@@ -202,6 +223,10 @@ pub struct WebAddress(String);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Color(String);
 
+/// Eight digits from an email. Spaces and dashes between them do not matter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EmailedCode;
+
 /// Two letters, such as `US`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Country(String);
@@ -231,6 +256,20 @@ impl FromStr for Color {
         let hex = text.strip_prefix('#').ok_or(OtherForm)?;
         let good = hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit());
         good.then(|| Self(text.to_owned())).ok_or(OtherForm)
+    }
+}
+
+impl FromStr for EmailedCode {
+    type Err = OtherForm;
+
+    fn from_str(text: &str) -> Result<Self, OtherForm> {
+        let digits = text
+            .chars()
+            .filter(|one| !one.is_whitespace() && *one != '-');
+        let is_code = digits.clone().count() == 8 && digits.clone().all(|one| one.is_ascii_digit());
+        (is_code && text.chars().count() <= Self::LOOKS.longest)
+            .then_some(Self)
+            .ok_or(OtherForm)
     }
 }
 

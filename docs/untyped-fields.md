@@ -25,9 +25,10 @@ here: they have a type of their own, and their fields are read exactly.
 | `ConnectCardAccount.*`, `ConnectOldSystem.password`, `ConnectTexts.secret`, `ConnectWithKey.key`, `HearOldSystem.key`, `ReadTestVariables.*`, `SaveVariable.value`, `ServiceSecret.*`, `SetSignInProvider.client_id` | A secret or a name from another service, pasted as it is. Only that service knows how it looks |
 | `ConfirmAuthenticator.code`, `FinishEmailSignIn.code`, `FinishMyEmail.code`, `FinishPasskey.label`, `Owner.*`, `PasswordSignIn.*`, `SecondProof.code`, `SetPassword.password`, `SetUp.*`, `StartEmailSignIn.*`, `StartMyEmail.language`, `StartSiteSignIn.*` | Still to do in #195: how people sign in is being changed. The form says what is missing |
 | `ContactAddress.*`, `CreatePerson.*`, `NoteContent.text`, `PersonDetails.*`, `SetLetterLanguage.language` | Still to do in #195: what is known about a client is being changed |
-| `ChangeCredit.note`, `OpenSavedCards.code`, `PayWith.email`, `RefundOrder.reason`, `RuleSet.*`, `SaleDiscount.code`, `SetPassEnd.until`, `UseGiftCard.code`, `UseGiftCardForClient.code` | Still to do in #195: sales, credit, gift cards, passes and the rules of booking are being changed |
-| `Answer.text`, `FormCopy.*`, `Question.key` | Still to do in #195: a form to sign is built and checked by its own questions |
-| `AddProgram.*`, `AddWebhook.address`, `CreateApiKey.name`, `EnterLive.name` | Still to do in #195: agents, API keys, webhooks and the name in the live room |
+| `UseGiftCardForClient.code` | The card may come from an old system, whose codes look like anything. Only the server can tell |
+| `Answer.text` | The browser counts the letters. Tabs and line ends of pasted text are no mistake, because they are tidied |
+| `Question.key` | Made by the page, and kept. Nobody types it |
+| `EnterLive.name` | The live room checks it with the same limit, and lets people in without it |
 
 ## Fields that can be left out
 
@@ -47,4 +48,3 @@ Those that are not the shared form with a `check`.
 | `web/src/live/background-part.tsx` | Only a button that closes it |
 | `web/src/parts/person-picker.tsx` | One line to search with. Any words will do |
 | `web/src/live/invite-part.tsx`, `web/src/live/screens.tsx` | In the live room, with its own look and texts. They use `useLive` or `isLike`, as the shared form does |
-| `web/src/box/box.tsx`, `web/src/parts/gift-cards.tsx` | Still to do in #195: gift cards and the payment box are being changed |

@@ -47,6 +47,8 @@ const WHY_NOT: Readonly<Record<string, string>> = {
     'This backup was tried in an empty database first, and not everything came back. So it was not used. Choose another one.',
   no_fresh_backup:
     'The data of today is in no backup yet. Run the same command again, or add --without-backup if today’s data may be lost.',
+  newest_first:
+    'Another backup was restored here before. What happened after that one was made is known only to the newest backup from before that restore, for example which money went back. So restore that one first, and then this one. npx openmind-host restore lists them. With --without-backup it goes on anyway, and then look yourself at what was paid back or used.',
   moving:
     'This instance is an old side of a move and stands still, or has moved, so a backup cannot be restored here. Let the move go first, or restore it at the new address.',
   other_side_answers:
@@ -143,12 +145,18 @@ function sayDone(world: World, memberships: number, knowsToday: boolean): void {
   world.say(
     '  Compare the payments and refunds since the backup in the dashboard of your card provider with the orders here. What was paid since is not known here any more.',
   );
+  world.say(
+    '  Give passes and gift cards again that were bought since. A client who is newer than the backup is gone together with their credit, so give that again too. If an order shows as partly refunded, look whether its pass is there. Look at the next pay statement of each person before you release it, because classes and hours since the backup are missing.',
+  );
   if (memberships > 0) {
     world.say(
       `  ${memberships} memberships wait for a person, because they were due, changed or ended since the backup. Look at each one in the office. End it if they have left. Otherwise choose Go on charging, and look whether the pass of this month is there.`,
     );
   }
   world.say('  Sign in to connected apps again if they ask for it.');
+  world.say(
+    '  If this was the wrong backup, first restore the newest one from before this restore, and then the right one.',
+  );
   if (!knowsToday) {
     world.say(
       '  The data of today could not be read, or was not of this company. So nothing of these is known any more:',
@@ -158,6 +166,12 @@ function sayDone(world: World, memberships: number, knowsToday: boolean): void {
     );
     world.say(
       '    Who left the team, and who changed how they sign in. Look at who works here and what they may do.',
+    );
+    world.say(
+      '    Which money went back or was used: refunds, gift cards, credit, ended passes and paid wages. All of it could be given once more. Look at your card provider and your own notes before you pay anything back.',
+    );
+    world.say(
+      '    Which email addresses, guardians, archived people and websites were removed or changed. They can sign in or act again as before.',
     );
     world.say('    Who asked to get no more emails. They may get them again.');
   }

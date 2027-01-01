@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Failure } from '../api/client.ts';
 import { hold, type Rule, type Rules } from '../domain/rules/rules.ts';
 import type { Typed } from '../domain/typed.ts';
-import { ChoicesField, Form, TextField, wrongIn } from './form.tsx';
+import { ChoicesField, Form, SelectField, TextField, wrongIn } from './form.tsx';
 import { found } from './use-rules.ts';
 
 beforeEach(() => {
@@ -31,6 +31,7 @@ const rule: Rule = {
         seats: { is: 'whole', least: 1, most: 20 },
         minutes: { is: 'whole', least: 1, most: 1440 },
         fee: { is: 'money', least: 0, most: 100_000 },
+        kept: { is: 'whole', least: 5, most: 2880 },
       },
     },
   },
@@ -41,6 +42,7 @@ const read = (typed: Typed) => ({
     name: typed.text('name'),
     seats: Number(typed.text('seats')) || 0,
     minutes: (Number(typed.text('minutes')) || 0) * 60,
+    kept: (Number(typed.text('kept')) || 0) * 60,
     fee: Math.round((Number(typed.text('fee')) || 0) * 100),
   },
 });
@@ -64,6 +66,8 @@ function open(failure?: Failure) {
       <TextField name="seats" label="Seats" value="4" />
       <TextField name="minutes" label="Hours" value="1" />
       <TextField name="fee" label="Fee" value="0" />
+      <TextField name="kept" label="Kept" value="2" />
+      <SelectField name="kept.unit" label="Unit" value="hours" choices={[['hours', 'Hours']]} />
       <ChoicesField
         name="days"
         label="Days"
@@ -212,6 +216,7 @@ it('keeps what the server said until that field is changed', async () => {
 
 it.each([
   ['Hours', '25', 'This is more than fits here.'],
+  ['Kept', '0', 'This is less than is needed here.'],
   ['Fee', 'ten', 'Write an amount, such as 12.50.'],
   ['Fee', '1000.50', 'This is more than fits here.'],
 ])('says what is wrong with %s in the unit it is typed in: %s', async (label, text, said) => {

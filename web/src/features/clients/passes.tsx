@@ -33,7 +33,11 @@ export function PassesOf({ person, isHere }: { person: string; isHere: boolean }
                 <Item key={pass.pass_id} actions={mayChange && <Changes pass={pass} />}>
                   {passText(pass)}
                   {pass.state !== 'active' && (
-                    <Note>{messages.bookingPage.passStates[pass.state]}</Note>
+                    <Note>
+                      {pass.stopped
+                        ? messages.bookingPage.stopped
+                        : messages.bookingPage.passStates[pass.state]}
+                    </Note>
                   )}
                 </Item>
               ))}
@@ -51,14 +55,14 @@ export function PassesOf({ person, isHere }: { person: string; isHere: boolean }
 function Changes({ pass }: { pass: Pass }) {
   const texts = useMessages().heldPage;
   const name = inLanguage(pass.name, useLanguage(), useOwnLanguage()) ?? '';
-  const { pass_id, state, of_membership, followed } = pass;
+  const { pass_id, state, of_membership, followed, stopped } = pass;
   if (of_membership || followed || state === 'void') {
     return null;
   }
   return (
     <>
       <ChangeVisits pass={pass} name={name} />
-      {state === 'paused' ? (
+      {state === 'paused' && !stopped ? (
         <ActButton path="/api/v1/passes/unfreeze" input={{ pass_id }}>
           {texts.unfreeze}
         </ActButton>

@@ -1,5 +1,7 @@
 //! Staff look after the passes of clients, and the books follow what the visits are worth.
 
+mod restored;
+
 use std::num::NonZeroI16;
 
 use openmind_contract::bookings::{
@@ -64,7 +66,7 @@ impl Desk {
     }
 
     fn ends_on(&self, pass: u8, until: &str) -> Outcome {
-        let until = until.parse().unwrap();
+        let until = until.into();
         let pass_id = id(pass);
         self.act(ANA, &SetPassEnd { pass_id, until })
     }
@@ -373,7 +375,7 @@ fn staff_of_one_owner_leave_the_passes_of_another_alone() {
     assert!(office.give(ANA, BO, Role::Manager, Some(1)).is_ok());
     let act = || {
         let pass_id = id(EVE);
-        let until = "2027-02-28".parse().unwrap();
+        let until = "2027-02-28".into();
         [
             desk.act(BO, &FreezePass { pass_id: id(EVE) }),
             desk.act(BO, &UnfreezePass { pass_id: id(EVE) }),
@@ -554,7 +556,7 @@ fn started_later() -> (Desk, Id<Pass>) {
 #[test]
 fn an_earlier_visit_can_still_be_booked_after_the_end_was_moved() {
     let (desk, pass_id) = started_later();
-    let until = "2027-03-31".parse().unwrap();
+    let until = "2027-03-31".into();
     assert!(desk.act(ANA, &SetPassEnd { pass_id, until }).is_ok());
     desk.booking(EVE, "2027-01-08");
     assert_eq!(desk.until(EVE).as_deref(), Some("2027-03-31"));

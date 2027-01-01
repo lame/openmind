@@ -70,4 +70,5 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   studio_closed: "This studio is closed for now.",
   moving: "The studio is moving between hosts and stands still for a short while. Try again later.",
   moved: "The studio has moved to another address, in `address`.",
+  old_connection: "This browser made a connection that a quantum computer could open later, so it has to be updated. The studio's own pages say how.",
 };

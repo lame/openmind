@@ -1,5 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, cents, ZERO } from '../../domain/cents.ts';
 import { inLanguage } from '../../domain/copy.ts';
 import { isCode, offOf } from '../../domain/discount.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
@@ -8,6 +9,7 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
+import { can, useMe } from '../../parts/me.ts';
 import { SelectField, TextField, useWrongIn } from '../../parts/form.tsx';
 import { ChooseAmount } from '../../parts/gift-cards.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -19,7 +21,7 @@ type Client = Schemas['PersonRecord'];
 interface Thing {
   readonly product: string;
   /** Of a gift card. Two of different worth are two things. */
-  readonly amount: number | null;
+  readonly amount: Cents | null;
 }
 
 /** How many of each. */
@@ -59,7 +61,7 @@ function useOfferText(): (offer: Offer) => { name: string; price: string } {
   const language = useLanguage();
   const own = useOwnLanguage();
   return ({ copy, price, new_client_price, currency, terms }) => {
-    const money = (amount: number) => moneyText(amount, currency, language);
+    const money = (amount: Cents) => moneyText(amount, currency, language);
     const forNew = new_client_price == null ? [] : [texts.forNew(money(new_client_price))];
     const isGift = terms.type === 'gift_card';
     const prices = [...(price == null ? [] : [money(price)]), ...forNew];
@@ -117,7 +119,7 @@ function Add({
 }: {
   offer: Offer;
   name: string;
-  onAdd: (amount: number | null) => void;
+  onAdd: (amount: Cents | null) => void;
 }) {
   const texts = useMessages().salesPage;
   const { terms, currency } = offer;
@@ -204,8 +206,8 @@ export function discountOf(text: string, currency: string): Schemas['SaleDiscoun
   return offOf(text, currency) ?? (isCode(text) ? { type: 'code', code: text } : null);
 }
 
-const tipOf = (typed: Typed, currency: string): number | null =>
-  typed.text('tip') === '' ? 0 : amountOf(typed.text('tip'), currency);
+const tipOf = (typed: Typed, currency: string): Cents | null =>
+  typed.text('tip') === '' ? ZERO : amountOf(typed.text('tip'), currency);
 
 /** Fields that hold what is no discount or no amount. */
 const misfitsIn = (typed: Typed, currency: string): string[] => {
@@ -216,19 +218,42 @@ const misfitsIn = (typed: Typed, currency: string): string[] => {
   ];
 };
 
+/** How much the desk takes off by itself. Whoever may take off more is told nothing. */
+function useMostOff(studioId: string): string | undefined {
+  const texts = useMessages().salesPage;
+  const me = useMe();
+  const { outcome } = useRead('/api/v1/studios/desk-rules', { studio_id: studioId });
+  return outcome?.type !== 'ok' || can(me, 'passes.adjust', studioId)
+    ? undefined
+    : texts.mostOff(outcome.value.rules.discount_most / 100);
+}
+
+function DiscountField({ studioId, currency, extra, onExtra }: Picked & { currency: string }) {
+  const texts = useMessages().salesPage;
+  const hints = [texts.discountHint(amountText(cents(500), currency)), useMostOff(studioId)];
+  return (
+    <TextField
+      name="discount"
+      value={extra.discount}
+      onType={(discount) => {
+        onExtra((now) => ({ ...now, discount }));
+      }}
+      label={texts.discount(currency)}
+      hint={hints.filter((one) => one !== undefined).join(' ')}
+    />
+  );
+}
+
 function WorkOut({
-  studioId,
-  client,
-  extra,
-  onExtra,
-  onStarted,
   currency,
   lines,
+  ...picked
 }: Picked & {
   currency: string;
-  lines: readonly { product_id: string; quantity: number; amount: number | null }[];
+  lines: readonly { product_id: string; quantity: number; amount: Cents | null }[];
 }) {
   const texts = useMessages().salesPage;
+  const { studioId, client, extra, onExtra, onStarted } = picked;
   return (
     <ActForm
       path="/api/v1/desk/sale/start"
@@ -239,7 +264,7 @@ function WorkOut({
         buyer_id: client?.person_id ?? null,
         lines: lines.map((line) => ({ ...line, for_person_id: typed.maybe('for_person_id') })),
         discount: discountOf(typed.text('discount'), currency),
-        tip: tipOf(typed, currency) ?? 0,
+        tip: tipOf(typed, currency) ?? ZERO,
       })}
       onDone={onStarted}
     >
@@ -254,15 +279,7 @@ function WorkOut({
           ]}
         />
       )}
-      <TextField
-        name="discount"
-        value={extra.discount}
-        onType={(discount) => {
-          onExtra((now) => ({ ...now, discount }));
-        }}
-        label={texts.discount(currency)}
-        hint={texts.discountHint(amountText(500, currency))}
-      />
+      <DiscountField {...picked} currency={currency} />
       <TextField
         name="tip"
         value={extra.tip}

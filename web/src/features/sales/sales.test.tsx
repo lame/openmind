@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { bay } from '../../testing/harbour-week.ts';
 import { ana, LOST, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 import { discountOf } from './wares.tsx';
@@ -23,7 +24,7 @@ const offer = (product_id: string, name: string, price: number): Schemas['Offer'
   copy: { en: { name, summary: '' } },
   coverage: [],
   currency: 'USD',
-  price,
+  price: cents(price),
   new_client_price: null,
   tax_mode: 'exclusive',
   tax_rate_millionths: 0,
@@ -54,11 +55,11 @@ const line: Schemas['OrderLineInfo'] = {
   gives: { type: 'pass' },
   for_person_id: 'per_5',
   quantity: 1,
-  unit: 10_000,
-  discount: 1_000,
-  tax: 900,
-  total: 9_900,
-  refunded: 0,
+  unit: cents(10_000),
+  discount: cents(1_000),
+  tax: cents(900),
+  total: cents(9_900),
+  refunded: cents(0),
 };
 const started: Schemas['OrderInfo'] = {
   order_id: 'ord_1',
@@ -70,16 +71,17 @@ const started: Schemas['OrderInfo'] = {
   buyer_id: 'per_5',
   buyer_name: 'Eve Hill',
   currency: 'USD',
-  subtotal: 10_000,
-  discount: 1_000,
-  tax: 900,
-  tip: 200,
-  tip_refunded: 0,
-  total: 10_100,
+  subtotal: cents(10_000),
+  discount: cents(1_000),
+  tax: cents(900),
+  tip: cents(200),
+  tip_refunded: cents(0),
+  total: cents(10_100),
   created_at: '2027-01-05T14:00:00Z',
   paid_at: null,
   lines: [line],
   payments: [],
+  still_booked: 0,
   refunds: [],
 };
 const paid: Schemas['OrderInfo'] = {
@@ -87,8 +89,22 @@ const paid: Schemas['OrderInfo'] = {
   state: 'paid',
   paid_at: '2027-01-05T14:01:00Z',
   payments: [
-    { payment_id: 'pay_1', with: 'cash', amount: 4_000, refunded: 0 },
-    { payment_id: 'pay_2', with: 'external', amount: 6_100, refunded: 0 },
+    {
+      payment_id: 'pay_1',
+      with: 'cash',
+      amount: cents(4_000),
+      refunded: cents(0),
+      taken_back: cents(0),
+      stopped: false,
+    },
+    {
+      payment_id: 'pay_2',
+      with: 'external',
+      amount: cents(6_100),
+      refunded: cents(0),
+      taken_back: cents(0),
+      stopped: false,
+    },
   ],
 };
 const START = '/api/v1/desk/sale/start';
@@ -173,6 +189,22 @@ it('says in words what the server marks on a line', async () => {
   expect(await screen.findByText(/One of these needs to know who gets it/)).toBeTruthy();
 });
 
+it('says how much the desk takes off by itself, to who may take off no more', async () => {
+  const rules = { '/api/v1/studios/desk-rules': { rules: { discount_most: 1_250 }, version: 1 } };
+  open('/sell', { ...counter, ...rules });
+  await press('Add Mat');
+  expect(await screen.findByText(/up to 12.5%. More takes a manager/)).toBeTruthy();
+  cleanup();
+  const manager = {
+    ...seller,
+    permissions: [...seller.permissions, { permission: 'passes.adjust' }],
+  };
+  open('/sell', { ...counter, ...rules, '/api/v1/me': manager });
+  await press('Add Mat');
+  expect(await screen.findByText(/Leave it empty for none/)).toBeTruthy();
+  expect(screen.queryByText(/More takes a manager/)).toBeNull();
+});
+
 it('asks who buys when a code has a limit for each client', async () => {
   const wrong = refused('wrong_fields', [{ field: 'buyer_id', code: 'missing' }]);
   const sent = open('/sell', { ...counter, [START]: wrong });
@@ -255,7 +287,7 @@ it('offers no money back to someone who may not give it, and says what went back
     refund_id: 'ref_1',
     payment_id: 'pay_1',
     order_line_id: 'l1',
-    amount: 4_000,
+    amount: cents(4_000),
     back_to: 'cash',
     state: 'failed',
     at: '2027-01-06T14:00:00Z',

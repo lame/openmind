@@ -1,5 +1,6 @@
 import { useRead } from '../../api/hooks.ts';
 import type { Schemas } from '../../api/client.ts';
+import type { Cents } from '../../domain/cents.ts';
 import { dayIn } from '../../domain/days.ts';
 import { firstDay, lastDay, monthAfter, monthOf, monthText } from '../../domain/months.ts';
 import { moneyText } from '../../domain/money.ts';
@@ -81,7 +82,7 @@ export function BooksPage({
 function useRows(statement: Statement) {
   const texts = useMessages().booksPage;
   const language = useLanguage();
-  const priced = (amount: number) => moneyText(amount, statement.currency, language);
+  const priced = (amount: Cents) => moneyText(amount, statement.currency, language);
   const names: Readonly<Record<string, string>> = texts.accounts;
   const nameOf = ({ account, other_merchant_id }: Line): string => {
     const name = names[account] ?? account;

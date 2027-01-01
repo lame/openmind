@@ -87,6 +87,16 @@ impl<S: Sql> GiftCardRepo for SqlRepos<'_, S> {
         Ok(first(found))
     }
 
+    fn is_stopped(&self, id: &Id<GiftCard>) -> Result<bool, DbFault> {
+        let found = self.0.rows(
+            "SELECT 1 AS n FROM gift_cards JOIN order_lines USING (order_line_id)
+             JOIN stopped_payments USING (order_id) WHERE gift_card_id = ? LIMIT 1",
+            &[id.as_str().into()],
+            |row| row.int("n"),
+        )?;
+        Ok(!found.is_empty())
+    }
+
     fn set_state(
         &self,
         id: &Id<GiftCard>,

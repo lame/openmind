@@ -51,7 +51,9 @@ export function OwnGiftCards() {
       {({ items }) => {
         const cards = items.flatMap(({ lines, currency }) =>
           lines.flatMap(({ gift_card, total }) =>
-            gift_card?.state === 'active' ? [{ card: gift_card, total, currency }] : [],
+            gift_card?.state === 'active' || gift_card?.stopped === true
+              ? [{ card: gift_card, total, currency }]
+              : [],
           ),
         );
         return cards.length === 0 ? null : (

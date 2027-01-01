@@ -1,5 +1,7 @@
 //! Courses that people join as a whole, over the real SQL.
 
+mod restored;
+
 use openmind_contract::bookings::{
     BookForClient, BookingMade, BookingOptions, CheckIn, MarkNoShow, Outlook, Payment, WhenFull,
 };
@@ -12,7 +14,7 @@ use openmind_contract::passes::EndPass;
 use openmind_contract::problem::Param;
 use openmind_contract::products::CreateProduct;
 use openmind_contract::sales::{
-    DeskPayment, DeskTender, OrderInfo, PaySale, RefundOrder, SaleLine, StartSale,
+    DeskPayment, DeskTender, GetOrder, OrderInfo, PaySale, RefundOrder, SaleLine, StartSale,
 };
 use openmind_contract::schedule::{
     CancelSession, GetSchedule, OpenSession, PublicSession, Schedule,
@@ -341,7 +343,7 @@ fn all_back(order: &OrderInfo) -> RefundOrder {
         amount: cents(12_000),
         back_to: BackTo::Original,
         after: AfterRefund::Ends,
-        reason: "Moved away".to_owned(),
+        reason: "Moved away".into(),
     }
 }
 
@@ -401,6 +403,27 @@ fn one_more_session_is_for_everyone_who_joined() {
         assert_eq!(pass.left, Some(0));
         assert_eq!(pass.until.unwrap().to_string(), "2027-04-19");
     }
+}
+
+#[test]
+fn whose_bank_took_the_money_back_stops_no_new_session_for_the_others() {
+    let course = Course::open();
+    let order = course.joins(BO);
+    course.joins(CY);
+    // Bo paid first.
+    course.desk.classes.office.studio.script(
+        "INSERT INTO balance_lines (merchant_id, provider_ref, at, kind, currency, amount_cents,
+           processing_fee_cents, platform_fee_cents, books_cents, elsewhere_cents, payment_id)
+         SELECT merchant_id, 'txn_1', 0, 'dispute', 'USD', -100, 0, 0, 0, 0, payment_id
+         FROM payments ORDER BY rowid LIMIT 1;",
+    );
+    let added: CourseSessionAdded = read(course.adds("2027-03-20"));
+    assert_eq!((added.booked, added.not_booked), (1, vec![id(BO)]));
+    // What is booked stays, and staff see how much that is.
+    let asked = format!("order_id={}", order.order_id);
+    let office = &course.desk.classes.office;
+    let sold: OrderInfo = read(office.ask::<GetOrder>(ANA, pairs(&asked)));
+    assert_eq!((course.has(BO), sold.still_booked), (4, 4));
 }
 
 #[test]
@@ -617,7 +640,7 @@ fn a_whole_discount_takes_the_right_to_give_passes() {
             for_person_id: None,
             amount: None,
         }],
-        discount: Some(openmind_contract::sales::SaleDiscount::Percent { bps: 10_000 }),
+        discount: Some(openmind_contract::sales::SaleDiscount::Percent { bps: 10_000.into() }),
         ..StartSale::example()
     };
     let refused = course.desk.act(CY, &gift);

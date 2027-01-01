@@ -76,6 +76,7 @@ impl Query for GetInstance {
             name: company.name,
             brand: company.brand,
             api: API,
+            connection: ask.connection,
             features,
         })
     }

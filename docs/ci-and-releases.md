@@ -17,7 +17,7 @@ batch, by feature where that is possible, and only the batch is marked ready.
   their lines, and rules that one branch added and another does not know. Generated files are never joined by
   hand: take either side, then `npm run gen`.
 - **What has bitten us:** `READABLE_FROM` in `crates/store/src/migrations.rs` is the number of steps. Lists with a count, or
-  that need a line for each new thing: `repos/jobs.rs`, `Variable::ALL`, `CARRIES` in `replace/today.rs`, `LATER` in
+  that need a line for each new thing: `repos/jobs.rs`, `Variable::ALL`, `CARRIES` in `replace/today.rs` and its two parts, `LATER` in
   `tools/gen/src/policy.rs` with its count in `crates/app/src/tests/rules.rs`, and `MOVES` and `STAY` in `repos/joining.rs`.
   An effect that sends is named Send…, Tell… or Remind…. What works without a session has to ask `sign_in::may_sign_in`,
   because someone who is kept out keeps their role. The limit for the size of the Worker is in `tools/gates/check-size.ts`.
@@ -66,7 +66,7 @@ one new agent that gets the branch and what the change is for, and not the autho
 
 | Check | What it runs |
 |---|---|
-| `lint` | `npm run gate` without the tests: format, types, lints, complexity, borders, secrets, private data, cryptography, generated files |
+| `lint` | `npm run gate` without the tests: format, types, lints, complexity, borders, secrets, private data, cryptography, exact money, generated files |
 | `js-tests` | `npm test` |
 | `rust-tests` | `cargo test --locked` |
 | `worker-tests` | `npm run test:worker`: the Worker inside Cloudflare's runtime |

@@ -3,11 +3,12 @@
 use futures_util::FutureExt;
 use openmind_contract::upkeep::{KeptBackup, KeptState, MakeBackup, RestoreAnswer, RestoreRefusal};
 use openmind_core::access::OwnWork;
-use openmind_core::backup::{MANIFEST, Manifest, Seal};
-use openmind_core::id::Backup;
+use openmind_core::backup::{Line, MANIFEST, Manifest, Seal};
+use openmind_core::id::{Backup, id_text};
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, Replacer};
+use openmind_ports::backups::{Archive, Copier, Feed, Held, HeldGoes, How, Replacement, Replacer};
 use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::moves::MoveStood;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 use openmind_testkit::archive::Shelf;
@@ -17,6 +18,58 @@ use super::office::{ANA, Office};
 use super::*;
 use crate::backups::{Tools, run_due};
 use crate::restore::{RestoreFault, Restoring, kept, preview, restore};
+
+mod access;
+
+/// All that a studio had at a moment, to put it back later as a restore does.
+pub struct Copy {
+    at: Timestamp,
+    lines: Vec<(bool, String)>,
+}
+
+impl Studio {
+    pub fn copy(&self, at: Timestamp) -> Copy {
+        let mut lines = Vec::new();
+        let copied = self.store.copy_out(&mut |line| {
+            lines.push(match line {
+                Line::Table(name) => (true, name.to_owned()),
+                Line::Row(row) => (false, row.to_owned()),
+            });
+            Ok(())
+        });
+        assert_eq!(copied, Ok(()));
+        Copy { at, lines }
+    }
+
+    pub fn put_back(&self, copy: &Copy, now: Timestamp) {
+        let made = u64::try_from(copy.at.as_millisecond()).unwrap();
+        let manifest = Manifest {
+            backup_id: id_text("bak", made, [7; 10]).parse().unwrap(),
+            schema_version: self.store.knows_steps(),
+            parts: 1,
+            tables: Vec::new(),
+        };
+        let lines = copy.lines.iter().map(|(is_table, text)| {
+            let line = if *is_table { Line::Table } else { Line::Row };
+            line(text)
+        });
+        let feed: Feed<'_> = &mut |each| lines.clone().try_for_each(each);
+        let how = How::AfterAccident(MoveStood::Works);
+        let done = self
+            .store
+            .replace(&manifest, 1, now, Replacement { how, feed });
+        assert!(done.unwrap().knows_today);
+    }
+}
+
+impl Office {
+    /// Both halves of all that came over are there, so the restore made up for nothing.
+    pub fn restored_whole(&self) {
+        let made_up = "SELECT count(*) AS n FROM journal_entries WHERE source_kind = 'restore'";
+        assert_eq!(self.studio.count(made_up), 0);
+        self.books_agree();
+    }
+}
 
 struct At(Timestamp);
 
@@ -311,6 +364,7 @@ fn what_was_turned_off_since_stays_off() {
     past.go_to("2027-01-08T14:00:00Z");
     past.office.studio.script(
         "UPDATE auto_emails SET is_on = 0 WHERE occasion = 'birthday';
+         INSERT INTO older_browsers (one, clients) VALUES (1, 'refuse');
          UPDATE connections SET state = 'removed', credentials_sealed = NULL WHERE connection_id = 'c1';
          UPDATE effects SET state = 'dropped' WHERE effect_id = 'e9';
          DELETE FROM auto_email_people;
@@ -323,6 +377,8 @@ fn what_was_turned_off_since_stays_off() {
     assert_eq!(past.refusal(&old, false), None);
     let on = "SELECT count(*) AS n FROM auto_emails WHERE is_on = 1";
     assert_eq!(past.count(on), 1);
+    let shut_out = "SELECT count(*) AS n FROM older_browsers WHERE clients = 'refuse'";
+    assert_eq!(past.count(shut_out), 1);
     let working = "SELECT count(*) AS n FROM connections WHERE state = 'working'
          AND credentials_sealed IS NOT NULL";
     let gone = "SELECT count(*) AS n FROM connections WHERE state = 'removed'

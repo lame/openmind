@@ -90,6 +90,10 @@ What we accept: gradual rollout by share of traffic is not offered inside a name
 
 **Who keeps each company's `ROOT_SECRET`.** Cloudflare never gives a secret back, so if a company's Worker were lost, its backups could not be opened. It was decided on 2026-12-31 that the control plane keeps a sealed copy that only an offline key opens. It makes the root key, seals it, saves the copy, and only then gives the key to the Worker. An instance says the name of the key it has, and a company counts as made only when there is a copy of that very key. Each look at its health checks this again. The private half of the offline key is on no server ([how to make, store and test it](../offline-key.md)), so nobody who gets into the control plane's database can open a backup with what is there. A copy is deleted together with the company. Not built yet: a new root key for a company, and new copies when the offline key is lost.
 
+## A database elsewhere
+
+A company can one day keep its records in a PostgreSQL that it rents or runs, instead of in the Durable Object. What that changes for installing, upgrades, backups and restores is in [section 29](29-data-store.md). Not built.
+
 ## Moving between them
 
 A studio can move between self-hosted and managed with all it has, both ways with the same code ([section 28](28-moving.md)). The old instance stops, the new one copies the rest, and the old address forwards until it is deleted. The root key goes along, sealed for the move, so nothing that was signed or sealed before is lost.
@@ -131,7 +135,14 @@ An instance without a bucket makes no backups, and the settings page says that t
 3. **The exchange,** in one transaction without a pause: every table goes, the old ones come with their rows, and the migrations since then run. If anything fails, all is as it was. The parts of the backup stand in memory meanwhile, so the limit is the same 64 MB.
 4. **The object ends** a moment after its answer, so that nothing in memory still knows the data from before.
 
-*What stays from today,* if today's data can be read and is of the same company: the list of backups, everyone's no to an email or text, the addresses whose mail came back, which messages went out, which automatic emails were turned off, which connections were ended, which months of a membership were paid, how each person signs in, and who has left the team. A no counts more than an old yes, and a key of a stolen phone stays away. A month that was paid since is written down as paid with an amount of 0, because its money is known only at the card provider. Events go on with numbers that were never given out, because a server that is told of them passes over a number that it knows. When a person can be erased, `erasures` stays too, and the erasures run again.
+*What stays from today,* if today's data can be read and is of the same company: the list of backups, everyone's no to an email or text, the addresses whose mail came back, which messages went out, which automatic emails were turned off, which connections were ended, which months of a membership were paid, how each person signs in, who has left the team, and the money and access in the two lists below. A no counts more than an old yes, and a key of a stolen phone stays away. A month that was paid since is written down as paid with an amount of 0, because its money is known only at the card provider. Events go on with numbers that were never given out, because a server that is told of them passes over a number that it knows.
+
+- **Money that went out or was used** (`crates/store/src/replace/today/money.rs`): refunds, also those on their way to a card; gift cards that were used, ended or paid back; everyone's credit; passes that were ended; visits that took place on a pass; rewards for a friend; places in a course or class that were paid back; and wages that were released or paid. Each comes with its entries in the books, so the two still agree. What is about something newer than the backup is left out, but for credit: what was spent stays spent, unless it came from an import after the backup, which gives it again when it runs again. An order whose payment was still on its way in the backup, and was paid back in part since, has no pass. Where only one half of something came over, such as credit that was spent on an order that is gone, one entry of the restore in each merchant's books makes up for it as income. What was wrong in the books of the backup before stays wrong, so that the nightly count shows it. A booking that was cancelled without money going back is open again, because undoing a cancellation by mistake is one reason to restore.
+- **Access** (`crates/store/src/replace/today/access.rs`): the addresses and numbers of each person, so an address opens the account that it opens today; who may act for whom; who is archived; which saved cards were removed, and which one pays for memberships (a card that was saved since is known again once Stripe is asked); what the studio's own roles can do; and what each website may do and from which addresses, or that it was removed.
+
+*The wrong backup, and then the right one:* a restore forgets what is newer than its backup, also that it was paid back. So a backup from between that one and the moment of the restore is refused until the newest one from before that moment has come back (`restores`). `--without-backup` goes on anyway.
+
+When a person can be erased, `erasures` stays too, and the erasures run again.
 
 *What is held,* so that nothing is sent or charged twice:
 
@@ -143,6 +154,6 @@ An instance without a bucket makes no backups, and the settings page says that t
 | The yes to be charged a fee by itself, for visits that are over | Gone. The fee is only a bill then |
 | Everyone who is signed in, and every connected assistant | Signed out, because their access may have been taken back since |
 
-What nobody can bring back is said afterwards: payments since the backup are known only at the card provider, passes of months that were paid since have to be given again, and files that were deleted since are missing.
+What nobody can bring back is said afterwards: payments since the backup are known only at the card provider, what was bought since has to be given again (also passes of months that were paid, and the credit of a client who is newer than the backup), and files that were deleted since are missing.
 
 **After the Cloudflare account or the object is lost:** `openmind-host create --root-secret <file>` makes a new instance over the old bucket with the root secret from the recovery sheet, and `restore` fills it. `create` makes no new root secret beside backups that it cannot open.

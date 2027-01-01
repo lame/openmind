@@ -1,5 +1,6 @@
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
+import { type Cents, cents, minus, negated, plainOf, ZERO } from '../../domain/cents.ts';
 import { momentText } from '../../domain/days.ts';
 import { amountOf, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -78,9 +79,9 @@ function OneCount({
 }) {
   const texts = useMessages().booksPage;
   const language = useLanguage();
-  const priced = (amount: number) => moneyText(amount, currency, language);
-  const more = count.counted - count.expected;
-  const off = more > 0 ? texts.tooMuch(priced(more)) : texts.missing(priced(-more));
+  const priced = (amount: Cents) => moneyText(amount, currency, language);
+  const more = minus(count.counted, count.expected);
+  const off = more > 0 ? texts.tooMuch(priced(more)) : texts.missing(priced(negated(more)));
   const said = [
     texts.was(priced(count.counted)),
     more === 0 ? texts.right : off,
@@ -101,21 +102,21 @@ function OneCount({
 function Count({ studioId, drawer }: { studioId: string; drawer: Drawer }) {
   const { currency } = drawer;
   const texts = useMessages().booksPage;
-  const amount = (typed: Typed, name: string): number | null =>
-    typed.text(name) === '' ? 0 : amountOf(typed.text(name), currency);
+  const amount = (typed: Typed, name: string): Cents | null =>
+    typed.text(name) === '' ? ZERO : amountOf(typed.text(name), currency);
   return (
     <OpenForm label={texts.count}>
       {(close, cancel) => (
         <ActForm
           path="/api/v1/money/cash/count"
-          version={drawer.expected}
+          version={plainOf(drawer.expected)}
           needs={() => ['counted']}
           misfits={(typed) => ['counted', 'banked'].filter((name) => amount(typed, name) === null)}
           read={(typed, expected) => ({
             studio_id: studioId,
-            expected,
-            counted: amount(typed, 'counted') ?? 0,
-            banked: amount(typed, 'banked') ?? 0,
+            expected: cents(expected),
+            counted: amount(typed, 'counted') ?? ZERO,
+            banked: amount(typed, 'banked') ?? ZERO,
             note: typed.maybe('note'),
           })}
           submit={texts.count}

@@ -68,9 +68,7 @@ impl Hub {
         };
         let order = self.till.starts(&StartSale {
             buyer_id: buyer.map(id),
-            discount: code.map(|code| SaleDiscount::Code {
-                code: code.to_owned(),
-            }),
+            discount: code.map(|code| SaleDiscount::Code { code: code.into() }),
             ..cart(vec![pack])
         });
         read(
@@ -149,7 +147,7 @@ fn a_code_shows_what_was_sold_with_it() {
     // Nobody paid this one.
     let _ = hub.till.starts(&StartSale {
         discount: Some(SaleDiscount::Code {
-            code: "SUMMER-10".to_owned(),
+            code: "SUMMER-10".into(),
         }),
         ..cart(vec![line(&hub.till.mat, 1)])
     });
@@ -182,7 +180,7 @@ fn what_goes_back_as_credit_stays_and_counts_once() {
     assert_eq!(hub.result(), (0, 0, 9_000, 0));
     let again = hub.till.starts(&StartSale {
         discount: Some(SaleDiscount::Code {
-            code: "SUMMER-10".to_owned(),
+            code: "SUMMER-10".into(),
         }),
         ..cart(vec![line(&hub.till.pack, 1)])
     });
@@ -200,7 +198,7 @@ fn tips_are_no_income_and_a_sale_for_nothing_is_a_sale() {
     let tipped = hub.till.starts(&StartSale {
         tip: cents(700),
         discount: Some(SaleDiscount::Code {
-            code: "SUMMER-10".to_owned(),
+            code: "SUMMER-10".into(),
         }),
         ..cart(vec![line(&hub.till.mat, 1)])
     });
@@ -212,7 +210,7 @@ fn tips_are_no_income_and_a_sale_for_nothing_is_a_sale() {
     let free = hub.till.starts(&StartSale {
         buyer_id: None,
         discount: Some(SaleDiscount::Code {
-            code: "SUMMER-10".to_owned(),
+            code: "SUMMER-10".into(),
         }),
         ..cart(vec![line(&hub.till.mat, 1)])
     });
@@ -273,6 +271,33 @@ fn what_a_gift_card_pays_came_in_before() {
          WHERE payment_id = (SELECT max(payment_id) FROM payments)",
     );
     assert_eq!(hub.brought(&hub.plan), [row("instagram", 1, 1, 1_500)]);
+}
+
+/// A tenth of the goods is added as tax. So of 5 cents from a gift card, 4.55 went for the mat. In
+/// some currencies a usual price has many digits, and the last one is still right.
+#[test]
+fn the_share_that_a_gift_card_pays_is_rounded_half_up() {
+    for (price, by_card, income) in [
+        (3_000, 5, 2_995),
+        (3_000, 6, 2_995),
+        (50_000_000_000, 5, 49_999_999_995),
+        (50_000_000_000, 54_999_999_995, 5),
+    ] {
+        let hub = Hub::open();
+        let mat = hub.till.office.sells(&CreateProduct {
+            tax_rate_id: Some(id(1)),
+            ..mat(price)
+        });
+        let order = hub.till.starts(&cart(vec![line(&mat, 1)]));
+        let rest = order.total.get().checked_sub(by_card).unwrap();
+        let paid = vec![cash(rest), cash(by_card)];
+        assert!(hub.till.pays(&order.order_id, paid).is_ok());
+        hub.comes(BO, "instagram");
+        let script = "UPDATE payments SET tender = 'gift_card'
+             WHERE payment_id = (SELECT max(payment_id) FROM payments)";
+        hub.till.office.studio.script(script);
+        assert_eq!(hub.brought(&hub.plan), [row("instagram", 1, 1, income)]);
+    }
 }
 
 #[test]

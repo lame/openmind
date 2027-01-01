@@ -422,3 +422,15 @@ it('has words for every change that can be proposed', () => {
   const names = changes.map(({ name }) => name).filter((name) => !own.includes(name));
   expect(named.toSorted()).toEqual(names.toSorted());
 });
+
+it('shows an amount as money, and a count under the same name as a count', async () => {
+  const changes = [
+    change('set_referral_offer', { reward: 2_550 }),
+    change('set_booking_rules', { late_fee: 1_500, no_show_fee: 1_999 }),
+    change('create_feed', { most: 1_200 }),
+  ];
+  open('/proposals/chg_1', { ...answers, '/api/v1/change-sets/one': { ...info, changes } });
+  await screen.findByRole('region', { name: /^1\. / });
+  const said = screen.getAllByRole('definition').map((fact) => fact.textContent);
+  expect(said).toEqual(['$25.50', '$15.00', '$19.99', '1200']);
+});

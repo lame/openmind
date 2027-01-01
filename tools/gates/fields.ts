@@ -64,12 +64,15 @@ export function untoldFields(description: string): string[] {
   return [...found].sort();
 }
 
+/** The types themselves, with their tests. */
+const TYPES = 'crates/contract/src/typed.rs';
+
 /** `Option<Typed<_>>` without the reader that takes an empty field for one that was left out. */
 export const blankFields = (files: readonly SourceFile[]): string[] =>
   files
-    .filter(({ path }) => path.startsWith('crates/contract/src/'))
+    .filter(({ path }) => path.startsWith('crates/contract/src/') && path !== TYPES)
     .flatMap(({ path, text }) =>
-      [...text.matchAll(/((?:^\s*#\[.*\]\n)*)^\s*pub (\w+): Option<Typed/gm)]
+      [...text.matchAll(/((?:^\s*#\[.*\]\n)*)^\s*(?:pub )?(\w+): Option<Typed/gm)]
         .filter(([, attributes = '']) => !attributes.includes('or_blank'))
         .map(([, , name = '']) => `${path} ${name}`),
     );

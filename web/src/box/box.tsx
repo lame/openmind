@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isPassing, type Schemas } from '../api/client.ts';
 import { useAct, useRead } from '../api/hooks.ts';
+import { minus } from '../domain/cents.ts';
 import { moneyText } from '../domain/money.ts';
 import type { Typed as FormTyped } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
@@ -8,6 +9,7 @@ import { useAgainAt, useAgainWhile } from '../parts/again-while.ts';
 import { Form, TextField } from '../parts/form.tsx';
 import { OrderLines } from '../parts/order-lines.tsx';
 import { TryOut } from '../parts/try-out.tsx';
+import { useRules } from '../parts/use-rules.ts';
 import type { BoxForm, BoxStripe } from '../platform/box-form.ts';
 import type { OpenRobotCheck } from '../platform/robot-check.ts';
 import { Alert, Button, Note, Row } from '../ui/page.tsx';
@@ -277,7 +279,7 @@ function About({ shown }: { shown: Shown }) {
   const texts = useMessages().creditPage;
   const language = useLanguage();
   const { by_card, order } = shown;
-  const byCredit = order.total - by_card;
+  const byCredit = minus(order.total, by_card);
   return (
     <>
       {byCredit > 0 && <p>{texts.paysPart(moneyText(byCredit, order.currency, language))}</p>}
@@ -462,6 +464,8 @@ function Typing({
   );
 }
 
+/** Stands for the card, which Stripe's own form checks. */
+const SOME_CARD = { type: 'new_card', confirmation_token: '-' } as const;
 const MARKS = { 'with.email': ['email'] };
 
 function PayForm({
@@ -482,9 +486,19 @@ function PayForm({
   children: React.ReactNode;
 }) {
   const texts = useMessages().payPage;
+  const check = useRules('/api/v1/checkout/box/pay', (typed) => ({
+    with: { ...SOME_CARD, email: asksEmail ? typed.text('email') : null },
+  }));
   return (
     <div hidden={!isReady}>
-      <Form acting={acting} submit={submit} marks={MARKS} onSend={onSend}>
+      <Form
+        acting={acting}
+        submit={submit}
+        marks={MARKS}
+        needs={asksEmail ? () => ['email'] : undefined}
+        check={check}
+        onSend={onSend}
+      >
         {children}
         {asksEmail && (
           <TextField

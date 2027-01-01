@@ -10,7 +10,7 @@ use openmind_contract::webhooks::{
     AddWebhook, ListEvents, PublicEventKind, PublicEvents, RemoveWebhook, ReplaceWebhookSecret,
     ResumeWebhook, WebhookInfo, WebhookSecret, Webhooks,
 };
-use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, WebhookTarget};
 use openmind_core::keys::{Purpose, RootKey};
 use openmind_core::secret::Secret;
@@ -67,6 +67,16 @@ fn signature(root: &RootKey, row: &WebhookRow, body: &str, now: Timestamp) -> St
     text
 }
 
+/// The path of an address is often its secret, so an agent sees only the host.
+fn address_for(ask: &Ask<'_>, address: String) -> String {
+    if matches!(ask.actor, Actor::Person { .. }) {
+        return address;
+    }
+    let read = address.parse::<CalledAddress>();
+    read.map(|address| address.host().to_owned())
+        .unwrap_or_default()
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ListWebhooks {}
@@ -77,7 +87,7 @@ impl Query for ListWebhooks {
         name: "list_webhooks",
         path: "/api/v1/webhooks",
         title: "Servers that are told",
-        description: "The servers of the studio's own that are told when something happens, and whether they answer.",
+        description: "The servers of the studio's own that are told when something happens, and whether they answer. An agent sees only the host of each address, because the rest can be a secret.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadStudio),
     };
@@ -94,7 +104,7 @@ impl Query for ListWebhooks {
         let all = repos.webhooks().all()?.into_iter();
         let items = all.map(|row| WebhookInfo {
             webhook_target_id: row.id,
-            address: row.url,
+            address: address_for(ask, row.url),
             kinds: row.kinds,
             last_heard_at: row.last_ok_at,
             both_sign_until: row.old_secret_until.filter(|until| *until > ask.now),
@@ -148,7 +158,7 @@ impl Command for AddWebhook {
 
     fn example() -> Self {
         Self {
-            address: "https://www.example.com/hooks/openmind".to_owned(),
+            address: "https://www.example.com/hooks/openmind".into(),
             kinds: vec![PublicEventKind::OrderPaid, PublicEventKind::BookingChanged],
         }
     }
@@ -159,7 +169,7 @@ impl Command for AddWebhook {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<WebhookSecret, Stop> {
         let mut form = Form::default();
-        let address = form.read::<CalledAddress>("address", &self.address);
+        let address = form.take("address", &self.address);
         if self.kinds.is_empty() {
             form.refuse("kinds", FieldCode::Missing);
         }

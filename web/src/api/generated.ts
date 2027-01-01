@@ -1,4 +1,6 @@
 // Made by `npm run gen`. Do not edit.
+import type { Cents } from '../domain/cents.ts';
+
 export interface paths {
     readonly "/api/instance": {
         readonly parameters: {
@@ -1474,6 +1476,66 @@ export interface paths {
         readonly get: operations["get_booking_options"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/browsers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * How many browsers are too old
+         * @description How many browsers of staff, clients and visitors had a connection that a quantum computer could open later, on each day, and what happens to clients who have one.
+         */
+        readonly get: operations["get_browser_use"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/browsers/note": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Count this browser
+         * @description Counts one browser by its kind of connection, and by whether staff, a client or nobody signed in there. Nothing about the person or the browser is kept. Send it once a day from each browser: the same request again counts again.
+         */
+        readonly post: operations["note_browser"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/browsers/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Refuse or warn clients with an old browser
+         * @description Decides whether a client whose browser has a connection that a quantum computer could open later is only warned, or refused until it is updated. Refused clients cannot book online. Staff are always refused.
+         */
+        readonly post: operations["set_older_clients"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6811,9 +6873,29 @@ export interface paths {
         readonly put?: never;
         /**
          * Give a client credit
-         * @description Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.
+         * @description Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. It never becomes money again. Only an owner or an admin gives some to themselves. To pay back something that was bought, use a refund.
          */
         readonly post: operations["change_credit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/money/dispute/settle": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let a disputed sale count again
+         * @description For a payment that the bank of a client took back, when the client settled it with the studio in another way. The pass, gift card or credit that it paid for is good again. It moves no money, and stops again if the bank takes back more. If the bank gives the money back, that happens by itself.
+         */
+        readonly post: operations["settle_dispute"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6951,7 +7033,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Pay money back
-         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.
+         * @description Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.
          */
         readonly post: operations["refund_order"];
         readonly delete?: never;
@@ -7680,6 +7762,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/people/contacts/let-in": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Let a client sign in with a new email
+         * @description For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, or that of someone who works here, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.
+         */
+        readonly post: operations["let_client_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/people/contacts/make-main": {
         readonly parameters: {
             readonly query?: never;
@@ -7711,7 +7813,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Remove an email or a phone number
-         * @description Removes a way to reach someone. If it was the main one, another takes its place.
+         * @description Removes a way to reach someone. If it was the main one, another takes its place. For an email that someone signs in with, it takes passes.adjust too.
          */
         readonly post: operations["remove_contact"];
         readonly delete?: never;
@@ -7891,7 +7993,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Let someone look after another
-         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.
+         * @description Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone, and all of them are told. Only owners and admins can name themselves. For someone who works here, it ends with their last role.
          */
         readonly post: operations["set_guardian"];
         readonly delete?: never;
@@ -7931,7 +8033,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Join two records of one person
-         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.
+         * @description Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first. A saved card does not go along, and every address of both is told. If one has a card, credit, a pass, a membership, answers to forms or someone to look after, it takes passes.adjust too.
          */
         readonly post: operations["join_records"];
         readonly delete?: never;
@@ -9700,6 +9802,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/studios/desk-rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The rules for the desk
+         * @description The most that the desk takes off a sale by hand. More takes someone who may give passes away. A discount code has its own rules.
+         */
+        readonly get: operations["get_desk_rules"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/studios/desk-rules/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change the rules for the desk
+         * @description Sets the most that the desk takes off a sale by hand, in hundredths of a percent. Whoever may give passes away can still take off more.
+         */
+        readonly post: operations["set_desk_rules"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/studios/open": {
         readonly parameters: {
             readonly query?: never;
@@ -10171,7 +10313,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Give someone a role
-         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.
+         * @description Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner. With their first role, and with that of an owner, goes the one email with which they sign in. Every other way into their account ends, and all of their emails are told.
          */
         readonly post: operations["give_role"];
         readonly delete?: never;
@@ -10909,7 +11051,7 @@ export interface paths {
         };
         /**
          * Servers that are told
-         * @description The servers of the studio's own that are told when something happens, and whether they answer.
+         * @description The servers of the studio's own that are told when something happens, and whether they answer. An agent sees only the host of each address, because the rest can be a secret.
          */
         readonly get: operations["list_webhooks"];
         readonly put?: never;
@@ -11164,7 +11306,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /**
              * @description When it was paid, at the earliest when the books began here. If that month is closed, it
              *     counts today.
@@ -11201,7 +11343,7 @@ export interface components {
              * Format: cents
              * @description Below zero, it is taken off.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly day: string;
             /** @description What it is for. The person reads it too. */
             readonly label: string;
@@ -11260,13 +11402,13 @@ export interface components {
              * @description Whole cents: 1999 is 19.99
              * @default null
              */
-            readonly late_cancel: number | null;
+            readonly late_cancel: Cents | null;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              * @default null
              */
-            readonly no_show: number | null;
+            readonly no_show: Cents | null;
         };
         readonly AgreedPay: {
             readonly agreement_id: string;
@@ -11452,7 +11594,7 @@ export interface components {
              * Format: cents
              * @description What everyone pays now for the whole session.
              */
-            readonly price?: number | null;
+            readonly price?: Cents | null;
             readonly service_id: string;
             /** @description Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking. */
             readonly takes_cards: boolean;
@@ -12021,7 +12163,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly each: number;
+            readonly each: Cents;
         };
         readonly BookableHours: {
             readonly hours: readonly components["schemas"]["OpenHours"][];
@@ -12117,7 +12259,7 @@ export interface components {
              * @description What they will be asked to pay for it, before tax that is added, unless the desk lets it
              *     pass.
              */
-            readonly fee?: number | null;
+            readonly fee?: Cents | null;
             readonly state: components["schemas"]["BookingState"];
             /** @description The visit was given back to the pass it came from. */
             readonly visit_returned: boolean;
@@ -12259,7 +12401,7 @@ export interface components {
              * Format: cents
              * @description What is paid here. Credit pays the rest of the order, once this is paid.
              */
-            readonly by_card: number;
+            readonly by_card: Cents;
             /** @description Until then the price holds. For a bill, until then it can be paid here. */
             readonly ends_at?: string | null;
             /** @description The buyer keeps a card here, and can pay with it after a code by email. */
@@ -12314,7 +12456,7 @@ export interface components {
              * Format: cents
              * @description The credit that they were promised.
              */
-            readonly reward: number;
+            readonly reward: Cents;
             readonly state: components["schemas"]["ReferralState"];
         };
         readonly BroughtVisits: {
@@ -12324,6 +12466,32 @@ export interface components {
             readonly no_shows: number;
             /** Format: uint32 */
             readonly visits: number;
+        };
+        /** @description The browsers of one kind of people on one day. */
+        readonly BrowserDay: {
+            readonly of: components["schemas"]["BrowserOf"];
+            /** Format: uint32 */
+            readonly older: number;
+            /** @description By the clock of the company, such as `2027-01-05`. */
+            readonly on: string;
+            /**
+             * Format: uint32
+             * @description What they sent stays closed to a quantum computer too.
+             */
+            readonly post_quantum: number;
+            /**
+             * Format: uint32
+             * @description Cloudflare did not say what connection these had.
+             */
+            readonly unknown: number;
+        };
+        /** @description Whose browser it is. */
+        readonly BrowserOf: ("staff" | "client") | "visitor";
+        readonly BrowserUse: {
+            /** @description What happens to clients whose browser has an older connection. Staff are always refused. */
+            readonly clients: components["schemas"]["OlderClients"];
+            /** @description The newest day first. A day without any browser is missing. */
+            readonly items: readonly components["schemas"]["BrowserDay"][];
         };
         readonly BuildState: "waiting" | "started" | "failed";
         /**
@@ -12478,7 +12646,7 @@ export interface components {
              * Format: cents
              * @description What is paid by card. Credit pays the rest of the order, once this is paid.
              */
-            readonly by_card: number;
+            readonly by_card: Cents;
             /**
              * @description Opens the form. Missing while the payment is still being made, so ask again a moment later,
              *     and once there is nothing left to do.
@@ -12542,19 +12710,19 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly banked: number;
+            readonly banked: Cents;
             readonly by_name: string;
             readonly cash_count_id: string;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly counted: number;
+            readonly counted: Cents;
             /**
              * Format: cents
              * @description What should have been in it.
              */
-            readonly expected: number;
+            readonly expected: Cents;
             readonly note?: string | null;
         };
         readonly CashDrawer: {
@@ -12563,7 +12731,7 @@ export interface components {
              * Format: cents
              * @description What should be in it now.
              */
-            readonly expected: number;
+            readonly expected: Cents;
             /** @description The newest first. */
             readonly items: readonly components["schemas"]["CashCounted"][];
         };
@@ -12681,7 +12849,7 @@ export interface components {
              * Format: cents
              * @description Below zero to take some back.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @description Why, for staff. */
             readonly note: string;
             readonly person_id: string;
@@ -13164,7 +13332,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly brought_in: number;
+            readonly brought_in: Cents;
             /** Format: uint32 */
             readonly member_visits: number;
         };
@@ -13267,7 +13435,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @constant */
             readonly type: "amount";
         };
@@ -13280,13 +13448,13 @@ export interface components {
              * Format: cents
              * @description What the code took off.
              */
-            readonly given: number;
+            readonly given: Cents;
             /**
              * Format: cents
              * @description What came in and stayed, without tax and tips. What went back as credit stayed. What was paid
              *     from a gift card or with credit came in before, so it does not count again.
              */
-            readonly income: number;
+            readonly income: Cents;
             /**
              * Format: uint32
              * @description Of these, how many were the first thing that a client bought.
@@ -13352,17 +13520,17 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly before: number;
+            readonly before: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly year_before: number;
+            readonly year_before: Cents;
         };
         readonly Compared2: {
             readonly measure: components["schemas"]["Measure"];
@@ -13390,6 +13558,8 @@ export interface components {
             /** @description Those that work now. It can be fewer than were asked for, if the person took rights out. */
             readonly apps: readonly components["schemas"]["LinkedApp"][];
         };
+        /** @description How a browser reached us. */
+        readonly Connection: "post_quantum" | "older" | "unknown";
         readonly ConnectionInfo: {
             /** @description What the account is known by there, such as an address. */
             readonly account: string;
@@ -13470,6 +13640,11 @@ export interface components {
         readonly Contact: {
             readonly address: components["schemas"]["ContactAddress"];
             readonly contact_point_id: string;
+            /**
+             * @description It was written down later, and does not open an account that keeps a card or answers to forms.
+             *     They sign in as before and prove it, or a manager lets them in with it.
+             */
+            readonly kept_closed: boolean;
             /** @description The one that messages go to. */
             readonly main: boolean;
             /** @description They sign in with it. */
@@ -13514,18 +13689,18 @@ export interface components {
              * @description What was then taken out for the bank.
              * @default 0
              */
-            readonly banked: number;
+            readonly banked: Cents;
             /**
              * Format: cents
              * @description All the money that was in it.
              */
-            readonly counted: number;
+            readonly counted: Cents;
             /**
              * Format: cents
              * @description What should have been in it when it was counted, as `get_cash_drawer` said. If something was
              *     sold since, the count is refused.
              */
-            readonly expected: number;
+            readonly expected: Cents;
             /** @default null */
             readonly note: string | null;
             readonly studio_id: string;
@@ -13620,7 +13795,6 @@ export interface components {
             readonly studio_id: string | null;
         };
         readonly CreateApiKey: {
-            /** Format: uint16 */
             readonly days: number;
             readonly name: string;
             readonly scopes: readonly components["schemas"]["ApiScope"][];
@@ -13870,7 +14044,7 @@ export interface components {
              * @description What everyone pays from now on. A gift card has none.
              * @default null
              */
-            readonly price: number | null;
+            readonly price: Cents | null;
             /**
              * @description Nothing means that no tax is due.
              * @default null
@@ -13992,13 +14166,18 @@ export interface components {
             readonly followed: boolean;
             /**
              * Format: cents
-             * @description Whole cents: 1999 is 19.99
+             * @description What they can spend.
              */
-            readonly left: number;
+            readonly left: Cents;
             readonly merchant_id: string;
             readonly merchant_name: string;
             /** @description The last 50, the newest first. */
             readonly moves: readonly components["schemas"]["CreditMoveInfo"][];
+            /**
+             * Format: cents
+             * @description What stands still besides, because a bank took back the money that it came from.
+             */
+            readonly stopped: Cents;
             /** @description The studios where it can be spent. */
             readonly studio_ids: readonly string[];
             /** @description The clock of the merchant, such as `America/New_York`. */
@@ -14009,7 +14188,7 @@ export interface components {
              * Format: cents
              * @description Below zero when it was spent or taken back.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly at: string;
             /** @description What staff wrote, for staff only. */
             readonly note?: string | null;
@@ -14026,12 +14205,12 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly least: number;
+            readonly least: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly most: number;
+            readonly most: Cents;
         };
         readonly CustomRoleInfo: {
             readonly custom_role_id: string;
@@ -14081,7 +14260,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly yearly: number;
+            readonly yearly: Cents;
         };
         readonly DecidedName: {
             readonly decision: components["schemas"]["NameDecision"];
@@ -14132,7 +14311,7 @@ export interface components {
              * Format: cents
              * @description If the session costs less, that is all there is to pay.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly kept: components["schemas"]["DepositKept"];
         };
         /** @description What happens to a deposit when the client cancels late or does not come. */
@@ -14142,8 +14321,21 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly with: components["schemas"]["DeskTender"];
+        };
+        /**
+         * @description What a studio decides about it. Read from what is stored, so a field that is missing there has
+         *     its usual value.
+         */
+        readonly DeskPolicy: {
+            /**
+             * Format: uint16
+             * @description The most that the desk takes off a sale by hand, in hundredths of a percent: 2000 is 20%.
+             *     More takes someone who may give passes away.
+             * @default 2000
+             */
+            readonly discount_most: number;
         };
         readonly DeskReader: {
             readonly name: string;
@@ -14152,6 +14344,14 @@ export interface components {
         readonly DeskReaders: {
             /** @description Empty where no cards are taken. */
             readonly items: readonly components["schemas"]["DeskReader"][];
+        };
+        readonly DeskRules: {
+            readonly rules: components["schemas"]["DeskPolicy"];
+            /**
+             * Format: uint32
+             * @description To send with the next change. That of the studio.
+             */
+            readonly version: number;
         };
         /** @description Money that is there at once, and that no provider brings. */
         readonly DeskTender: ("cash" | "check") | "external" | "credit";
@@ -14360,7 +14560,7 @@ export interface components {
              * Format: cents
              * @description Below zero, one of a closed month was taken back.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @description The day it counts in the books. It is a later one when the month was closed. */
             readonly counts_on: string;
             /** @description When it was paid. */
@@ -14579,12 +14779,12 @@ export interface components {
              * Format: cents
              * @description With its tax. Nothing if there is no such fee.
              */
-            readonly late_cancel?: number | null;
+            readonly late_cancel?: Cents | null;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly no_show?: number | null;
+            readonly no_show?: Cents | null;
         };
         /** @description What a column can hold. */
         readonly Field: ("given_name" | "family_name" | "email" | "phone" | "born_on" | "tags" | "last_visit_on" | "pass_id" | "visits_left" | "visits_total" | "bought_on" | "starts_on" | "expires_on" | "membership_id" | "next_bill_on" | "committed_until" | "ends_on" | "membership_state" | "frozen_until" | "amount" | "gift_code" | "session_id" | "service" | "staff" | "day" | "time" | "end_time" | "minutes" | "capacity" | "room" | "booking_id" | "booking_state" | "sale_id" | "description" | "paid_with" | "total") | "person_id" | "full_name" | "marketing" | "product" | "price" | "value_left" | "billed_every" | "booked_at" | "cancelled_at" | "waitlist_place" | "card_customer";
@@ -15273,6 +15473,8 @@ export interface components {
             readonly gift_card_id: string;
             readonly last_day?: string | null;
             readonly state: components["schemas"]["GiftCardState"];
+            /** @description The bank of the buyer took the money back. It is `void` until that is settled. */
+            readonly stopped: boolean;
         };
         readonly GiftCardState: "active" | "used" | "void" | "expired";
         readonly GiftCardUsed: {
@@ -15280,7 +15482,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
             /** @description Where the credit can be spent. */
@@ -15321,6 +15523,13 @@ export interface components {
             readonly product_id: string;
         };
         readonly GiveRole: {
+            /**
+             * @description Needed with the first role and with that of an owner, and only then: the email with which they
+             *     sign in, as they told it. It is added if they do not have it yet, and every other way into
+             *     their account ends.
+             * @default null
+             */
+            readonly email: string | null;
             readonly person_id: string;
             readonly role: components["schemas"]["RoleChoice"];
             /**
@@ -15412,7 +15621,7 @@ export interface components {
             readonly hidden: boolean;
             readonly post_id: string;
         };
-        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "sent_campaign";
+        readonly HistoryKind: ("joined" | "details_changed" | "contacts_changed" | "family_changed" | "tags_changed" | "levels_changed" | "form_signed" | "archived" | "restored" | "booked" | "waitlisted" | "place_offered" | "cancelled" | "cancelled_late" | "came" | "did_not_come" | "course_joined" | "course_left" | "pass_given" | "pass_changed" | "pass_ended" | "membership_joined" | "membership_changed" | "membership_ended" | "bought" | "money_back" | "credit_changed" | "sent_booking_news" | "sent_reminder" | "sent_request_news" | "sent_receipt" | "sent_bill" | "sent_card_news" | "sent_security_news") | "consent_changed" | "records_joined" | "dispute_settled" | "sent_campaign";
         readonly HistoryLine: {
             readonly at: string;
             /** @description Who did it. Missing when Openmind did it by itself. */
@@ -15463,7 +15672,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly rate: number;
+            readonly rate: Cents;
         };
         readonly IdeaCreated: {
             readonly idea_id: string;
@@ -15632,13 +15841,18 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
         };
         readonly Instance: {
             readonly api: components["schemas"]["ApiVersions"];
             readonly brand: components["schemas"]["Brand"];
+            /**
+             * @description How this browser reached the instance. With an `older` connection a client should be told to
+             *     update it, and whoever works here cannot sign in.
+             */
+            readonly connection: components["schemas"]["Connection"];
             /**
              * @description What this instance offers beyond the basics. An app hides what is not here, and ignores
              *     a word it does not know.
@@ -15712,7 +15926,7 @@ export interface components {
              * Format: cents
              * @description Above zero it is a debit, and below zero a credit.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @description Another merchant of the franchise. */
             readonly other_merchant_id?: string | null;
         };
@@ -15832,6 +16046,11 @@ export interface components {
         /** @description Lets go of the bill of a private session that nobody paid. */
         readonly LetBillGo: {
             readonly order_id: string;
+        };
+        /** @description Lets someone sign in with an email that was written down later. It forgets their saved cards. */
+        readonly LetClientIn: {
+            readonly contact_point_id: string;
+            readonly person_id: string;
         };
         readonly LetterGives: {
             /** @description What it is called, by language. */
@@ -16289,7 +16508,7 @@ export interface components {
              * Format: cents
              * @description For each period, before tax that is added. Missing for who may not see it.
              */
-            readonly price?: number | null;
+            readonly price?: Cents | null;
             readonly product_id: string;
             readonly started_on: string;
             readonly state: components["schemas"]["MembershipState"];
@@ -16379,7 +16598,7 @@ export interface components {
              * Format: cents
              * @description How much more the books say. A debt counts as below zero.
              */
-            readonly over: number;
+            readonly over: Cents;
             readonly part: components["schemas"]["CheckedPart"];
         };
         /** @description When someone does not come. */
@@ -16409,7 +16628,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly costs: number;
+            readonly costs: Cents;
             /** @description Three letters, such as `USD`. Every amount is in it. */
             readonly currency: string;
             /** @description What was earned and what it cost, over the days asked for. */
@@ -16418,7 +16637,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly income: number;
+            readonly income: Cents;
             readonly merchant_id: string;
             readonly merchant_name: string;
             /** @description All merchants of the company, whose books can be asked for in the same way. */
@@ -16427,7 +16646,7 @@ export interface components {
              * Format: cents
              * @description Income less costs.
              */
-            readonly result: number;
+            readonly result: Cents;
             /** @description What the studio has and owes at the end of the last day. */
             readonly standing: readonly components["schemas"]["StatementLine"][];
         };
@@ -16599,7 +16818,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly carried: number;
+            readonly carried: Cents;
             readonly currency: string;
             readonly from: string;
             readonly lines: readonly components["schemas"]["OwedLine"][];
@@ -16610,12 +16829,12 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly to_pay: number;
+            readonly to_pay: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly total: number;
+            readonly total: Cents;
             readonly until: string;
         };
         readonly MyPlace: {
@@ -16642,7 +16861,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly rewards: number;
+            readonly rewards: Cents;
             /** @description The studios where the code works. */
             readonly studio_ids: readonly string[];
             /**
@@ -16721,6 +16940,8 @@ export interface components {
             /** @description `utm_source`, such as `instagram`. It counts as `other` when no link of the plan has it. */
             readonly source: string;
         };
+        /** @description Counts this browser, once a day. We see ourselves what connection it has and who signed in. */
+        readonly NoteBrowser: Record<string, never>;
         readonly NoteContent: {
             readonly audience: components["schemas"]["Audience2"];
             /** @description It shows when the client is checked in. */
@@ -16812,7 +17033,7 @@ export interface components {
             readonly note_id: string;
         };
         /** @description Why two records cannot be joined, or not yet. */
-        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "both_have_cards" | "same_session" | "same_request" | "kept_out";
+        readonly Obstacle: "same_course" | "works_here" | "family" | "both_sign_in" | "same_membership" | "payment_under_way" | "same_session" | "same_request" | "kept_out";
         readonly Occasion: "first_visit" | "stayed_away" | "free_class" | "pass_ends_soon" | "pass_ends_last" | "bring_friend" | "review";
         /** @description Something in the account that the books cannot tell the whole of. */
         readonly OddMove: {
@@ -16820,7 +17041,7 @@ export interface components {
              * Format: cents
              * @description Below zero, it left the account.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly at: string;
             readonly currency: string;
             /**
@@ -16845,13 +17066,13 @@ export interface components {
              * Format: cents
              * @description What someone new pays, where that is less.
              */
-            readonly new_client_price?: number | null;
+            readonly new_client_price?: Cents | null;
             /**
              * Format: cents
              * @description What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
              *     for what only new clients can buy, or only people with some tag.
              */
-            readonly price?: number | null;
+            readonly price?: Cents | null;
             readonly product_id: string;
             /** @description Whether tax is added to these prices, or is in them already. */
             readonly tax_mode: components["schemas"]["TaxMode"];
@@ -16962,6 +17183,11 @@ export interface components {
             readonly notices: components["schemas"]["OldNotices"];
             readonly site: string;
         };
+        /**
+         * @description What becomes of a client whose browser has an older connection. Staff are always refused.
+         * @enum {string}
+         */
+        readonly OlderClients: "warn" | "refuse";
         /** @description What the old system tells by itself about bookings and cancels. */
         readonly OldNotices: {
             /** @description Where it sends them. */
@@ -17092,7 +17318,7 @@ export interface components {
              * Format: cents
              * @description What it costs with them, where that differs.
              */
-            readonly own_price?: number | null;
+            readonly own_price?: Cents | null;
         };
         /** @description One way to have a private service, such as "60 minutes, alone, at the studio". */
         readonly OptionPlan: {
@@ -17174,7 +17400,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly discount: number;
+            readonly discount: Cents;
             readonly lines: readonly components["schemas"]["OrderLineInfo"][];
             /**
              * Format: int64
@@ -17192,41 +17418,47 @@ export interface components {
             /** @description Set when it began on a website of the studio. */
             readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
+            /**
+             * Format: uint32
+             * @description How many visits to come use what a payment paid for that a bank took back. They stay until
+             *     someone cancels them.
+             */
+            readonly still_booked: number;
             readonly studio_id: string;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly subtotal: number;
+            readonly subtotal: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly tax: number;
+            readonly tax: Cents;
             /** @description The clock of the studio, such as `America/New_York`. */
             readonly time_zone: string;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly tip: number;
+            readonly tip: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly tip_refunded: number;
+            readonly tip_refunded: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly total: number;
+            readonly total: Cents;
         };
         readonly OrderLineInfo: {
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly discount: number;
+            readonly discount: Cents;
             readonly for_person_id?: string | null;
             /** @description The gift card it gave. */
             readonly gift_card?: components["schemas"]["GiftCardInfo"] | null;
@@ -17246,22 +17478,22 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly refunded: number;
+            readonly refunded: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly tax: number;
+            readonly tax: Cents;
             /**
              * Format: cents
              * @description With tax.
              */
-            readonly total: number;
+            readonly total: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly unit: number;
+            readonly unit: Cents;
         };
         readonly Orders: {
             readonly items: readonly components["schemas"]["OrderInfo"][];
@@ -17286,7 +17518,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly to_pay: number;
+            readonly to_pay: Cents;
             readonly until: string;
         };
         /** @description What booking would do now. */
@@ -17312,7 +17544,7 @@ export interface components {
              * Format: cents
              * @description What this statement pays. Below zero, it was paid too much before.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly basis: components["schemas"]["PayBasis"];
             readonly day: string;
             /** @description The name of the service, or what a person wrote. Empty for hours and a salary. */
@@ -17321,12 +17553,12 @@ export interface components {
              * Format: cents
              * @description What an earlier statement paid for it.
              */
-            readonly paid_before: number;
+            readonly paid_before: Cents;
             /**
              * Format: cents
              * @description What it is worth altogether.
              */
-            readonly worth: number;
+            readonly worth: Cents;
         };
         /** @description A period that is not paid. */
         readonly OwedPeriod: {
@@ -17342,7 +17574,7 @@ export interface components {
              * Format: cents
              * @description With tax.
              */
-            readonly total: number;
+            readonly total: Cents;
         };
         /** @description The person who may do everything. More owners can be added later. */
         readonly Owner: {
@@ -17418,6 +17650,8 @@ export interface components {
             readonly of_membership: boolean;
             readonly pass_id: string;
             readonly state: components["schemas"]["PassState"];
+            /** @description The bank of whoever bought it took the money back. It pays for nothing until that is settled. */
+            readonly stopped: boolean;
             /** @description The last good day, once it is known. */
             readonly until?: string | null;
         };
@@ -17642,13 +17876,23 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly payment_id: string;
             /**
              * Format: cents
              * @description Also what is still on its way back.
              */
-            readonly refunded: number;
+            readonly refunded: Cents;
+            /**
+             * @description What it paid for and is not used stands still, until the bank gives the money back or staff
+             *     settle it.
+             */
+            readonly stopped: boolean;
+            /**
+             * Format: cents
+             * @description What the bank of the client took back. It cannot be paid back once more.
+             */
+            readonly taken_back: Cents;
             readonly with: components["schemas"]["Tender"];
         };
         readonly PaymentState: ("starting" | "processing" | "cancelling" | "succeeded" | "failed" | "cancelled") | "needs_client" | "uncertain";
@@ -17661,13 +17905,13 @@ export interface components {
              * Format: cents
              * @description Below zero, Stripe took it from the bank.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly arrives_on: string;
             /**
              * Format: cents
              * @description The part of it that was not paid here.
              */
-            readonly elsewhere: number;
+            readonly elsewhere: Cents;
             readonly payout_id: string;
             readonly state: components["schemas"]["PayoutState"];
         };
@@ -17693,12 +17937,12 @@ export interface components {
              * Format: cents
              * @description What was in the account then, and is on the way to the bank next.
              */
-            readonly waiting: number;
+            readonly waiting: Cents;
             /**
              * Format: cents
              * @description The part of it that was not paid here.
              */
-            readonly waiting_elsewhere: number;
+            readonly waiting_elsewhere: Cents;
         };
         readonly PayoutState: ("on_the_way" | "arrived") | "failed";
         readonly PayPaid: {
@@ -17730,7 +17974,7 @@ export interface components {
              * Format: cents
              * @description Paid too much before. Below zero, or nothing.
              */
-            readonly carried: number;
+            readonly carried: Cents;
             /** @description What is missing before it can be released. */
             readonly gaps: readonly components["schemas"]["PayGap"][];
             /** @description Why it waits. */
@@ -17755,19 +17999,19 @@ export interface components {
              * Format: cents
              * @description Never below zero: what is left of that goes to the next statement.
              */
-            readonly to_pay: number;
+            readonly to_pay: Cents;
             /**
              * Format: cents
              * @description The sum of its lines. Until it is released it can change.
              */
-            readonly total: number;
+            readonly total: Cents;
         };
         readonly PayTerms: {
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly base: number;
+            readonly base: Cents;
             /** @default null */
             readonly bonus: components["schemas"]["Bonus"] | null;
             /** @constant */
@@ -17778,18 +18022,18 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly each: number;
+            readonly each: Cents;
             /**
              * Format: cents
              * @description At least this much, also when nobody came.
              */
-            readonly least: number;
+            readonly least: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              * @default null
              */
-            readonly most: number | null;
+            readonly most: Cents | null;
             /** @constant */
             readonly type: "per_person";
             readonly who: components["schemas"]["WhoCounts"];
@@ -17798,7 +18042,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly rate: number;
+            readonly rate: Cents;
             /** @constant */
             readonly type: "per_taught_hour";
             readonly who: components["schemas"]["WhoCounts"];
@@ -17807,7 +18051,7 @@ export interface components {
              * Format: cents
              * @description Taken off after that, such as for materials.
              */
-            readonly costs: number;
+            readonly costs: Cents;
             /**
              * Format: uint16
              * @description Taken off first, for what the payment provider keeps, in hundredths of a percent.
@@ -17817,13 +18061,13 @@ export interface components {
              * Format: cents
              * @description At least this much.
              */
-            readonly least: number;
+            readonly least: Cents;
             /**
              * Format: cents
              * @description What a visit counts as that somebody made with a membership or another pass without a
              *     limit, because no single visit has a price there.
              */
-            readonly member_visit: number;
+            readonly member_visit: Cents;
             /**
              * Format: uint16
              * @description In hundredths of a percent.
@@ -17836,7 +18080,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly rate: number;
+            readonly rate: Cents;
             /** @constant */
             readonly type: "hourly";
         } | {
@@ -17846,7 +18090,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly yearly: number;
+            readonly yearly: Cents;
         } | {
             /** @constant */
             readonly type: "not_paid_here";
@@ -17857,12 +18101,12 @@ export interface components {
              * Format: cents
              * @description The same for what it pays, which also follows from the statements before it.
              */
-            readonly to_pay: number;
+            readonly to_pay: Cents;
             /**
              * Format: cents
              * @description The sum of the lines as it was shown, so that nobody releases what they did not see.
              */
-            readonly total: number;
+            readonly total: Cents;
         };
         readonly PayWith: {
             /** @description Stripe's name for it, which only our key can use. */
@@ -18271,7 +18515,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly on: string;
             /** @constant */
             readonly type: "next_bill";
@@ -18324,7 +18568,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly audience: components["schemas"]["Audience"];
             readonly from: string;
             readonly label?: string | null;
@@ -18354,7 +18598,7 @@ export interface components {
             readonly status: number;
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
-        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved";
+        readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -18425,7 +18669,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly sign_up_fee: number;
+            readonly sign_up_fee: Cents;
             /** @constant */
             readonly type: "membership";
             readonly uses: components["schemas"]["UsesPerPeriod"];
@@ -18435,7 +18679,7 @@ export interface components {
             readonly type: "course";
         } | {
             /** @description Amounts to choose from. */
-            readonly choices: readonly number[];
+            readonly choices: readonly Cents[];
             /** @description Any amount between these two. */
             readonly custom?: components["schemas"]["CustomAmount"] | null;
             readonly lasts: components["schemas"]["Lasts"];
@@ -18695,6 +18939,11 @@ export interface components {
             /** @description With none, they can be joined. */
             readonly obstacles: readonly components["schemas"]["Obstacle"][];
             readonly other: components["schemas"]["RecordSide"];
+            /**
+             * @description One of them has a card, credit, a pass, a membership, answers to forms or someone to look
+             *     after. Then it takes `passes.adjust` too.
+             */
+            readonly takes_manager: boolean;
         };
         readonly RecordSide: {
             readonly archived: boolean;
@@ -18708,6 +18957,9 @@ export interface components {
             readonly contacts: readonly components["schemas"]["ContactAddress"][];
             readonly family_name: string;
             readonly given_name: string;
+            /** @description It does not go along. The one that stays keeps its own only if the other does not sign in. */
+            readonly has_card: boolean;
+            readonly has_credit: boolean;
             /**
              * Format: uint32
              * @description Memberships that have not ended.
@@ -18748,7 +19000,7 @@ export interface components {
              * Format: cents
              * @description The credit that the client gets, once the friend has come.
              */
-            readonly reward: number;
+            readonly reward: Cents;
             /**
              * Format: uint32
              * @description To send with the next change.
@@ -18762,7 +19014,7 @@ export interface components {
              * Format: cents
              * @description The credit that the caller gets, once the friend has come.
              */
-            readonly reward: number;
+            readonly reward: Cents;
         };
         /** @description One merchant. */
         readonly ReferralResult: {
@@ -18777,12 +19029,12 @@ export interface components {
              * Format: cents
              * @description What the friends got off.
              */
-            readonly given: number;
+            readonly given: Cents;
             /**
              * Format: cents
              * @description What came in and stayed of the first sales, without tax and tips.
              */
-            readonly income: number;
+            readonly income: Cents;
             readonly merchant_id: string;
             readonly merchant_name: string;
             /** @description Nothing until someone has set it. */
@@ -18796,7 +19048,7 @@ export interface components {
              * Format: cents
              * @description The credit that clients got.
              */
-            readonly rewards: number;
+            readonly rewards: Cents;
         };
         /** @description Those of the studios where the caller does marketing. */
         readonly ReferralResults: {
@@ -18812,7 +19064,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly at: string;
             readonly back_to: components["schemas"]["BackTo"];
             /** @description Nothing for the tip. */
@@ -18830,7 +19082,7 @@ export interface components {
              * Format: cents
              * @description With tax.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly back_to: components["schemas"]["BackTo"];
             readonly order_id: string;
             /**
@@ -18981,7 +19233,7 @@ export interface components {
              * Format: cents
              * @description With tax, as it is today.
              */
-            readonly price: number;
+            readonly price: Cents;
         };
         /**
          * @description Both secrets sign for a week, so the server can be given the new one in peace. Until then there is
@@ -19023,7 +19275,7 @@ export interface components {
              * Format: cents
              * @description What of this order is in the number.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @description Who bought it. Missing for a sale at the desk to someone who gave no name. */
             readonly buyer_name?: string | null;
             /** Format: uint32 */
@@ -19301,20 +19553,11 @@ export interface components {
         };
         /** @description Every rule of a studio about bookings. */
         readonly RuleSet: {
-            /**
-             * Format: uint32
-             * @description How many minutes before the start one can still cancel for free.
-             */
+            /** @description How many minutes before the start one can still cancel for free. */
             readonly cancel_minutes: number;
-            /**
-             * Format: uint32
-             * @description How many minutes before the start booking closes.
-             */
+            /** @description How many minutes before the start booking closes. */
             readonly closes_minutes: number;
-            /**
-             * Format: uint16
-             * @description Days added to a pass that ends within a week, when the studio cancels a session.
-             */
+            /** @description Days added to a pass that ends within a week, when the studio cancels a session. */
             readonly extra_days: number;
             /** @default no_limit */
             readonly fee_for: components["schemas"]["FeeFor"];
@@ -19324,41 +19567,28 @@ export interface components {
              * @description Where `late_cancel` is `fee`: how much, before tax that is added.
              * @default 0
              */
-            readonly late_fee: number;
+            readonly late_fee: Cents;
             readonly no_show: components["schemas"]["MissedRule"];
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              * @default 0
              */
-            readonly no_show_fee: number;
-            /**
-             * Format: uint32
-             * @description How long an offered place is kept.
-             */
+            readonly no_show_fee: Cents;
+            /** @description How long an offered place is kept. */
             readonly offer_minutes: number;
-            /**
-             * Format: uint16
-             * @description How many days before the start booking opens.
-             */
+            /** @description How many days before the start booking opens. */
             readonly opens_days: number;
-            /**
-             * Format: uint32
-             * @description In these last minutes nobody is moved up from the waitlist.
-             */
+            /** @description In these last minutes nobody is moved up from the waitlist. */
             readonly quiet_minutes: number;
             /**
-             * Format: uint16
              * @description How many hours before the start clients are reminded by email, unless they chose for
              *     themselves. 0 is never.
              * @default 24
              */
             readonly remind_hours: number;
             readonly waitlist: components["schemas"]["WaitlistRule"];
-            /**
-             * Format: uint16
-             * @description How many can wait for one session.
-             */
+            /** @description How many can wait for one session. */
             readonly waitlist_most: number;
             readonly without_pass: components["schemas"]["WithoutPass"];
         };
@@ -19452,7 +19682,6 @@ export interface components {
         };
         /** @description Off the whole sale, before tax that is added. */
         readonly SaleDiscount: {
-            /** Format: uint16 */
             readonly bps: number;
             /** @constant */
             readonly type: "percent";
@@ -19461,7 +19690,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             /** @constant */
             readonly type: "amount";
         } | {
@@ -19475,7 +19704,7 @@ export interface components {
              * @description Of a gift card, whose buyer chooses it. Anything else has its price.
              * @default null
              */
-            readonly amount: number | null;
+            readonly amount: Cents | null;
             /**
              * @description Who gets the pass. The buyer, if nobody is named.
              * @default null
@@ -19523,12 +19752,12 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly discounts: number;
+            readonly discounts: Cents;
             /**
              * Format: cents
              * @description Gift cards sold.
              */
-            readonly gift_cards: number;
+            readonly gift_cards: Cents;
             /**
              * Format: uint32
              * @description How many orders were paid.
@@ -19538,27 +19767,27 @@ export interface components {
              * Format: cents
              * @description Given back in these days, also of what was sold before them. Not of gift cards or tips.
              */
-            readonly refunded: number;
+            readonly refunded: Cents;
             /**
              * Format: cents
              * @description After discounts. Gift cards are left out, because what is bought with them counts.
              */
-            readonly sold: number;
+            readonly sold: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly tax: number;
+            readonly tax: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly tips: number;
+            readonly tips: Cents;
             /**
              * Format: cents
              * @description What the visits in these days were worth.
              */
-            readonly visits_worth: number;
+            readonly visits_worth: Cents;
         };
         readonly SaveCardForm: {
             /** @description Opens the form. */
@@ -19919,6 +20148,12 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        readonly SetDeskRules: {
+            readonly rules: components["schemas"]["DeskPolicy"];
+            readonly studio_id: string;
+            /** Format: uint32 */
+            readonly version: number;
+        };
         readonly SetFlag: {
             readonly environment: components["schemas"]["Environment"];
             /**
@@ -20038,6 +20273,9 @@ export interface components {
         readonly SetMyWorkHours: {
             readonly hours: components["schemas"]["WorkHours"];
         };
+        readonly SetOlderClients: {
+            readonly clients: components["schemas"]["OlderClients"];
+        };
         /** @description Another last day. A pass that has not started yet then starts today. */
         readonly SetPassEnd: {
             readonly pass_id: string;
@@ -20086,7 +20324,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly audience: components["schemas"]["Audience"];
             /**
              * @description Nothing means now.
@@ -20113,7 +20351,7 @@ export interface components {
              * Format: cents
              * @description More than zero.
              */
-            readonly reward: number;
+            readonly reward: Cents;
             /**
              * Format: uint32
              * @description That of the offer so far, or 0 when there is none.
@@ -20201,6 +20439,13 @@ export interface components {
              * @description To send with the next change of this setting.
              */
             readonly version: number;
+        };
+        /** @description Lets what a payment paid for count again, although the bank of the client took it back. */
+        readonly SettleDispute: {
+            readonly order_id: string;
+            readonly payment_id: string;
+            /** @description How it was settled, for staff. */
+            readonly reason: string;
         };
         /** @description How long the way to a client takes, from now on. What is booked keeps the time it has. */
         readonly SetTravelTime: {
@@ -20514,22 +20759,22 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly discounts: number;
+            readonly discounts: Cents;
             readonly name: string;
             readonly product_id: string;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly refunded: number;
+            readonly refunded: Cents;
             /**
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly sold: number;
+            readonly sold: Cents;
         };
         /** @description What an entry is about. Each thing has one entry of a kind, so writing it twice is refused. */
-        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "journal_entry";
+        readonly SourceKind: ("order" | "payment" | "refund" | "pass_use" | "pass" | "gift_card" | "credit_move" | "cash_count" | "import_run") | "balance_line" | "hosted_use" | "billing_period" | "pay_statement" | "paid_statement" | "expense" | "restore" | "journal_entry";
         readonly SourceResult: {
             readonly counts: components["schemas"]["ResultCounts"];
             /** @description One for each currency. */
@@ -20696,7 +20941,7 @@ export interface components {
              * @description Whole cents: 1999 is 19.99
              * @default 0
              */
-            readonly tip: number;
+            readonly tip: Cents;
         };
         /** @description Sends the buyer a code, with which a card they keep can pay this one order. */
         readonly StartSavedCard: Record<string, never>;
@@ -20760,7 +21005,7 @@ export interface components {
              * Format: cents
              * @description Income and debts are above zero.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly group: components["schemas"]["Group"];
             /** @description Another merchant of the franchise, when this is owed by it, or to it when below zero. */
             readonly other_merchant_id?: string | null;
@@ -21372,7 +21617,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly order: components["schemas"]["OrderInfo"];
             readonly payment_id: string;
             readonly since: string;
@@ -21699,7 +21944,7 @@ export interface components {
              * Format: cents
              * @description Before tax that is added.
              */
-            readonly amount: number;
+            readonly amount: Cents;
             readonly currency: string;
             readonly due_at: string;
         };
@@ -21719,6 +21964,7 @@ export interface components {
         /** @description How a client gets a time. */
         readonly Way: "at_once" | "ask_first" | "staff_only";
         readonly WebhookInfo: {
+            /** @description For an agent only its host. */
             readonly address: string;
             /** @description Until then the secret before the last one signs too, and no new one can be made. */
             readonly both_sign_until?: string | null;
@@ -21829,7 +22075,7 @@ export interface components {
              * Format: cents
              * @description Whole cents: 1999 is 19.99
              */
-            readonly worth: number;
+            readonly worth: Cents;
         };
         readonly WriteNote: {
             readonly content: components["schemas"]["NoteContent"];
@@ -24839,6 +25085,115 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["BookingOptions"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_browser_use: {
+        readonly parameters: {
+            readonly query: {
+                readonly days: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["BrowserUse"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly note_browser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["NoteBrowser"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_older_clients: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "clients": "refuse"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetOlderClients"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -35606,6 +35961,49 @@ export interface operations {
             };
         };
     };
+    readonly settle_dispute: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "order_id": "ord_00000000010000000000000000",
+                 *       "payment_id": "pay_00000000010000000000000000",
+                 *       "reason": "Paid in cash"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SettleDispute"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OrderInfo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_expenses: {
         readonly parameters: {
             readonly query: {
@@ -37252,6 +37650,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ContactAdded"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly let_client_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "contact_point_id": "cnt_00000000010000000000000000",
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LetClientIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -41358,6 +41798,82 @@ export interface operations {
             };
         };
     };
+    readonly get_desk_rules: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DeskRules"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_desk_rules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "rules": {
+                 *         "discount_most": 2000
+                 *       },
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetDeskRules"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly open_studio: {
         readonly parameters: {
             readonly query?: never;
@@ -42300,6 +42816,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "email": "ana@example.com",
                  *       "person_id": "per_00000000010000000000000000",
                  *       "role": {
                  *         "role": "front_desk",

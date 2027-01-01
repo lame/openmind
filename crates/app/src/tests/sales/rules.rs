@@ -52,7 +52,7 @@ impl Till {
 
 fn percent(bps: u16, lines: Vec<SaleLine>) -> StartSale {
     StartSale {
-        discount: Some(SaleDiscount::Percent { bps }),
+        discount: Some(SaleDiscount::Percent { bps: bps.into() }),
         ..cart(lines)
     }
 }
@@ -136,10 +136,12 @@ fn who_may_not_give_passes_cannot_sell_one_for_nothing() {
     let pack = |bps| percent(bps, vec![line(&till.pack, 1)]);
     let refused = till.office.act(CY, &pack(10_000));
     assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
-    assert!(till.office.act(CY, &pack(5_000)).is_ok());
+    assert!(till.office.act(CY, &pack(2_000)).is_ok());
     assert!(till.office.act(ANA, &pack(10_000)).is_ok());
     let mat = percent(10_000, vec![line(&till.mat, 1)]);
-    assert!(till.office.act(CY, &mat).is_ok());
+    let refused = till.office.act(CY, &mat);
+    assert_eq!(code(refused), Some(ProblemCode::WrongFields));
+    assert!(till.office.act(ANA, &mat).is_ok());
     // What the studio itself gives away, the desk hands out.
     let free = price(&till.pack, 0, Audience::NewClients);
     assert!(till.office.act(ANA, &free).is_ok());
@@ -263,7 +265,7 @@ fn a_sale_has_at_most_five_payments_and_a_real_discount() {
         let refused = till
             .office
             .act(ANA, &percent(bps, vec![line(&till.mat, 1)]));
-        assert_eq!(wrong(refused)[0].0, "discount");
+        assert_eq!(wrong(refused)[0].0, "discount.bps");
     }
 }
 

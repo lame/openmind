@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { office } from '../../testing/harbour-week.ts';
 import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 import { covers, ratesOn, surelyCovers } from './visit-prices.tsx';
@@ -40,7 +41,7 @@ const visit: Schemas['ProductInfo'] = {
   prices: [
     {
       price_id: 'prc_1',
-      amount: 9_000,
+      amount: cents(9_000),
       from: '2027-01-01T00:00:00Z',
       audience: { type: 'everyone' },
     },
@@ -289,8 +290,8 @@ const rules: Schemas['RuleSet'] = {
   cancel_minutes: 720,
   late_cancel: 'keep_use',
   no_show: 'keep_use',
-  late_fee: 0,
-  no_show_fee: 0,
+  late_fee: cents(0),
+  no_show_fee: cents(0),
   fee_for: 'no_limit',
   waitlist: 'book_them',
   waitlist_most: 20,
@@ -320,6 +321,29 @@ it('changes the booking rules of a studio, and leaves the rest as it was', async
     expect.objectContaining({
       input: { studio_id: 'stu_1', version: 5, rules: { ...rules, cancel_minutes: 2_880 } },
     }),
+  ]);
+});
+
+it('sets how much the desk takes off a sale by itself', async () => {
+  const SET = '/api/v1/studios/desk-rules/set';
+  const sent = open('/settings/rules', {
+    ...answers,
+    '/api/v1/me': {
+      ...ana,
+      permissions: [{ permission: 'offer.edit' }, { permission: 'passes.adjust' }],
+    },
+    '/api/v1/studios/desk-rules': { rules: { discount_most: 2_000 }, version: 5 },
+    [SET]: {},
+  });
+  expect(await screen.findByText('20%')).toBeTruthy();
+  await press('Change: Sales at the desk, Bay');
+  await pick(/^The most that the desk takes off/, '120');
+  await press('Save');
+  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  await pick(/^The most that the desk takes off/, '12.5');
+  await press('Save');
+  expect(sent).toMatchObject([
+    { path: SET, input: { studio_id: 'stu_1', version: 5, rules: { discount_most: 1_250 } } },
   ]);
 });
 

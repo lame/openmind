@@ -17,7 +17,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-25 | Businesses with only private sessions are served as well as those with classes | [18](design/18-private-sessions.md) |
 | 2026-12-25 | Build without outside accounts for a time | [plan.md](plan.md) |
 | 2026-12-25 | Strict types, at most 10 branches in a function, and commit hooks that enforce it | [11](design/11-quality-gates.md) |
-| 2026-12-26 | All cryptography withstands quantum computers | [10](design/10-security-privacy.md) |
+| 2026-12-26 | All cryptography withstands quantum computers. Asked for again on 2026-12-31: the installer and the command line tool refuse a Node whose connections cannot (before 22.20 or 24.5) | [10](design/10-security-privacy.md) |
 | 2026-12-26 | No widgets for websites. The studio's own agent builds the page on our API, and choosing and paying stay on the studio's site | Widgets of other systems were too rigid. [19](design/19-site-interface.md) |
 | 2026-12-26 | A saved card may be used on a studio's site, after a fresh code by email each time | [19](design/19-site-interface.md) |
 | 2026-12-26 | The A/B tests can do what LaunchDarkly can | [21](design/21-flags.md), with what is left out and why |
@@ -36,6 +36,9 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-30 | At the first studio, requests reach both its old system and Openmind | To compare the answers before anything is switched over. [#170](https://github.com/lame/openmind/issues/170) |
 | 2026-12-31 | A rehearsal with a real studio's data is fine once the data stores are secured | [real-data-checklist.md](real-data-checklist.md), [#181](https://github.com/lame/openmind/issues/181) |
 | 2026-12-31 | The key that signs releases is kept in 1Password, and only its owner makes it | [ci-and-releases.md](ci-and-releases.md#the-key) |
+| 2026-12-31 | Staff with a browser whose connection a quantum computer could open later are refused. Clients are warned and can go on. The share of such browsers is counted, so that clients can be refused later: a setting, not a change of the code | [10](design/10-security-privacy.md#old-browsers) |
+| 2026-12-31 | The design allows for a choice of data store, with a PostgreSQL hosted elsewhere as one | Doubt that SQLite is fast enough in the long run. [29](design/29-data-store.md), [#193](https://github.com/lame/openmind/issues/193) |
+| 2026-12-31 | PostgreSQL support is built before v0.1, though v0.1 comes later by it | Asked with the measurements at hand. The advice was to build it after v0.1. [plan.md](plan.md#the-order) |
 
 ## Chosen while building, open to change
 
@@ -61,7 +64,11 @@ to change **before** the first studio.
 - Later periods of a membership cost the price of the day of joining, not the price for new clients.
 - A period that was wholly missed is never charged by itself.
 - Unused value of a pass is income two days after its last day. An accountant may want this as a setting.
+- A studio's currency has to have hundredths. The yen, the Korean won, the Kuwaiti dinar and others like them are refused at the set-up until amounts are written and read in their own unit everywhere.
 - Only restricted Stripe keys are taken. One Stripe account for each merchant.
+- The desk takes at most 20% off a sale by hand, until the studio sets another limit. More takes a manager.
+- Credit never becomes money again. For a check or money paid elsewhere, only an owner or an admin hands out cash. Nobody but an owner or an admin pays back or gives credit to themselves or to those they book for.
+- What a disputed payment paid for stands still until the bank gives the money back or staff settle it. Bookings that were made, and the membership itself, stay for a person to decide.
 - A gift card becomes credit once and whole. It can't be bought with a saved card, credit or another gift card on a website.
 - A bill for a private session comes a day after it. A saved card is not charged for it by itself.
 - A deposit goes back by itself; the kind of session says whether a late cancel or a no-show keeps it.
@@ -85,6 +92,12 @@ to change **before** the first studio.
 - If more than a fifth of something is gone at the next reading of an old system, a person has to look first. We only read there.
 - A new client has 30 days to come back, in the reports. Visits with a membership are worth 0 in what an instructor brought in.
 - A bookkeeper sees numbers, not the names of clients behind visits.
+- A saved card never goes along when two records are joined, and is saved again instead. It is a small burden for the client, and nobody pays with the card of someone else. An address that staff add later opens an account that keeps a card or answers to forms only once it is proven, or once a manager lets the client in with it. Whoever tries it before is sent to the studio, and gets no second account.
+- Joining records that hold something worth money takes a manager. The front desk joins the others alone.
+- Where a company has several merchants, notes and answers to forms are for the staff of those whose client someone is. A second owner is not refused: a booking is enough. Roles for the whole company see all.
+- Only owners and administrators name themselves a guardian. A link made while the guardian works here ends with their last role; one from before stays.
+- A first role, and that of an owner, goes with the email that opens the account, typed by whoever gives the role. All else that opened the account ends, also for a client who becomes staff and has to set a password or a passkey again. That is a small burden on one day, and it is then clear which one address opens the account. Other later roles need no email.
+- Only an owner changes how an owner is reached, joins a record into theirs or lets them in.
 
 ### Team
 
@@ -127,6 +140,12 @@ to change **before** the first studio.
 - Nothing is recorded. Guests come in with microphone and camera off. Their names are deleted after 90 days.
 - A new video is for nobody until staff choose, also after a restore.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
+- A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
+- After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
+- SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
+- With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
+  Cloudflare, a small server beside the database runs the same rules.
+- PostgreSQL is reached through Cloudflare's tunnel only, until a direct connection is shown to withstand quantum computers.
 - The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
 - A studio moves with its root key, on a ticket that only an owner makes. The new instance works only after the old one gave over, and the old one works again after that only if a person says that the new one is lost for good.
 
@@ -137,6 +156,8 @@ to change **before** the first studio.
   the browser through the API description, and add no crate to the Worker.
 - A mistake in one field is said before one between two fields, so a form can come back twice.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
+- The limit for the size of the Worker is ours, 4,200 kB compressed. It makes a jump in size a decision; the start does not get slower
+  up to there. `docs/design/13-open-points.md`, (h), has the figures.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

@@ -23,7 +23,7 @@ impl Office {
             studio_id: id(1),
             person_id: id(person),
             amount: cents(amount),
-            note: "A cold day".to_owned(),
+            note: "A cold day".into(),
         };
         self.act(ANA, &wanted)
     }
@@ -87,17 +87,20 @@ impl Desk {
         self.office.act(ANA, &paid)
     }
 
-    fn pays_back(&self, order: &OrderInfo, (payment, amount): (usize, i64), to: BackTo) -> Outcome {
-        let back = RefundOrder {
-            order_id: order.order_id.clone(),
-            order_line_id: Some(order.lines[0].order_line_id.clone()),
-            payment_id: order.payments[payment].payment_id.clone(),
-            amount: cents(amount),
-            back_to: to,
-            after: AfterRefund::Keeps,
-            reason: "Was ill".to_owned(),
-        };
-        self.office.act(ANA, &back)
+    fn pays_back(&self, order: &OrderInfo, what: (usize, i64), to: BackTo) -> Outcome {
+        self.office.act(ANA, &refund(order, what, to))
+    }
+}
+
+fn refund(order: &OrderInfo, (payment, amount): (usize, i64), to: BackTo) -> RefundOrder {
+    RefundOrder {
+        order_id: order.order_id.clone(),
+        order_line_id: Some(order.lines[0].order_line_id.clone()),
+        payment_id: order.payments[payment].payment_id.clone(),
+        amount: cents(amount),
+        back_to: to,
+        after: AfterRefund::Keeps,
+        reason: "Was ill".into(),
     }
 }
 
@@ -173,10 +176,51 @@ fn money_can_come_back_as_credit() {
     let next = desk.starts(Some(BO));
     let parts = [(DeskTender::Credit, 4_000), (DeskTender::Check, 6_000)];
     let next: OrderInfo = read(desk.pays(&next, &parts));
-    // What was paid with credit goes back to it, or out in cash.
+    // What was paid with credit goes back to it, and never out in cash.
     assert!(desk.pays_back(&next, (0, 1_500), BackTo::Original).is_ok());
     assert_eq!(desk.office.credit_left(BO), 1_500);
-    assert!(desk.pays_back(&next, (0, 2_500), BackTo::Cash).is_ok());
-    assert_eq!(desk.office.credit_left(BO), 1_500);
-    assert_eq!(desk.office.studio.holds("cash_on_hand"), 7_500);
+    let refused = desk.pays_back(&next, (0, 2_500), BackTo::Cash);
+    assert_eq!(wrong(refused)[0].0, "back_to");
+    assert!(desk.pays_back(&next, (0, 2_500), BackTo::Credit).is_ok());
+    assert_eq!(desk.office.credit_left(BO), 4_000);
+    assert_eq!(desk.office.studio.holds("cash_on_hand"), 10_000);
+}
+
+#[test]
+fn a_manager_gives_credit_to_others_and_not_to_themselves() {
+    let office = shop();
+    let give = |to: u8, amount: i64| ChangeCredit {
+        studio_id: id(1),
+        person_id: id(to),
+        amount: cents(amount),
+        note: "A cold day".into(),
+    };
+    assert!(office.give(ANA, CY, Role::Manager, Some(1)).is_ok());
+    assert!(office.act(CY, &give(BO, 500)).is_ok());
+    let refused = office.act(CY, &give(CY, 500));
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    // Whoever they book for is as good as themselves.
+    office.studio.script(
+        "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay)
+         SELECT 'per_00000000030000000000000000', 'per_00000000020000000000000000', 1, 0;",
+    );
+    let refused = office.act(CY, &give(BO, 500));
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    // Taking some back is no gift, and an owner may do both.
+    assert!(office.act(CY, &give(BO, -500)).is_ok());
+    assert!(office.act(ANA, &give(ANA, 500)).is_ok());
+}
+
+#[test]
+fn a_manager_pays_nothing_back_to_themselves() {
+    let desk = Desk::open();
+    let order = desk.starts(Some(BO));
+    let order: OrderInfo = read(desk.pays(&order, &[(DeskTender::Cash, 10_000)]));
+    let office = &desk.office;
+    assert!(office.give(ANA, BO, Role::Manager, Some(1)).is_ok());
+    let wanted = refund(&order, (0, 1_000), BackTo::Cash);
+    let refused = office.act(BO, &wanted);
+    assert_eq!(code(refused), Some(ProblemCode::NotAllowed));
+    assert!(office.give(ANA, CY, Role::Manager, Some(1)).is_ok());
+    assert!(office.act(CY, &wanted).is_ok());
 }

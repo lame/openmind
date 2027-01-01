@@ -70,6 +70,19 @@ fn write_own_row(tx: &impl Sql, manifest: &Manifest, size: u64) -> Result<(), Db
     Ok(())
 }
 
+/// The newest one from before an earlier restore knows again what that one forgot.
+fn note_restore(tx: &impl Sql, manifest: &Manifest, now: Timestamp) -> Result<(), DbFault> {
+    let id = manifest.backup_id.as_str();
+    tx.run("DELETE FROM restores WHERE newest_id = ?", &[id.into()])?;
+    tx.run(
+        "INSERT OR REPLACE INTO restores (at, backup_id, newest_id)
+         SELECT ?1, ?2, max(backup_id) FROM backups WHERE state = 'checked'
+         HAVING max(backup_id) > ?2",
+        &[at(now), id.into()],
+    )?;
+    Ok(())
+}
+
 /// What is due by now may have been done after the copy was made. What is due later was not, but for
 /// a campaign, which may have been sent earlier or called off since.
 fn hold_messages(tx: &impl Sql, now: Timestamp) -> Result<(), DbFault> {
@@ -539,7 +552,7 @@ fn after_accident(
     // What the calendars have now is not what the copy knows of them.
     tx.run("DELETE FROM own_calendars", &[])?;
     let knows_today = match &today {
-        Some(today) => today.put_into(tx)?,
+        Some(today) => today.put_into(tx, now)?,
         None => false,
     };
     if !knows_today {
@@ -547,6 +560,7 @@ fn after_accident(
     }
     skip_event_numbers(tx, last.filter(|_| knows_today))?;
     write_own_row(tx, manifest, size_bytes)?;
+    note_restore(tx, manifest, now)?;
     hold_messages(tx, now)?;
     let memberships_held = hold_bills(tx, now, knows_today)?;
     end_sessions(tx, now)?;

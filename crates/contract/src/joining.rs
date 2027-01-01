@@ -24,9 +24,16 @@ pub struct RecordsCompared {
     pub other: RecordSide,
     /// With none, they can be joined.
     pub obstacles: Vec<Obstacle>,
+    /// One of them has a card, credit, a pass, a membership, answers to forms or someone to look
+    /// after. Then it takes `passes.adjust` too.
+    pub takes_manager: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "a page shows all of them at once"
+)]
 pub struct RecordSide {
     pub person_id: Id<Person>,
     pub given_name: String,
@@ -46,6 +53,9 @@ pub struct RecordSide {
     pub passes: u32,
     /// Memberships that have not ended.
     pub memberships: u32,
+    pub has_credit: bool,
+    /// It does not go along. The one that stays keeps its own only if the other does not sign in.
+    pub has_card: bool,
 }
 
 /// Moves all that one record has to the other. It cannot be undone.

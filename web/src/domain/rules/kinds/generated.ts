@@ -22,6 +22,14 @@ export const kinds = {
   "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
   "most": 254
  },
+ "emailed_code": {
+  "pattern": "^[\\p{White_Space}\\-]*([0-9][\\p{White_Space}\\-]*){8}$",
+  "most": 20
+ },
+ "gift_code": {
+  "pattern": "^[ \\-]*([0-9A-Za-z][ \\-]*){16}$",
+  "most": 60
+ },
  "hashtag": {
   "pattern": "^#?[\\p{Alphabetic}\\p{N}_]{1,100}$",
   "most": 101
@@ -63,6 +71,10 @@ export const kinds = {
   "most": 60
  },
  "web_address": {
+  "pattern": "^https://[^\\s/?#\\\\@]+(/[^\\s?#\\\\@]*)?$",
+  "most": 500
+ },
+ "web_address_2": {
   "pattern": "^https://(?=[^/?#]*\\.)[\\p{Alphabetic}\\p{N}\\-.:]+([/?#][^\\s\\x00-\\x1f\\x7f-\\x9f]*)?$",
   "most": 500
  }

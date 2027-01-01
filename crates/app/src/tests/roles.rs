@@ -87,7 +87,7 @@ fn a_role_of_the_company_gives_what_was_picked_and_a_change_counts_at_once() {
     let role = RoleChoice::Custom {
         custom_role_id: custom_role_id.clone(),
     };
-    assert!(office.act(ANA, &give(BO, role, Some(1))).is_ok());
+    assert!(office.gives(ANA, give(BO, role, Some(1))).is_ok());
     let held = |permission, studio: Option<u8>| HeldPermission {
         permission,
         studio_id: studio.map(id::<StudioKind>),

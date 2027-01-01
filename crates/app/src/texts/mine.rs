@@ -12,7 +12,7 @@ use openmind_core::id::{Id, Merchant, Person};
 use openmind_core::keys::RootKey;
 use openmind_core::texting::{read_answers_at, says_stop};
 use openmind_ports::database::DbFault;
-use openmind_ports::repos::directory::Reach;
+use openmind_ports::repos::directory::{Reach, Written};
 use openmind_ports::repos::texts::TextPurpose;
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use schemars::JsonSchema;
@@ -157,7 +157,7 @@ fn keep_phone(
     if find()?.is_none() {
         repos
             .directory()
-            .add_contact(person, &ask.new_id()?, &reach)?;
+            .add_contact(person, &ask.new_id()?, &reach, Written::Later)?;
     }
     if let Some(row) = find()?.filter(|row| !row.is_main) {
         repos.directory().make_main(person, &row)?;

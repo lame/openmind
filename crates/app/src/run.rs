@@ -71,6 +71,7 @@ struct About {
     facts: Facts,
     risk: Risk,
     is_secret: bool,
+    is_remembered: bool,
 }
 
 /// A request that was read, with the fields that do not fit.
@@ -85,6 +86,7 @@ impl<C: Command> Ready for Whole<C> {
             facts: C::FACTS,
             risk: self.input.risk(),
             is_secret: C::SHOWN_ONCE,
+            is_remembered: C::IS_REMEMBERED,
         }
     }
 
@@ -261,7 +263,8 @@ struct Once {
     is_secret: bool,
     /// `None` for a visitor: strangers cannot be told apart, so nobody may read another's answer
     /// by guessing a key. A command open to visitors must itself be safe to repeat.
-    /// Only `note_flags_shown` is not: its counts are about right and decide nothing.
+    /// Only `note_flags_shown` and `note_browser` are not: their counts are about right and decide
+    /// nothing by themselves. Also `None` for a command that is not remembered.
     key: Option<ReceiptKey>,
 }
 
@@ -288,10 +291,12 @@ impl Once {
                 .root
                 .mark_text(Purpose::Request, &command.understood()?),
             is_secret: about.is_secret,
-            key: actor.map(|actor| ReceiptKey {
-                actor,
-                idempotency_key: key.to_owned(),
-            }),
+            key: actor
+                .filter(|_| about.is_remembered)
+                .map(|actor| ReceiptKey {
+                    actor,
+                    idempotency_key: key.to_owned(),
+                }),
         })
     }
 

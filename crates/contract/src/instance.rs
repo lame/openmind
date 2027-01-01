@@ -1,5 +1,6 @@
 //! What an app asks an instance first: who it is, and what it can do.
 
+use openmind_core::connection::Connection;
 use openmind_core::looks::Color;
 use openmind_core::outside::Provider;
 use schemars::JsonSchema;
@@ -17,6 +18,9 @@ pub struct Instance {
     /// The other services that people can sign in with.
     pub sign_in_with: Vec<OutsideService>,
     pub api: ApiVersions,
+    /// How this browser reached the instance. With an `older` connection a client should be told to
+    /// update it, and whoever works here cannot sign in.
+    pub connection: Connection,
     /// What this instance offers beyond the basics. An app hides what is not here, and ignores
     /// a word it does not know.
     pub features: Vec<String>,

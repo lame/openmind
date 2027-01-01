@@ -104,6 +104,18 @@ pub struct PaymentRow {
     pub tender: Tender,
     pub amount: Cents,
     pub refunded: Cents,
+    /// What the bank of the client took back, and did not give back since.
+    pub taken_back: Cents,
+    /// What it paid for stands still, because nobody settled that yet.
+    pub stopped: bool,
+}
+
+/// Staff settled with the client what a bank took back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettledDispute {
+    pub payment: Id<Payment>,
+    pub reason: String,
+    pub by: Id<Person>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,6 +156,10 @@ pub trait OrderRepo {
     fn lines(&self, order: &Id<Order>) -> Result<Vec<SoldLine>, DbFault>;
     /// Those that went through.
     fn payments(&self, order: &Id<Order>) -> Result<Vec<PaymentRow>, DbFault>;
+    /// How many visits to come use what the order paid for.
+    fn still_booked(&self, order: &Id<Order>, now: Timestamp) -> Result<u32, DbFault>;
+    /// What the payment paid for is good again, unless the bank takes back more.
+    fn settle_dispute(&self, settled: &SettledDispute, at: Timestamp) -> Result<(), DbFault>;
     /// In the order they were made, also those that did not arrive.
     fn refunds(&self, order: &Id<Order>) -> Result<Vec<GivenBack>, DbFault>;
     /// What went back of the tip.

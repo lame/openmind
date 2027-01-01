@@ -6,7 +6,9 @@ use openmind_contract::team::{
     ArchiveRole, ChangeRole, CreateRole, CustomRoleInfo, GiveRole, GivenRole, HeldRole as Shown,
     NamedRole, RoleChoice, RoleCreated, RoleGiven, Roles, TakeRole, Team, TeamMember,
 };
+use openmind_contract::typed::Held;
 use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
+use openmind_core::contact::Email;
 use openmind_core::id::{CustomRole, Id, Studio};
 use openmind_core::role::{CannotGive, may_give};
 use openmind_ports::decide::About;
@@ -16,7 +18,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::contacts::end_with_role;
 use crate::form::Form;
+use crate::letting_in::open_only_with;
 
 fn sees() -> Need {
     Need::Can(Permission::RolesEdit, Scope::Company)
@@ -318,13 +322,31 @@ fn check_may_give(role: &RoleAt, ask: &Ask<'_>) -> Result<(), Refusal> {
     })
 }
 
+/// Whether the role goes with the one email that opens the account: the first one does, and that of
+/// an owner, because from then on others change how they are reached.
+fn takes_email(held: &[RoleAt], new: &RoleAt) -> bool {
+    held.is_empty() || is_for_owner(new) && !held.iter().any(is_for_owner)
+}
+
+fn own_email(
+    typed: &impl Held<Value = Option<Email>>,
+    is_needed: bool,
+) -> Result<Option<Email>, Refusal> {
+    match (Form::default().take("email", typed)?, is_needed) {
+        (Some(email), true) => Ok(Some(email)),
+        (None, true) => Err(Refusal::fields(&[("email", FieldCode::Missing)])),
+        (Some(_), false) => Err(Refusal::fields(&[("email", FieldCode::WrongForm)])),
+        (None, false) => Ok(None),
+    }
+}
+
 impl Command for GiveRole {
     type Done = RoleGiven;
     const FACTS: Facts = Facts {
         name: "give_role",
         path: "/api/v1/team/give-role",
         title: "Give someone a role",
-        description: "Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.",
+        description: "Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner. With their first role, and with that of an owner, goes the one email with which they sign in. Every other way into their account ends, and all of their emails are told.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -339,6 +361,7 @@ impl Command for GiveRole {
                 role: Role::FrontDesk,
             },
             studio_id: None,
+            email: Some("ana@example.com".into()),
         }
     }
 
@@ -369,8 +392,13 @@ impl Command for GiveRole {
         }
         let role = chosen(self, repos)?;
         check_may_give(&role, ask)?;
-        if repos.people().roles(person)?.contains(&role) {
+        let held = repos.people().roles(person)?;
+        if held.contains(&role) {
             return Err(ProblemCode::AlreadyThere.into());
+        }
+        let email = own_email(&self.email, takes_email(&held, &role))?;
+        if let Some(email) = email {
+            open_only_with(person, &email, repos, ask)?;
         }
         let grant = NewGrant {
             id: ask.new_id()?,
@@ -389,8 +417,12 @@ impl Command for GiveRole {
     }
 }
 
+fn is_for_owner(role: &RoleAt) -> bool {
+    role.role == HeldRole::Named(Role::Owner)
+}
+
 fn is_owner(grant: &Grant) -> bool {
-    grant.held.role == HeldRole::Named(Role::Owner)
+    is_for_owner(&grant.held)
 }
 
 impl Command for TakeRole {
@@ -442,6 +474,9 @@ impl Command for TakeRole {
             return Err(ProblemCode::LastOwner.into());
         }
         repos.team().take(&grant.id, ask.now)?;
+        if repos.people().roles(&grant.person)?.is_empty() {
+            end_with_role(&grant.person, repos, ask)?;
+        }
         let event = DomainEvent::RoleTaken {
             person: grant.person.clone(),
             grant: grant.id.clone(),

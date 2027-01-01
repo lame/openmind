@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use openmind_core::access::{Permission, Scope};
 use openmind_core::id::{Booking, Id, Order, Person, Session, Studio};
+use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
 
@@ -68,6 +69,26 @@ pub fn of_order(order: &Id<Order>, repos: &dyn Repos) -> Result<About, Stop> {
     Ok(in_studio(order.map(|order| order.studio)))
 }
 
+/// Where someone has to work to look after this client from this studio. In a company of several
+/// owners, what one of them knows is not for the staff of another whom the client never came to.
+/// Whoever works for the whole company is for all of them.
+pub fn care_of(
+    client: &Id<Person>,
+    studio: &Id<Studio>,
+    repos: &dyn Repos,
+) -> Result<Scope, DbFault> {
+    let there = Scope::Studio(studio.clone());
+    if repos.books().merchants()?.len() < 2 {
+        return Ok(there);
+    }
+    let merchant = repos.places().rules(studio)?.map(|rules| rules.merchant);
+    let is_theirs = match merchant {
+        Some(merchant) => repos.directory().is_client_of(client, &merchant)?,
+        None => false,
+    };
+    Ok(if is_theirs { there } else { Scope::Company })
+}
+
 /// Something about a client, for the desk and for whoever teaches them now or did a moment ago.
 pub fn of_visitor(
     client: Option<&Id<Person>>,
@@ -75,7 +96,11 @@ pub fn of_visitor(
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<About, Stop> {
-    let mut about = About::at(Scope::Studio(studio.clone()));
+    let place = match client {
+        Some(client) => care_of(client, studio, repos)?,
+        None => Scope::Studio(studio.clone()),
+    };
+    let mut about = About::at(place);
     let since = ask.now.checked_sub(DAY).unwrap_or(ask.now);
     if let (Some(client), Ok(caller)) = (client, ask.person())
         && repos.forms().teaches(caller, client, since)?

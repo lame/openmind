@@ -90,9 +90,10 @@ impl Query for ListMyEmails {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MyEmails, Stop> {
         let person = ask.person()?;
-        let rows = emails_of(person, repos)?;
+        let rows = emails_of(person, repos)?.into_iter();
+        let is_shut = repos.people().is_shut(person)?;
         Ok(MyEmails {
-            items: rows.into_iter().map(contact).collect(),
+            items: rows.map(|row| contact(row, is_shut)).collect(),
             services: repos.accounts().services_of(person)?,
         })
     }

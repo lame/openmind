@@ -6,7 +6,7 @@ use openmind_contract::sales::{RefundOrder, Refunded};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::books::{EntryKind, RefundParts, SoldAs, SourceKind, Tender, refund};
 use openmind_core::credit::CreditReason;
-use openmind_core::id::{Id, Pass};
+use openmind_core::id::{Id, Order, Pass, Person};
 use openmind_core::money::Cents;
 use openmind_core::order::{
     AfterRefund, BackTo, Fulfilment, OrderEvent, RefundRefusal, RefundableLine, refund_line,
@@ -27,7 +27,7 @@ use crate::books::{Happened, call_off, keeper, sums, write};
 use crate::card_accounts::account_of;
 use crate::checkout::give_back::follow;
 use crate::courses::joining::end_with_pass;
-use crate::credit::moves_with;
+use crate::credit::{administers, gains, is_for_others, moves_with};
 use crate::form::Form;
 use crate::gift_cards;
 use crate::memberships;
@@ -35,7 +35,6 @@ use crate::passes::worth::bring_up_to_date;
 use crate::run::require;
 use crate::telling::receipts;
 
-const LONGEST_REASON: usize = 300;
 pub const CANCELLED: &str = "The session was cancelled";
 
 /// At most this much can go back.
@@ -169,15 +168,43 @@ fn take_back(
     Ok(parts)
 }
 
+/// What of it is still with the studio: neither paid back nor taken back by a bank.
 fn left(payment: &PaymentRow) -> Result<Cents, DbFault> {
     let left = payment.amount.minus(payment.refunded);
-    left.map_err(|_| DbFault::TooLarge)
+    let left = left.and_then(|left| left.minus(payment.taken_back));
+    // What went back first and was taken back then is more than there was.
+    Ok(left.map_err(|_| DbFault::TooLarge)?.max(Cents::ZERO))
+}
+
+/// Who has something from paying an order back: who bought it, and for whom.
+fn gains_of(order: &OrderRow, repos: &dyn Repos) -> Result<Vec<Id<Person>>, Stop> {
+    let lines = repos.orders().lines(&order.id)?.into_iter();
+    let people: Vec<_> = lines
+        .filter_map(|sold| sold.line.for_person)
+        .chain(order.buyer.clone())
+        .collect();
+    gains(people.iter(), repos)
+}
+
+/// Nobody but an owner or an admin pays back what they bought, or what was bought for them.
+pub fn not_for_oneself(order: &OrderRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    is_for_others(&gains_of(order, repos)?, ask)
+}
+
+/// An order whose money goes back, for the studio that sold it.
+pub fn of_refund(order: &Id<Order>, repos: &dyn Repos) -> Result<About, Stop> {
+    let mut about = about::of_order(order, repos)?;
+    if let Some(order) = repos.orders().get(order)? {
+        about.gains = gains_of(&order, repos)?;
+    }
+    Ok(about)
 }
 
 fn payment_of(
     wanted: &RefundOrder,
     order: &OrderRow,
     repos: &dyn Repos,
+    ask: &Ask<'_>,
 ) -> Result<PaymentRow, Stop> {
     let payment = paid_with(order, &wanted.payment_id, repos)?;
     let payment = payment.ok_or(ProblemCode::NotFound)?;
@@ -185,7 +212,20 @@ fn payment_of(
     if wanted.amount > most {
         return Err(too_much(most));
     }
+    if wanted.back_to == BackTo::Cash && !may_be_cash(payment.tender, ask) {
+        return Err(Refusal::wrong("back_to").into());
+    }
     Ok(payment)
+}
+
+/// Credit can be given for nothing, so it never becomes money. Of what was only noted, nobody here
+/// saw the money, so it takes an owner or an admin to hand some out for it.
+fn may_be_cash(paid: Tender, ask: &Ask<'_>) -> bool {
+    match paid {
+        Tender::Credit | Tender::GiftCard => false,
+        Tender::Check | Tender::External => administers(ask),
+        Tender::Card | Tender::Cash | Tender::Bank => true,
+    }
 }
 
 /// Whether anything of it is still with the studio.
@@ -294,7 +334,7 @@ fn carry_out(
 ) -> Result<Refunded, Stop> {
     // A pause stops new payments. What a client is owed goes back all the same.
     let books = keeper(repos, &order.merchant)?.ok_or(ProblemCode::NotLive)?;
-    let payment = payment_of(wanted, &order, repos)?;
+    let payment = payment_of(wanted, &order, repos, ask)?;
     let state = first_state(wanted, &order, repos)?;
     let line = line_of(wanted, &order, repos)?;
     let parts = if let Some(line) = &line {
@@ -374,7 +414,7 @@ pub fn all_back(
                 BackTo::Credit
             },
             after: AfterRefund::Ends,
-            reason: reason.to_owned(),
+            reason: reason.into(),
         };
         let order = repos
             .orders()
@@ -391,7 +431,7 @@ impl Command for RefundOrder {
         name: "refund_order",
         path: "/api/v1/money/refund",
         title: "Pay money back",
-        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
+        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -407,7 +447,7 @@ impl Command for RefundOrder {
             amount: Cents::ZERO,
             back_to: BackTo::Original,
             after: AfterRefund::Ends,
-            reason: "Moved away".to_owned(),
+            reason: "Moved away".into(),
         }
     }
 
@@ -417,7 +457,7 @@ impl Command for RefundOrder {
     }
 
     fn about(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<About, Stop> {
-        about::of_order(&self.order_id, repos)
+        of_refund(&self.order_id, repos)
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Refunded, Stop> {
@@ -425,8 +465,9 @@ impl Command for RefundOrder {
         let order = order.ok_or(ProblemCode::NotFound)?;
         let there = Scope::Studio(order.studio.clone());
         require(ask.actor, &Need::Can(Permission::MoneyRefund, there))?;
+        not_for_oneself(&order, repos, ask)?;
         let mut form = Form::default();
-        let reason = form.text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         carry_out(self, order, reason, repos, ask)
     }

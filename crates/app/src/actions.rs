@@ -129,8 +129,8 @@ use openmind_contract::pay::{
 };
 use openmind_contract::payment_box::{GoOnInBox, OpenSavedCards, PayInBox, StartSavedCard};
 use openmind_contract::people::{
-    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, ListPeople,
-    MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
+    AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, LetClientIn,
+    ListPeople, MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
 use openmind_contract::places::{
     ArchiveLocation, ArchiveRoom, ChangeLocation, ChangeRoom, ChangeStudio, CloseStudio,
@@ -150,8 +150,8 @@ use openmind_contract::requests::{
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders, ListSales, PaySale,
-    RefundOrder, StartSale,
+    DropSale, GetDeskRules, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders,
+    ListSales, PaySale, RefundOrder, SetDeskRules, SettleDispute, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -247,6 +247,7 @@ use crate::marketing::referrals::{GetMyReferrals, GetReferralResults};
 use crate::marketing::{clips, small};
 use crate::me::{GetMe, ListSessions};
 use crate::month::GetMonthReport;
+use crate::older_browsers::GetBrowserUse;
 use crate::online::guests::ListWebinars;
 use crate::online::office::{GetLiveGuests, ListOfficeLive};
 use crate::payouts::ListPayouts;
@@ -270,6 +271,7 @@ use crate::variables::ListVariables;
 use crate::videos::{ListOfficeVideos, ListVideos, WatchVideo};
 use crate::webhooks::ListWebhooks;
 use openmind_contract::flags::NoteFlagsShown;
+use openmind_contract::older_browsers::{NoteBrowser, SetOlderClients};
 use openmind_contract::snapshot::GetSnapshot;
 use openmind_contract::webhooks::{
     AddWebhook, ListEvents, RemoveWebhook, ReplaceWebhookSecret, ResumeWebhook,
@@ -432,6 +434,7 @@ fn sales(visitor: &mut impl Visit) {
     visitor.command::<CheckReader>();
     visitor.command::<StopReader>();
     visitor.command::<RefundOrder>();
+    visitor.command::<SettleDispute>();
     visitor.command::<ChangeCredit>();
     visitor.query::<GetGiftCardCode>();
     visitor.command::<UseGiftCard>();
@@ -508,6 +511,9 @@ fn change_sets(visitor: &mut impl Visit) {
 
 fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetInstance>();
+    visitor.command::<NoteBrowser>();
+    visitor.query::<GetBrowserUse>();
+    visitor.command::<SetOlderClients>();
     visitor.command::<SetUp>();
     visitor.command::<StartEmailSignIn>();
     visitor.command::<FinishEmailSignIn>();
@@ -879,6 +885,7 @@ fn people(visitor: &mut impl Visit) {
     visitor.command::<RestorePerson>();
     visitor.command::<AddContact>();
     visitor.command::<RemoveContact>();
+    visitor.command::<LetClientIn>();
     visitor.command::<MakeMainContact>();
     visitor.command::<SetGuardian>();
     visitor.command::<RemoveGuardian>();
@@ -925,6 +932,8 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<StopSubstitute>();
     visitor.query::<GetSubstituteRules>();
     visitor.command::<SetSubstituteRules>();
+    visitor.query::<GetDeskRules>();
+    visitor.command::<SetDeskRules>();
     visitor.query::<ListTeachers>();
     visitor.command::<SetServiceTeachers>();
     visitor.query::<ListCourses>();

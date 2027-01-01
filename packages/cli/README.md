@@ -3,7 +3,7 @@
 Runs a studio's [Openmind](../../README.md) from a terminal, a script or an assistant such as Claude Code.
 It works with every instance, hosted or self-hosted. Why it is as it is: [section 25 of the design](../../docs/design/25-command-line.md).
 
-It is not on npm yet. From this repository, with Node 22.18 or newer:
+It is not on npm yet. From this repository, with Node 22.20 or newer (of 24, from 24.5 on):
 
 ```bash
 npm install

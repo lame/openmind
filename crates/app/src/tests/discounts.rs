@@ -69,9 +69,7 @@ impl Desk {
             studio_id: id(1),
             buyer_id: buyer.map(id),
             lines: vec![line],
-            discount: Some(SaleDiscount::Code {
-                code: code.to_owned(),
-            }),
+            discount: Some(SaleDiscount::Code { code: code.into() }),
             tip: Cents::ZERO,
         };
         self.office.act(seller, &sale)

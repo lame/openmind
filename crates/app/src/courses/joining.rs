@@ -445,7 +445,7 @@ fn pass_for(
         None => None,
     };
     Ok(pass.filter(|pass| match pass.facts.state {
-        PassState::Active | PassState::Expired => true,
+        PassState::Active | PassState::Expired => !pass.facts.stopped,
         PassState::Paused | PassState::Void => false,
     }))
 }

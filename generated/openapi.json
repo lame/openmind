@@ -566,11 +566,15 @@
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "redirect_uris": {
             "items": {
-              "type": "string"
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string",
+              "x-typed": "line"
             },
             "maxItems": 10,
             "minItems": 1,
@@ -628,7 +632,9 @@
           "address": {
             "description": "Whole, with `https`, on the open net, without a `?`.",
             "maxLength": 500,
-            "type": "string"
+            "pattern": "^https://[^\\s/?#\\\\@]+(/[^\\s?#\\\\@]*)?$",
+            "type": "string",
+            "x-typed": "web_address"
           },
           "kinds": {
             "items": {
@@ -3884,6 +3890,80 @@
         ],
         "type": "object"
       },
+      "BrowserDay": {
+        "description": "The browsers of one kind of people on one day.",
+        "properties": {
+          "of": {
+            "$ref": "#/components/schemas/BrowserOf"
+          },
+          "older": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "on": {
+            "description": "By the clock of the company, such as `2027-01-05`.",
+            "type": "string"
+          },
+          "post_quantum": {
+            "description": "What they sent stays closed to a quantum computer too.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unknown": {
+            "description": "Cloudflare did not say what connection these had.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "on",
+          "of",
+          "post_quantum",
+          "older",
+          "unknown"
+        ],
+        "type": "object"
+      },
+      "BrowserOf": {
+        "description": "Whose browser it is.",
+        "oneOf": [
+          {
+            "enum": [
+              "staff",
+              "client"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "visitor",
+            "description": "Nobody has signed in.",
+            "type": "string"
+          }
+        ]
+      },
+      "BrowserUse": {
+        "properties": {
+          "clients": {
+            "$ref": "#/components/schemas/OlderClients",
+            "description": "What happens to clients whose browser has an older connection. Staff are always refused."
+          },
+          "items": {
+            "description": "The newest day first. A day without any browser is missing.",
+            "items": {
+              "$ref": "#/components/schemas/BrowserDay"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "clients",
+          "items"
+        ],
+        "type": "object"
+      },
       "BuildState": {
         "oneOf": [
           {
@@ -4923,7 +5003,8 @@
             "description": "Why, for staff.",
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -7410,6 +7491,26 @@
         ],
         "type": "object"
       },
+      "Connection": {
+        "description": "How a browser reached us.",
+        "oneOf": [
+          {
+            "const": "post_quantum",
+            "description": "What was sent stays closed to a quantum computer too.",
+            "type": "string"
+          },
+          {
+            "const": "older",
+            "description": "A quantum computer could open later what someone recorded of it today.",
+            "type": "string"
+          },
+          {
+            "const": "unknown",
+            "description": "Nobody told us, or it is no browser.",
+            "type": "string"
+          }
+        ]
+      },
       "ConnectionInfo": {
         "properties": {
           "account": {
@@ -7569,6 +7670,10 @@
             "pattern": "^cnt_[0-9a-z]{26}$",
             "type": "string"
           },
+          "kept_closed": {
+            "description": "It was written down later, and does not open an account that keeps a card or answers to forms.\nThey sign in as before and prove it, or a manager lets them in with it.",
+            "type": "boolean"
+          },
           "main": {
             "description": "The one that messages go to.",
             "type": "boolean"
@@ -7582,7 +7687,8 @@
           "contact_point_id",
           "address",
           "main",
-          "signs_in"
+          "signs_in",
+          "kept_closed"
         ],
         "type": "object"
       },
@@ -8010,15 +8116,16 @@
         "additionalProperties": false,
         "properties": {
           "days": {
-            "format": "uint16",
             "maximum": 365,
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "name": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           },
           "scopes": {
             "items": {
@@ -9175,7 +9282,7 @@
             "type": "boolean"
           },
           "left": {
-            "description": "Whole cents: 1999 is 19.99",
+            "description": "What they can spend.",
             "format": "cents",
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -9194,6 +9301,13 @@
               "$ref": "#/components/schemas/CreditMoveInfo"
             },
             "type": "array"
+          },
+          "stopped": {
+            "description": "What stands still besides, because a bank took back the money that it came from.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
           },
           "studio_ids": {
             "description": "The studios where it can be spent.",
@@ -9215,6 +9329,7 @@
           "currency",
           "time_zone",
           "left",
+          "stopped",
           "followed",
           "moves"
         ],
@@ -9638,6 +9753,21 @@
         ],
         "type": "object"
       },
+      "DeskPolicy": {
+        "additionalProperties": false,
+        "description": "What a studio decides about it. Read from what is stored, so a field that is missing there has\nits usual value.",
+        "properties": {
+          "discount_most": {
+            "default": 2000,
+            "description": "The most that the desk takes off a sale by hand, in hundredths of a percent: 2000 is 20%.\nMore takes someone who may give passes away.",
+            "format": "uint16",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DeskReader": {
         "properties": {
           "name": {
@@ -9666,6 +9796,24 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "DeskRules": {
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/DeskPolicy"
+          },
+          "version": {
+            "description": "To send with the next change. That of the studio.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rules",
+          "version"
         ],
         "type": "object"
       },
@@ -13066,12 +13214,14 @@
             "default": "",
             "description": "What is agreed to, or why it is asked.",
             "maxLength": 20000,
-            "type": "string"
+            "type": "string",
+            "x-typed": "lines"
           },
           "title": {
             "maxLength": 80,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -13759,11 +13909,16 @@
           },
           "state": {
             "$ref": "#/components/schemas/GiftCardState"
+          },
+          "stopped": {
+            "description": "The bank of the buyer took the money back. It is `void` until that is settled.",
+            "type": "boolean"
           }
         },
         "required": [
           "gift_card_id",
-          "state"
+          "state",
+          "stopped"
         ],
         "type": "object"
       },
@@ -13782,7 +13937,7 @@
           },
           {
             "const": "void",
-            "description": "It was paid back.",
+            "description": "It was paid back, or the bank of the buyer took the money back.",
             "type": "string"
           },
           {
@@ -13929,6 +14084,17 @@
       "GiveRole": {
         "additionalProperties": false,
         "properties": {
+          "email": {
+            "default": null,
+            "description": "Needed with the first role and with that of an owner, and only then: the email with which they\nsign in, as they told it. It is added if they do not have it yet, and every other way into\ntheir account ends.",
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-typed": "email"
+          },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
             "type": "string"
@@ -14355,6 +14521,11 @@
           {
             "const": "records_joined",
             "description": "Another record of the same person was joined with this one.",
+            "type": "string"
+          },
+          {
+            "const": "dispute_settled",
+            "description": "Staff said that they made good what their bank took back.",
             "type": "string"
           },
           {
@@ -15219,6 +15390,10 @@
           "brand": {
             "$ref": "#/components/schemas/Brand"
           },
+          "connection": {
+            "$ref": "#/components/schemas/Connection",
+            "description": "How this browser reached the instance. With an `older` connection a client should be told to\nupdate it, and whoever works here cannot sign in."
+          },
           "features": {
             "description": "What this instance offers beyond the basics. An app hides what is not here, and ignores\na word it does not know.",
             "items": {
@@ -15251,6 +15426,7 @@
           "languages",
           "sign_in_with",
           "api",
+          "connection",
           "features"
         ],
         "type": "object"
@@ -15871,6 +16047,25 @@
         },
         "required": [
           "order_id"
+        ],
+        "type": "object"
+      },
+      "LetClientIn": {
+        "additionalProperties": false,
+        "description": "Lets someone sign in with an email that was written down later. It forgets their saved cards.",
+        "properties": {
+          "contact_point_id": {
+            "pattern": "^cnt_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "contact_point_id"
         ],
         "type": "object"
       },
@@ -19174,6 +19369,11 @@
         ],
         "type": "object"
       },
+      "NoteBrowser": {
+        "additionalProperties": false,
+        "description": "Counts this browser, once a day. We see ourselves what connection it has and who signed in.",
+        "type": "object"
+      },
       "NoteContent": {
         "additionalProperties": false,
         "properties": {
@@ -19465,11 +19665,6 @@
           {
             "const": "payment_under_way",
             "description": "A payment or a refund of one of them is not settled, or a card is being saved.",
-            "type": "string"
-          },
-          {
-            "const": "both_have_cards",
-            "description": "Each has a saved card at the same merchant.",
             "type": "string"
           },
           {
@@ -20070,6 +20265,14 @@
         ],
         "type": "string"
       },
+      "OlderClients": {
+        "description": "What becomes of a client whose browser has an older connection. Staff are always refused.",
+        "enum": [
+          "warn",
+          "refuse"
+        ],
+        "type": "string"
+      },
       "OnDays": {
         "description": "When hours count.",
         "oneOf": [
@@ -20335,7 +20538,9 @@
           "code": {
             "description": "Eight digits. Spaces and dashes do not matter.",
             "maxLength": 20,
-            "type": "string"
+            "pattern": "^[\\p{White_Space}\\-]*([0-9][\\p{White_Space}\\-]*){8}$",
+            "type": "string",
+            "x-typed": "emailed_code"
           }
         },
         "required": [
@@ -20695,6 +20900,12 @@
           "state": {
             "$ref": "#/components/schemas/OrderState"
           },
+          "still_booked": {
+            "description": "How many visits to come use what a payment paid for that a bank took back. They stay until\nsomeone cancels them.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
@@ -20756,6 +20967,7 @@
           "created_at",
           "lines",
           "payments",
+          "still_booked",
           "refunds"
         ],
         "type": "object"
@@ -21361,6 +21573,10 @@
           "state": {
             "$ref": "#/components/schemas/PassState"
           },
+          "stopped": {
+            "description": "The bank of whoever bought it took the money back. It pays for nothing until that is settled.",
+            "type": "boolean"
+          },
           "until": {
             "description": "The last good day, once it is known.",
             "type": [
@@ -21370,6 +21586,7 @@
           }
         },
         "required": [
+          "stopped",
           "pass_id",
           "name",
           "state",
@@ -22707,10 +22924,12 @@
                 "default": null,
                 "description": "Where the card is kept, the buyer types their email address. It shows that they pay into\ntheir own account.",
                 "maxLength": 254,
+                "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
                 "type": [
                   "string",
                   "null"
-                ]
+                ],
+                "x-typed": "email"
               },
               "type": {
                 "const": "new_card",
@@ -22845,6 +23064,17 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "stopped": {
+            "description": "What it paid for and is not used stands still, until the bank gives the money back or staff\nsettle it.",
+            "type": "boolean"
+          },
+          "taken_back": {
+            "description": "What the bank of the client took back. It cannot be paid back once more.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "with": {
             "$ref": "#/components/schemas/Tender"
           }
@@ -22853,7 +23083,9 @@
           "payment_id",
           "with",
           "amount",
-          "refunded"
+          "refunded",
+          "taken_back",
+          "stopped"
         ],
         "type": "object"
       },
@@ -25141,6 +25373,11 @@
             "const": "moved",
             "description": "The studio has moved to another address, in `address`.",
             "type": "string"
+          },
+          {
+            "const": "old_connection",
+            "description": "This browser made a connection that a quantum computer could open later, so it has to be\nupdated. The studio's own pages say how.",
+            "type": "string"
           }
         ]
       },
@@ -26275,6 +26512,13 @@
           "given_name": {
             "type": "string"
           },
+          "has_card": {
+            "description": "It does not go along. The one that stays keeps its own only if the other does not sign in.",
+            "type": "boolean"
+          },
+          "has_credit": {
+            "type": "boolean"
+          },
           "memberships": {
             "description": "Memberships that have not ended.",
             "format": "uint32",
@@ -26315,7 +26559,9 @@
           "coming",
           "visits",
           "passes",
-          "memberships"
+          "memberships",
+          "has_credit",
+          "has_card"
         ],
         "type": "object"
       },
@@ -26333,12 +26579,17 @@
           },
           "other": {
             "$ref": "#/components/schemas/RecordSide"
+          },
+          "takes_manager": {
+            "description": "One of them has a card, credit, a pass, a membership, answers to forms or someone to look\nafter. Then it takes `passes.adjust` too.",
+            "type": "boolean"
           }
         },
         "required": [
           "keep",
           "other",
-          "obstacles"
+          "obstacles",
+          "takes_manager"
         ],
         "type": "object"
       },
@@ -26616,7 +26867,8 @@
           "reason": {
             "maxLength": 300,
             "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "x-typed": "line"
           }
         },
         "required": [
@@ -28122,22 +28374,24 @@
         "properties": {
           "cancel_minutes": {
             "description": "How many minutes before the start one can still cancel for free.",
-            "format": "uint32",
+            "maximum": 20160,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "closes_minutes": {
             "description": "How many minutes before the start booking closes.",
-            "format": "uint32",
+            "maximum": 10080,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "extra_days": {
             "description": "Days added to a pass that ends within a week, when the studio cancels a session.",
-            "format": "uint16",
-            "maximum": 65535,
+            "maximum": 366,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "fee_for": {
             "$ref": "#/components/schemas/FeeFor",
@@ -28167,40 +28421,42 @@
           },
           "offer_minutes": {
             "description": "How long an offered place is kept.",
-            "format": "uint32",
-            "minimum": 0,
-            "type": "integer"
+            "maximum": 2880,
+            "minimum": 5,
+            "type": "integer",
+            "x-typed": "whole"
           },
           "opens_days": {
             "description": "How many days before the start booking opens.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
+            "maximum": 366,
+            "minimum": 1,
+            "type": "integer",
+            "x-typed": "whole"
           },
           "quiet_minutes": {
             "description": "In these last minutes nobody is moved up from the waitlist.",
-            "format": "uint32",
+            "maximum": 2880,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "remind_hours": {
             "default": 24,
             "description": "How many hours before the start clients are reminded by email, unless they chose for\nthemselves. 0 is never.",
-            "format": "uint16",
-            "maximum": 65535,
+            "maximum": 168,
             "minimum": 0,
-            "type": "integer"
+            "type": "integer",
+            "x-typed": "whole"
           },
           "waitlist": {
             "$ref": "#/components/schemas/WaitlistRule"
           },
           "waitlist_most": {
             "description": "How many can wait for one session.",
-            "format": "uint16",
-            "maximum": 65535,
-            "minimum": 0,
-            "type": "integer"
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer",
+            "x-typed": "whole"
           },
           "without_pass": {
             "$ref": "#/components/schemas/WithoutPass"
@@ -28505,10 +28761,10 @@
             "description": "In hundredths of a percent: 1000 is 10%.",
             "properties": {
               "bps": {
-                "format": "uint16",
                 "maximum": 10000,
                 "minimum": 1,
-                "type": "integer"
+                "type": "integer",
+                "x-typed": "whole"
               },
               "type": {
                 "const": "percent",
@@ -28548,7 +28804,8 @@
             "properties": {
               "code": {
                 "maxLength": 40,
-                "type": "string"
+                "type": "string",
+                "x-typed": "line"
               },
               "type": {
                 "const": "code",
@@ -29945,6 +30202,29 @@
         ],
         "type": "object"
       },
+      "SetDeskRules": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/DeskPolicy"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "studio_id",
+          "rules",
+          "version"
+        ],
+        "type": "object"
+      },
       "SetFlag": {
         "additionalProperties": false,
         "properties": {
@@ -30291,6 +30571,18 @@
         ],
         "type": "object"
       },
+      "SetOlderClients": {
+        "additionalProperties": false,
+        "properties": {
+          "clients": {
+            "$ref": "#/components/schemas/OlderClients"
+          }
+        },
+        "required": [
+          "clients"
+        ],
+        "type": "object"
+      },
       "SetPassEnd": {
         "additionalProperties": false,
         "description": "Another last day. A pass that has not started yet then starts today.",
@@ -30300,7 +30592,10 @@
             "type": "string"
           },
           "until": {
-            "type": "string"
+            "maxLength": 10,
+            "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+            "type": "string",
+            "x-typed": "day"
           }
         },
         "required": [
@@ -30861,6 +31156,33 @@
           "setting",
           "version",
           "changed_at"
+        ],
+        "type": "object"
+      },
+      "SettleDispute": {
+        "additionalProperties": false,
+        "description": "Lets what a payment paid for count again, although the bank of the client took it back.",
+        "properties": {
+          "order_id": {
+            "pattern": "^ord_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "payment_id": {
+            "pattern": "^pay_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "reason": {
+            "description": "How it was settled, for staff.",
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          }
+        },
+        "required": [
+          "order_id",
+          "payment_id",
+          "reason"
         ],
         "type": "object"
       },
@@ -31786,6 +32108,11 @@
           {
             "const": "expense",
             "description": "Rent, supplies and whatever else a person wrote down.",
+            "type": "string"
+          },
+          {
+            "const": "restore",
+            "description": "An old backup that came back, and what it can't explain of the money since.",
             "type": "string"
           },
           {
@@ -34660,7 +34987,10 @@
         "properties": {
           "code": {
             "description": "Dashes, spaces and small letters do not matter.",
-            "type": "string"
+            "maxLength": 60,
+            "pattern": "^[ \\-]*([0-9A-Za-z][ \\-]*){16}$",
+            "type": "string",
+            "x-typed": "gift_code"
           }
         },
         "required": [
@@ -35835,6 +36165,7 @@
       "WebhookInfo": {
         "properties": {
           "address": {
+            "description": "For an agent only its host.",
             "type": "string"
           },
           "both_sign_until": {
@@ -40554,6 +40885,160 @@
         },
         "summary": "Can I book this?",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/browsers": {
+      "get": {
+        "description": "How many browsers of staff, clients and visitors had a connection that a quantum computer could open later, on each day, and what happens to clients who have one.",
+        "operationId": "get_browser_use",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": true,
+            "schema": {
+              "description": "How far back, from 1 to 366 days.",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserUse"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "How many browsers are too old",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/browsers/note": {
+      "post": {
+        "description": "Counts one browser by its kind of connection, and by whether staff, a client or nobody signed in there. Nothing about the person or the browser is kept. Send it once a day from each browser: the same request again counts again.",
+        "operationId": "note_browser",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/NoteBrowser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Count this browser",
+        "x-studio-sites": true
+      }
+    },
+    "/api/v1/browsers/set": {
+      "post": {
+        "description": "Decides whether a client whose browser has a connection that a quantum computer could open later is only warned, or refused until it is updated. Refused clients cannot book online. Staff are always refused.",
+        "operationId": "set_older_clients",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "clients": "refuse"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetOlderClients"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Refuse or warn clients with an old browser",
+        "x-studio-sites": false
       }
     },
     "/api/v1/card-accounts": {
@@ -54893,7 +55378,7 @@
     },
     "/api/v1/money/credit": {
       "post": {
-        "description": "Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. To pay back something that was bought, use a refund.",
+        "description": "Gives a client credit for nothing, such as for a bad day, or takes some back. They can spend it at the studios of the same merchant. In the books it is a cost. It never becomes money again. Only an owner or an admin gives some to themselves. To pay back something that was bought, use a refund.",
         "operationId": "change_credit",
         "parameters": [
           {
@@ -54947,6 +55432,64 @@
           }
         },
         "summary": "Give a client credit",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/money/dispute/settle": {
+      "post": {
+        "description": "For a payment that the bank of a client took back, when the client settled it with the studio in another way. The pass, gift card or credit that it paid for is good again. It moves no money, and stops again if the bank takes back more. If the bank gives the money back, that happens by itself.",
+        "operationId": "settle_dispute",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "order_id": "ord_00000000010000000000000000",
+                "payment_id": "pay_00000000010000000000000000",
+                "reason": "Paid in cash"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SettleDispute"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInfo"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let a disputed sale count again",
         "x-studio-sites": false
       }
     },
@@ -55314,7 +55857,7 @@
     },
     "/api/v1/money/refund": {
       "post": {
-        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
+        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
         "operationId": "refund_order",
         "parameters": [
           {
@@ -57351,6 +57894,63 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/people/contacts/let-in": {
+      "post": {
+        "description": "For someone who can't sign in with their old email any more. An email that staff wrote down later does not open an account that keeps a card or answers to forms, or that of someone who works here, until this is done. It forgets every saved card, so memberships then wait for another one, and tells every email of the client.",
+        "operationId": "let_client_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "contact_point_id": "cnt_00000000010000000000000000",
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LetClientIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Let a client sign in with a new email",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/people/contacts/make-main": {
       "post": {
         "description": "Messages go to it from now on.",
@@ -57410,7 +58010,7 @@
     },
     "/api/v1/people/contacts/remove": {
       "post": {
-        "description": "Removes a way to reach someone. If it was the main one, another takes its place.",
+        "description": "Removes a way to reach someone. If it was the main one, another takes its place. For an email that someone signs in with, it takes passes.adjust too.",
         "operationId": "remove_contact",
         "parameters": [
           {
@@ -57875,7 +58475,7 @@
     },
     "/api/v1/people/guardians/set": {
       "post": {
-        "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone.",
+        "description": "Lets a person book or pay for another, such as a parent for a child. The other no longer signs in alone, and all of them are told. Only owners and admins can name themselves. For someone who works here, it ends with their last role.",
         "operationId": "set_guardian",
         "parameters": [
           {
@@ -57991,7 +58591,7 @@
     },
     "/api/v1/people/join": {
       "post": {
-        "description": "Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first.",
+        "description": "Moves bookings, passes, memberships, purchases, forms, notes and family of one record to another. It cannot be undone. Compare the two first. A saved card does not go along, and every address of both is told. If one has a card, credit, a pass, a membership, answers to forms or someone to look after, it takes passes.adjust too.",
         "operationId": "join_records",
         "parameters": [
           {
@@ -63190,6 +63790,107 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/studios/desk-rules": {
+      "get": {
+        "description": "The most that the desk takes off a sale by hand. More takes someone who may give passes away. A discount code has its own rules.",
+        "operationId": "get_desk_rules",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskRules"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The rules for the desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/studios/desk-rules/set": {
+      "post": {
+        "description": "Sets the most that the desk takes off a sale by hand, in hundredths of a percent. Whoever may give passes away can still take off more.",
+        "operationId": "set_desk_rules",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "rules": {
+                  "discount_most": 2000
+                },
+                "studio_id": "stu_00000000010000000000000000",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetDeskRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change the rules for the desk",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/studios/open": {
       "post": {
         "description": "Shows a studio to everyone.",
@@ -64416,7 +65117,7 @@
     },
     "/api/v1/team/give-role": {
       "post": {
-        "description": "Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner.",
+        "description": "Gives a role to someone, in one studio or in the whole company. Nobody can give more than they have, and only an owner makes another owner. With their first role, and with that of an owner, goes the one email with which they sign in. Every other way into their account ends, and all of their emails are told.",
         "operationId": "give_role",
         "parameters": [
           {
@@ -64435,6 +65136,7 @@
           "content": {
             "application/json": {
               "example": {
+                "email": "ana@example.com",
                 "person_id": "per_00000000010000000000000000",
                 "role": {
                   "role": "front_desk",
@@ -66397,7 +67099,7 @@
     },
     "/api/v1/webhooks": {
       "get": {
-        "description": "The servers of the studio's own that are told when something happens, and whether they answer.",
+        "description": "The servers of the studio's own that are told when something happens, and whether they answer. An agent sees only the host of each address, because the rest can be a secret.",
         "operationId": "list_webhooks",
         "responses": {
           "200": {

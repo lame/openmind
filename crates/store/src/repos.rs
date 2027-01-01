@@ -53,6 +53,7 @@ use openmind_ports::repos::news::NewsRepo;
 use openmind_ports::repos::notes::NoteRepo;
 use openmind_ports::repos::old_answers::OldAnswerRepo;
 use openmind_ports::repos::old_notices::OldNoticeRepo;
+use openmind_ports::repos::older_browsers::OlderBrowserRepo;
 use openmind_ports::repos::online::LiveRepo;
 use openmind_ports::repos::openid::OpenIdRepo;
 use openmind_ports::repos::orders::OrderRepo;
@@ -143,6 +144,7 @@ mod news;
 mod notes;
 mod old_answers;
 mod old_notices;
+mod older_browsers;
 mod online;
 mod openid;
 mod orders;
@@ -313,6 +315,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn report_emails(&self) -> &dyn ReportEmailRepo {
+        self
+    }
+
+    fn older_browsers(&self) -> &dyn OlderBrowserRepo {
         self
     }
 

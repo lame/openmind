@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { ana, open, press } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
@@ -180,12 +181,12 @@ it('shows the bill of a private session, with a way to pay it', async () => {
     buyer_id: 'per_1',
     buyer_name: 'Ana Ruiz',
     currency: 'USD',
-    subtotal: 9_000,
-    discount: 0,
-    tax: 0,
-    tip: 0,
-    tip_refunded: 0,
-    total: 9_000,
+    subtotal: cents(9_000),
+    discount: cents(0),
+    tax: cents(0),
+    tip: cents(0),
+    tip_refunded: cents(0),
+    total: cents(9_000),
     created_at: '2027-01-09T14:00:00Z',
     paid_at: null,
     session_at: '2027-01-08T14:00:00Z',
@@ -198,14 +199,15 @@ it('shows the bill of a private session, with a way to pay it', async () => {
         gives: { type: 'pass' },
         for_person_id: null,
         quantity: 1,
-        unit: 9_000,
-        discount: 0,
-        tax: 0,
-        total: 9_000,
-        refunded: 0,
+        unit: cents(9_000),
+        discount: cents(0),
+        tax: cents(0),
+        total: cents(9_000),
+        refunded: cents(0),
       },
     ],
     payments: [],
+    still_booked: 0,
     refunds: [],
   };
   const answers = {

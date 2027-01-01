@@ -42,7 +42,7 @@ impl Friends {
         StartSale {
             buyer_id: buyer.map(id),
             discount: Some(SaleDiscount::Code {
-                code: self.code.to_lowercase(),
+                code: self.code.to_lowercase().into(),
             }),
             ..cart(vec![SaleLine {
                 for_person_id: Some(id(BO)),
@@ -166,9 +166,9 @@ fn only_someone_new_is_a_friend() {
 #[test]
 fn a_family_brings_nobody_of_its_own() {
     for script in [
-        "INSERT INTO guardianships VALUES
+        "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay) VALUES
            ('per_00000000030000000000000000', 'per_00000000020000000000000000', 1, 1)",
-        "INSERT INTO guardianships VALUES
+        "INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay) VALUES
            ('per_00000000020000000000000000', 'per_00000000030000000000000000', 1, 1)",
         "INSERT INTO contact_points (contact_point_id, person_id, kind, value, is_primary)
          VALUES ('cnt_00000000020000000000000000', 'per_00000000020000000000000000', 'email', 'us@example.com', 1),
@@ -186,7 +186,7 @@ fn parents_of_one_child_bring_nobody_of_each_other() {
     friends.till.office.studio.script(
         "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at, version)
          VALUES ('per_00000000080000000000000000', 'Kit', 'Lee', 'active', 0, 0, 1);
-         INSERT INTO guardianships VALUES
+         INSERT INTO guardianships (guardian_id, dependent_id, can_book, can_pay) VALUES
            ('per_00000000030000000000000000', 'per_00000000080000000000000000', 1, 1),
            ('per_00000000020000000000000000', 'per_00000000080000000000000000', 1, 1)",
     );

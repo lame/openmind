@@ -431,8 +431,9 @@ fn only_who_may_give_passes_turns_on_what_gives_something_away() {
             custom_role_id: made.custom_role_id,
         },
         studio_id: None,
+        email: None,
     };
-    assert!(office.act(ANA, &given).is_ok());
+    assert!(office.gives(ANA, given).is_ok());
     assert!(
         office
             .offers_with(Occasion::FreeClass, Some(gift()))

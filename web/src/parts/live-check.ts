@@ -87,20 +87,25 @@ const unreadIn = (form: HTMLFormElement): [string, Mistake][] =>
  * A number that is sent in another unit than it is typed in, such as hours that are sent as minutes.
  * The server's limit would only mislead there.
  */
-function kindAs({ kind, value, most = Infinity }: Found, text: string): string | undefined {
-  const isOther = typeof value === 'number' && value !== 0 && value !== Number(text);
+function kindAs(
+  { kind, value, most = Infinity }: Found,
+  text: string,
+  hasUnit: boolean,
+): string | undefined {
+  // A 0 stands for what is no number, or is one in any unit.
+  const isOther = typeof value === 'number' && (value === 0 ? hasUnit : value !== Number(text));
   return isOther ? (value > most ? 'too_much' : 'too_little') : kind;
 }
 
 /** What is wrong with a field by what was typed there. An empty one is missing, not odd. */
-function asTyped(one: Found, text: string): Mistake | null {
+function asTyped(one: Found, text: string, hasUnit: boolean): Mistake | null {
   const { code, isZero, least, most, text: own } = one;
   if (isZero === true && !/[1-9]|^\D+$/.test(text)) {
     return null;
   }
   return text === '' && code === 'wrong_form' && own === undefined
     ? { code: 'missing' }
-    : { code, kind: kindAs(one, text), least, most, text: own };
+    : { code, kind: kindAs(one, text, hasUnit), least, most, text: own };
 }
 
 /** What was typed. Of several fields with one name, the one at the same place in its list. */
@@ -125,7 +130,9 @@ function mistakesIn(form: HTMLFormElement, { check, marks, names }: Asked): Mist
     // What the form itself refuses is never sent, even where no field shows it.
     const own = one.isOwn === true && places.length === 0 ? [one.field] : places;
     for (const name of holding(own, one, now)) {
-      const mistake = asTyped(one, textAt(one, now.all(name)));
+      // The unit is picked in a field of its own beside it.
+      const hasUnit = now.text(`${name}.unit`) !== '';
+      const mistake = asTyped(one, textAt(one, now.all(name)), hasUnit);
       if (mistake !== null && !found.has(name)) {
         found.set(name, mistake);
       }

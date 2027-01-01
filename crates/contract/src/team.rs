@@ -1,11 +1,12 @@
 //! Who works here, and what each of them may do.
 
 use openmind_core::access::{Permission, Role};
+use openmind_core::contact::Email;
 use openmind_core::id::{CustomRole, Id, Person, RoleGrant, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::typed::Line;
+use crate::typed::{Line, Typed, or_blank};
 
 /// One of the roles that every company has, or one that this company made.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -110,6 +111,11 @@ pub struct GiveRole {
     /// Without one, the role is for the whole company. That of an owner or an admin always is.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
+    /// Needed with the first role and with that of an owner, and only then: the email with which they
+    /// sign in, as they told it. It is added if they do not have it yet, and every other way into
+    /// their account ends.
+    #[serde(default, deserialize_with = "or_blank")]
+    pub email: Option<Typed<Email>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

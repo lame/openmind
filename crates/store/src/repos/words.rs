@@ -8,7 +8,7 @@ use super::SqlRepos;
 use crate::columns::parsed;
 
 impl<S: Sql> SqlRepos<'_, S> {
-    pub(super) fn keep_words(&self, person: &Id<Person>) -> Result<(), DbFault> {
+    pub(crate) fn keep_words(&self, person: &Id<Person>) -> Result<(), DbFault> {
         let id = [person.as_str().into()];
         self.0
             .run("DELETE FROM person_words WHERE person_id = ?", &id)?;

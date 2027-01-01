@@ -1,8 +1,9 @@
 //! Gift cards: the code of one that was bought, and turning one into credit.
 
 use jiff::civil::Date;
-use openmind_core::gift_card::GiftCardState;
+use openmind_core::gift_card::{GiftCardState, GiftCode};
 use openmind_core::id::{GiftCard, Id, Merchant, Person, Studio};
+use openmind_core::looks::As;
 use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,8 @@ use crate::sign_in::Token;
 pub struct GiftCardInfo {
     pub gift_card_id: Id<GiftCard>,
     pub state: GiftCardState,
+    /// The bank of the buyer took the money back. It is `void` until that is settled.
+    pub stopped: bool,
     #[schemars(with = "Option<String>")]
     pub last_day: Option<Date>,
 }
@@ -36,6 +39,7 @@ pub struct GiftCardCode {
 #[serde(deny_unknown_fields)]
 pub struct UseGiftCard {
     /// Dashes, spaces and small letters do not matter.
+    #[schemars(with = "As<GiftCode>")]
     pub code: Token,
 }
 

@@ -44,6 +44,8 @@ const side = (person_id: string, given_name: string): Schemas['RecordSide'] => (
   visits: 12,
   passes: 0,
   memberships: 0,
+  has_credit: false,
+  has_card: false,
 });
 const [here, twin] = [side('per_5', 'Dee'), side('per_6', 'Deedee')];
 const COMPARE = '/api/v1/people/compare?keep_id=';
@@ -59,8 +61,14 @@ const answers = {
     keep: here,
     other: twin,
     obstacles: ['works_here', 'same_session'],
+    takes_manager: false,
   },
-  [`${COMPARE}per_6&other_id=per_5`]: { keep: twin, other: here, obstacles: [] },
+  [`${COMPARE}per_6&other_id=per_5`]: {
+    keep: twin,
+    other: here,
+    obstacles: [],
+    takes_manager: false,
+  },
   '/api/v1/people/join': {},
   '/api/v1/people/doubles/apart': {},
 };
@@ -83,6 +91,50 @@ it('joins with the record that someone picks, once nothing stands in the way', a
   expect(await screen.findByText(/cannot be undone/)).toBeTruthy();
   await press('Join them for good');
   expect(sent.map(({ input }) => input)).toEqual([{ keep_id: 'per_6', other_id: 'per_5' }]);
+});
+
+it('leaves it to a manager when one has something of worth, and says that a card goes', async () => {
+  const doubles = {
+    ...answers,
+    '/api/v1/people/doubles': {
+      items: [
+        {
+          one: line('per_5', 'Dee'),
+          two: line('per_6', 'Deedee'),
+          alike: 'name',
+        },
+      ],
+    },
+    [`${COMPARE}per_5&other_id=per_6`]: {
+      keep: here,
+      other: { ...twin, has_card: true },
+      obstacles: [],
+      takes_manager: true,
+    },
+    // Whoever signs in with the one that goes would find the card of the one that stays.
+    [`${COMPARE}per_6&other_id=per_5`]: {
+      keep: { ...twin, has_card: true },
+      other: here,
+      obstacles: [],
+      takes_manager: true,
+    },
+  };
+  open('/clients/doubles', doubles);
+  await press('Compare Dee Moss and Deedee Moss');
+  expect(await screen.findByText(/a manager has to join them/)).toBeTruthy();
+  expect(screen.getByText(/record that goes is forgotten/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Join them for good' })).toBeNull();
+  await press('Keep the other one instead');
+  expect(await screen.findByText(/Every saved card is forgotten/)).toBeTruthy();
+  cleanup();
+  const permissions = [...answers['/api/v1/me'].permissions, { permission: 'passes.adjust' }];
+  const sent = open('/clients/doubles', {
+    ...doubles,
+    '/api/v1/me': { ...ana, permissions },
+  });
+  await press('Compare Dee Moss and Deedee Moss');
+  await press('Join them for good');
+  expect(sent.map(({ input }) => input)).toEqual([{ keep_id: 'per_5', other_id: 'per_6' }]);
 });
 
 it('lists records that look alike, to compare or to keep apart', async () => {

@@ -11,6 +11,8 @@ pre-commit:
       run: node tools/gates/check-private.ts
     - name: cryptography
       run: node tools/gates/check-cryptography.ts
+    - name: exact money
+      run: node tools/gates/check-exact-money.ts
     - name: lint exceptions
       run: node tools/gates/check-exceptions.ts
     - name: typed fields

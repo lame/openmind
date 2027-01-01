@@ -107,6 +107,32 @@ fn fill_gap(payer: &Payer, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop>
     }
 }
 
+/// Asks the provider to forget one that is not used here any more.
+fn plan_to_remove(
+    card: Id<PaymentMethod>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let names = (format!("remove-card:{card}"), format!("card:{card}"));
+    plan(Effect::RemoveCard(card), names, ask.now, (repos, ask))
+}
+
+/// Forgets all cards of someone, at every merchant, also those that nobody read yet. Only while
+/// nothing of theirs is being paid.
+pub(crate) fn forget_all_of(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), DbFault> {
+    let mut cards = repos.saved_cards().of(person)?;
+    cards.retain(SavedCardRow::is_usable);
+    for card in cards {
+        stop_using(card.clone(), CardState::Removed, repos)?;
+        plan_to_remove(card.id, repos, ask)?;
+    }
+    repos.saved_cards().forget_customers(person)
+}
+
 fn row_of(
     payer: &Payer,
     seen: &MethodSeen,
@@ -178,6 +204,7 @@ fn learn(payer: &Payer, seen: &[MethodSeen], repos: &dyn Repos, ask: &Ask<'_>) -
     // What was removed here stays removed, also when Stripe does not know yet.
     let mut known = repos.saved_cards().of(&payer.person)?;
     known.retain(|card| card.payer == *payer);
+    repos.saved_cards().note_read(payer, ask.now)?;
     drop_missing(&known, seen, repos, ask)?;
     let mut newest = None;
     for one in seen.iter().rev() {
@@ -201,6 +228,8 @@ pub fn plan_to_read(
         person: payer.person.clone(),
         merchant: payer.merchant.clone(),
     };
+    // Until then, nobody knows whether there is one.
+    repos.saved_cards().note_unread(payer)?;
     let once: Id<openmind_core::id::EffectRow> = ask.new_id()?;
     let lane = format!("cards:{}:{}", payer.merchant, payer.person);
     plan(effect, (format!("cards:{once}"), lane), at, (repos, ask))
@@ -582,14 +611,7 @@ impl Command for RemoveMyCard {
         let card = mine(&self.card_id, repos, ask)?;
         stop_using(card.clone(), CardState::Removed, repos)?;
         fill_gap(&card.payer, repos, ask)?;
-        let once = format!("remove-card:{}", card.id);
-        let lane = format!("card:{}", card.id);
-        plan(
-            Effect::RemoveCard(card.id),
-            (once, lane),
-            ask.now,
-            (repos, ask),
-        )?;
+        plan_to_remove(card.id, repos, ask)?;
         Ok(Done {})
     }
 }
