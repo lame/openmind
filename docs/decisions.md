@@ -44,6 +44,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2026-12-31 | No slow task holds up a studio, and reports and analysis are kept apart from the database that takes bookings | A long report made everybody wait. Reports are read in short pieces now. [32](design/32-slow-work.md), [#214](https://github.com/lame/openmind/issues/214) |
 | 2027-01-01 | A copy of every change is kept outside Cloudflare, and built before v0.1. What was replaced goes from it after 90 days. No booking waits for it | No data may ever be lost. About the last second can be missing if someone destroys the database. [31](design/31-ledger.md), [#219](https://github.com/lame/openmind/issues/219) |
 | 2027-01-01 | The copy for reports is built before v0.1 | Reports are fully apart from the first day. Built. Its trial in a real account is still to come. [32](design/32-slow-work.md), [#231](https://github.com/lame/openmind/issues/231) |
+| 2027-01-01 | Three faults found in the rehearsal are mended before the first release: an unpaid class is forgotten, a class can't be changed in one step, a late cancel is not seen | [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) |
 
 ## Chosen while building, open to change
 
