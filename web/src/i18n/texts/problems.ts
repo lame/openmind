@@ -90,6 +90,7 @@ export const problems = both<Texts>(
     reader_at_work: 'This reader still asks for another card.',
     does_not_fit: 'What you chose does not pay for this place, or the place is not yours.',
     pass_frozen: 'This pass is frozen. Unfreeze it first.',
+    pass_stopped: 'The pass is on hold until the studio has settled its payment.',
     no_marketing_email:
       'This site has no email service for news and offers yet, so nothing was sent.',
     no_postal_address:
@@ -191,6 +192,7 @@ export const problems = both<Texts>(
     reader_at_work: 'Este lector todavía pide otra tarjeta.',
     does_not_fit: 'Lo que elegiste no paga este lugar, o el lugar no es tuyo.',
     pass_frozen: 'Este pase está congelado. Descongélalo primero.',
+    pass_stopped: 'El pase está en pausa hasta que el estudio resuelva su pago.',
     no_marketing_email:
       'Este sitio todavía no tiene un servicio de correo para novedades y ofertas, así que no se envió nada.',
     no_postal_address:

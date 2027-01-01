@@ -575,6 +575,7 @@ pub fn take_one(
         amount,
         refunded: Cents::ZERO,
         taken_back: Cents::ZERO,
+        paid_back_there: Cents::ZERO,
         stopped: false,
     };
     repos.orders().add_payment(order, &row, ask.now)?;

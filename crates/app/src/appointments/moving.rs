@@ -7,6 +7,7 @@ use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::appointment::{DayRange, FreeTime, HeldAt, Way};
 use openmind_core::booking::BookingState;
 use openmind_core::id::{Booking, ClientPlace, Id, Person};
+use openmind_core::pass::PassFacts;
 use openmind_core::schedule::{SessionState, Slot};
 use openmind_ports::decide::About;
 use openmind_ports::repos::appointments::OptionRow;
@@ -133,8 +134,13 @@ fn check_pass(row: &BookingRow, moved: &Place, repos: &dyn Repos) -> Result<(), 
     let pass = repos.passes().get(&held.pass)?;
     let pass = pass.ok_or(ProblemCode::NotFound)?;
     let session = moved.facts();
-    let use_again = with_use_back(&pass.facts, &held)?.use_for(&session.cover, session.uses);
-    match use_again {
+    let is_stopped = pass.facts.stopped;
+    let settled = PassFacts {
+        stopped: false,
+        ..with_use_back(&pass.facts, &held)?
+    };
+    match settled.use_for(&session.cover, session.uses) {
+        Ok(_) if is_stopped => Err(ProblemCode::PassStopped.into()),
         Ok(_) => Ok(()),
         Err(_) => Err(ProblemCode::NoUsablePass.into()),
     }

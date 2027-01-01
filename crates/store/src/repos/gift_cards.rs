@@ -8,6 +8,7 @@ use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::gift_cards::{GiftCardRepo, GiftCardRow, GiftCardSale};
 
 use super::SqlRepos;
+use super::back_there::paid_back_there;
 use crate::columns::{at, cents, chosen, first, maybe_at, maybe_parsed, parsed, word};
 
 macro_rules! cards {
@@ -89,12 +90,26 @@ impl<S: Sql> GiftCardRepo for SqlRepos<'_, S> {
 
     fn is_stopped(&self, id: &Id<GiftCard>) -> Result<bool, DbFault> {
         let found = self.0.rows(
-            "SELECT 1 AS n FROM gift_cards JOIN order_lines USING (order_line_id)
-             JOIN stopped_payments USING (order_id) WHERE gift_card_id = ? LIMIT 1",
+            concat!(
+                "WITH paid AS (
+                   SELECT p.order_id, p.amount_cents, ",
+                paid_back_there!("p"),
+                " AS there_cents,
+                     (SELECT coalesce(sum(r.amount_cents), 0) FROM refunds AS r
+                      WHERE r.payment_id = p.payment_id AND r.state <> 'failed') AS refunded_cents
+                   FROM gift_cards JOIN order_lines USING (order_line_id)
+                     JOIN payments AS p USING (order_id)
+                   WHERE gift_card_id = ?1 AND p.state = 'succeeded')
+                 SELECT CASE WHEN EXISTS (SELECT 1 FROM paid JOIN stopped_payments USING (order_id))
+                   OR (sum(there_cents) > 0 AND sum(CASE
+                     WHEN amount_cents > refunded_cents + there_cents THEN 1 ELSE 0 END) = 0)
+                   THEN 1 ELSE 0 END AS stopped
+                 FROM paid"
+            ),
             &[id.as_str().into()],
-            |row| row.int("n"),
+            |row| row.int("stopped"),
         )?;
-        Ok(!found.is_empty())
+        Ok(first(found) == Some(1))
     }
 
     fn set_state(

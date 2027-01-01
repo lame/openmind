@@ -327,6 +327,9 @@ pub struct PaymentInfo {
     pub refunded: Cents,
     /// What the bank of the client took back. It cannot be paid back once more.
     pub taken_back: Cents,
+    /// What was paid back in Stripe's own pages, and not here. It is not in `refunded`, and cannot
+    /// be paid back once more.
+    pub paid_back_there: Cents,
     /// What it paid for and is not used stands still, until the bank gives the money back or staff
     /// settle it.
     pub stopped: bool,

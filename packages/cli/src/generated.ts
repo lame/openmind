@@ -42,6 +42,7 @@ export const PROBLEMS: Readonly<Record<string, string>> = {
   session_full: "Every place is taken. `can_wait` is 1 when there is a line to wait in, and 0 when not.",
   no_usable_pass: "The person has no pass for this.",
   pass_frozen: "The pass must be unfrozen first.",
+  pass_stopped: "The pass is on hold until its payment is settled.",
   course_only: "People join this course as a whole, and not one session of it.",
   already_joined: "They are in this course.",
   booked_elsewhere: "The person has something else at that time.",

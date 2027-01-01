@@ -313,6 +313,12 @@
       "status": 409
     },
     {
+      "code": "pass_stopped",
+      "means": "The pass is on hold until its payment is settled.",
+      "next": "give_up",
+      "status": 409
+    },
+    {
       "code": "course_only",
       "means": "People join this course as a whole, and not one session of it.",
       "next": "other_way",

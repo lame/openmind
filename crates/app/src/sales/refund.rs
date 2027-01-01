@@ -73,9 +73,14 @@ fn shrink(
 ) -> Result<(), Stop> {
     repos.passes().lower_value(pass, parts.unearned)?;
     if after == AfterRefund::Ends {
-        repos.passes().set_state(pass, PassState::Void)?;
-        end_with_pass(pass, repos, ask)?;
+        return end(pass, repos, ask);
     }
+    Ok(bring_up_to_date(pass, repos, ask)?)
+}
+
+fn end(pass: &Id<Pass>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    repos.passes().set_state(pass, PassState::Void)?;
+    end_with_pass(pass, repos, ask)?;
     Ok(bring_up_to_date(pass, repos, ask)?)
 }
 
@@ -168,10 +173,12 @@ fn take_back(
     Ok(parts)
 }
 
-/// What of it is still with the studio: neither paid back nor taken back by a bank.
+/// What of it is still with the studio: neither paid back, here or at Stripe, nor taken back by a
+/// bank.
 fn left(payment: &PaymentRow) -> Result<Cents, DbFault> {
     let left = payment.amount.minus(payment.refunded);
     let left = left.and_then(|left| left.minus(payment.taken_back));
+    let left = left.and_then(|left| left.minus(payment.paid_back_there));
     // What went back first and was taken back then is more than there was.
     Ok(left.map_err(|_| DbFault::TooLarge)?.max(Cents::ZERO))
 }
@@ -386,7 +393,8 @@ fn carry_out(
 }
 
 /// Pays back all that is left of an order for one thing: to the card, or as credit if it was paid in
-/// another way or no card can be reached.
+/// another way or no card can be reached. Its pass ends, also if the studio has nothing of the money
+/// any more.
 pub fn all_back(
     order: &OrderRow,
     reason: &str,
@@ -394,7 +402,7 @@ pub fn all_back(
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let line = repos.orders().lines(&order.id)?.pop();
-    let line = line.map(|line| line.line.id);
+    let (line, pass) = line.map_or((None, None), |line| (Some(line.line.id), line.pass));
     let account = account_of(&order.merchant, repos)?;
     let reaches_cards = account.is_some_and(|account| account.state.takes_cards());
     for payment in repos.orders().payments(&order.id)? {
@@ -422,6 +430,13 @@ pub fn all_back(
             .ok_or(ProblemCode::NotFound)?;
         carry_out(&wanted, order, reason.to_owned(), repos, ask)?;
     }
+    if let Some(pass) = pass {
+        let row = repos.passes().get(&pass)?;
+        let is_open = row.is_some_and(|row| row.facts.state != PassState::Void);
+        if is_open && !repos.passes().is_held(&pass, ask.now)? {
+            end(&pass, repos, ask)?;
+        }
+    }
     Ok(())
 }
 
@@ -431,7 +446,7 @@ impl Command for RefundOrder {
         name: "refund_order",
         path: "/api/v1/money/refund",
         title: "Pay money back",
-        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
+        description: "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back, or what was paid back in Stripe's own pages, does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
         from: CalledFrom::OwnPages,
         scope: None,
     };

@@ -2,6 +2,7 @@
 //! harm, and one that never comes is not missed.
 
 use openmind_core::id::{Connection, Id};
+use openmind_core::payment::PaymentState;
 use openmind_ports::database::DbFault;
 use openmind_ports::payments::{PaymentAccounts, PaymentNotice};
 use openmind_ports::repos::connections::AccountRow;
@@ -48,6 +49,7 @@ pub fn hear_news(
     };
     let notice = account.read_notice(signature, body, ask.now);
     let is_dispute = matches!(notice, Ok(PaymentNotice::Dispute(_)));
+    let is_refund = matches!(notice, Ok(PaymentNotice::Reversal(_)));
     let payment = match notice {
         Err(_) => return Ok(News::NotGenuine),
         Ok(PaymentNotice::Other) => return Ok(News::Taken),
@@ -62,7 +64,8 @@ pub fn hear_news(
         if let Some(payment) = payment {
             look_once(&payment, repos, ask)?;
             give_back::look_at_all(&payment, repos, ask)?;
-            if is_dispute {
+            // Someone may have paid it back in the pages of the provider.
+            if is_dispute || (is_refund && payment.state == PaymentState::Succeeded) {
                 balance::read_soon(&id, repos, ask)?;
             }
         }

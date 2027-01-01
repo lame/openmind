@@ -94,6 +94,7 @@ impl ProblemCode {
             | Self::InstructorTaken
             | Self::ClockChange
             | Self::PassFrozen
+            | Self::PassStopped
             | Self::NotLive
             | Self::NeedsSecondPerson
             | Self::NoCards

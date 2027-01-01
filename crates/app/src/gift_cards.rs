@@ -62,7 +62,8 @@ pub fn make(
     Ok(repos.gift_cards().add(&row, ask.now)?)
 }
 
-/// One whose money a bank took back is worth nothing, for as long as that lasts.
+/// One whose money a bank took back, or that was paid back at Stripe, is worth nothing for as long as
+/// that lasts.
 fn state_in(card: &GiftCardRow, today: Date, repos: &dyn Repos) -> Result<GiftCardState, Stop> {
     let state = state_on(card.state, card.last_day, today);
     if state == GiftCardState::Active && repos.gift_cards().is_stopped(&card.id)? {

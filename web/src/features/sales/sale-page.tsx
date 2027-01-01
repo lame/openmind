@@ -152,6 +152,9 @@ function Payments({ order, maySettle }: { order: Order; maySettle: boolean }) {
           >
             {`${texts.tenders[one.with]} · ${money(one.amount)}`}
             {one.taken_back > 0 && <Note>{texts.takenBack(money(one.taken_back))}</Note>}
+            {one.paid_back_there > 0 && (
+              <Note>{texts.paidBackThere(money(one.paid_back_there))}</Note>
+            )}
             {one.stopped && <Note>{texts.standsStill}</Note>}
           </Item>
         ))}

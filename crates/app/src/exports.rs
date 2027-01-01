@@ -9,11 +9,12 @@ use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::export::{Column, SENSITIVE_MARK, column, has_table, is_open, is_sensitive};
 use openmind_core::gift_card::on_the_card;
-use openmind_core::id::{Export, Id};
+use openmind_core::id::{Export, Id, Kind, Merchant};
 use openmind_core::import::ImportPart;
 use openmind_core::import::columns::Field;
 use openmind_core::import::write::{cells, fields};
 use openmind_core::keys::{Purpose, RootKey};
+use openmind_core::money::Cents;
 use openmind_core::zone::Zone;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::exports::{Era, ExportNote, ExportedRow, RowsWanted, Shape};
@@ -129,6 +130,31 @@ fn day_field(part: ImportPart) -> Field {
     }
 }
 
+/// What nobody can use, because the money for it went back. A list says what is good, so it stays out,
+/// and the tables have it. Of credit, the rest goes along. Passes are left out where they are read.
+fn stands_still(
+    part: ImportPart,
+    row: &mut ExportedRow,
+    seller: &Id<Merchant>,
+    repos: &dyn Repos,
+) -> Result<bool, DbFault> {
+    if part == ImportPart::GiftCards {
+        return repos.gift_cards().is_stopped(&key_of(row)?);
+    }
+    if part != ImportPart::Credit {
+        return Ok(false);
+    }
+    let left = repos.credit().left(&key_of(row)?, seller)?;
+    row.record.set(Field::Amount, left.get().to_string());
+    Ok(left <= Cents::ZERO)
+}
+
+fn key_of<K: Kind>(row: &ExportedRow) -> Result<Id<K>, DbFault> {
+    row.key
+        .parse()
+        .map_err(|_| DbFault::Corrupt { column: "key" })
+}
+
 /// As a file says it: the day where it was bought, and the code that opens a gift card.
 fn written(
     part: ImportPart,
@@ -210,11 +236,16 @@ impl Query for ReadExport {
             Some(_) | None => None,
         };
         let root = &ask.secrets.root;
-        let rows = found.into_iter();
-        let rows = rows.map(|row| written(self.part, row, &seller.zone, root));
+        let mut rows = Vec::new();
+        for mut row in found {
+            let is_here = era == Era::Here;
+            if !is_here || !stands_still(self.part, &mut row, &seller.id, repos)? {
+                rows.push(written(self.part, row, &seller.zone, root)?);
+            }
+        }
         Ok(ExportRows {
             headers: fields(self.part).collect(),
-            rows: rows.collect::<Result<_, _>>()?,
+            rows,
             next,
         })
     }

@@ -203,3 +203,6 @@ to change **before** the first studio.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.
+- A bank that gives the money for a cancelled private session back makes it go to the client by itself, as at the cancel, but only if
+  nothing of that sale was paid back before. Money that was refunded in Stripe's own pages counts on the sale. Only a gift card stands
+  still by itself, once all of its payment went back there. The lists to take along have only what is good.

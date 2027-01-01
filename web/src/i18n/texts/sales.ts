@@ -76,6 +76,7 @@ export const sales = both(
     newest: 'The newest',
     payments: 'How it was paid',
     takenBack: (price: string) => `Their bank took ${price} back`,
+    paidBackThere: (price: string) => `${price} was paid back in Stripe’s own pages`,
     standsStill: 'What it paid for and is not used stands still until this is settled.',
     stillBooked: (visits: number) =>
       `Visits to come that it already paid for: ${visits}. They stay until you cancel them.`,
@@ -184,6 +185,7 @@ export const sales = both(
     newest: 'Las más recientes',
     payments: 'Cómo se pagó',
     takenBack: (price) => `Su banco recuperó ${price}`,
+    paidBackThere: (price) => `Se devolvieron ${price} en las páginas de Stripe`,
     standsStill: 'Lo que se pagó con esto y no se ha usado queda en pausa hasta que se resuelva.',
     stillBooked: (visits) =>
       `Visitas próximas que ya pagó con esto: ${visits}. Se quedan hasta que las canceles.`,

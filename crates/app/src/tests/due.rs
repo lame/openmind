@@ -698,3 +698,161 @@ fn the_list_says_whether_tax_comes_on_top_and_cards_are_taken() {
     let begun = studio.starts(&studio.keeps());
     assert_eq!(begun.order.total, cents(3_300));
 }
+
+#[test]
+fn what_a_bank_gives_back_after_a_cancel_goes_to_the_client() {
+    for (deposit, price) in [(Some(3_000), 3_000), (None, 9_000)] {
+        let studio = open(deposit);
+        let booking = studio.keeps_and_pays();
+        let stripe = &studio.shop.till.stripe;
+        stripe.disputes("pi_000", -price);
+        let _ = studio.shop.reads();
+        studio.cancels(&booking);
+        let refunds = || {
+            let studio = &studio.shop.till.office.studio;
+            studio.count("SELECT coalesce(sum(amount_cents), 0) AS n FROM refunds")
+        };
+        assert_eq!(refunds(), 0);
+        stripe.disputes("pi_000", price);
+        let _ = studio.shop.reads();
+        assert_eq!(refunds(), price);
+        studio.shop.waits(minutes(5));
+        assert_eq!(stripe.refunded(), price);
+        studio.shop.till.office.books_agree();
+    }
+}
+
+#[test]
+fn what_a_bank_gives_back_stays_while_the_session_is_to_come() {
+    for deposit in [Some(3_000), None] {
+        let studio = open(deposit);
+        let _ = studio.keeps_and_pays();
+        for amount in [-3_000, 3_000] {
+            studio.shop.till.stripe.disputes("pi_000", amount);
+            let _ = studio.shop.reads();
+        }
+        assert_eq!(studio.coming(FLO)[0].0, BookingState::Booked);
+        let refunds = "SELECT count(*) AS n FROM refunds";
+        assert_eq!(studio.shop.till.office.studio.count(refunds), 0);
+    }
+}
+
+#[test]
+fn a_session_whose_pass_stands_still_says_so_when_it_is_moved() {
+    let studio = open(Some(3_000));
+    let booking_id = studio.keeps();
+    studio.pays_for_any_hour();
+    let with_pack = StartCheckout {
+        lines: vec![SaleLine {
+            product_id: id(2),
+            quantity: 1,
+            for_person_id: None,
+            amount: None,
+        }],
+        ..studio.wants(&booking_id)
+    };
+    let till = &studio.shop.till;
+    let begun: Checkout = read(till.act(FLO, &with_pack));
+    till.works();
+    let _ = studio.pays(&begun.order.order_id);
+    let moves = MoveAppointment {
+        booking_id: booking_id.clone(),
+        starts_at: ELEVEN.parse().unwrap(),
+        instructor_id: None,
+    };
+    till.stripe.disputes("pi_000", -9_000);
+    let _ = studio.shop.reads();
+    assert_eq!(code(till.act(FLO, &moves)), Some(ProblemCode::PassStopped));
+    till.stripe.disputes("pi_000", 9_000);
+    let _ = studio.shop.reads();
+    assert!(till.act(FLO, &moves).is_ok());
+}
+
+impl Studio {
+    /// The bank takes the first payment back and gives it again.
+    fn bank_changes_its_mind(&self, amount: i64) {
+        for amount in [amount.saturating_neg(), amount] {
+            self.shop.till.stripe.disputes("pi_000", amount);
+            let _ = self.shop.reads();
+        }
+    }
+
+    fn paid_back(&self) -> i64 {
+        let studio = &self.shop.till.office.studio;
+        studio.count("SELECT coalesce(sum(amount_cents), 0) AS n FROM refunds")
+    }
+}
+
+#[test]
+fn a_visit_that_was_used_for_another_day_is_not_paid_back_later() {
+    let studio = open(None);
+    studio.pays_for_any_hour();
+    let first = studio.keeps_and_pays();
+    studio.cancels(&first);
+    assert_eq!(studio.paid_back(), 0);
+    let again: BookingMade = read(studio.books(FLO));
+    assert_eq!(again.state, BookingState::Booked);
+    studio.bank_changes_its_mind(9_000);
+    studio.goes_to("2027-01-09T12:00:00Z");
+    studio.bank_changes_its_mind(9_000);
+    assert_eq!(studio.paid_back(), 0);
+    assert_eq!(studio.passes(), 1);
+}
+
+#[test]
+fn a_visit_that_is_kept_for_another_day_stays_while_a_bank_has_its_money() {
+    let studio = open(None);
+    studio.pays_for_any_hour();
+    let booking = studio.keeps_and_pays();
+    let stripe = &studio.shop.till.stripe;
+    stripe.disputes("pi_000", -9_000);
+    let _ = studio.shop.reads();
+    studio.cancels(&booking);
+    assert_eq!(studio.passes(), 1);
+    stripe.disputes("pi_000", 9_000);
+    let _ = studio.shop.reads();
+    assert_eq!((studio.paid_back(), studio.passes()), (0, 1));
+    let again: BookingMade = read(studio.books(FLO));
+    assert_eq!(again.state, BookingState::Booked);
+}
+
+#[test]
+fn what_staff_kept_of_a_cancelled_session_stays_theirs() {
+    let studio = open(None);
+    studio.pays_for_any_hour();
+    let booking = studio.keeps_and_pays();
+    studio.cancels(&booking);
+    let mine: openmind_contract::sales::Orders = read(
+        studio
+            .shop
+            .till
+            .asks::<openmind_contract::sales::ListMyOrders>(FLO, ""),
+    );
+    let order = &mine.items[0];
+    let wanted = super::sales::back(order, 0, 5_000);
+    studio.act(ANA, &wanted);
+    studio.shop.waits(minutes(5));
+    studio.bank_changes_its_mind(4_000);
+    assert_eq!(studio.paid_back(), 5_000);
+}
+
+#[test]
+fn a_deposit_that_went_back_at_stripe_leaves_no_visit() {
+    for is_taken in [false, true] {
+        let studio = open(Some(3_000));
+        studio.pays_for_any_hour();
+        let booking = studio.keeps_and_pays();
+        let stripe = &studio.shop.till.stripe;
+        if is_taken {
+            stripe.disputes("pi_000", -3_000);
+        } else {
+            stripe.refunds_by_hand("pi_000");
+        }
+        let _ = studio.shop.reads();
+        studio.cancels(&booking);
+        assert_eq!((studio.paid_back(), studio.passes()), (0, 0));
+        let again: BookingMade = read(studio.books(FLO));
+        assert_eq!(again.state, BookingState::Held);
+        studio.shop.till.office.books_agree();
+    }
+}

@@ -30,6 +30,7 @@ use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
 
 mod at_reader;
+mod back_there;
 mod balance;
 mod balance_odd;
 pub mod boxed;
