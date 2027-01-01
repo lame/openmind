@@ -63,7 +63,7 @@ It has the **root secret**. Every backup is locked with it. If your Cloudflare a
 Openmind sends codes to sign in, confirmations and receipts. It cannot do that until you say from which address.
 
 1. At Cloudflare, open **Email Service**, then **Email Sending**, and add your domain. Cloudflare adds what the domain needs.
-2. In Openmind, open **Settings**, then **Variables and secrets**, and set `EMAIL_FROM` to an address of that domain, such as `hello@example.com`.
+2. In Openmind, open **Settings**, then **Variables and secrets** in the group **Technical** (`/settings/variables` at your installation's address), and set `EMAIL_FROM` to an address of that domain, such as `hello@example.com`.
 
 The plan includes 3,000 emails a month. After that Cloudflare charges for each thousand ([prices](https://developers.cloudflare.com/email-service/platform/pricing/)).
 
