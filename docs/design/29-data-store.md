@@ -2,7 +2,7 @@
 
 An installation keeps its records in SQLite, inside its Durable Object. This section designs a second place for them: a PostgreSQL database that the company runs or rents anywhere. Ryan asked for it on 2026-12-31 ([#193](https://github.com/lame/openmind/issues/193)), out of doubt that SQLite is fast enough in the long run. So it begins with what was measured.
 
-> **Status:** a design, with trials on one computer. Nothing of it is built, and nothing here was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
+> **Status:** a design, with trials on one computer. Only its first piece is built, [the check of new SQL](#the-check-of-new-sql) with the budget and the one name, and nothing here was tried at Cloudflare. What is unproven is [listed below](#not-proven-yet).
 
 ## In short
 
@@ -219,10 +219,34 @@ The same way leads back to SQLite, if the records fit.
 **Yes, one thing does.** On 2026-12-31 there are about 1,600 statements, and every feature adds more. Each that only SQLite understands has to be found and written again later. The number of statements in a booking grows the same way, and with it the wait. Three small habits stop both, and cost nothing to an installation with SQLite:
 
 1. **A check that new SQL is understood by both.** It sends each statement and each new migration to a PostgreSQL that is started for the check. What fails today is on a list that may only get shorter. New statements in the `INSERT OR …`, `rowid`, `strftime`, `INDEXED BY` and `json_each` ways get a second text at once, or another wording.
-2. **A budget of statements** for the ten commonest actions, in a test. Booking has 42 today and may not get more.
+2. **A budget of statements** for ten of the commonest actions, in a test. Booking has 42 today and may not get more.
 3. **One name for the database in `api`.** Nearly 70 lines there name the Durable Object's kind directly. They get one common name.
 
-**This is the next piece after the present batch,** before more features are built. A budget keeps SQLite fast too.
+**This is built** ([#199](https://github.com/lame/openmind/issues/199)). A budget keeps SQLite fast too.
+
+### The check of new SQL
+
+`tools/gates/check-sql.ts` runs before each commit that changes Rust or SQL, and in the check `lint`. It takes about 4 seconds. Its PostgreSQL is [PGlite](https://pglite.dev), version 16 built for WebAssembly: it comes with `npm install`, runs inside the check and keeps nothing. So no computer needs a PostgreSQL for it. Version 16 is the one we measured with, and a newer one understands what it does.
+
+- **Statements** come from the compiler, with all macros written out, so one that no test runs is checked too. PostgreSQL reads each and looks up its tables, columns and types, and runs none.
+- **Steps** make the tables first. Three things are changed by the check, because each has only another name there: `INTEGER` becomes `BIGINT`, `AUTOINCREMENT` an identity, and `STRICT` and `WITHOUT ROWID` go.
+- **What is refused:** whatever PostgreSQL refuses, and three things that it takes and then gets wrong: `json_each`, which reads no list there, and a cast or a value of only 32 bits.
+- **Two ways out.** Write it so that both understand it. Or give two texts: for a statement `two_texts!(sqlite: "…", postgres: "…")`, for a step a file `0220_name.postgres.sql` beside `0220_name.sql`. Both texts of a statement use `?`, and stand there in full or as a `concat!`. Their highest placeholder has to be the same.
+- **The list** `tools/gates/only-sqlite.txt` has the 402 statements and steps that were refused when the check began. That is more than the 226 statements of the table above, because the check adds no helper functions, makes no simple changes, counts the steps and refuses `json_each`. It is the list of work for [#201](https://github.com/lame/openmind/issues/201). Whoever changes or copies one of them writes it for both. After taking some out, `node tools/gates/check-sql.ts --write` writes the list anew, and `MOST` in that file goes down with it.
+
+It does not say that the answer is the same. Only the tests on both kinds do (piece 3). The managed service's own database, in `crates/cloud`, stays SQLite and is not checked. Nor is the SQL of the port itself (`crates/ports/src/database.rs`: the list of tables, and reading and filling one for a backup), which each kind has in its own version ([#203](https://github.com/lame/openmind/issues/203)), nor code that is only compiled for WebAssembly. The store has none of that.
+
+**The budget** is in `crates/app/src/tests/budget.rs`, for an action without who is asking and what follows it:
+
+| Action | Statements | Action | Statements |
+|---|---|---|---|
+| See the schedule | 6 | Book for a client, at the desk | 38 |
+| See the ways to book | 20 | See who comes | 9 |
+| Book | 42 | Check in | 15 |
+| See my bookings | 8 | List clients | 1 |
+| Cancel | 36 | Take the money for a sale | 44 |
+
+**The one name** is `Records`, in `crates/api/src/records.rs`.
 
 ## What it costs to have two
 
@@ -239,7 +263,7 @@ Pieces 1 to 7 come before v0.1. Piece 8 comes with the [managed service](../plan
 
 | | Piece | Waits for | Size | Issue |
 |---|---|---|---|---|
-| 1 | The check, the budget and the one name | The seventh batch | Small | [#199](https://github.com/lame/openmind/issues/199) |
+| 1 | The check, the budget and the one name. Built | | Small | [#199](https://github.com/lame/openmind/issues/199) |
 | 2 | A trial at Cloudflare: JSPI in a Durable Object, Hyperdrive, the tunnel, times, encryption on the way. Decides A or B | A Cloudflare account ([#131](https://github.com/lame/openmind/issues/131)) | Small | [#200](https://github.com/lame/openmind/issues/200) |
 | 3 | `store` on both kinds: tables, triggers, the 226 statements, tests on both | 1 | Large | [#201](https://github.com/lame/openmind/issues/201) |
 | 4 | The database over the network: the fence, the queue for each class, running again, the lost commit, numbers of events, the alarm, questions before changes, starting | 2, 3 | Large | [#202](https://github.com/lame/openmind/issues/202) |

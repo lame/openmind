@@ -109,9 +109,9 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes before v0.1. The rest 
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116)) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117)).
-   Then a PostgreSQL hosted elsewhere, in this order: the check of new SQL ([#199](https://github.com/lame/openmind/issues/199)), the trial at Cloudflare ([#200](https://github.com/lame/openmind/issues/200), waits for an account),
+   Then a PostgreSQL hosted elsewhere, in this order: the trial at Cloudflare ([#200](https://github.com/lame/openmind/issues/200), waits for an account),
    tables and statements ([#201](https://github.com/lame/openmind/issues/201)), the booking promises ([#202](https://github.com/lame/openmind/issues/202)), backup and restore ([#203](https://github.com/lame/openmind/issues/203)), then set-up ([#204](https://github.com/lame/openmind/issues/204)) and
-   moving between the two ([#205](https://github.com/lame/openmind/issues/205)). The check comes before other features, because it gets harder with each.
+   moving between the two ([#205](https://github.com/lame/openmind/issues/205)). The check of new SQL, which had to come before other features, is done.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
 4. Try v0.1 for real: install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
@@ -224,13 +224,14 @@ client's data is written down and what was missing is mended ([#181](https://git
 
 **Done:** The installer, upgrade, going back, doctor, backup, restore over live data with today’s money and access kept, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
 The small repository behind a deploy button, and the page that makes its secrets ([#173](https://github.com/lame/openmind/pull/173)).
+The check that PostgreSQL understands new SQL too, and a budget of statements for ten common actions ([#199](https://github.com/lame/openmind/issues/199)).
 
 **For v0.1:**
 
 - [#130](https://github.com/lame/openmind/issues/130) v0.1: make the first signed release
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
-- [#193](https://github.com/lame/openmind/issues/193) v0.1: keep the records in a PostgreSQL hosted elsewhere. Designed, not built. Its pieces, in order: [#199](https://github.com/lame/openmind/issues/199), [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
+- [#193](https://github.com/lame/openmind/issues/193) v0.1: keep the records in a PostgreSQL hosted elsewhere. Designed; only its check of new SQL is built. Its pieces, in order: [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
 
 **Later:**
 

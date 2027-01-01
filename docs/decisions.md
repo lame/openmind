@@ -153,6 +153,8 @@ to change **before** the first studio.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
 - The limit for the size of the Worker is ours, 4,200 kB compressed. It makes a jump in size a decision; the start does not get slower
   up to there. `docs/design/13-open-points.md`, (h), has the figures.
+- New SQL is checked with PGlite, a PostgreSQL that `npm install` brings, so no computer needs one of its own for it. To see SQL that
+  macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.

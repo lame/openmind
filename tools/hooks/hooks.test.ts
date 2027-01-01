@@ -82,10 +82,10 @@ const refused: readonly Refused[] = [
 ];
 
 /**
- * Only these need tests to run. The last word names the gates that are left out: those that this
- * bad commit has nothing to do with, and that take minutes.
+ * The last word names the gates that are left out: those that this bad commit has nothing to do
+ * with, and that take minutes.
  */
-const refusedByTests: readonly (readonly [...Refused, string])[] = [
+const refusedWithout: readonly (readonly [...Refused, string])[] = [
   [
     'a failing Rust test',
     inCore(
@@ -103,6 +103,16 @@ const refusedByTests: readonly (readonly [...Refused, string])[] = [
     },
     /expected 2 to be 3/,
     'tests rust,tests in the Workers runtime',
+  ],
+  [
+    'SQL that only SQLite understands',
+    {
+      'crates/store/src/columns.rs': `${readFileSync('crates/store/src/columns.rs', 'utf8')}
+pub const BAD: &str = "INSERT OR IGNORE INTO people (person_id) VALUES (?)";
+`,
+    },
+    /columns::BAD: PostgreSQL refuses this: syntax error at or near "OR"/,
+    'tests,clippy,clippy for wasm,generated files',
   ],
 ];
 
@@ -130,7 +140,7 @@ describe('the commit hooks', () => {
     expect(attempt.made).toBe(false);
   });
 
-  it.each(refusedByTests)('refuse %s', (_, files, reason, without) => {
+  it.each(refusedWithout)('refuse %s', (_, files, reason, without) => {
     const attempt = copy.commit(files, without);
     expect(attempt.output).toMatch(reason);
     expect(attempt.made).toBe(false);

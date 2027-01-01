@@ -9,6 +9,7 @@ mod made_up_cards;
 mod move_door;
 mod moving;
 mod public;
+mod records;
 mod routes;
 mod settings;
 mod standing;

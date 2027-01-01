@@ -35,6 +35,7 @@ mod board_week;
 mod book_checks;
 mod booking;
 mod books;
+mod budget;
 mod campaigns;
 mod cards;
 mod cash;

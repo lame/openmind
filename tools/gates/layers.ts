@@ -36,6 +36,7 @@ const MAY_USE: Readonly<Record<string, readonly string[]>> = {
   front: ['core', 'contract', 'cloud', 'platform', 'ports'],
   control: ['core', 'contract', 'ports', 'store', 'platform', 'cloud'],
   complexity: [],
+  statements: [],
   gen: ['core', 'contract', 'app'],
   'open-backup': ['core'],
   'offline-key': ['core'],

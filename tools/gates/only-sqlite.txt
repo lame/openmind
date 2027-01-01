@@ -1,0 +1,402 @@
+0001_company_people_engine.sql | 73d9f5376954 | collation "nocase" for encoding "UTF8" does not exist
+0002_sign_in.sql | af7a992ee86e | collation "nocase" for encoding "UTF8" does not exist
+0003_client_levels.sql | 92ea40a125c6 | collation "nocase" for encoding "UTF8" does not exist
+0005_directory.sql | 27c6d886b378 | collation "nocase" for encoding "UTF8" does not exist
+0007_links_and_tests.sql | 4680cc99666b | relation "experiment_versions" does not exist
+0013_books.sql | 33b8f0d17860 | syntax error at or near "BEGIN"
+0013_books.sql | 4c3621e9c287 | syntax error at or near "EXISTS"
+0013_books.sql | 50ecb99b0e39 | syntax error at or near "BEGIN"
+0013_books.sql | 51adb274ff08 | syntax error at or near "EXISTS"
+0013_books.sql | a461da40c2a0 | syntax error at or near "BEGIN"
+0013_books.sql | cab27b055b01 | syntax error at or near "BEGIN"
+0023_payments.sql | 15c7fb2c35be | syntax error at or near "SELECT"
+0023_payments.sql | 6257d14e5549 | syntax error at or near "NEW"
+0023_payments.sql | a34ed80ec847 | syntax error at or near "NEW"
+0025_memberships.sql | a3611feb7fee | syntax error at or near "EXISTS"
+0025_memberships.sql | c04db832acaa | syntax error at or near "OLD"
+0026_standing_times.sql | 06e160d7a6ce | cannot drop table standing_appointments because other objects depend on it
+0030_sent_back.sql | 2e5672243f3f | syntax error at or near "SELECT"
+0030_sent_back.sql | 3d5dc4f1847c | syntax error at end of input
+0035_courses.sql | 7fe87a9c6dc4 | cannot drop table course_runs because other objects depend on it
+0040_discounts.sql | 310020073ad1 | collation "nocase" for encoding "UTF8" does not exist
+0042_credit.sql | 2a3581ef5edb | syntax error at or near "NEW"
+0070_linked_apps.sql | 065a4f476b03 | syntax error at or near "PRAGMA"
+0070_linked_apps.sql | 472800fadee0 | cannot drop table connections because other objects depend on it
+0070_linked_apps.sql | ef1259b9716b | column "rowid" does not exist
+0082_import_speed.sql | 36061cd1ffd8 | function sum(boolean) does not exist
+0090_referrals.sql | 08a915d5bbe4 | collation "nocase" for encoding "UTF8" does not exist
+0090_referrals.sql | 0d0cbcbca03a | column "rowid" does not exist
+0090_referrals.sql | 2a3581ef5edb | syntax error at or near "NEW"
+0090_referrals.sql | 7fe0498b66d2 | syntax error at end of input
+0125_pay.sql | 99ee0a0540c7 | function max(integer, bigint) does not exist
+0155_postponed_tasks.sql | 3d367c6a91d2 | syntax error at or near ","
+0156_time_to_the_minute.sql | 065a4f476b03 | syntax error at or near "PRAGMA"
+0156_time_to_the_minute.sql | 13fc6aa0cb14 | column "rowid" does not exist
+0210_disputes.sql | cd47de6f047a | function min(bigint, integer) does not exist
+migrations::write_oldest | a9c7f5929466 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::clear_running_jobs | a088f7a96912 | function max(bigint, integer) does not exist
+replace::drop_messages | 131579625b86 | syntax error at or near "GLOB"
+replace::drop_messages | a00d6457e5d4 | operator does not exist: text ->> unknown
+replace::held | 1a49e4cec8ac | operator does not exist: text ->> unknown
+replace::hold_bills | a95f10cc0ea9 | syntax error at or near "'staff'"
+replace::hold_messages | 52d3bdb5f5d1 | operator does not exist: text ->> unknown
+replace::hold_messages | 8d37763cadfd | function pg_catalog.json_object(unknown, integer, unknown, unknown) does not exist
+replace::hold_messages | ff5bae5ea75a | operator does not exist: text ->> unknown
+replace::let_go | 2dd5b26449bf | operator does not exist: text ->> unknown
+replace::note_restore | c3bc1ff038e1 | syntax error at or near "OR"
+replace::pass_over_numbers | 0a730ab0da8e | function date(integer, unknown) does not exist
+replace::rewrite_json_fields | 2af773a5515a | function json_extract(text, unknown) does not exist
+replace::rewrite_json_fields | a2f0c8b6bf51 | function json_extract(text, unknown) does not exist
+replace::rewrite_json_fields | b5c8aefc14da | function json_extract(text, unknown) does not exist
+replace::rewrite_lists | 049d4ea3118d | json_each takes no list there
+replace::rewrite_lists | 83cd1b84c8e2 | json_each takes no list there
+replace::rewrite_lists | 8563cdf4eadc | json_each takes no list there
+replace::start | 76cacb89fe39 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::stop_jobs | 8dbec0a0ee7b | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::AUTO_EMAILS | f81064884d66 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::BLOCKS | 607a1e70114a | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::DISCONNECTED | e94d3d38a754 | function iif(unknown, text, unknown) does not exist
+replace::today::GUESTS | 24131b7baeb9 | function iif(boolean, unknown, bigint) does not exist
+replace::today::MEMBERSHIPS | f67880001f91 | syntax error at or near "'staff'"
+replace::today::MESSAGES | 76cd5abb8ef8 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::MESSAGES | d32fe4bf6576 | syntax error at or near "GLOB"
+replace::today::NUMBERS | ad40a5aac0a5 | function max(text, unknown) does not exist
+replace::today::OLDER_BROWSERS | 715aab0be661 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::PERIODS | 42642acd77dc | could not determine data type of parameter $3
+replace::today::PERIODS | 971b4940d325 | could not determine data type of parameter $4
+replace::today::PERIODS | fd7ff89998d1 | function date(integer, unknown) does not exist
+replace::today::PROMISES | cf2ed892ee8f | could not determine data type of parameter $2
+replace::today::REFUSALS | 460e2aa2d21e | ON CONFLICT DO UPDATE requires inference specification or constraint name
+replace::today::WEBINARS | 827d81708874 | function max(bigint, unknown) does not exist
+replace::today::access::CONTACTS | 050db54f66c8 | function json_group_array(text) does not exist
+replace::today::access::CONTACTS | 3d12f76a9ee9 | could not determine data type of parameter $1
+replace::today::access::CONTACTS | 90876b459cfc | json_each takes no list there
+replace::today::access::GUARDIANS | 6b02b26c6bc7 | function json_group_array(text) does not exist
+replace::today::access::GUARDIANS | b71a6b1c9f92 | json_each takes no list there
+replace::today::access::OWN_ROLES | 928ac34b5ee4 | syntax error at or near "OR"
+replace::today::access::PAYERS | 40b02238505e | json_each takes no list there
+replace::today::access::PAYERS | b625c13ab430 | json_each takes no list there
+replace::today::access::PAYERS | b79c06aacfbf | function json_group_array(text) does not exist
+replace::today::access::PAYERS | d8d4e2b0cdfd | json_each takes no list there
+replace::today::access::SITES | 328d86555ef4 | function max(bigint, unknown) does not exist
+replace::today::addresses | 88371118a0cc | syntax error at or near "ORDER"
+replace::today::money::CREDIT | 066f7a13f115 | function json_group_array(text) does not exist
+replace::today::money::CREDIT | 0e59f33fb92d | json_each takes no list there
+replace::today::money::CREDIT | f54e852c1bab | json_each takes no list there
+replace::today::money::GIFT_CARDS | 96e4fb21a754 | function json_group_array(text) does not exist
+replace::today::money::GIFT_CARDS | fa20cce70068 | json_each takes no list there
+replace::today::money::JOURNAL | 29046e386ac6 | json_each takes no list there
+replace::today::money::JOURNAL | fba78a622e09 | function json_group_array(text) does not exist
+replace::today::money::JOURNAL_LINES | 4f01a5dbb896 | could not determine data type of parameter $1
+replace::today::money::PAID_BACK | 920bb676730f | could not determine data type of parameter $1
+replace::today::money::PAID_BACK | dd765c985fb6 | syntax error at or near "$2"
+replace::today::money::PASSES | f9ff5ef60257 | function iif(boolean, unknown, text) does not exist
+replace::today::money::PAY_EXTRAS | 5652c09482ee | could not determine data type of parameter $9
+replace::today::money::PAY_EXTRAS | e2b611a55129 | could not determine data type of parameter $8
+replace::today::money::PAY_LINES | e52e62562d8c | could not determine data type of parameter $1
+replace::today::money::PERIOD_WORTH | baa7218c3fbe | function min(numeric, bigint) does not exist
+replace::today::money::PLACES | 71a421d7e3d9 | syntax error at or near "OR"
+replace::today::money::PLACES | bef9ce4f542c | could not determine data type of parameter $1
+replace::today::money::REFERRALS | 524227eef638 | function iif(boolean, unknown, unknown) does not exist
+replace::today::money::REFUNDS | 2c3409ed8a74 | column r.rowid does not exist
+replace::today::money::REFUNDS | 4503fccb08d3 | could not determine data type of parameter $1
+replace::today::money::REFUNDS | 65ec21cbbad6 | could not determine data type of parameter $1
+replace::today::money::REFUNDS | a3a4b50bd3d0 | could not determine data type of parameter $12
+replace::today::money::STATEMENTS | 6b61db51917a | could not determine data type of parameter $10
+replace::today::money::STATEMENTS | a83c81f8ff76 | function date(bigint, unknown) does not exist
+replace::today::money::STATEMENTS | a991c4044988 | function iif(boolean, unknown, text) does not exist
+replace::today::money::VISITS | 1541f9a4983a | could not determine data type of parameter $1
+replace::today::money::VISITS | 57728d2e7a31 | column "at" is of type bigint but expression is of type text
+replace::today::money::VISITS | c302a90baca4 | could not determine data type of parameter $7
+replace::today::put_into | d6f82fce3ac4 | operator does not exist: text ->> unknown
+replace::write_own_row | 14d14bbce810 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::accounts::blocked | ba7a56b1c635 | function max(bigint, bigint) does not exist
+repos::accounts::last_seen | 483dcf74aca7 | column "seen_at" does not exist
+repos::accounts::recent | 7ccdec518d8d | function max(bigint, bigint) does not exist
+repos::accounts::set_block | 3bc15a3c29e7 | syntax error at or near "OR"
+repos::agents::LIVE_GRANTS | 5313e4395070 | could not determine data type of parameter $2
+repos::agents::PROGRAMS | 5bf3de68c2f8 | collation "nocase" for encoding "UTF8" does not exist
+repos::agents::end_grants | c38c2809cdc2 | could not determine data type of parameter $2
+repos::agents::save_program | 87d63f769259 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::appointments::set_time_rules | 5f9c7bf0af33 | syntax error at or near "OR"
+repos::arrivals::SOLD | a11a345f7c7c | json_each takes no list there
+repos::arrivals::add | f6d53a02b40f | syntax error at or near "OR"
+repos::audience::people_at | 117c1ae82921 | json_each takes no list there
+repos::auto_emails::NEAR | 79eacc2b6375 | syntax error at or near "everywhere"
+repos::auto_emails::ONE | 312922a2134b | syntax error at or near "members"
+repos::auto_emails::add | da21718d6020 | syntax error at or near "OR"
+repos::auto_emails::had | 38443b4dbb98 | syntax error at or near "$2"
+repos::auto_emails::hand_over | 19daf83d7aba | syntax error at or near "OR"
+repos::auto_emails::pause_we_miss_you | eb05f60f4a9c | syntax error at or near "OR"
+repos::auto_emails::set | e4c44e4768ca | column reference "version" is ambiguous
+repos::auto_emails::set_auto_email_pictures | 4c9e8daf1fb3 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::auto_emails::settings | 292b08d3aa47 | function json_group_array(text) does not exist
+repos::board::change_task | 9364dfbde276 | syntax error at or near "$10"
+repos::board::closed_tasks | d60cb76e8703 | could not determine data type of parameter $2
+repos::bookings::late | 304bf9378777 | could not determine data type of parameter $2
+repos::bookings::roster | 77a0bc6e76c2 | collation "nocase" for encoding "UTF8" does not exist
+repos::bookings::run_out | 368cd61f8573 | could not determine data type of parameter $2
+repos::bookings::set_wish | 919ddb101e0a | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::books::COUNTED | 3a53725d9733 | function iif(boolean, integer, bigint) does not exist
+repos::books::COUNTED | 7053a183a5bb | function iif(boolean, bigint, integer) does not exist
+repos::books::COUNTED | 9f525dc9a06d | could not determine data type of parameter $1
+repos::books::COUNTED | da28c269b7f8 | function iif(boolean, numeric, integer) does not exist
+repos::books::journal | 9ef23ac7d541 | could not determine data type of parameter $4
+repos::books::keep_check | d7f888582548 | syntax error at or near "OR"
+repos::campaigns::count | 3df5c76cde65 | json_each takes no list there
+repos::campaigns::get | 147828b2237b | function json_group_array(text) does not exist
+repos::campaigns::line_up | 739384b25923 | json_each takes no list there
+repos::campaigns::list | ab0d65d591f0 | json_each takes no list there
+repos::campaigns::set_campaign_pictures | f6ffbc21dfd3 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::card_refunds::given_up | 8d367b14b5c5 | column r.rowid does not exist
+repos::card_refunds::of_payment | 1e599cedb440 | column r.rowid does not exist
+repos::card_refunds::unused_money | 9908f785235b | column r.rowid does not exist
+repos::change_sets::NAMED | 30a50d218e2f | json_each takes no list there
+repos::change_sets::NAMED | 392dce88a085 | json_each takes no list there
+repos::change_sets::NAMED | 3dab8b12ee0f | json_each takes no list there
+repos::change_sets::NAMED | 427b5361db43 | function json_extract(text, unknown) does not exist
+repos::change_sets::NAMED | 433ab72bd7da | json_each takes no list there
+repos::change_sets::NAMED | 68fac44eb89e | json_each takes no list there
+repos::change_sets::NAMED | 71fabfe626a9 | json_each takes no list there
+repos::change_sets::NAMED | 77d747effdcd | json_each takes no list there
+repos::change_sets::NAMED | 876c721de9ff | json_each takes no list there
+repos::change_sets::NAMED | 88ce9ec68a76 | json_each takes no list there
+repos::change_sets::NAMED | be192264d2a7 | json_each takes no list there
+repos::change_sets::NAMED | c12c3d3dd705 | function printf(unknown, numeric) does not exist
+repos::change_sets::NAMED | c234ed1954dc | function json_extract(text, unknown) does not exist
+repos::change_sets::NAMED | dfc4d18ab678 | json_each takes no list there
+repos::change_sets::NAMED | f2a8721a035a | operator does not exist: text ->> unknown
+repos::change_sets::NAMED | f7c59240fc63 | json_each takes no list there
+repos::change_sets::NAMED | fb96c100ef54 | json_each takes no list there
+repos::change_sets::SELECT_ALL | 353295e98138 | could not determine data type of parameter $1
+repos::codes::SALES | 2f7f3757300e | json_each takes no list there
+repos::codes::sellers | 5b9fffefc7df | json_each takes no list there
+repos::connections::card_accounts_of | f1c931523f6c | column "rowid" does not exist
+repos::connections::old_account | 4c20deb33e32 | syntax error at or near "BY"
+repos::consents::came_back | 1ddf205340b4 | syntax error at or near "OR"
+repos::courses::joined | 48cd9b34123d | collation "nocase" for encoding "UTF8" does not exist
+repos::credit::moves | 30967c9aa79e | column "rowid" does not exist
+repos::credit::stopped | 1321f2a948e1 | function max(integer, numeric) does not exist
+repos::directory::add_contact | d5720ef2b610 | column "is_primary" is of type bigint but expression is of type boolean
+repos::directory::close_emails | 84bc2d8dd421 | syntax error at or near "$2"
+repos::directory::find | efc4a531dde5 | function group_concat(text) does not exist
+repos::directory::line_of | 1fe2ee41f8e0 | function group_concat(text) does not exist
+repos::directory::list | d27312b1b63e | function group_concat(text) does not exist
+repos::directory::list | fbfc3e220065 | function group_concat(text) does not exist
+repos::directory::list_tagged | 338991bf21ef | function group_concat(text) does not exist
+repos::directory::set_guardian | b3387ee813f2 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::events::since | cc441e423fef | operator does not exist: text ->> unknown
+repos::experiments::count | 9f6a619b563f | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::experiments::set_moves | 1f2e9c03b643 | syntax error at or near "OR"
+repos::experiments::whole | 59546245cbc4 | column experiment_versions.rowid does not exist
+repos::exports::APPOINTMENTS | 82e0e94534e3 | json_each takes no list there
+repos::exports::BOOKINGS | a03769ce423e | json_each takes no list there
+repos::exports::CREDIT | d64dd52bd9af | function pg_catalog.json_object(unknown, text, unknown, text) does not exist
+repos::exports::GIFT_CARDS | 75a24b97c7fa | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text) does not exist
+repos::exports::MEMBERSHIPS | 9746ed764254 | json_each takes no list there
+repos::exports::PASSES | daad5bf34e97 | json_each takes no list there
+repos::exports::PEOPLE | 812f46b7ad6e | function group_concat(text, unknown) does not exist
+repos::exports::SALES_BEFORE | 96327c2fa546 | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text, unknown, text, unknown, text, unknown, text) does not exist
+repos::exports::SALES_HERE | 8914bd6ed621 | json_each takes no list there
+repos::exports::SESSIONS | 10f989ef4641 | json_each takes no list there
+repos::exports::VISITS_BEFORE | 4cdad35a89c2 | function pg_catalog.json_object(unknown, text, unknown, text, unknown, text, unknown, text, unknown, text, unknown, text) does not exist
+repos::exports::VISITS_HERE | 1da4c3df726e | json_each takes no list there
+repos::factors::start_authenticator | 63e3c5ff2d0c | column reference "confirmed_at" is ambiguous
+repos::fees::agree | 904f35e7f359 | syntax error at or near "OR"
+repos::fees::owe | 6a854351d302 | syntax error at or near "OR"
+repos::flag_tests::add | 88f093558b3e | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::flag_tests::add_unit | d6b7ff86c90c | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::flag_tests::set_tally | 148da2d70c63 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::flag_tests::visitors | 18ee748b2677 | function json_group_object(text, text) does not exist
+repos::flags::deciding | ab90ac9ea6b9 | json_each takes no list there
+repos::flags::list_key | e67cbc3efd7f | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::flags::note_shown | 3519cb268a09 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::flags::variations | 1bf3721ffa49 | json_each takes no list there
+repos::forms::asked_of | c10fc1a4ccca | column "e.form_id" must appear in the GROUP BY clause or be used in an aggregate function
+repos::forms::forget_answers | e08ca2575fe7 | function min(bigint, bigint) does not exist
+repos::forms::forms | 0945fa5470d7 | collation "nocase" for encoding "UTF8" does not exist
+repos::forms::keep_draft | 01798fa6b54c | column reference "published_at" is ambiguous
+repos::history::HISTORY | cf0db072580e | syntax error at or near "ON"
+repos::imports::COMPARED | 0141526593dc | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::imports::COMPARED | 7ba41c8b0ece | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::imports::COMPARED | 99aed2c773a4 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::imports::COMPARED | b22edace5a02 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::imports::LOST_BOOKINGS | aa257559deea | syntax error at or near "BY"
+repos::imports::WAITING | 072e06cf9ae3 | syntax error at or near "BY"
+repos::imports::WAITING_APART | 59db158ceb68 | syntax error at or near "BY"
+repos::imports::across | 7eada2bdf265 | function instr(text, unknown) does not exist
+repos::imports::check_past | 995a31bce254 | json_each takes no list there
+repos::imports::check_past | d61a88135ca3 | syntax error at or near "BY"
+repos::imports::clear_uses | 5ecb13c2ea86 | function instr(text, unknown) does not exist
+repos::imports::clear_uses | 6587d234e4bb | function json_extract(text, unknown) does not exist
+repos::imports::counts | 0e2673cb4428 | syntax error at or near "BY"
+repos::imports::end_past_uses | 0bb01332e1d6 | syntax error at or near "OR"
+repos::imports::end_past_uses | 1ae2792c2d6f | syntax error at or near "OR"
+repos::imports::find | c2427e4036f9 | syntax error at or near "BY"
+repos::imports::forget | 329f75b5bc77 | syntax error at or near "some"
+repos::imports::give_up | 7a7c442c7c99 | syntax error at or near "BY"
+repos::imports::give_up | d69db0b04964 | syntax error at or near "BY"
+repos::imports::has_of | 3cedac6e536c | syntax error at or near "BY"
+repos::imports::hold_back | 64d709c8c8bd | syntax error at or near "OR"
+repos::imports::keep | 472d4b458c42 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::imports::keep_past | 79081e0a4223 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
+repos::imports::keep_past | a568457eac3d | syntax error at or near "OR"
+repos::imports::lose_past | e9712570a515 | syntax error at or near "BY"
+repos::imports::next_met | 591a0eead1a9 | syntax error at or near "BY"
+repos::imports::of_client | 3df0bd8ec6e6 | syntax error at or near "BY"
+repos::imports::put_file | 72713c6a183d | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::imports::release_bills | 787c200440fc | function json_extract(text, unknown) does not exist
+repos::imports::split_off | 359b3b0105b5 | function instr(text, unknown) does not exist
+repos::imports::sweep | 78aa29448a1d | syntax error at or near "BY"
+repos::imports::sweep | e00123c40787 | syntax error at or near "BY"
+repos::imports::sweep_classes | 4e1bd9cd2455 | json_each takes no list there
+repos::imports::sweep_classes | 6312628e28b6 | json_each takes no list there
+repos::imports::take_over | 1101e4c029f5 | json_each takes no list there
+repos::imports::take_over | 343ebf523517 | json_each takes no list there
+repos::imports::take_over | c00f079c69aa | json_each takes no list there
+repos::imports::to_pay | 092581568460 | function printf(unknown, bigint, text) does not exist
+repos::imports::troubled | 7fa72567c4d4 | syntax error at or near "BY"
+repos::imports::uncheck | 05b5ae363d66 | json_each takes no list there
+repos::imports::uncheck | 80b38f703f16 | syntax error at or near "BY"
+repos::imports::uncheck | df8335d38a20 | syntax error at or near "BY"
+repos::imports::without_card | 022e5b14735f | syntax error at or near "ON"
+repos::jobs::begin | 862e5a9b6df0 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::jobs::failed | bbc130ac27a5 | function json_quote(unknown) does not exist
+repos::jobs::failed_tries | 196505fd3713 | operator does not exist: bigint - boolean
+repos::jobs::hurry | 76cacb89fe39 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::jobs::set_cursor | 27e108edef05 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::jobs::wake | 0b94e9e8bda6 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::jobs::went_well | 64c628301aa9 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::joining::MOVES | 0ba005cb3e8c | could not determine data type of parameter $1
+repos::joining::MOVES | 12b14b5ecfe2 | syntax error at or near "OR"
+repos::joining::MOVES | 2e00693f82ad | syntax error at or near "OR"
+repos::joining::MOVES | 4115e216e8ad | syntax error at or near "OR"
+repos::joining::MOVES | 48c5e1149404 | could not determine data type of parameter $1
+repos::joining::MOVES | 4babd8e04b47 | could not determine data type of parameter $1
+repos::joining::MOVES | 4f2d85cf2d6a | could not determine data type of parameter $1
+repos::joining::MOVES | 53d940e0fef3 | syntax error at or near "OR"
+repos::joining::MOVES | 55ad5455daa1 | could not determine data type of parameter $1
+repos::joining::MOVES | 5ae806dcfb73 | could not determine data type of parameter $1
+repos::joining::MOVES | 63ea0405c185 | could not determine data type of parameter $1
+repos::joining::MOVES | 6d0d68fc9ddc | syntax error at or near "OR"
+repos::joining::MOVES | 7073c1f804fe | syntax error at or near "OR"
+repos::joining::MOVES | 7748c79856b2 | could not determine data type of parameter $1
+repos::joining::MOVES | a77b5906e4e0 | function min(bigint, bigint) does not exist
+repos::joining::MOVES | acfb7186189d | could not determine data type of parameter $1
+repos::joining::MOVES | b253f7b172f3 | could not determine data type of parameter $1
+repos::joining::MOVES | bb499138b65e | syntax error at or near "OR"
+repos::joining::MOVES | bd8e8eccad04 | could not determine data type of parameter $1
+repos::joining::MOVES | bdf02f046435 | could not determine data type of parameter $1
+repos::joining::MOVES | ce151459f942 | syntax error at or near "OR"
+repos::joining::MOVES | d531136b648d | syntax error at or near "OR"
+repos::joining::MOVES | df9c7e755f1c | syntax error at or near "OR"
+repos::joining::MOVES | e08b9e253bfa | could not determine data type of parameter $1
+repos::joining::MOVES | e5143259767d | could not determine data type of parameter $1
+repos::joining::MOVES | e5b956a6810b | could not determine data type of parameter $1
+repos::joining::MOVES | f4e109c15158 | could not determine data type of parameter $1
+repos::joining::MOVES | f8149cbe05b6 | could not determine data type of parameter $1
+repos::joining::MOVES | f9dd6703b3db | could not determine data type of parameter $1
+repos::joining::MOVES | ff75d1522561 | could not determine data type of parameter $1
+repos::joining::OBSTACLES | 71776d973540 | syntax error at or near "INDEXED"
+repos::joining::SAME_ADDRESS | 6055de6261a6 | syntax error at or near "INDEXED"
+repos::joining::SAME_NAME | 385800193bea | syntax error at or near "INDEXED"
+repos::joining::is_paying | 65ba0843f0d1 | syntax error at or near "INDEXED"
+repos::joining::keep_apart | 4e62c08de3ec | function min(unknown, unknown) does not exist
+repos::linked::ending_links | 2bbd0ae4f21c | json_each takes no list there
+repos::linked::keep_link | 232ae14701d3 | column reference "via" is ambiguous
+repos::linked::link | 2fbccef70d9c | json_each takes no list there
+repos::linked::link_to | 166dcb817982 | syntax error at or near "$3"
+repos::linked::links | 53b11dc0a531 | json_each takes no list there
+repos::media::change | 43823fee20b7 | json_each takes no list there
+repos::media::get | bd92634fcc39 | function json_group_array(text) does not exist
+repos::media::is_in_use | b7b67114dbbf | json_each takes no list there
+repos::media::list | 45de03a157c8 | function json_group_array(text) does not exist
+repos::media::of_file | 51867d164a78 | function json_group_array(text) does not exist
+repos::memberships::levels_of | 4899ab9059ed | function date(text, unknown) does not exist
+repos::news::to_remind | 4af65e09567a | operator does not exist: text ->> unknown
+repos::old_answers::differences | e3b287319a61 | syntax error at or near "BY"
+repos::old_notices::BY_CLASS_PERSON | 034ecf6f5249 | syntax error at or near "BY"
+repos::old_notices::BY_NUMBER | 4f2c68b7c9f6 | syntax error at or near "BY"
+repos::old_notices::HEARD_OF_CLASS | 594ed7e5f434 | syntax error at or near "BY"
+repos::old_notices::HEARD_OF_CLIENT | b7e66f397ad7 | syntax error at or near "BY"
+repos::old_notices::UNKNOWN_COUNT | fa199d283c66 | syntax error at or near "BY"
+repos::old_notices::UNKNOWN_FIELDS | f7b7866b5097 | syntax error at or near "BY"
+repos::old_notices::classes_since | 612a85d3fc37 | syntax error at or near "BY"
+repos::older_browsers::note | a600030b57b1 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::older_browsers::set_clients | 98298f9d5861 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::orders::lines | 3673c946174d | column l.rowid does not exist
+repos::orders::of_person | 6fdc55cb9981 | json_each takes no list there
+repos::orders::payments | 80d5b769e0b6 | function max(numeric, integer) does not exist
+repos::orders::refunds | b7daa73122b5 | column r.rowid does not exist
+repos::orders::settle_dispute | 6b34e6c41d9e | function min(bigint, integer) does not exist
+repos::passes::freeze | 1a7f09cba666 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::passes::get | d33abe1c2d3d | function instr(text, unknown) does not exist
+repos::passes::may_be_over | fca1351ca660 | function instr(text, unknown) does not exist
+repos::passes::of | 9223f2820d5a | function instr(text, unknown) does not exist
+repos::passes::used_by | b003941d3c40 | column "e.merchant_id" must appear in the GROUP BY clause or be used in an aggregate function
+repos::pay::TAUGHT | 4c01c99d4617 | json_each takes no list there
+repos::pay::agreed | 0aacec6dc45c | could not determine data type of parameter $2
+repos::pay::balances | 0670489016a5 | could not determine data type of parameter $2
+repos::pay::extras | 86db2ccc9c70 | could not determine data type of parameter $2
+repos::pay::hold | 283b38c68e53 | syntax error at or near "OR"
+repos::pay::paid | f2f3010fa266 | could not determine data type of parameter $2
+repos::pay::statements | 509f9456da21 | could not determine data type of parameter $2
+repos::pay::statements_of | d2622750c85f | could not determine data type of parameter $2
+repos::payment_box::open_bill | ba89ac16b375 | function min(bigint, unknown) does not exist
+repos::people::add_email | 42cfe8dc012c | column "is_primary" is of type bigint but expression is of type boolean
+repos::places::set_policy | f3861fc3628c | function json(unknown) does not exist
+repos::posts::list | c7714013a43c | could not determine data type of parameter $1
+repos::practice::answer | 819550d9e4ea | function iif(boolean, text, unknown) does not exist
+repos::practice::note_reading | 1230872adda3 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::practice::put | e79b66da7a75 | ON CONFLICT DO UPDATE requires inference specification or constraint name
+repos::practice::step_back | 37184ba925f8 | syntax error at or near "ON"
+repos::practice::step_back | 89de1455b2e0 | syntax error at or near "ON"
+repos::practice::sums | 783ddc01b90d | function sum(boolean) does not exist
+repos::products::is_there | 5ccfc45ba23a | could not determine data type of parameter $1
+repos::referrals::SUMS | 9a1f60df3499 | json_each takes no list there
+repos::referrals::brought_by | 508947fd881f | function sum(boolean) does not exist
+repos::referrals::set_offer | 5a938d5557e2 | column reference "version" is ambiguous
+repos::report_sales::PAID | 240227743115 | json_each takes no list there
+repos::report_sales::SOLD | 6d751707e540 | json_each takes no list there
+repos::report_sales::WORTH | cd2eaaee308a | json_each takes no list there
+repos::report_sales::statement | 648f3b3ce84c | json_each takes no list there
+repos::report_sales::statement | 7e4a465523ed | json_each takes no list there
+repos::report_sales::statement | 94e17ffbae90 | json_each takes no list there
+repos::report_sales::statement | e621aaaa6ad3 | json_each takes no list there
+repos::report_sales::statement | f366ce0f3b17 | json_each takes no list there
+repos::reports::ATTENDANCE | 9036acd29d81 | json_each takes no list there
+repos::reports::BROUGHT | 7af466f08075 | json_each takes no list there
+repos::reports::FIRST_VISITS | 8232366656c9 | json_each takes no list there
+repos::reports::MEMBERS | 0dfd14d27e00 | json_each takes no list there
+repos::reports::OF_PASSES | 24848cfda7d5 | json_each takes no list there
+repos::reports::WITHOUT_A_PASS | 1b07c9247294 | json_each takes no list there
+repos::reports::statement | 00073c9d3590 | json_each takes no list there
+repos::reports::statement | 176493227ce7 | json_each takes no list there
+repos::reports::statement | 17acc754d576 | json_each takes no list there
+repos::reports::statement | 3faa9200f196 | json_each takes no list there
+repos::reports::statement | 54c59c9c8b4b | json_each takes no list there
+repos::reports::statement | 5a165f16f49c | json_each takes no list there
+repos::reports::statement | 8b1c1eb72d7d | json_each takes no list there
+repos::reports::statement | 8c5cd3f061d2 | json_each takes no list there
+repos::reports::statement | bf7e10ceb1c6 | json_each takes no list there
+repos::reports::statement | dd6748defa13 | json_each takes no list there
+repos::reports::statement | f19a4628f95b | json_each takes no list there
+repos::saved_cards::of | 709e06e25bb7 | column "rowid" does not exist
+repos::schedule::is_used | 031cf11cfa32 | function max(text, text) does not exist
+repos::schedule::is_used | 370cb8a830e3 | function max(text, text) does not exist
+repos::schedule::is_used | 45fbd5739f9e | function max(text, text) does not exist
+repos::schedule::is_used | 6148fd7c8e9a | function max(text, text) does not exist
+repos::schedule::profiles | fd3823c4aa6d | argument of AND must be type boolean, not type bigint
+repos::schedule::staff_of | 3f75d185a610 | collation "nocase" for encoding "UTF8" does not exist
+repos::sign_in::end_other_sessions | 3c666516f49f | syntax error at or near "$3"
+repos::site_sessions::end_elsewhere | 725f67a02239 | json_each takes no list there
+repos::sites::keep_build | b5c3ee1b5eb2 | syntax error at or near "OR"
+repos::substitutes::next_substitution | 25219dcb02f4 | function iif(boolean, bigint, bigint) does not exist
+repos::tags::all | 111b7435a1ad | collation "nocase" for encoding "UTF8" does not exist
+repos::team::custom_roles | d0acc804c4ea | collation "nocase" for encoding "UTF8" does not exist
+repos::team::grants | 2947c7759f93 | collation "nocase" for encoding "UTF8" does not exist
+repos::time_cards::pay_lines | 7e55b273fbec | function date(text, unknown, unknown) does not exist
+repos::time_cards::set_week | 3472d6beb9b2 | value 10 would have only 32 bits there: write CAST(? AS BIGINT)
+repos::time_cards::weeks_before | 62aaa81a5017 | function date(text, unknown) does not exist
+repos::variables::note_deployment | fe19a756e7ca | column reference "seen_at" is ambiguous
+repos::webhooks::events_after | d264319b0080 | json_each takes no list there

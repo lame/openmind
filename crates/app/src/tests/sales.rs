@@ -153,6 +153,17 @@ impl Till {
     }
 }
 
+/// A pack and a mat that only have to be paid, in cash.
+pub fn ready_to_pay() -> (Office, PaySale) {
+    let till = Till::open();
+    let order = till.starts(&cart(vec![line(&till.pack, 1), line(&till.mat, 1)]));
+    let pays = PaySale {
+        order_id: order.order_id,
+        payments: vec![cash(order.total.get())],
+    };
+    (till.office, pays)
+}
+
 #[test]
 fn a_sale_is_worked_out_first_and_paid_then() {
     let till = Till::open();

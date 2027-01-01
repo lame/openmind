@@ -19,6 +19,7 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
 | 10 | Exceptions to a rule are listed | `check-exceptions` | always |
 | 11 | No usual name of, or package for, a kind of key that a quantum computer can break, no usual name of an old or short kind (SHA-1, MD5, 128-bit keys), and no setting that weakens a connection, outside a short list | `check-cryptography` | always |
+| 12 | Each step and each statement of the store is understood by PostgreSQL too, or has a second text, or is on the list of older ones, which only gets shorter ([section 29](29-data-store.md#the-check-of-new-sql)) | `check-sql` | Rust or SQL changed |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 
