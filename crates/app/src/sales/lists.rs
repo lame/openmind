@@ -70,6 +70,7 @@ fn payment(row: PaymentRow) -> PaymentInfo {
         amount: row.amount,
         refunded: row.refunded,
         taken_back: row.taken_back,
+        paid_back_there: row.paid_back_there,
         stopped: row.stopped,
     }
 }

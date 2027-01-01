@@ -57,6 +57,7 @@ pub mod moving;
 pub mod notes;
 pub mod older_browsers;
 pub mod online;
+pub mod outages;
 mod parts;
 pub mod passes;
 pub mod pay;

@@ -48,6 +48,7 @@ use openmind_core::telemetry::Kind;
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
 use openmind_platform::archive::BucketArchive;
 use openmind_platform::files::BucketFiles;
+use openmind_platform::http::WorkerPause;
 use openmind_platform::moments::DurableMoments;
 use openmind_platform::recording::recorded;
 use openmind_platform::waking::Waking;
@@ -60,6 +61,7 @@ use openmind_ports::old_system::OldSystems;
 use openmind_ports::repos::Store;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::robots::RobotChecks;
+use openmind_store::backup::tidy_up;
 use openmind_store::migrations::{self, Before, MigrateFault};
 use openmind_store::repos::SqlStore;
 use openmind_store::way_back::{self, Next, NoWayBack};
@@ -75,6 +77,8 @@ use crate::caller::{self, Brought, read};
 use crate::connection;
 use crate::files;
 use crate::made_up_cards::{MadeUpCards, NowOrLater};
+use crate::one_at_a_time::OneAtATime;
+use crate::pause::Pause;
 use crate::public;
 use crate::records::{Db, Records};
 use crate::telemetry::{self, Telemetry, handing_over, next_beat, slot};
@@ -123,6 +127,8 @@ pub struct CompanyStore {
     archive: BucketArchive,
     pub(crate) old_sides: MoveSide,
     pub(crate) trial: TrialRoom,
+    /// A second restore would throw away what the first one gathers.
+    restoring: OneAtATime,
     /// What this copy of the object has begun and not finished.
     pub(crate) running: Cell<u32>,
     /// The last event that the listeners know of. Every change goes through this object, so what
@@ -167,6 +173,7 @@ impl DurableObject for CompanyStore {
             archive: settings::archive(&env),
             old_sides: settings::move_side(&env),
             trial: TrialRoom::of(&env),
+            restoring: OneAtATime::default(),
             env,
         };
         company.open(Before::Unknown);
@@ -234,6 +241,7 @@ impl CompanyStore {
             let store = SqlStore(database);
             let fits = try_out::settle(&store, self.is_try_out, now);
             fits.map_err(|fault| fault.to_string())?;
+            tidy_up(&store.0).map_err(|fault| fault.to_string())?;
             if self.is_try_out {
                 let cards = MadeUpCards::of(&self.state);
                 let cards = cards.map_err(|fault| format!("made-up cards: {fault}"))?;
@@ -447,6 +455,7 @@ impl CompanyStore {
             copier: store,
             archive: &self.archive,
             trial: &self.trial,
+            breath: &Pause,
         };
         // Backups, imports and connected apps can take long. A code to sign in with must not wait
         // for them, nor a free place.
@@ -578,7 +587,7 @@ impl CompanyStore {
         })
     }
 
-    /// Does the jobs that are due. What waits to go out is sent after each, so that a code to sign in
+    /// Does the jobs that are due. The emails that wait are sent after each, so that a code to sign in
     /// with waits for one job at most and not for all of them. If that takes long, the jobs go on
     /// without it, and the rest is sent after them.
     async fn jobs(&self, store: &Records, with: &Rc<Loaded>, ask: &Ask<'_>) -> Went {
@@ -800,6 +809,7 @@ impl CompanyStore {
         Outside {
             store,
             clock: &WorkerClock,
+            pause: &WorkerPause,
             secrets: &with.secrets,
             ids: &IDS,
             messages: &with.messages,
@@ -830,6 +840,10 @@ impl CompanyStore {
         needs_fresh: bool,
         other_side_is_gone: bool,
     ) -> std::result::Result<RestoreAnswer, RestoreFault> {
+        let Some(_inside) = self.restoring.enter() else {
+            worker::console_error!("a restore was asked for while another one is running");
+            return Err(RestoreFault::Db(DbFault::Unavailable));
+        };
         let store = SqlStore(Db::of(&self.state));
         let moment = openmind_app::moving::old::restore_moment(&store).map_err(RestoreFault::Db)?;
         let other_answers = match &moment.place {
@@ -858,6 +872,7 @@ impl CompanyStore {
             copier: &store,
             archive: &self.archive,
             trial: &self.trial,
+            breath: &Pause,
         };
         let answer = restore(
             (tools, &store),

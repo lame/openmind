@@ -10,7 +10,7 @@ import { can, useMe } from '../../parts/me.ts';
 import { TextField } from '../../parts/form.tsx';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { Item, List, Note, Page, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Onward, Page, Section } from '../../ui/page.tsx';
 import { Refunds } from './refund.tsx';
 import { TakePayment } from './take-payment.tsx';
 
@@ -55,9 +55,11 @@ function About({ order, seesClients }: { order: Order; seesClients: boolean }) {
     <>
       <p>{[texts.states[state], at, name].join(' · ')}</p>
       {buyer_id != null && seesClients && (
-        <Link to="/clients/$person" params={{ person: buyer_id }}>
-          {texts.toClient(name)}
-        </Link>
+        <Onward>
+          <Link to="/clients/$person" params={{ person: buyer_id }}>
+            {texts.toClient(name)}
+          </Link>
+        </Onward>
       )}
       {order.brought_by != null && (
         <Brought by={order.brought_by} order={order} seesClients={seesClients} />
@@ -152,6 +154,9 @@ function Payments({ order, maySettle }: { order: Order; maySettle: boolean }) {
           >
             {`${texts.tenders[one.with]} · ${money(one.amount)}`}
             {one.taken_back > 0 && <Note>{texts.takenBack(money(one.taken_back))}</Note>}
+            {one.paid_back_there > 0 && (
+              <Note>{texts.paidBackThere(money(one.paid_back_there))}</Note>
+            )}
             {one.stopped && <Note>{texts.standsStill}</Note>}
           </Item>
         ))}

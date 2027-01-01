@@ -32,6 +32,7 @@ use super::settle::{cannot_give, ends, happens, hear, is_untried, kept_for, note
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
+use crate::outages;
 use crate::sales::HOLDS;
 use crate::saved_cards::customer;
 
@@ -665,6 +666,7 @@ fn change(
         if let Some(row) = repos.card_payments().get(id)?
             && let Some(at) = ask_again(row.state, asked, ask.now)
         {
+            let at = while_down(at, heard.fault.as_ref(), ask.now);
             let order = repos.orders().get(&row.order)?;
             let until = order.and_then(|order| closes_at(&row, &order));
             let at = until.map_or(at, |until| at.min(in_time(until, ask.now)));
@@ -692,23 +694,41 @@ fn in_time(until: Timestamp, now: Timestamp) -> Timestamp {
     }
 }
 
-/// What a look came to that nobody plans again. What we were told of is not forgotten while the
-/// merchant looks for a new key.
-pub fn outcome(fault: Option<&ServiceFault>) -> Written<()> {
-    match fault {
-        None => Written::Done(()),
-        Some(fault) if fault.kind == FaultKind::SignIn => Written::Maybe(fault.clone()),
-        Some(fault) => Written::Not(fault.clone()),
+/// What a look came to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answered {
+    Well,
+    Badly(ServiceFault),
+    /// The provider was not asked.
+    Nothing,
+}
+
+/// Of a look that nobody plans again. What we were told of is not forgotten while the merchant looks
+/// for a new key.
+pub fn outcome(fault: ServiceFault) -> Written<()> {
+    if fault.kind == FaultKind::SignIn {
+        Written::Maybe(fault)
+    } else {
+        Written::Not(fault)
     }
 }
 
-/// Asks about a payment. `None`: there is nothing to ask. With a number it plans the next time, so
-/// a fault does not matter. Without one the answer says whether to try again.
+/// When to ask again. Soon enough to hear when a provider that is down is back.
+pub fn while_down(at: Timestamp, fault: Option<&ServiceFault>, now: Timestamp) -> Timestamp {
+    if fault.is_some_and(outages::fails) {
+        at.min(after(now, outages::LONGEST_REST))
+    } else {
+        at
+    }
+}
+
+/// Asks about a payment. `None`: there is nothing to ask. With a number it plans the next time
+/// itself.
 pub async fn ask_about(
     outside: Outside<'_>,
     id: &Id<Payment>,
     asked: Option<u32>,
-) -> Result<Option<Written<()>>, DbFault> {
+) -> Result<Option<Answered>, DbFault> {
     let Some(facts) = facts(outside, id)? else {
         return Ok(None);
     };
@@ -726,6 +746,9 @@ pub async fn ask_about(
         heard = ask_provider(&facts, outside.store, outside.clock.now()).await?;
     }
     change(outside, id, &heard, asked)?;
-    let fault = heard.fault.filter(|_| asked.is_none());
-    Ok(Some(outcome(fault.as_ref())))
+    Ok(Some(match (heard.fault, heard.seen) {
+        (Some(fault), _) => Answered::Badly(fault),
+        (None, Some(_)) => Answered::Well,
+        (None, None) => Answered::Nothing,
+    }))
 }

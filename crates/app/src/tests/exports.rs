@@ -22,7 +22,7 @@ use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
 
-fn begins(office: &Office) -> Id<Export> {
+pub fn begins(office: &Office) -> Id<Export> {
     let started: ExportStarted = read(office.act(ANA, &StartExport::example()));
     started.export_id
 }
@@ -33,7 +33,7 @@ fn word(part: ImportPart) -> String {
 }
 
 /// All pages of one list, as the page of the app puts them together.
-fn list(office: &Office, export: &Id<Export>, part: ImportPart) -> ExportRows {
+pub fn list(office: &Office, export: &Id<Export>, part: ImportPart) -> ExportRows {
     let mut whole = ExportRows {
         headers: Vec::new(),
         rows: Vec::new(),
@@ -116,7 +116,7 @@ const PARTS: [ImportPart; 9] = [
     ImportPart::PastSales,
 ];
 
-fn field_names(list: &ExportRows) -> Vec<String> {
+pub fn field_names(list: &ExportRows) -> Vec<String> {
     let names = list.headers.iter().map(|field| {
         let name = serde_json::to_string(field).unwrap();
         name.trim_matches('"').to_owned()

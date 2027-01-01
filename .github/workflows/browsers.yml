@@ -1,4 +1,4 @@
-# Booking, paying and signing in, in the engines of Chrome, Safari and Firefox, and whether everybody can
+# Booking, paying, signing in and the work of staff, in the engines of Chrome, Safari and Firefox, and whether everybody can
 # use those screens. See docs/ci-and-releases.md.
 #
 # Not one of the six checks that `main` requires. It runs with them, so once for each batch. The label

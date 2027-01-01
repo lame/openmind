@@ -9,7 +9,7 @@ import { Form, SelectField, TextField } from '../../parts/form.tsx';
 import { useRules } from '../../parts/use-rules.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Button, Dialog } from '../../ui/page.tsx';
+import { Button, Dialog, Onward } from '../../ui/page.tsx';
 import {
   DAYS,
   PlanFields,
@@ -64,9 +64,9 @@ export function NewDialog({
     return (
       <Dialog title={texts.plan} onClose={onClose}>
         <p>{texts.noServices}</p>
-        <p>
+        <Onward>
           <Link to="/settings/offer">{texts.toOffer}</Link>
-        </p>
+        </Onward>
         {cancel}
       </Dialog>
     );

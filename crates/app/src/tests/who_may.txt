@@ -785,6 +785,7 @@ people: anyone
 sign-in: usual
 agents: with ReadPublic
   get_instance
+  get_outages
   get_site_facts
   get_snapshot
   list_studios

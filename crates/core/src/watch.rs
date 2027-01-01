@@ -11,7 +11,8 @@ pub const OLD_BACKUP: SignedDuration = SignedDuration::from_hours(36);
 pub const LATE_WORK: SignedDuration = SignedDuration::from_mins(15);
 /// One minute, two and four lie between them. What fails once often goes well the next time.
 pub const FAILED_TRIES: u32 = 3;
-/// After so many tries of one message or payment, more than ten minutes have gone by.
+/// After so many tries of one message or payment, more than ten minutes have gone by, or four while
+/// its service is down and is asked each minute. The alert waits 15 minutes more.
 pub const MANY_TRIES: u32 = 7;
 /// An address that does not exist fails too, and needs nobody.
 pub const FAILED_IN_A_DAY: u64 = 5;

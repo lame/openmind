@@ -62,7 +62,7 @@ shows. All of it is in the milestone [v0.1](https://github.com/lame/openmind/mil
 | Deleting a client's data | v0.1 | A request can come on the first day, and there is no way around it by hand. Laws often give about a month to do it |
 | Requests that reach both systems | v0.1 | Ryan wants the first studio to practise this way. The old system stays the real one, and Openmind only works out its own answer ([#170](https://github.com/lame/openmind/issues/170), [#128](https://github.com/lame/openmind/issues/128)) |
 | Records in a PostgreSQL hosted elsewhere ([#193](https://github.com/lame/openmind/issues/193)) | Later | No studio needs it to open, and SQLite stays the standard. Ryan first chose it for v0.1 and moved it on 2026-12-31. Only the check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is in v0.1, because it gets harder with each feature |
-| Backups of a large database ([#108](https://github.com/lame/openmind/issues/108)), and no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214)) | v0.1 | The test of a busy day showed that a large studio can meet both. They are no lines of their own |
+| Backups of a large database ([#108](https://github.com/lame/openmind/issues/108), done), and no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214)) | v0.1 | The test of a busy day showed that a large studio can meet both. They are no lines of their own |
 | Monitoring with alerts and dashboards ([#220](https://github.com/lame/openmind/issues/220)), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221)) | v0.1 | Whoever runs an installation should learn of a fault before the studio does, and a release must be easy to take back. No lines of their own either |
 | A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
 | Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
@@ -110,7 +110,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 
 1. Finish what is [in progress](https://github.com/lame/openmind/issues?q=is%3Aopen+label%3A%22in+progress%22).
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
-   Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108)), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
+   Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108), **built**), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
@@ -131,8 +131,8 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 actions from which the API, the web types and the agent tools are made ([#2](https://github.com/lame/openmind/pull/2) to [#7](https://github.com/lame/openmind/pull/7), [#21](https://github.com/lame/openmind/pull/21)). Backups and live updates
 ([#25](https://github.com/lame/openmind/pull/25)), cryptography that withstands quantum computers ([#45](https://github.com/lame/openmind/pull/45), all of it gone through again, and old browsers of staff refused, in [#187](https://github.com/lame/openmind/issues/187)), the page for variables and secrets ([#59](https://github.com/lame/openmind/pull/59)), the look over
 the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
-([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. Booking, paying and signing in
-in the engines of Chrome, Safari and Firefox, with checks for accessibility ([#210](https://github.com/lame/openmind/issues/210)): `tests/browser`. A page
+([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. Booking, paying, signing in and the work of
+staff in the engines of Chrome, Safari and Firefox, with checks for accessibility ([#210](https://github.com/lame/openmind/issues/210), and staff as part of [#184](https://github.com/lame/openmind/issues/184)): `tests/browser`. A page
 that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)), with the work of the last day
 ([#196](https://github.com/lame/openmind/issues/196)). A smaller Worker, and what
 its size limit is for ([#191](https://github.com/lame/openmind/issues/191)). Packages are compared with the
@@ -147,14 +147,13 @@ the page that shows how an installation does ([#220](https://github.com/lame/ope
 
 **For v0.1:**
 
-- [#108](https://github.com/lame/openmind/issues/108) v0.1: back up a database that is larger than 64 MB packed.
-  A large studio reaches that after about 110,000 bookings, nine months ([section 30](design/30-busiest-day.md))
 - [#229](https://github.com/lame/openmind/issues/229) v0.1: cut up the last work that holds the database for long
 
 **Open:**
 
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
-- [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and the other roles in a browser
+- [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet: an outside site, a private-only business, a paused membership,
+  a month planned by an assistant, moving in, and a workshop that is joined as a whole
 - [#231](https://github.com/lame/openmind/issues/231) A copy for reports, apart from bookings. Ryan decides if it comes in v0.1 or right after
 
 **Design:** [1](design/01-architecture.md), [11](design/11-quality-gates.md), [32](design/32-slow-work.md)
@@ -176,7 +175,8 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 **Done:** The books ([#15](https://github.com/lame/openmind/pull/15)), products and prices ([#22](https://github.com/lame/openmind/pull/22)), passes and desk sales ([#27](https://github.com/lame/openmind/pull/27)), memberships ([#30](https://github.com/lame/openmind/pull/30), [#39](https://github.com/lame/openmind/pull/39)), cards with
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
-booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)).
+booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)),
+what staff and clients see and can still do while Stripe, emails or texts are down ([34](design/34-outages.md), [#233](https://github.com/lame/openmind/issues/233)).
 
 **For v0.1:**
 
@@ -184,7 +184,6 @@ booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), o
 
 **Later:**
 
-- [#233](https://github.com/lame/openmind/issues/233) Keep a studio working while payments, email or texts are down
 - [#111](https://github.com/lame/openmind/issues/111) Try the card reader at the desk with a real reader
 - [#112](https://github.com/lame/openmind/issues/112) Pay a membership from a bank account
 - [#113](https://github.com/lame/openmind/issues/113) Franchise: hide buttons for passes that another owner sold
@@ -243,6 +242,9 @@ The small repository behind a deploy button, and the page that makes its secrets
 The check that PostgreSQL understands new SQL too, and a budget of statements for ten common actions ([#199](https://github.com/lame/openmind/issues/199)).
 Safe upgrades of the database: a way back is kept before the first step, risky steps are refused, and the time they take is
 measured ([#221](https://github.com/lame/openmind/issues/221)). Going back to it waits for a real account (#131).
+Backups of a database of any size, made while the studio works, and a list of every change that they are made with
+([#108](https://github.com/lame/openmind/issues/108)). A restore
+was shown with up to 765 MB, about a year of a large studio; larger ones are [#238](https://github.com/lame/openmind/issues/238).
 
 **For v0.1:**
 
@@ -250,12 +252,17 @@ measured ([#221](https://github.com/lame/openmind/issues/221)). Going back to it
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
 - [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
 
+**Waits for Ryan's decision, also whether it belongs to v0.1:**
+
+- [#238](https://github.com/lame/openmind/issues/238) Restore a database that is larger than about 1 GB: the exchange in steps, which the rebuild from the copy needs too
+- [#219](https://github.com/lame/openmind/issues/219) Keep a continuous copy of every change, to rebuild the database at any moment. Designed. Its first piece is built, with the backup of large databases ([#108](https://github.com/lame/openmind/issues/108))
+
 **Later:**
 
 - [#193](https://github.com/lame/openmind/issues/193) Keep the records in a PostgreSQL hosted elsewhere. Designed; only its check of new SQL is built. Its pieces, in order: [#200](https://github.com/lame/openmind/issues/200), [#201](https://github.com/lame/openmind/issues/201), [#202](https://github.com/lame/openmind/issues/202), [#203](https://github.com/lame/openmind/issues/203), [#204](https://github.com/lame/openmind/issues/204), [#205](https://github.com/lame/openmind/issues/205)
 - [#133](https://github.com/lame/openmind/issues/133) A button that installs Openmind at Cloudflare: built, not published. It waits for #130 and for public places
 
-**Design:** [9](design/09-hosting.md), [29](design/29-data-store.md)
+**Design:** [9](design/09-hosting.md), [29](design/29-data-store.md), [31](design/31-ledger.md)
 
 ### 6. Studios' own websites
 
@@ -420,7 +427,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0231 to 0234 | Backups of large databases, and a copy of every change | |
 | 0235 to 0239 | Monitoring | None needed |
 | 0240 to 0244 | Slow tasks beside bookings | |
-| 0245 to 0249 | Outages of services for payments, email and texts | |
+| 0245 to 0249 | Outages of Stripe, emails and texts | 0245 |
 | 0250 to 0254 | Staff work in real browsers | |
 | **From 0255** | **The next work. Write your range here** | |
 

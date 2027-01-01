@@ -21462,6 +21462,36 @@
         ],
         "type": "object"
       },
+      "Outage": {
+        "properties": {
+          "since": {
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Stopped"
+          }
+        },
+        "required": [
+          "what",
+          "since"
+        ],
+        "type": "object"
+      },
+      "Outages": {
+        "properties": {
+          "items": {
+            "description": "Empty when all is well.",
+            "items": {
+              "$ref": "#/components/schemas/Outage"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Outlook": {
         "description": "What booking would do now.",
         "oneOf": [
@@ -23353,6 +23383,13 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
+          "paid_back_there": {
+            "description": "What was paid back in Stripe's own pages, and not here. It is not in `refunded`, and cannot\nbe paid back once more.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
           "payment_id": {
             "pattern": "^pay_[0-9a-z]{26}$",
             "type": "string"
@@ -23385,6 +23422,7 @@
           "amount",
           "refunded",
           "taken_back",
+          "paid_back_there",
           "stopped"
         ],
         "type": "object"
@@ -25541,6 +25579,11 @@
           {
             "const": "pass_frozen",
             "description": "The pass must be unfrozen first.",
+            "type": "string"
+          },
+          {
+            "const": "pass_stopped",
+            "description": "The pass is on hold until its payment is settled.",
             "type": "string"
           },
           {
@@ -33323,6 +33366,26 @@
           "substitution_id"
         ],
         "type": "object"
+      },
+      "Stopped": {
+        "oneOf": [
+          {
+            "enum": [
+              "texts"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Paying by card, refunds to a card and saving one.",
+            "type": "string"
+          },
+          {
+            "const": "emails",
+            "description": "Emails that people wait for, such as a code to sign in with.",
+            "type": "string"
+          }
+        ]
       },
       "StudioCreated": {
         "properties": {
@@ -56431,7 +56494,7 @@
     },
     "/api/v1/money/refund": {
       "post": {
-        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
+        "description": "Pays back some or all of the money for one thing, or of a tip. If it was paid by card, Stripe sends it to that card, which may take days. It can also become credit, which the client spends here later. Money in any other way has to be given by hand, and this notes it. What was paid with credit goes back only as credit, and what the bank of the client took back, or what was paid back in Stripe's own pages, does not go back again. Only an owner or an admin pays back what they bought themselves. A client who keeps the pass has a cheaper one. If the pass ends, no coming booking may use it. A gift card that nobody used ends, and all that the payment paid for it goes back.",
         "operationId": "refund_order",
         "parameters": [
           {
@@ -56789,6 +56852,36 @@
         },
         "summary": "Make a ticket to move the studio",
         "x-studio-sites": false
+      }
+    },
+    "/api/v1/outages": {
+      "get": {
+        "description": "Which of cards, emails and texts do not work at the moment, because the service behind them gives no good answer, and since when. Empty when all is well. Booking, and paying with a pass or credit, go on. What was to be sent goes out by itself once the service is back.",
+        "operationId": "get_outages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outages"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What does not work now",
+        "x-studio-sites": true
       }
     },
     "/api/v1/passes/end": {

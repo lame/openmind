@@ -1,14 +1,19 @@
 //! [`Database`] over rusqlite: the real `SQLite`, with the platform's limits.
 
 use std::cell::Cell;
+use std::ffi::c_int;
+use std::time::Duration;
 
+use rusqlite::backup::Backup;
 use rusqlite::limits::Limit;
 use rusqlite::types::{Assign, Null, ValueRef};
-use rusqlite::{Connection, ErrorCode, Statement, StatementStatus, ToSql, params_from_iter};
+use rusqlite::{
+    Connection, ErrorCode, OptionalExtension, Statement, StatementStatus, ToSql, params_from_iter,
+};
 
 use openmind_ports::database::{
-    ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Table, check_values,
-    is_safe,
+    Change, ConstraintName, Database, DbFault, Dropped, Page, Row, Sql, SqlValue, Stock, Table,
+    check_values, is_safe, statements, stock,
 };
 
 /// The platform takes no longer text or row.
@@ -44,7 +49,20 @@ fn fault(error: &rusqlite::Error) -> DbFault {
 
 impl Sqlite {
     pub fn new() -> Result<Self, DbFault> {
-        let connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
+        Self::open(|_| Ok(()))
+    }
+
+    /// Another database that holds the same.
+    pub fn copy(&self) -> Result<Self, DbFault> {
+        Self::open(|to| {
+            let copy = Backup::new(&self.0.0, to)?;
+            copy.run_to_completion(c_int::MAX, Duration::ZERO, None)
+        })
+    }
+
+    fn open(fill: impl FnOnce(&mut Connection) -> rusqlite::Result<()>) -> Result<Self, DbFault> {
+        let mut connection = Connection::open_in_memory().map_err(|error| fault(&error))?;
+        fill(&mut connection).map_err(|error| fault(&error))?;
         let database = Self(Statements(connection, Cell::new(0), Cell::new(0)));
         let connection = &database.0.0;
         for (limit, most) in LIMITS {
@@ -207,10 +225,16 @@ impl Sql for Statements {
         let page = self
             .0
             .query_row(&table.page(after.is_none()), (after, at_most), |row| {
-                Ok((row.get("rows")?, row.get("last")?))
+                let is_cut: Option<bool> = row.get("cut")?;
+                let (rows, last): (Option<String>, Option<String>) =
+                    (row.get("rows")?, row.get("last")?);
+                Ok(rows.zip(last).map(|(rows, last)| Page {
+                    rows,
+                    last,
+                    is_cut: is_cut == Some(true),
+                }))
             });
-        let (rows, last): (Option<String>, Option<String>) = page.map_err(|error| fault(&error))?;
-        Ok(rows.zip(last).map(|(rows, last)| Page { rows, last }))
+        page.map_err(|error| fault(&error))
     }
 
     fn fill(&self, table: &Table, rows: &str) -> Result<(), DbFault> {
@@ -219,11 +243,57 @@ impl Sql for Statements {
         filled.map(drop).map_err(|error| fault(&error))
     }
 
-    fn count(&self, table: &Table) -> Result<u64, DbFault> {
+    fn size(&self, table: &Table) -> Result<u64, DbFault> {
         self.note();
-        let count = self.0.query_row(&table.count(), [], |row| row.get("n"));
-        let count: i64 = count.map_err(|error| fault(&error))?;
-        u64::try_from(count).map_err(|_| DbFault::Corrupt { column: "n" })
+        let size = self.0.query_row(&table.size(), [], |row| row.get(0));
+        let size: i64 = size.map_err(|error| fault(&error))?;
+        u64::try_from(size).map_err(|_| DbFault::Corrupt { column: "n" })
+    }
+
+    fn count(&self, table: &Table, after: Option<&str>, at_most: u32) -> Result<Stock, DbFault> {
+        self.note();
+        let sql = table.count(after.is_none());
+        let count = self.0.query_row(&sql, (after, at_most), |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        });
+        stock(count.map_err(|error| fault(&error))?, at_most)
+    }
+
+    fn record(&self, table: &Table) -> Result<(), DbFault> {
+        let recorders = table.recorders();
+        let made = self.0.execute_batch(&recorders.join(";\n"));
+        made.map_err(|error| fault(&error))
+    }
+
+    fn replay(&self, table: &Table, change: &Change) -> Result<(), DbFault> {
+        for (sql, values) in statements(change, table)? {
+            let mut statement = self.0.prepare_cached(&sql).map_err(|error| fault(&error))?;
+            let done = statement.execute(params_from_iter(values.iter().map(Bound)));
+            done.map_err(|error| fault(&error))?;
+        }
+        Ok(())
+    }
+
+    fn rests(&self, table: &Table, key: &str) -> Result<Vec<Change>, DbFault> {
+        let mut rests = Vec::new();
+        for (part, sql) in table.rests() {
+            let found = self.0.query_row(&sql, [key], |row| row.get("rest"));
+            if let Some(text) = found.optional().map_err(|error| fault(&error))? {
+                let key = key.to_owned();
+                rests.push(Change::Rest { key, part, text });
+            }
+        }
+        Ok(rests)
+    }
+
+    fn stage(&self, table: &Table) -> Result<(), DbFault> {
+        let made = self.0.execute(&table.staged().create(), []);
+        made.map(drop).map_err(|error| fault(&error))
+    }
+
+    fn settle(&self, table: &Table) -> Result<(), DbFault> {
+        let settled = self.0.execute(&table.settle(), []);
+        settled.map(drop).map_err(|error| fault(&error))
     }
 
     fn drop_one(&self, what: Dropped<'_>) -> Result<(), DbFault> {

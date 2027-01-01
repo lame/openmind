@@ -53,6 +53,7 @@ const ANSWERS_AT_ONCE: u32 = 200;
 const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
 const WRITTEN_AT_ONCE: u32 = 1000;
+const FORGOTTEN_AT_ONCE: u32 = 2000;
 /// Between two parts of a longer job.
 const PAUSE: SignedDuration = SignedDuration::from_secs(5);
 const HOUR: SignedDuration = SignedDuration::from_hours(1);
@@ -191,7 +192,9 @@ fn forget_arrivals(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFaul
     in_box::forget_old(repos, ask)?;
     repos.consents().forget_returned()?;
     let before = ask.now.checked_sub(RECEIPTS_KEPT).unwrap_or(ask.now);
-    repos.receipts().forget(before)?;
+    if repos.receipts().forget(before, FORGOTTEN_AT_ONCE)? >= u64::from(FORGOTTEN_AT_ONCE) {
+        return Ok(after(ask.now, PAUSE));
+    }
     crate::erasing::plan_errands(repos, ask)?;
     Ok(after(ask.now, DAY))
 }

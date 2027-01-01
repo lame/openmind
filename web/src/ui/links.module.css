@@ -12,6 +12,14 @@
   text-decoration: none;
 }
 
+/* A short word is too narrow for a finger. */
+@media (pointer: coarse) {
+  .links a {
+    min-width: 2.75rem;
+    justify-content: center;
+  }
+}
+
 .opens[hidden] {
   display: none;
 }
@@ -70,6 +78,7 @@
 }
 
 .list:popover-open a {
+  justify-content: start;
   padding: 0 1.25rem;
 }
 

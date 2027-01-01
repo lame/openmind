@@ -89,6 +89,7 @@ impl Desk {
         let outside = Outside {
             store: &self.studio.store,
             clock: &self.clock,
+            pause: &self.clock,
             secrets: &self.studio.secrets,
             ids: &self.studio.ids,
             messages: &self.mail,
@@ -133,7 +134,10 @@ impl Desk {
     pub fn code(&self) -> String {
         self.deliver();
         let sent = self.mail.sent.borrow();
-        sent.last().unwrap().subject.chars().take(9).collect()
+        // A code goes before other news that is due at the same time.
+        let is_code = |subject: &&str| subject.starts_with(|first: char| first.is_ascii_digit());
+        let mut subjects = sent.iter().rev().map(|message| message.subject.as_str());
+        subjects.find(is_code).unwrap().chars().take(9).collect()
     }
 
     pub fn finish(&self, sent: &CodeSent, code: &str, client: Client) -> Outcome {

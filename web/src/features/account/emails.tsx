@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { NotNow } from '../../parts/outages.tsx';
 import { ActButton, ActForm } from '../../parts/act.tsx';
 import { TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
@@ -97,7 +98,7 @@ function OneEmail({ contact, isOnly }: { contact: Schemas['Contact']; isOnly: bo
 }
 
 function NewEmail() {
-  const { accountPage: texts, signInPage } = useMessages();
+  const { accountPage: texts, signInPage, outages } = useMessages();
   const language = useLanguage();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState<Schemas['CodeSent']>();
@@ -143,6 +144,9 @@ function NewEmail() {
   return (
     <>
       <p role="status">{signInPage.codeSent(email, sent.minutes)}</p>
+      <NotNow what="emails" minutes={sent.minutes}>
+        {outages.newCode(sent.minutes)}
+      </NotNow>
       <ActForm
         key="code"
         path="/api/v1/auth/emails/finish"

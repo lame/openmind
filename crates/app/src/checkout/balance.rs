@@ -32,6 +32,7 @@ use super::give_back;
 use crate::action::Ask;
 use crate::books::{Happened, sums, write};
 use crate::card_accounts::open;
+use crate::deposits;
 use crate::effects::Outside;
 
 /// In one go, so that an account that was away for long is read in parts.
@@ -57,8 +58,8 @@ fn plan_to_read(
     plan(effect, names, at, (repos, ask))
 }
 
-/// A bank took a payment back or gave it back. The balance says how much, once it is old enough to
-/// be read.
+/// A bank took a payment back or gave it back, or someone may have paid it back at the provider. The
+/// balance says how much, once it is old enough to be read.
 pub fn read_soon(
     account: &Id<Connection>,
     repos: &dyn Repos,
@@ -210,7 +211,7 @@ pub async fn read_balance(
                     Ok(Ending::Keep)
                 })?;
             }
-            return Ok(Some(outcome(Some(&fault))));
+            return Ok(Some(outcome(fault)));
         }
     };
     outside.store.change(&mut |repos| {
@@ -488,6 +489,9 @@ fn look_at_payment(
         // It came back, and the news of that may have been lost.
         Moved::Refund { .. } if row.line.amount > Cents::ZERO => {
             give_back::look_at_all(payment, repos, ask)
+        }
+        Moved::Dispute(_) if row.line.amount > Cents::ZERO => {
+            deposits::is_owed_again(&payment.order, repos, ask)
         }
         Moved::Refund { .. }
         | Moved::Dispute(_)

@@ -373,7 +373,7 @@ pub async fn read_cards(
     };
     let seen = match seen(&*account, outside.store, payer).await? {
         Ok(seen) => seen,
-        Err(fault) => return Ok(Some(outcome(Some(&fault)))),
+        Err(fault) => return Ok(Some(outcome(fault))),
     };
     let ask = crate::checkout::follow::own_ask(outside);
     outside.store.change(&mut |repos| {
@@ -422,7 +422,7 @@ pub async fn remove(
     };
     Ok(Some(match account.remove_method(&card.known_as).await {
         Written::Not(fault) if fault.kind == FaultKind::NotFound => Written::Done(()),
-        Written::Not(fault) => outcome(Some(&fault)),
+        Written::Not(fault) => outcome(fault),
         other @ (Written::Done(()) | Written::Maybe(_)) => other,
     }))
 }

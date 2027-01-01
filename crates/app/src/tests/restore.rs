@@ -6,14 +6,14 @@ use openmind_core::access::OwnWork;
 use openmind_core::backup::{Line, MANIFEST, Manifest, Seal};
 use openmind_core::id::{Backup, id_text};
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::{Archive, Copier, Feed, Held, HeldGoes, How, Replacement, Replacer};
+use openmind_ports::backups::{Archive, Copier, Held, HeldGoes, How, Replacer};
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::moves::MoveStood;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 use openmind_testkit::archive::Shelf;
 
-use super::backups::Room;
+use super::backups::{NoBreath, Room};
 use super::office::{ANA, Office};
 use super::*;
 use crate::backups::{Tools, run_due};
@@ -24,47 +24,37 @@ mod access;
 /// All that a studio had at a moment, to put it back later as a restore does.
 pub struct Copy {
     at: Timestamp,
-    lines: Vec<(bool, String)>,
+    lines: Vec<String>,
 }
 
 impl Studio {
     pub fn copy(&self, at: Timestamp) -> Copy {
         let mut lines = Vec::new();
         let copied = self.store.copy_out(&mut |line| {
-            lines.push(match line {
-                Line::Table(name) => (true, name.to_owned()),
-                Line::Row(row) => (false, row.to_owned()),
-            });
+            lines.push(line.text().unwrap().into_owned());
             Ok(())
         });
-        assert_eq!(copied, Ok(()));
+        copied.unwrap();
         Copy { at, lines }
     }
 
     pub fn put_back(&self, copy: &Copy, now: Timestamp) {
         let made = u64::try_from(copy.at.as_millisecond()).unwrap();
         let manifest = Manifest {
+            form: openmind_core::backup::FORM,
             backup_id: id_text("bak", made, [7; 10]).parse().unwrap(),
             schema_version: self.store.knows_steps(),
             parts: 1,
             tables: Vec::new(),
         };
-        let lines = copy.lines.iter().map(|(is_table, text)| {
-            let line = if *is_table { Line::Table } else { Line::Row };
-            line(text)
+        let mut staging = self.store.begin_staging().unwrap();
+        let gathered = staging.take(&mut |each| {
+            let mut lines = copy.lines.iter();
+            lines.try_for_each(|line| Line::read(line, &mut *each).unwrap())
         });
-        let feed: Feed<'_> = &mut |each| lines.clone().try_for_each(each);
+        gathered.unwrap();
         let how = How::AfterAccident(MoveStood::Works);
-        let done = self.store.replace(
-            &manifest,
-            1,
-            now,
-            Replacement {
-                how,
-                erased: &[],
-                feed,
-            },
-        );
+        let done = self.store.replace(&manifest, 1, now, (how, &[]));
         assert!(done.unwrap().knows_today);
     }
 }
@@ -139,6 +129,7 @@ impl Past {
             copier: &studio.store,
             archive: &self.shelf,
             trial: &room,
+            breath: &NoBreath,
         };
         work(tools, &ask)
     }
@@ -852,6 +843,7 @@ fn one_that_is_not_whole_or_not_ours_is_named_and_left_alone() {
     assert_eq!(can(), KeptState::NotOpen);
 
     let newer = Manifest {
+        form: openmind_core::backup::FORM,
         backup_id: old.clone(),
         schema_version: 9_999,
         parts: 1,

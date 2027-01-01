@@ -45,7 +45,7 @@ export const websites = both(
     dayOnly: 'Visitors sign in again each day, because this app is under another name',
     changeThis: (name: string) => `Change ${name}`,
     keys: 'Keys for its server',
-    keysOf: (name: string) => `Keys for the server of ${name}`,
+    keysOf: (name: string) => `Keys for its server: ${name}`,
     keysWhy:
       'Only for a website with a server of its own that asks for its visitors. A key opens the rules of your feature flags and lets that server sign visitors in, and it must never stand in a page. Whoever builds the website puts it among the secrets of the server. A website has five at most.',
     keyName: 'Where it is used',
@@ -67,7 +67,7 @@ export const websites = both(
     endIt: 'End',
     endKey: (name: string) => `End the key "${name}"`,
     build: 'Start its build',
-    buildOf: (name: string) => `Start the build of ${name}`,
+    buildOf: (name: string) => `Start its build: ${name}`,
     buildWhy:
       'Only for a website whose pages are built ahead, such as with Hugo or Astro. When a price, a class or a text changes, its build is started, every 10 minutes at most, and once a day.',
     buildAt: 'Address that starts the build',
@@ -80,7 +80,7 @@ export const websites = both(
         `${host} did not start the build, ${at}. Set the address again to try once more.`,
     },
     stopBuild: 'No longer start it',
-    stopBuildOf: (name: string) => `No longer start the build of ${name}`,
+    stopBuildOf: (name: string) => `No longer start it: ${name}`,
     news: {
       title: 'Tell your own server',
       why: 'Only for a server of your own that asks for it, such as one that keeps a list of buyers. It is told in moments what happened, with numbers only and no names. No purchase waits for it.',
@@ -163,7 +163,7 @@ export const websites = both(
     dayOnly: 'Los visitantes entran de nuevo cada día, porque esta app está bajo otro nombre',
     changeThis: (name) => `Cambiar ${name}`,
     keys: 'Claves para su servidor',
-    keysOf: (name) => `Claves para el servidor de ${name}`,
+    keysOf: (name) => `Claves para su servidor: ${name}`,
     keysWhy:
       'Solo para un sitio web con su propio servidor que pregunta por sus visitantes. Una clave abre las reglas de tus interruptores y permite que ese servidor deje entrar a los visitantes, y nunca debe estar en una página. Quien hace el sitio web la guarda entre los secretos del servidor. Un sitio web tiene cinco como máximo.',
     keyName: 'Dónde se usa',
@@ -185,7 +185,7 @@ export const websites = both(
     endIt: 'Terminar',
     endKey: (name) => `Terminar la clave "${name}"`,
     build: 'Iniciar su compilación',
-    buildOf: (name) => `Iniciar la compilación de ${name}`,
+    buildOf: (name) => `Iniciar su compilación: ${name}`,
     buildWhy:
       'Solo para un sitio web cuyas páginas se crean de antemano, por ejemplo con Hugo o Astro. Cuando cambia un precio, una clase o un texto, se inicia su compilación, como máximo cada 10 minutos, y una vez al día.',
     buildAt: 'Dirección que inicia la compilación',
@@ -198,7 +198,7 @@ export const websites = both(
         `${host} no inició la compilación, ${at}. Pon la dirección otra vez para volver a intentarlo.`,
     },
     stopBuild: 'Dejar de iniciarla',
-    stopBuildOf: (name) => `Dejar de iniciar la compilación de ${name}`,
+    stopBuildOf: (name) => `Dejar de iniciarla: ${name}`,
     news: {
       title: 'Avisar a tu propio servidor',
       why: 'Solo para un servidor propio que lo pide, por ejemplo uno que lleva una lista de compradores. En unos momentos recibe lo que pasó, solo con números y sin nombres. Ninguna compra lo espera.',

@@ -5,16 +5,32 @@ import { expect, type Page } from '@playwright/test';
 // wide, and nothing is cut off at 320. See docs/design/11-quality-gates.md,
 // "Browsers and accessibility".
 const LEVEL = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
+const COLOURS = ['color-contrast', 'link-in-text-block'];
+
+/**
+ * A wide table has a shade at its edges, and what does not fit is cut off. Neither lets axe tell the
+ * colour behind a text, which is that of the page.
+ */
+function spreadTables(isSpread: boolean): void {
+  for (const table of document.querySelectorAll('table')) {
+    table.parentElement?.style.setProperty('background-image', isSpread ? 'none' : '');
+    table.parentElement?.style.setProperty('overflow', isSpread ? 'visible' : '');
+  }
+}
 
 /**
  * What axe finds: names, labels, contrast, order of headings, landmarks and more. A button that is
  * busy does nothing, so it may be pale.
  */
-async function faults(page: Page): Promise<string[]> {
-  const { violations, incomplete } = await new AxeBuilder({ page })
-    .withTags(LEVEL)
-    .exclude('[aria-busy="true"]')
-    .analyze();
+async function faults(page: Page, about: 'names' | 'colours'): Promise<string[]> {
+  const axe = new AxeBuilder({ page }).exclude('[aria-busy="true"]');
+  const isOfColours = about === 'colours';
+  await page.evaluate(spreadTables, isOfColours);
+  const { violations, incomplete } = await (isOfColours
+    ? axe.withRules(COLOURS)
+    : axe.withTags(LEVEL).disableRules(COLOURS)
+  ).analyze();
+  await page.evaluate(spreadTables, false);
   // Where it can't tell the colour behind a text, somebody has to look.
   const unsure = incomplete.filter(({ id }) => id === 'color-contrast');
   return [...violations, ...unsure].flatMap(({ id, nodes }) =>
@@ -48,15 +64,23 @@ const tooSmall = (page: Page): Promise<string[]> =>
     );
   });
 
-/** By how many pixels the page, or the dialog over it, is wider than the narrowest phone. */
-async function beyondNarrow(page: Page): Promise<number> {
+/** What makes the page, or the dialog over it, wider than the narrowest phone. */
+async function beyondNarrow(page: Page): Promise<string[]> {
   const size = page.viewportSize();
   await page.setViewportSize({ width: 320, height: size?.height ?? 568 });
   const beyond = await page.evaluate(() =>
     // A dialog scrolls by itself, and the page does not get wider by it.
     [document.documentElement, ...document.querySelectorAll('dialog:modal')]
-      .map((one) => one.scrollWidth - one.clientWidth)
-      .reduce((most, one) => Math.max(most, one), 0),
+      .filter((one) => one.scrollWidth > one.clientWidth)
+      .flatMap((around) => {
+        const edge = around.getBoundingClientRect().left + around.clientWidth;
+        const wide = [...around.querySelectorAll('*')].filter(
+          (one) =>
+            one.getBoundingClientRect().right > edge || one.scrollWidth > one.clientWidth + 1,
+        );
+        const by = `${around.scrollWidth - around.clientWidth} too wide`;
+        return [by, ...wide.slice(0, 20).map((one) => one.outerHTML.slice(0, 160))];
+      }),
   );
   if (size !== null) {
     await page.setViewportSize(size);
@@ -66,13 +90,20 @@ async function beyondNarrow(page: Page): Promise<number> {
 
 /** Says all that is wrong with what is on the screen now, and lets the journey go on. */
 export async function checkAccessible(page: Page, screen: string, hasTouch: boolean) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    expect.soft(await faults(page), `${screen}, ${colorScheme}`).toEqual([]);
-  }
+  await page.emulateMedia({ colorScheme: 'light' });
+  expect.soft(await faults(page, 'names'), screen).toEqual([]);
+  expect.soft(await faults(page, 'colours'), `${screen}, light`).toEqual([]);
+  // Names, headings and sizes are the same in the dark.
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect.soft(await faults(page, 'colours'), `${screen}, dark`).toEqual([]);
   await page.emulateMedia({ colorScheme: null });
   if (hasTouch) {
-    expect.soft(await tooSmall(page), `${screen}: large enough for a finger`).toEqual([]);
-    expect.soft(await beyondNarrow(page), `${screen}: fits a narrow phone`).toBe(0);
+    await checkSizes(page, screen);
   }
+}
+
+/** What differs most from engine to engine: how large a phone draws things. */
+export async function checkSizes(page: Page, screen: string) {
+  expect.soft(await tooSmall(page), `${screen}: large enough for a finger`).toEqual([]);
+  expect.soft(await beyondNarrow(page), `${screen}: fits a narrow phone`).toEqual([]);
 }

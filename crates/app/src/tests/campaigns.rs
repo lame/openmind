@@ -163,10 +163,14 @@ impl Office {
     }
 
     fn runs_in(&self, minutes: i64, mail: &Mailbox) -> Result<Timestamp, DbFault> {
-        let now = self.now.checked_add(SignedDuration::from_mins(minutes));
+        let now = self
+            .now
+            .checked_add(SignedDuration::from_mins(minutes))
+            .unwrap();
         let outside = Outside {
             store: &self.studio.store,
-            clock: &SetClock::at(now.unwrap()),
+            clock: &SetClock::at(now),
+            pause: &SetClock::at(now),
             secrets: &self.studio.secrets,
             ids: &self.studio.ids,
             messages: mail,

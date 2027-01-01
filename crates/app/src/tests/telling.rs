@@ -82,6 +82,7 @@ fn send(
     let outside = Outside {
         store: &office.studio.store,
         clock: &SetClock::at(now),
+        pause: &SetClock::at(now),
         secrets: &office.studio.secrets,
         ids: &office.studio.ids,
         messages: mail,
@@ -162,9 +163,9 @@ fn what_is_sent_between_two_jobs_ends_in_time_and_the_rest_stays() {
         office.studio.count(sql)
     };
     let all = left();
-    assert!(all > 4, "more than one round");
+    assert!(all > 3, "more than one round");
     assert!(!sends(SignedDuration::ZERO), "it was not enough");
-    assert_eq!(left(), all.saturating_sub(4));
+    assert_eq!(left(), all.saturating_sub(3));
     assert!(sends(SignedDuration::from_secs(10)));
     assert_eq!(left(), 0);
     assert!(!mail.sent.borrow().is_empty());
@@ -980,7 +981,7 @@ fn a_notice_that_a_crash_left_behind_and_older_news_do_not_wait_for_each_other()
     let claim = &mut |repos: &dyn Repos| {
         claimed = repos
             .effects()
-            .claim_due(after(6), after(66), 5, Lanes::AllOthers)?
+            .claim_due(after(6), after(66), 5, Lanes::Mail)?
             .len();
         Ok(Ending::Keep)
     };

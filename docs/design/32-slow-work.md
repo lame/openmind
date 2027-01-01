@@ -34,7 +34,7 @@ In Cloudflare's own runtime, with the data of the busiest-day test, the longest 
 
 "Clients who stay" depends on the passes. Where no pass has a last day written down, which is so for passes that begin with the first visit and were never used, it reads all that were ever sold: 195 ms and up to 3.5 s.
 
-The [busiest-day test](https://github.com/lame/openmind/issues/211) measured what this one cannot: a backup of the large studio holds everyone up for 3 to 10 seconds, and a company with 20 studios waits 12 to 22 seconds for "clients who stay".
+The [busiest-day test](https://github.com/lame/openmind/issues/211) measured what this one cannot: a backup of the large studio held everyone up for 3 to 10 seconds (since then [0.2 seconds](30-busiest-day.md#backups-since-they-are-made-in-steps)), and a company with 20 studios waits 12 to 22 seconds for "clients who stay".
 
 **Not every action did its work.** About 240 of the 559 answered. Most of the others asked about something that the made-up studio does not have, so they ended early, and nothing is known about them. The steps of an import, joining two records, news to groups, the files for the accountant and the trial of a backup are not measured either. The check below has to give each of them something to do.
 
@@ -51,7 +51,7 @@ There are four ways to keep it, in this order:
 3. **Keep a sum,** where a list only grows. Nothing in the journal is ever changed, only added. So a sum up to a certain entry stays right, and only later entries have to be added.
 4. **Ask the copy,** when the question is about many days or many people and nothing is decided by it.
 
-Between two steps the object waits 10 ms, and then as long as the step took, at most half a second (`crates/api/src/breath.rs`). So bookings get about half of the time, or more. Between two jobs, what waits to go out is sent, so that a code to sign in with never waits for all of them. That takes ten seconds and one more round of four at most, so a service that answers slowly does not hold up the jobs.
+Between two steps the object waits 10 ms, and then as long as the step took, at most half a second (`crates/api/src/breath.rs`). So bookings get about half of the time, or more. Between two jobs, the emails that wait are sent, so that a code to sign in with never waits for all of them. That takes ten seconds and one more round of three at most, so a service that answers slowly does not hold up the jobs. Texts, payments and everything else go out after the last job that is due.
 
 ### A question in pieces
 

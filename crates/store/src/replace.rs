@@ -9,7 +9,7 @@ use openmind_core::id::{Connection, EffectRow, Id, Person};
 use openmind_core::moving::{NewSide, NewState};
 use openmind_core::sign_in::after;
 use openmind_ports::backups::{
-    Feed, Held, HeldGoes, How, MovedHere, ReplaceFault, Replaced, Replacement, Replacer,
+    Erased, Held, HeldGoes, How, MovedHere, ReplaceFault, Replaced, Replacer, Staging,
 };
 use openmind_ports::database::{Database, DbFault, Dropped, Sql, SqlValue};
 use openmind_ports::effects::Effect;
@@ -19,8 +19,9 @@ use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::moves::{KeptNo, MoveRepo, MoveStood};
 use openmind_ports::two_texts;
 
-use crate::backup::{Filling, restore, tables};
+use crate::backup::{begin_staging, check_later, clear_staging, settle, tables};
 use crate::columns::{as_json, at, first, json, number, parsed, time, word};
+use crate::ledger;
 use crate::migrations::{self, MigrateFault};
 use crate::repos::SqlStore;
 use crate::repos::{STANDS_STILL, SqlRepos};
@@ -580,17 +581,16 @@ fn after_accident(
     tx: &impl Sql,
     (manifest, size_bytes): (&Manifest, u64),
     now: Timestamp,
-    (stood, erased, feed): (MoveStood, &[PersonErasure], Feed<'_>),
+    (stood, erased): (&MoveStood, Erased<'_>),
 ) -> Result<Replaced, ReplaceFault> {
     let current = crate::repos::SqlRepos(tx).current()?;
-    if MoveStood::of(current.as_ref()) != stood {
+    if MoveStood::of(current.as_ref()) != *stood {
         return Err(ReplaceFault::Moving);
     }
     let today = Today::read(tx, made_at(manifest)?).ok().flatten();
     let last = last_event(tx).ok();
     take_all_away(tx)?;
-    restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
-    migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+    settle(database, manifest, now).map_err(plain)?;
     // The copy of a stopped instance may carry its move. After an accident it is not shut.
     tx.run("DELETE FROM moves", &[])?;
     // Opens nothing any more, unless it is the one of today.
@@ -627,12 +627,11 @@ fn after_move(
     tx: &impl Sql,
     (manifest, size_bytes): (&Manifest, u64),
     now: Timestamp,
-    (moved, feed): (MovedHere, Feed<'_>),
+    moved: MovedHere,
 ) -> Result<Replaced, DbFault> {
     check_turn(tx, &moved.new_side)?;
     take_all_away(tx)?;
-    restore(database, (manifest.schema_version, now), feed).map_err(plain)?;
-    migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
+    settle(database, manifest, now).map_err(plain)?;
     tx.run("UPDATE erasures SET kept_at = NULL", &[])?;
     note_erased_soon(tx)?;
     tx.run("DELETE FROM test_key", &[])?;
@@ -790,29 +789,33 @@ fn plan_tell_old_side(
 }
 
 impl<D: Database> Replacer for SqlStore<D> {
+    fn begin_staging(&self) -> Result<Box<dyn Staging + '_>, DbFault> {
+        begin_staging(&self.0)
+    }
+
+    fn clear_staging(&self) -> Result<(), DbFault> {
+        clear_staging(&self.0)
+    }
+
     fn replace(
         &self,
         manifest: &Manifest,
         size_bytes: u64,
         now: Timestamp,
-        replacement: Replacement<'_>,
+        (how, erased): (How, Erased<'_>),
     ) -> Result<Replaced, ReplaceFault> {
         let database = &self.0;
-        let Replacement { how, erased, feed } = replacement;
+        let of = (manifest, size_bytes);
         // Everything in it is one transaction, also what has one of its own inside.
         database.transact(|tx| {
-            Filling::check_later(tx)?;
+            ledger::begin_anew(tx)?;
+            check_later(tx)?;
             match how {
-                How::AfterAccident(stood) => after_accident(
-                    database,
-                    tx,
-                    (manifest, size_bytes),
-                    now,
-                    (stood, erased, feed),
-                ),
+                How::AfterAccident(stood) => {
+                    after_accident(database, tx, of, now, (&stood, erased))
+                }
                 How::Move(moved) => {
-                    after_move(database, tx, (manifest, size_bytes), now, (*moved, feed))
-                        .map_err(ReplaceFault::from)
+                    after_move(database, tx, of, now, *moved).map_err(ReplaceFault::from)
                 }
             }
         })
@@ -840,7 +843,7 @@ impl<D: Database> Replacer for SqlStore<D> {
     }
 
     fn let_go(&self, goes: HeldGoes, now: Timestamp) -> Result<(), DbFault> {
-        self.0.transact(|tx| {
+        ledger::change(&self.0, |tx| {
             if goes == HeldGoes::Away {
                 drop_messages(tx)?;
             }
@@ -866,7 +869,7 @@ impl<D: Database> Replacer for SqlStore<D> {
         new_id: &mut dyn FnMut() -> Result<Id<EffectRow>, DbFault>,
         carry_out: openmind_ports::backups::CarryOut<'_>,
     ) -> Result<(), DbFault> {
-        self.0.transact(|tx| {
+        ledger::change(&self.0, |tx| {
             let side = new_side_at(tx)?;
             tx.run("DELETE FROM moves WHERE only_one = 1", &[])?;
             tx.run(
@@ -901,6 +904,7 @@ impl<D: Database> Replacer for SqlStore<D> {
                 return Err(DbFault::Corrupt { column: "side" });
             }
             check_turn(tx, side)?;
+            ledger::begin_anew(tx)?;
             take_all_away(tx)?;
             migrations::migrate(database, migrations::ALL, now).map_err(plain)?;
             let json = serde_json::to_string(side).map_err(|_| DbFault::TooLarge)?;

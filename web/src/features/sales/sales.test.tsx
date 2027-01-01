@@ -95,6 +95,7 @@ const paid: Schemas['OrderInfo'] = {
       amount: cents(4_000),
       refunded: cents(0),
       taken_back: cents(0),
+      paid_back_there: cents(0),
       stopped: false,
     },
     {
@@ -103,6 +104,7 @@ const paid: Schemas['OrderInfo'] = {
       amount: cents(6_100),
       refunded: cents(0),
       taken_back: cents(0),
+      paid_back_there: cents(0),
       stopped: false,
     },
   ],

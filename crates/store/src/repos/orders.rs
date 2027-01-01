@@ -14,6 +14,7 @@ use openmind_ports::repos::orders::{
 use serde::Deserialize;
 
 use super::SqlRepos;
+use super::back_there::paid_back_there;
 use crate::columns::{
     as_json, at, cents, chosen, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed,
     saved, time, word,
@@ -181,14 +182,18 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
 
     fn payments(&self, order: &Id<Order>) -> Result<Vec<PaymentRow>, DbFault> {
         self.0.rows(
-            "SELECT payment_id, tender, amount_cents,
+            concat!(
+                "SELECT payment_id, tender, amount_cents,
                (SELECT coalesce(sum(amount_cents), 0) FROM refunds AS r
                 WHERE r.payment_id = p.payment_id AND r.state <> 'failed') AS refunded,
-               (SELECT max(-coalesce(sum(amount_cents), 0), 0) FROM balance_lines AS l
-                WHERE l.payment_id = p.payment_id AND l.kind = 'dispute') AS taken_back,
+               (SELECT CASE WHEN sum(amount_cents) < 0 THEN -sum(amount_cents) ELSE 0 END FROM balance_lines AS l
+                WHERE l.payment_id = p.payment_id AND l.kind = 'dispute') AS taken_back, ",
+                paid_back_there!("p"),
+                " AS paid_back_there,
                EXISTS (SELECT 1 FROM stopped_payments AS s
                 WHERE s.payment_id = p.payment_id) AS stopped
-             FROM payments AS p WHERE order_id = ? AND state = 'succeeded' ORDER BY p.rowid",
+             FROM payments AS p WHERE order_id = ? AND state = 'succeeded' ORDER BY p.rowid"
+            ),
             &[order.as_str().into()],
             |row| {
                 Ok(PaymentRow {
@@ -197,6 +202,7 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
                     amount: cents(row, "amount_cents")?,
                     refunded: cents(row, "refunded")?,
                     taken_back: cents(row, "taken_back")?,
+                    paid_back_there: cents(row, "paid_back_there")?,
                     stopped: row.int("stopped")? == 1,
                 })
             },

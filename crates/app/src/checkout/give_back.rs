@@ -16,7 +16,7 @@ use openmind_ports::repos::connections::AccountRow;
 use openmind_ports::repos::{Ending, Repos};
 use openmind_ports::service::{FaultKind, SafeCode, ServiceFault, Written};
 
-use super::follow::{keep_or_undo, note_refused_key, outcome, own_ask, plan};
+use super::follow::{Answered, keep_or_undo, note_refused_key, own_ask, plan, while_down};
 use crate::action::{Ask, Stop};
 use crate::card_accounts::{account_of, open};
 use crate::effects::Outside;
@@ -321,12 +321,12 @@ fn tell(row: &CardRefundRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Sto
 }
 
 /// Asks about a refund, or sends it. `None`: there is nothing to ask. With a number it plans the
-/// next time, so a fault does not matter. Without one the answer says whether to try again.
+/// next time itself.
 pub async fn ask_about(
     outside: Outside<'_>,
     id: &Id<Refund>,
     asked: Option<u32>,
-) -> Result<Option<Written<()>>, DbFault> {
+) -> Result<Option<Answered>, DbFault> {
     let Some(facts) = facts(outside, id)? else {
         return Ok(None);
     };
@@ -337,16 +337,21 @@ pub async fn ask_about(
     let heard = ask_provider(&facts, now).await;
     let ask = own_ask(outside);
     keep_or_undo(outside, |repos| keep(id, &heard, repos, &ask))?;
+    let answered = match heard.fault() {
+        Some(fault) => Answered::Badly(fault.clone()),
+        None => Answered::Well,
+    };
     let Some(asked) = asked else {
-        return Ok(Some(outcome(heard.fault())));
+        return Ok(Some(answered));
     };
     outside.store.change(&mut |repos| {
         if let Some(row) = repos.card_refunds().get(id)?
             && let Some(at) = row.state.ask_again(asked, ask.now)
         {
+            let at = while_down(at, heard.fault(), ask.now);
             follow(id, asked.saturating_add(1), at, repos, &ask)?;
         }
         Ok(Ending::Keep)
     })?;
-    Ok(Some(Written::Done(())))
+    Ok(Some(answered))
 }

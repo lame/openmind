@@ -287,8 +287,10 @@ fn everything(office: &Office) -> BTreeMap<String, Vec<String>> {
     let mut table = String::new();
     let copied = office.studio.store.copy_out(&mut |line| {
         match line {
-            Line::Table(name) => name.clone_into(&mut table),
+            Line::Table { name, .. } => name.clone_into(&mut table),
             Line::Row(row) => all.entry(table.clone()).or_default().push(row.to_owned()),
+            Line::Stock { .. } => {}
+            Line::Change { .. } => panic!("nothing changes meanwhile"),
         }
         Ok(())
     });

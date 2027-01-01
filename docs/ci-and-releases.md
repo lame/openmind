@@ -121,7 +121,7 @@ It can't see what a package carries inside its own files. The meeting kit is suc
 
 ### Tests in browsers
 
-`.github/workflows/browsers.yml` runs `npm run test:browser`: booking, paying and signing in, in three engines, with the
+`.github/workflows/browsers.yml` runs `npm run test:browser`: booking, paying, signing in and the work of staff, in three engines, with the
 [checks for accessibility](design/11-quality-gates.md#browsers-and-accessibility).
 
 - **When:** with the six checks, so once for each batch. For a draft that changes a screen, the label `browser tests` starts
@@ -129,8 +129,8 @@ It can't see what a package carries inside its own files. The meeting kit is suc
   on the page, so open the last one that ran.
 - **It is not one of the six,** and `main` does not wait for it. Whoever joins a batch looks at it before the merge, and mends
   what it found first.
-- **Measured on 2026-12-31** with two processors: 10.5 minutes with an empty cache. 3 of them are the tests, and 6 compile the
-  Worker and the tool that builds it.
+- **Measured on 2027-01-01** with two processors: 17 minutes with an empty cache. 10 of them are the tests, and 6 compile
+  the Worker and the tool that builds it. The cache is kept only after a run that passed.
 
 ### Where they run
 

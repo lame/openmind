@@ -8,6 +8,7 @@ import { ChoicesField } from '../../parts/form.tsx';
 import { canFor, type Me, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { type Channel, channelName } from './facts.ts';
+import { Onward } from '../../ui/page.tsx';
 import { PostFields } from './post-fields.tsx';
 import { KINDS, readBody, readKind } from './said.ts';
 
@@ -55,9 +56,9 @@ function WriteTo({ me, all, idea, cancel, onDone }: WriteFacts & Known) {
     return (
       <>
         <p>{texts.noChannels}</p>
-        <p>
+        <Onward>
           <Link to="/marketing/channels">{texts.toChannels}</Link>
-        </p>
+        </Onward>
         {cancel}
       </>
     );

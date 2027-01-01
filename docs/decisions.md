@@ -169,6 +169,8 @@ to change **before** the first studio.
 - After a restore, messages, timed work and doubtful memberships wait until a person says so.
 - A restore keeps today's refunds, used gift cards, credit, ended passes and paid wages, with their entries in the books, and today's addresses, guardians, archived people and websites. Bookings that were only cancelled come back, because that is often why someone restores.
 - After a restore, a backup from in between waits until the newest one from before that restore has come back, because only that one knows what was paid back.
+- Every change also goes to a ledger at another company, at once, and no booking waits for it. What was replaced there goes after 90 days by that company's own rule, and nobody holds a key that deletes ([31](design/31-ledger.md), a proposal).
+- A backup is read in pages while the studio works, with the changes from our own ledger between them. The form of a backup is a new one, and the old one is not read any more, because no release ever made it.
 - No step of a release runs before a way back to before it is in the bucket. There is no exception, also not with `--without-backup`:
   that word is about a backup, which a broken database can't give, and a bookmark takes no time.
 - When the steps of a release fail, nothing is answered until the release before is back. An earlier plan was to answer reads from the
@@ -180,6 +182,10 @@ to change **before** the first studio.
 - PostgreSQL is reached through Cloudflare's tunnel only, until a direct connection is shown to withstand quantum computers.
 - The managed service: read-only after 21 days without payment, closed after 60, and exports always open.
 - A studio moves with its root key, on a ticket that only an owner makes. The new instance works only after the old one gave over, and the old one works again after that only if a person says that the new one is lost for good.
+- After two faults in a row of Stripe, emails or texts, people are told, and that service is left alone for ten seconds to a minute.
+  One fault can be chance, and a minute is short enough for someone who waits for a code.
+- Who waits is told what works meanwhile, and never to try again what was begun: it is finished by itself.
+- Anyone may read which of the three is down, because whoever waits for a code is not signed in yet.
 
 ### Tools
 
@@ -203,3 +209,6 @@ to change **before** the first studio.
 - The alert about the weekly check of packages asks GitHub from outside, so that no workflow may write anything.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.
   Closed issues are not counted in it, because many small ones would hide that nothing was tried for real.
+- A bank that gives the money for a cancelled private session back makes it go to the client by itself, as at the cancel, but only if
+  nothing of that sale was paid back before. Money that was refunded in Stripe's own pages counts on the sale. Only a gift card stands
+  still by itself, once all of its payment went back there. The lists to take along have only what is good.

@@ -25,6 +25,7 @@ use worker::{Delay, Method, Request, Response, Result};
 use crate::caller::{self, PASSED_ON};
 use crate::company_store::{CompanyStore, TRY_AGAIN};
 use crate::forward::{self, ForwardError};
+use crate::pause::Pause;
 use crate::records::Records;
 use crate::routes;
 use crate::settings;
@@ -335,6 +336,7 @@ pub async fn alarm_shut(
         copier: store,
         archive: company.archive(),
         trial: &company.trial,
+        breath: &Pause,
     };
     let next = match run_due(tools, &ask).await {
         Ok(next) => next,

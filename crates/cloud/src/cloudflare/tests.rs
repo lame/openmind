@@ -444,6 +444,7 @@ fn the_rules_for_headers_and_redirects_are_no_pages() {
     life.drive();
     let world = life.fake.world.borrow();
     let script = &world.scripts["harbour-yoga"];
+    assert_eq!(script.metadata["limits"]["cpu_ms"], 300_000);
     let config = &script.metadata["assets"]["config"];
     let headers = "/live\n  Referrer-Policy: no-referrer\n";
     assert_eq!(config["_headers"].as_str(), Some(headers));

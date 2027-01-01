@@ -172,7 +172,8 @@
 
   .item a,
   .entry a,
-  .onward a {
+  .onward a,
+  .row a {
     display: inline-flex;
     align-items: center;
     min-width: 2.75rem;

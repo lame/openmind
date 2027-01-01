@@ -110,7 +110,7 @@ it('changes only what was touched', async () => {
 
 it('ends a code now', async () => {
   const sent = open('/settings/products', office);
-  await press('End SUMMER');
+  await press('End it: SUMMER');
   await waitFor(() => {
     expect(last(sent, CHANGE)).toMatchObject({ discount_id: 'dsc_1', version: 4 });
   });
@@ -132,7 +132,7 @@ it('calls a planned code off at its beginning', async () => {
   const from = '2099-01-01T05:00:00Z';
   const planned = { ...summer, plan: { ...summer.plan, from, until: null } };
   const sent = open('/settings/products', { ...office, [LIST]: { items: [planned] } });
-  await press('End SUMMER');
+  await press('End it: SUMMER');
   await waitFor(() => {
     expect(last(sent, CHANGE)).toMatchObject({ plan: { from, until: from } });
   });

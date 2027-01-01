@@ -308,3 +308,15 @@ it('says what credit pays, and asks the card for the rest', async () => {
   expect(await screen.findByRole('button', { name: 'Pay $56.30' })).toBeTruthy();
   expect(screen.getByText(/\$40.00 of it comes from your credit/)).toBeTruthy();
 });
+
+it('says while it waits for the form that cards do not work, and shows the form later', async () => {
+  const { cardForm } = stripe();
+  const early = { ...form, state: 'starting', client_secret: null };
+  const cards = { items: [{ what: 'cards', since: '2027-01-05T15:00:00Z' }] };
+  const answers = { ...buying, [FORM]: [early, early, form], '/api/v1/outages': cards };
+  open('/pay/ord_1', answers, { cardForm });
+  const line = await screen.findByText(/^Paying by card does not work/);
+  expect(line.textContent).toContain('Nothing was taken');
+  expect(await screen.findByRole('button', { name: 'Pay $96.30' })).toBeTruthy();
+  expect(screen.queryByText(/^Paying by card does not work/)).toBeNull();
+});

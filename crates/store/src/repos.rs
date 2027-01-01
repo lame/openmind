@@ -1,5 +1,6 @@
 //! The SQL behind [`openmind_ports::repos`].
 
+use crate::ledger;
 use openmind_ports::database::{Database, DbFault, Sql};
 use openmind_ports::effects::EffectRepo;
 use openmind_ports::repos::accounts::AccountRepo;
@@ -96,6 +97,7 @@ mod appointments;
 mod arrivals;
 mod audience;
 mod auto_emails;
+mod back_there;
 mod backups;
 mod balance;
 mod board;
@@ -204,7 +206,7 @@ impl From<DbFault> for Left {
 
 impl<D: Database> Store for SqlStore<D> {
     fn change(&self, work: Work<'_, Ending>) -> Result<(), DbFault> {
-        let left = self.0.transact(|tx| match work(&SqlRepos(tx))? {
+        let left = ledger::change(&self.0, |tx| match work(&SqlRepos(tx))? {
             Ending::Keep => Ok(()),
             Ending::Undo => Err(Left::Undone),
         });

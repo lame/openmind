@@ -46,6 +46,8 @@ pub struct Manifest {
 pub struct WorkerSettings {
     pub compatibility_date: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<WorkerLimits>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observability: Option<Observability>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assets: Option<Assets>,
@@ -59,6 +61,13 @@ pub struct WorkerSettings {
     pub send_email: Option<Vec<SendEmail>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ratelimits: Option<Vec<RateLimit>>,
+}
+
+/// How long the Worker may compute for one request or one timed task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkerLimits {
+    pub cpu_ms: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

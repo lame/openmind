@@ -14,6 +14,7 @@ fn time(text: &str) -> Timestamp {
 
 fn checked(studio: &Studio, id: &Id<Backup>, at: Timestamp) {
     let manifest = Manifest {
+        form: openmind_core::backup::FORM,
         backup_id: id.clone(),
         schema_version: 1,
         parts: 0,

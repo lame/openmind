@@ -190,7 +190,7 @@ The report of the rehearsal lists what applies, by name, before the last step:
 
 - The copying asks the old one for at most 3,000 things a minute, and a rehearsal lasts at most an hour. A studio with more files than that rehearses again: what was copied stays.
 - The 90 days are advice. Nothing keeps the owner of the old account from deleting it earlier.
-- A backup holds at most 64 MB packed, so a move does too. A larger database is refused at the rehearsal, before anything stopped.
+- A database of about 1.5 GB is too large to be exchanged in one transaction, and a move restores a backup. Until that is solved ([#238](https://github.com/lame/openmind/issues/238)), a very large one fails at the restore, and the old site keeps its data.
 - Old backups stay in the old bucket. Self-hosters keep it as long as they like; the managed one is deleted with the instance.
 - The studio stands still from the stop to the start: for one of usual size a few minutes, mostly the last backup and its trial. The report of the rehearsal says how long both took.
 - An operator of the managed service can stop a move of theirs, but nobody can force one that the owner did not begin.

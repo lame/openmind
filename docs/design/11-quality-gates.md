@@ -42,12 +42,19 @@ The standard is the accessibility guide of `modern-web-guidance`, as Ryan asked.
 
 | What | How | Where |
 |---|---|---|
-| Names, labels, contrast, headings, landmarks, language, size of what one clicks (24 pixels) | `axe-core`, its rules for A, AA and best practice, with light and with dark colours | everywhere |
+| Names, labels, contrast, headings, landmarks, language, size of what one clicks (24 pixels) | `axe-core`, its rules for A, AA and best practice, and contrast and links within text again with dark colours | everywhere. Screens of staff only in Chromium |
 | The keyboard alone | One journey with nothing but Tab (there and back), letters and Enter: each control it uses is reached by Tab, gets a mark that was not there before, and is on the screen with nothing over it. Escape closes a dialog, and the focus goes back | computer |
+| What is read aloud for a button holds what stands on it, so that whoever speaks to their device can press it | `web/src/testing/names.ts` looks at whatever any test of the front end draws | unit tests |
 | What a finger touches is 44 pixels high and wide, but for a link within a sentence | Measured | phone |
 | Neither the page nor a dialog is wider than 320 pixels | Measured | phone |
 
-**What it can't show:** what is cut off inside a box that hides the rest, how a screen reader sounds, whether the words are clear, and a real phone. WebKit on Linux is Safari's engine, and not Safari. Apple Pay, passkeys and the form of Stripe are not in it. The screens of staff are not either, but for Today.
+| File | What it plays |
+|---|---|
+| `journeys.test.ts` | Clients book, pay, cancel and sign in, and the owner signs in with a second step |
+| `staff.test.ts` | Someone new in the team adds a second step. The desk takes in a client, sells, checks in and counts the cash. An instructor finds a substitute. A manager calls a class off and pays back. A marketer writes, and a manager approves. Each menu has what that role uses, and nothing else |
+| `screens.test.ts` | Opens each screen that only the staff have, as the owner, and checks it. The name of the window and the open tab have to be the right ones. `screens.ts` lists them, and **a new screen gets a line there**: the gate `tools/gates/screens.test.ts` fails without it. `furnished.ts` puts something in them. Only in Chromium, in both sizes, because names and colours are alike in all engines and this takes longest |
+
+**What it can't show:** what is cut off inside a box that hides the rest, how a screen reader sounds, whether the words are clear, and a real phone. WebKit on Linux is Safari's engine, and not Safari. Apple Pay, passkeys and the form of Stripe are not in it. Dialogs are checked only where a journey opens them. The videos have none in them, because those need an account at Cloudflare, and moving to another host is left out, because a try-out studio cannot move.
 
 Write a test with what a person reads, such as `getByRole('button', { name: 'Book' })`. Then it also proves that the name is there.
 

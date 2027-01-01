@@ -3,6 +3,7 @@
 
 pub mod backup;
 mod columns;
+pub mod ledger;
 mod level;
 pub mod migrations;
 mod replace;

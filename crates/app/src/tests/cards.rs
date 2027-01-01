@@ -15,7 +15,8 @@ use openmind_contract::sign_in::Token;
 use openmind_core::agent::Program;
 use openmind_core::card_account::{AccountState, MoneyKind};
 use openmind_ports::ambient::Clock;
-use openmind_ports::http::{Http, Url};
+use openmind_ports::http::{Http, Pause, Url};
+use openmind_ports::messages::MessageSender;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
 use openmind_ports::programs::Programs;
 use openmind_ports::service::ServiceFault;
@@ -30,6 +31,7 @@ use openmind_testkit::texts::Phones;
 use openmind_testkit::videos::VideoShelf;
 
 mod at_reader;
+mod back_there;
 mod balance;
 mod balance_odd;
 pub mod boxed;
@@ -46,6 +48,7 @@ mod fees;
 mod gifts;
 mod giving_back;
 mod keeping;
+pub mod outages;
 mod restored;
 mod saved;
 mod unused;
@@ -205,12 +208,17 @@ impl Till {
 
     /// Does what is due now.
     pub fn works(&self) {
+        self.works_with(&*self.clock, &self.mail);
+    }
+
+    fn works_with(&self, pause: &dyn Pause, messages: &dyn MessageSender) {
         let outside = Outside {
             store: &self.office.studio.store,
             clock: &*self.clock,
+            pause,
             secrets: &self.office.studio.secrets,
             ids: &self.office.studio.ids,
-            messages: &self.mail,
+            messages,
             files: &MemoryFiles::default(),
             accounts: &self.accounts,
             apps: &no_apps(),
@@ -364,6 +372,7 @@ fn a_move_asks_for_news_again_only_when_it_says_so() {
     let outside = Outside {
         store: &till.office.studio.store,
         clock: &*till.clock,
+        pause: &*till.clock,
         secrets: &till.office.studio.secrets,
         ids: &till.office.studio.ids,
         messages: &till.mail,

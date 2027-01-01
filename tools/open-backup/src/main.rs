@@ -5,7 +5,13 @@
 //! ROOT_SECRET=... cargo run -p openmind-open-backup -- ./bak_... > everything.jsonl
 //! ```
 //!
-//! What comes out is the name of a table, then its rows as JSON arrays, then the next table.
+//! What comes out is the head of a table with the names of its columns, then its rows, each as
+//! arrays of thirty columns, then the next table. Between them stand the changes that were made
+//! while the backup was read, as objects: `put` is a row as it is from then on (`was` is its key
+//! from before), `gone` the key of a row that went, and `rest` more of a long text, for the column
+//! `part` of the row with the key `at`. Done again in this order, they give the tables as they were
+//! at the end. An object with `rows` says how many of the next rows of a table it has summed up by
+//! then.
 
 use std::fmt;
 use std::io::{self, Write};
@@ -71,18 +77,16 @@ fn open(folder: &Path, root: &RootKey, out: &mut dyn Write) -> Result<(), Failed
         serde_json::from_slice(&read(MANIFEST)?).map_err(|_| Failed::Broken)?;
     let mut tally = Tally::default();
     let mut each = |line: Line<'_>| {
-        tally.add(line);
-        match line {
-            Line::Table(name) => writeln!(out, "{name:?}"),
-            Line::Row(row) => writeln!(out, "{row}"),
-        }
+        let text = line.text().map_err(|_| io::ErrorKind::InvalidData)?;
+        tally.add(line).map_err(|_| io::ErrorKind::InvalidData)?;
+        writeln!(out, "{text}")
     };
     let mut unpacker = Unpacker::default();
     for number in 0..manifest.parts {
         unpacker.add(&read(&part_name(number))?, &mut each)?;
     }
     unpacker.finish(&mut each)?;
-    if tally.finish() == manifest.tables {
+    if tally.finish()? == manifest.tables {
         Ok(())
     } else {
         Err(Failed::Broken)
@@ -113,7 +117,7 @@ fn main() -> std::process::ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use openmind_core::backup::Packer;
+    use openmind_core::backup::{Packer, Stock};
     use openmind_core::id::{Backup, Id};
 
     use super::*;
@@ -126,19 +130,31 @@ mod tests {
             root: &root,
             backup: &backup,
         };
-        let lines = [Line::Table("people"), Line::Row(r#"["per_1","Ana"]"#)];
+        let head = Line::Table {
+            name: "people",
+            form: r#"{"table":"people","columns":["person_id","name"]}"#,
+        };
+        let count = Line::Stock {
+            table: "people",
+            stock: &Stock {
+                rows: 1,
+                ..Stock::default()
+            },
+        };
+        let lines = [head, Line::Row(r#"[["per_1","Ana"]]"#), count];
         let mut packer = Packer::new(seal, &|| [1; 24]);
         let mut tally = Tally::default();
         for line in lines {
             packer.add(line).unwrap();
-            tally.add(line);
+            tally.add(line).unwrap();
         }
         let parts = packer.finish().unwrap();
         let manifest = Manifest {
+            form: openmind_core::backup::FORM,
             backup_id: backup.clone(),
             schema_version: 1,
             parts: 1,
-            tables: tally.finish(),
+            tables: tally.finish().unwrap(),
         };
         let manifest = serde_json::to_vec(&manifest).unwrap();
 
@@ -152,7 +168,12 @@ mod tests {
         let mut out = Vec::new();
         open(&folder, &root, &mut out).unwrap();
         let text = String::from_utf8(out).unwrap();
-        assert_eq!(text, "\"people\"\n[\"per_1\",\"Ana\"]\n");
+        let wanted = [
+            r#"{"table":"people","columns":["person_id","name"]}"#,
+            r#"[["per_1","Ana"]]"#,
+            r#"{"in":"people","rows":1,"sum":0}"#,
+        ];
+        assert_eq!(text.lines().collect::<Vec<_>>(), wanted);
 
         let other = RootKey::read(&format!("{}A", "B".repeat(42))).unwrap();
         let refused = open(&folder, &other, &mut Vec::new());

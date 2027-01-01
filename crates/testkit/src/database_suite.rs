@@ -4,8 +4,10 @@
 use std::fmt::Debug;
 
 use openmind_ports::database::{
-    Database, DbFault, Dropped, MAX_INT, MAX_VALUES, Row, Sql, SqlValue,
+    Database, DbFault, Dropped, MAX_INT, MAX_VALUES, Row, Sql, SqlValue, Stock, Table,
 };
+
+mod recorded;
 
 /// Why a case failed, in words.
 pub type Outcome = Result<(), String>;
@@ -40,6 +42,7 @@ pub fn cases<D: Database>() -> Vec<(&'static str, Case<D>)> {
         ("a failed script leaves nothing", failed_script),
         ("whole tables come out and go in again", whole_tables),
         ("rows that are long together come one by one", long_rows),
+        ("the ledger alone tells every row", recorded::tells),
     ]
 }
 
@@ -67,10 +70,27 @@ fn long_rows<D: Database>(db: &D) -> Outcome {
             tx.page(parents, None, 3)
                 .map_or(3, |page| page.map_or(0, |page| page.rows.lines().count())),
             tx.page(parents, Some(&first.last), 1)?
-                .map(|page| page.rows.starts_with("[\"b")),
+                .map(|page| page.rows.starts_with("[[\"b")),
         ))
     }))?;
     expect("pages", &pages, &(3, Some(true)))
+}
+
+/// Whether it has so many rows, and two parts of it make the whole.
+fn sums_up(tx: &impl Sql, table: &Table, rows: usize) -> Result<bool, DbFault> {
+    let (one, all) = (tx.count(table, None, 1)?, tx.count(table, None, 9)?);
+    let rest = match &one.until {
+        Some(until) => tx.count(table, Some(until), 9)?,
+        None => Stock::default(),
+    };
+    let both = (
+        one.rows.saturating_add(rest.rows),
+        one.sum.saturating_add(rest.sum),
+    );
+    Ok(both == (all.rows, all.sum)
+        && all.until.is_none()
+        && u32::try_from(rows) == Ok(all.rows)
+        && u64::try_from(rows) == Ok(tx.size(table)?))
 }
 
 /// Odd names and texts, a row before its parent, and an index that holds every column.
@@ -102,18 +122,18 @@ fn whole_tables<D: Database>(db: &D) -> Outcome {
         copy(tx)
     }))?;
     let wanted = [
-        ("children", r#"["bo"]"#),
-        ("children", r#"["ana"]"#),
+        ("children", r#"[["bo"]]"#),
+        ("children", r#"[["ana"]]"#),
         // In the order of the numbers, though the columns have the names that the reading uses.
-        ("lines", r#"["x",1,"b"]"#),
-        ("lines", r#"["x",2,"a"]"#),
-        ("lines", r#"["x",10,"c"]"#),
-        ("lines", r#"["x",11,"a"]"#),
-        ("order", r#"["z",1]"#),
-        ("order", r#"["\"a\"",2]"#),
-        ("order", r#"["é\n",9007199254740991]"#),
-        ("parents", r#"["ana",1]"#),
-        ("parents", r#"["bo",null]"#),
+        ("lines", r#"[["x",1,"b"]]"#),
+        ("lines", r#"[["x",2,"a"]]"#),
+        ("lines", r#"[["x",10,"c"]]"#),
+        ("lines", r#"[["x",11,"a"]]"#),
+        ("order", r#"[["z",1]]"#),
+        ("order", r#"[["\"a\"",2]]"#),
+        ("order", r#"[["é\n",9007199254740991]]"#),
+        ("parents", r#"[["ana",1]]"#),
+        ("parents", r#"[["bo",null]]"#),
     ];
     let wanted: Vec<_> = wanted
         .map(|(name, row)| (name.to_owned(), row.to_owned()))
@@ -129,8 +149,7 @@ fn whole_tables<D: Database>(db: &D) -> Outcome {
             let rows = before.iter().filter(|(name, _)| name == table.name());
             let rows: Vec<_> = rows.map(|(_, row)| row.as_str()).collect();
             tx.fill(&table, &format!("[{}]", rows.join(",")))?;
-            let count = u64::try_from(rows.len()).unwrap_or_default();
-            if tx.count(&table)? != count {
+            if !sums_up(tx, &table, rows.len())? {
                 return Err(DbFault::Unavailable);
             }
         }

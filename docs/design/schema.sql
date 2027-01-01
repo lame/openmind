@@ -3179,6 +3179,16 @@ CREATE INDEX effects_due ON effects (state, run_after);
 CREATE INDEX effects_lane ON effects (lane, state);
 CREATE UNIQUE INDEX one_running_per_lane ON effects (lane) WHERE state = 'running';
 
+-- A kind of service that gives no good answer now: cards, mail, texts or marketing. A line is there only
+-- until the next good answer. It holds no one's details.
+CREATE TABLE service_troubles (
+  lanes TEXT PRIMARY KEY,                   -- Lanes, closed set in code
+  since INTEGER NOT NULL,                   -- the first try that failed
+  last_at INTEGER NOT NULL,                 -- and the last one
+  faults_in_a_row INTEGER NOT NULL,
+  rests_until INTEGER NOT NULL              -- before that, nothing else is sent there
+) STRICT;
+
 -- Timed work inside the instance. The object's one alarm is set to the earliest due time.
 CREATE TABLE jobs (
   job TEXT PRIMARY KEY,                     -- JobName, closed set in code

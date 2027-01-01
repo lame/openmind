@@ -17,9 +17,11 @@ use openmind_ports::payments::{
     RefundSeen,
 };
 use openmind_ports::service::{
-    FaultKind, IdempotencyKey, NotGenuine, Resend, SafeCode, Service, ServiceFault, Step, Written,
+    FaultKind, IdempotencyKey, NotGenuine, OLD_FAULT, Resend, SafeCode, Service, ServiceFault,
+    Step, Written,
 };
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
 use crate::client::{Outside, Profile, ServiceClient, kind_of};
 
@@ -76,7 +78,15 @@ struct RefusalFacts {
     decline_code: Option<String>,
 }
 
+/// <https://docs.stripe.com/error-low-level>: this is a fault from before, under the same key.
+fn is_repeated(answer: &Answer) -> bool {
+    answer.status >= 500 && answer.header("idempotent-replayed") == Some("true")
+}
+
 fn code(answer: &Answer) -> Option<SafeCode> {
+    if is_repeated(answer) {
+        return SafeCode::read(OLD_FAULT);
+    }
     let refusal: Refusal = serde_json::from_slice(&answer.body).ok()?;
     let code = refusal.error.decline_code.or(refusal.error.code)?;
     SafeCode::read(&code)
@@ -98,6 +108,15 @@ fn changed(step: Step) -> ServiceFault {
         status: None,
         code: None,
         retry_after: None,
+    }
+}
+
+/// Without what Stripe answers here nobody can fill in a card, so one that we never heard of takes no
+/// money. A saved card and a reader need nobody, so there it could be paid twice.
+fn may_be_made_twice(how: &PayHow) -> bool {
+    match how {
+        PayHow::Form { .. } | PayHow::FormAndKeep { .. } | PayHow::Here { .. } => true,
+        PayHow::Saved { .. } | PayHow::Reader => false,
     }
 }
 
@@ -144,6 +163,28 @@ impl Stripe {
         self.address.clone().step("payment_intents")
     }
 
+    /// For what does no harm when it is there twice. A fault that Stripe only repeats for this key does
+    /// not stand in its way, because then it goes out once more under another key.
+    async fn make_harmless<T: DeserializeOwned>(
+        &self,
+        step: Step,
+        request: Request,
+        key: &str,
+    ) -> Written<T> {
+        let send = |key: String| {
+            let resend = Resend::WithKey(IdempotencyKey(key));
+            self.client.write(step, request.clone(), resend)
+        };
+        let made = send(key.to_owned()).await;
+        match &made {
+            Written::Maybe(fault) | Written::Not(fault) if fault.is_old() => {
+                let now = self.client.now().as_millisecond();
+                send(format!("{key}-{now}")).await
+            }
+            Written::Done(_) | Written::Maybe(_) | Written::Not(_) => made,
+        }
+    }
+
     async fn create(&self, ask: &PaymentAsk) -> Written<Intent> {
         let amount = ask.money.amount.get().to_string();
         let currency = ask.money.currency.to_string().to_ascii_lowercase();
@@ -177,10 +218,12 @@ impl Stripe {
             PayHow::Reader => form.push((ONLY_KINDS, "card_present")),
         }
         let request = self.request(Method::Post, self.intents()).form(&form);
-        let key = IdempotencyKey(ask.payment.as_str().to_owned());
-        self.client
-            .write(CREATE, request, Resend::WithKey(key))
-            .await
+        let key = ask.payment.as_str();
+        if may_be_made_twice(&ask.how) {
+            return self.make_harmless(CREATE, request, key).await;
+        }
+        let resend = Resend::WithKey(IdempotencyKey(key.to_owned()));
+        self.client.write(CREATE, request, resend).await
     }
 
     /// Takes the money. This is a step of its own, so that a declined payment has a number by which

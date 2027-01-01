@@ -1,35 +1,33 @@
 //! An empty database in which a backup is restored, to see that it works. It is a class of its
 //! own, with no way to send anything, so an old backup cannot send old messages from here.
 
-use std::cell::RefCell;
 use std::fmt;
-use std::rc::Rc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use openmind_app::backups::fetch;
-use openmind_core::backup::{BITE, Line, Manifest, Seal, Stopped, TableSum, Tally, Unpacker};
+use openmind_app::backups::{Stuck, bring};
+use openmind_core::backup::{Manifest, Seal};
 use openmind_platform::ambient::WorkerClock;
 use openmind_platform::archive::BucketArchive;
 use openmind_ports::ambient::Clock;
-use openmind_ports::backups::TrialRestore;
-use openmind_ports::database::{ConstraintName, Database, DbFault};
+use openmind_ports::backups::{Feed, Found, Replacer, TrialRestore};
+use openmind_ports::database::DbFault;
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
-use openmind_store::backup::{Filling, Reading};
+use openmind_store::backup::settle;
 use openmind_store::migrations::MigrateFault;
+use openmind_store::repos::SqlStore;
 use worker::{
-    Delay, DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result,
-    State, durable_object, wasm_bindgen,
+    DurableObject, Env, Method, ObjectNamespace, Request, RequestInit, Response, Result, State,
+    durable_object, wasm_bindgen,
 };
 
+use crate::one_at_a_time::OneAtATime;
+use crate::pause::Pause;
 use crate::records::Db;
 use crate::settings;
 
 /// If a trial is cut short, what it left is wiped after this time.
 const WIPE_AFTER: Duration = Duration::from_secs(3600);
-const PAGES_AT_ONCE: u32 = 4;
-/// Between two pieces of work.
-const PAUSE: Duration = Duration::from_millis(10);
 const RUN: Step = Step("trial_restore.run");
 /// Nothing outside reaches this object. The address is only a form.
 const ADDRESS: &str = "https://trial.internal/";
@@ -38,6 +36,8 @@ const ADDRESS: &str = "https://trial.internal/";
 pub struct TrialDatabase {
     state: State,
     env: Env,
+    /// A second trial would wipe what the first one gathers.
+    trying: OneAtATime,
 }
 
 impl fmt::Debug for TrialDatabase {
@@ -48,12 +48,19 @@ impl fmt::Debug for TrialDatabase {
 
 impl DurableObject for TrialDatabase {
     fn new(state: State, env: Env) -> Self {
-        Self { state, env }
+        Self {
+            state,
+            env,
+            trying: OneAtATime::default(),
+        }
     }
 
     /// Takes a manifest, and answers what the tables hold after a restore.
     async fn fetch(&self, mut request: Request) -> Result<Response> {
         let manifest: Manifest = request.json().await?;
+        let Some(_inside) = self.trying.enter() else {
+            return Response::error("another trial is running", 503);
+        };
         self.wipe().await?;
         self.state.storage().set_alarm(WIPE_AFTER).await?;
         let sums = self.run(&manifest).await;
@@ -62,7 +69,7 @@ impl DurableObject for TrialDatabase {
             Ok(sums) => Response::from_json(&Some(sums)),
             Err(Trouble::Broken(why)) => {
                 worker::console_error!("{} cannot be restored: {why}", manifest.backup_id);
-                Response::from_json(&None::<Vec<TableSum>>)
+                Response::from_json(&None::<Found>)
             }
             Err(Trouble::Unreachable(why)) => {
                 worker::console_error!("trial restore of {}: {why}", manifest.backup_id);
@@ -93,7 +100,7 @@ fn trouble(fault: &DbFault) -> Trouble {
     }
 }
 
-fn cannot_begin(fault: &MigrateFault) -> Trouble {
+fn cannot_settle(fault: &MigrateFault) -> Trouble {
     match fault {
         MigrateFault::Db(fault) | MigrateFault::Failed { fault, .. } => trouble(fault),
         MigrateFault::NewerDatabase { .. }
@@ -102,19 +109,13 @@ fn cannot_begin(fault: &MigrateFault) -> Trouble {
     }
 }
 
-/// The rows are checked against each other only when the transaction ends, which fails without a
-/// fault of ours.
-fn at_the_end(error: &worker::Error) -> DbFault {
-    ConstraintName::read(&error.to_string()).map_or(DbFault::Unavailable, DbFault::Constraint)
-}
-
 impl TrialDatabase {
     async fn wipe(&self) -> Result<()> {
         self.state.storage().delete_alarm().await?;
         self.state.storage().delete_all().await
     }
 
-    async fn run(&self, manifest: &Manifest) -> std::result::Result<Vec<TableSum>, Trouble> {
+    async fn run(&self, manifest: &Manifest) -> std::result::Result<Found, Trouble> {
         let root = settings::root(&self.env)
             .ok_or_else(|| Trouble::Unreachable("no root key".to_owned()))?;
         let seal = Seal {
@@ -122,80 +123,23 @@ impl TrialDatabase {
             backup: &manifest.backup_id,
         };
         let archive: BucketArchive = settings::archive(&self.env);
-        let parts = fetch(&archive, seal, manifest.parts).await;
-        let parts = parts.map_err(|fault| Trouble::Unreachable(fault.to_string()))?;
-        let database = Db::of(&self.state);
-        let filling = Filling::begin(&database, manifest.schema_version, WorkerClock.now());
-        let filling = filling.map_err(|fault| cannot_begin(&fault))?;
-        let storage = self.state.storage();
-        // The transaction needs an error of the platform's kind, so ours is kept beside it.
-        let why = Rc::new(RefCell::new(None));
-        let kept = Rc::clone(&why);
-        let filled = storage.transaction(move |_| async move {
-            let filled = fill(&database, filling, &parts).await;
-            filled.map_err(|fault| {
-                let error = worker::Error::RustError(fault.to_string());
-                kept.replace(Some(fault));
-                error
-            })
-        });
-        if let Err(error) = filled.await {
-            let fault = why.take().unwrap_or_else(|| at_the_end(&error));
-            return Err(trouble(&fault));
-        }
-        let sums = sum(&Db::of(&self.state)).await;
-        sums.map_err(|fault| trouble(&fault))
-    }
-}
-
-/// Lets others go first. This object may share its one thread with the studio's own.
-async fn pause() {
-    Delay::from(PAUSE).await;
-}
-
-async fn fill(
-    database: &Db,
-    mut filling: Filling,
-    parts: &[Vec<u8>],
-) -> std::result::Result<(), DbFault> {
-    let mut unpacker = Unpacker::default();
-    database.transact(Filling::check_later)?;
-    for bite in parts.iter().flat_map(|part| part.chunks(BITE)) {
-        database.transact(|tx| {
-            let lines = unpacker.add(bite, &mut |line| filling.add(tx, line));
-            lines.map_err(stopped)
+        let store = SqlStore(Db::of(&self.state));
+        let brought = {
+            let mut staging = store.begin_staging().map_err(|fault| trouble(&fault))?;
+            let mut take = |feed: Feed<'_>| staging.take(feed);
+            bring((&archive, &Pause), seal, manifest.parts, &mut take).await
+        };
+        let brought = brought.map_err(|stuck| match stuck {
+            Stuck::Db(fault) => trouble(&fault),
+            Stuck::Service(fault) => Trouble::Unreachable(fault.to_string()),
+            Stuck::Broken => Trouble::Broken(stuck.to_string()),
         })?;
-        pause().await;
+        let settled = settle(&store.0, manifest, WorkerClock.now());
+        settled.map_err(|fault| cannot_settle(&fault))?;
+        let tables = brought.tally.finish();
+        let tables = tables.map_err(|_| Trouble::Broken(Stuck::Broken.to_string()))?;
+        Ok(Found { tables })
     }
-    database.transact(|tx| {
-        let lines = unpacker.finish(&mut |line| filling.add(tx, line));
-        lines.map_err(stopped)?;
-        filling.finish(tx)
-    })
-}
-
-fn stopped(stopped: Stopped<DbFault>) -> DbFault {
-    match stopped {
-        Stopped::Broken => DbFault::Corrupt { column: "backup" },
-        Stopped::By(fault) => fault,
-    }
-}
-
-async fn sum(database: &Db) -> std::result::Result<Vec<TableSum>, DbFault> {
-    let mut tally = Tally::default();
-    let mut reading = database.look(Reading::begin)?;
-    let mut each = |line: Line<'_>| {
-        tally.add(line);
-        Ok(())
-    };
-    let mut pages = 0_u32;
-    while database.look(|tx| reading.go_on(tx, &mut each))? {
-        pages = pages.wrapping_add(1);
-        if pages.is_multiple_of(PAGES_AT_ONCE) {
-            pause().await;
-        }
-    }
-    Ok(tally.finish())
 }
 
 /// The way there, for the company's own object.
@@ -212,7 +156,7 @@ impl TrialRoom {
         Self(env.durable_object("TRIAL_RESTORE").ok())
     }
 
-    async fn ask(&self, manifest: &Manifest) -> Result<Option<Vec<TableSum>>> {
+    async fn ask(&self, manifest: &Manifest) -> Result<Option<Found>> {
         let missing = || worker::Error::BindingError("TRIAL_RESTORE".to_owned());
         let room = self.0.as_ref().ok_or_else(missing)?;
         let body = serde_json::to_string(manifest)?;
@@ -230,10 +174,7 @@ impl TrialRoom {
 
 #[async_trait(?Send)]
 impl TrialRestore for TrialRoom {
-    async fn run(
-        &self,
-        manifest: &Manifest,
-    ) -> std::result::Result<Option<Vec<TableSum>>, ServiceFault> {
+    async fn run(&self, manifest: &Manifest) -> std::result::Result<Option<Found>, ServiceFault> {
         self.ask(manifest).await.map_err(|error| {
             crate::trouble::log_platform("trial restore", &error);
             ServiceFault {

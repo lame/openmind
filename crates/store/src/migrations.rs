@@ -6,6 +6,8 @@ use jiff::Timestamp;
 use openmind_ports::database::{Database, DbFault, Sql};
 use sha2::{Digest, Sha256};
 
+use crate::ledger;
+
 /// One step. Its text never changes after a release, which its hash proves.
 #[derive(Clone, Copy, Debug)]
 pub struct Migration {
@@ -419,6 +421,10 @@ pub const ALL: &[Migration] = &[
         name: "replaced_lines",
         sql: include_str!("../migrations/0230_replaced_lines.sql"),
     },
+    Migration {
+        name: "service_troubles",
+        sql: include_str!("../migrations/0245_service_troubles.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. It is the length
@@ -428,7 +434,7 @@ pub const ALL: &[Migration] = &[
 ///
 /// It is the count of [`ALL`] since a move shut the old instance: a release before the move tables
 /// must not open this database, or it would wake it.
-pub const READABLE_FROM: i64 = 101;
+pub const READABLE_FROM: i64 = 102;
 
 const STEPS_TABLE: &str = "
 CREATE TABLE IF NOT EXISTS schema_steps (
@@ -551,12 +557,17 @@ pub fn migrate_from(
     now: Timestamp,
     readable_from: i64,
 ) -> Result<usize, MigrateFault> {
-    database.transact(|tx| {
+    database.transact(ledger::lay_out)?;
+    ledger::change(database, |tx| {
         tx.script(STEPS_TABLE)?;
         tx.script(READERS_TABLE)?;
         let done = applied(tx)?;
         if done.len() > steps.len() {
             return newer_or_ok(tx, &done, steps);
+        }
+        if done.len() < steps.len() {
+            // What a step does to the rows is told by its name alone.
+            ledger::stop_recording(tx)?;
         }
         let mut ran = 0_usize;
         for (version, step) in (1_i64..).zip(steps) {
@@ -572,6 +583,7 @@ pub fn migrate_from(
         }
         let known = i64::try_from(steps.len()).unwrap_or(i64::MAX);
         write_oldest(tx, known.min(readable_from))?;
+        ledger::go_on_recording(tx)?;
         Ok(ran)
     })
 }
@@ -651,6 +663,7 @@ fn run(
             now.as_millisecond().into(),
         ],
     )?;
+    ledger::note_step(tx, step.name, hash)?;
     Ok(())
 }
 
@@ -690,12 +703,13 @@ mod tests {
         }
     }
 
-    /// The name and text of everything the schema holds.
+    /// The name and text of everything the steps made.
     fn shape(database: &Sqlite) -> Vec<(String, String)> {
         database
             .look(|tx| {
                 tx.rows(
-                    "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name",
+                    "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT GLOB '_*'
+                     ORDER BY name",
                     &[],
                     |row| Ok((row.text("name")?, row.text("sql")?)),
                 )
