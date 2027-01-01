@@ -44,12 +44,12 @@ Use another computer and another network than the one you open Openmind with. So
 **On a server that does something else too,** it takes at most 2 GB of memory, and the other work goes first when the processor is busy. To change that, put any of these into `.env`. The values here are the usual ones:
 
 ```
-COLLECTOR_MEMORY=256
-PROMETHEUS_MEMORY=512
+COLLECTOR_MEMORY=192
+PROMETHEUS_MEMORY=384
 ALERTMANAGER_MEMORY=96
-TEMPO_MEMORY=384
-LOKI_MEMORY=384
-GRAFANA_MEMORY=320
+TEMPO_MEMORY=768
+LOKI_MEMORY=256
+GRAFANA_MEMORY=256
 TUNNEL_MEMORY=96
 CPUS=0.5
 ```

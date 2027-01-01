@@ -18,8 +18,8 @@ x-keeps: &keeps
 services:
   collector:
     <<: *shares
-    mem_limit: ${COLLECTOR_MEMORY:-256}m
-    memswap_limit: ${COLLECTOR_MEMORY:-256}m
+    mem_limit: ${COLLECTOR_MEMORY:-192}m
+    memswap_limit: ${COLLECTOR_MEMORY:-192}m
     image: docker.io/otel/opentelemetry-collector-contrib:0.140.0
     command: ["--config=/etc/openmind/collector.yaml"]
     environment:
@@ -30,8 +30,8 @@ services:
     ports: ["127.0.0.1:${RECEIVER_PORT:-4318}:4318"]
   prometheus:
     <<: *keeps
-    mem_limit: ${PROMETHEUS_MEMORY:-512}m
-    memswap_limit: ${PROMETHEUS_MEMORY:-512}m
+    mem_limit: ${PROMETHEUS_MEMORY:-384}m
+    memswap_limit: ${PROMETHEUS_MEMORY:-384}m
     image: docker.io/prom/prometheus:v3.8.0
     command:
       - --config.file=/etc/prometheus/prometheus.yaml
@@ -54,31 +54,31 @@ services:
       - ${DATA:-}alertmanager:/alertmanager
   tempo:
     <<: *keeps
-    mem_limit: ${TEMPO_MEMORY:-384}m
-    memswap_limit: ${TEMPO_MEMORY:-384}m
+    mem_limit: ${TEMPO_MEMORY:-768}m
+    memswap_limit: ${TEMPO_MEMORY:-768}m
     image: docker.io/grafana/tempo:2.9.0
     command: ["-config.file=/etc/tempo.yaml", "-config.expand-env=true"]
     environment:
-      GOMEMLIMIT: ${TEMPO_MEMORY:-384}000000
+      GOMEMLIMIT: ${TEMPO_MEMORY:-768}000000
       KEEP_TRACES: ${KEEP_TRACES:-336h}
     volumes: ["./tempo.yaml:/etc/tempo.yaml:ro", "${DATA:-}tempo:/var/tempo"]
   loki:
     <<: *keeps
-    mem_limit: ${LOKI_MEMORY:-384}m
-    memswap_limit: ${LOKI_MEMORY:-384}m
+    mem_limit: ${LOKI_MEMORY:-256}m
+    memswap_limit: ${LOKI_MEMORY:-256}m
     image: docker.io/grafana/loki:3.6.0
     command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
     environment:
-      GOMEMLIMIT: ${LOKI_MEMORY:-384}000000
+      GOMEMLIMIT: ${LOKI_MEMORY:-256}000000
       KEEP_FAULTS: ${KEEP_FAULTS:-720h}
     volumes: ["./loki.yaml:/etc/loki/loki.yaml:ro", "${DATA:-}loki:/loki"]
   grafana:
     <<: *keeps
-    mem_limit: ${GRAFANA_MEMORY:-320}m
-    memswap_limit: ${GRAFANA_MEMORY:-320}m
+    mem_limit: ${GRAFANA_MEMORY:-256}m
+    memswap_limit: ${GRAFANA_MEMORY:-256}m
     image: docker.io/grafana/grafana:12.3.0
     environment:
-      GOMEMLIMIT: ${GRAFANA_MEMORY:-320}000000
+      GOMEMLIMIT: ${GRAFANA_MEMORY:-256}000000
       GF_SECURITY_ADMIN_PASSWORD: ${DASHBOARD_PASSWORD:?a password for the dashboards}
       GF_SERVER_ROOT_URL: ${DASHBOARD_URL:-http://localhost:3000}
       GF_ANALYTICS_REPORTING_ENABLED: "false"

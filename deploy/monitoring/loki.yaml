@@ -14,7 +14,7 @@ schema_config:
       index: { prefix: index_, period: 24h }
 limits_config: { retention_period: "${KEEP_FAULTS}", allow_structured_metadata: true }
 # After a crash it reads its log again. By itself it would take 4 GB for that, far above its limit.
-ingester: { wal: { replay_memory_ceiling: 200MB } }
+ingester: { wal: { replay_memory_ceiling: 128MB } }
 compactor:
   { working_directory: /loki/compactor, retention_enabled: true, delete_request_store: filesystem }
 analytics: { reporting_enabled: false }
