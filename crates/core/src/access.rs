@@ -93,6 +93,8 @@ pub enum Actor {
     Agent {
         person: Id<Person>,
         roles: Vec<RoleAt>,
+        /// Roles of their person that do not count, because that person has no second factor.
+        held_back: Vec<RoleAt>,
         grant: Id<ApiGrant>,
         scopes: Vec<ApiScope>,
     },
@@ -191,8 +193,10 @@ impl Actor {
         match self {
             Self::Person {
                 roles, held_back, ..
+            }
+            | Self::Agent {
+                roles, held_back, ..
             } => !roles.is_empty() || !held_back.is_empty(),
-            Self::Agent { roles, .. } => !roles.is_empty(),
             Self::Visitor | Self::OnSite { .. } | Self::Job(_) => false,
         }
     }
@@ -200,8 +204,8 @@ impl Actor {
     /// Whether their roles are held back until this sign-in shows a second factor.
     pub fn is_held_back(&self) -> bool {
         match self {
-            Self::Person { held_back, .. } => !held_back.is_empty(),
-            Self::Visitor | Self::Agent { .. } | Self::OnSite { .. } | Self::Job(_) => false,
+            Self::Person { held_back, .. } | Self::Agent { held_back, .. } => !held_back.is_empty(),
+            Self::Visitor | Self::OnSite { .. } | Self::Job(_) => false,
         }
     }
 
@@ -238,6 +242,12 @@ impl Actor {
                 roles,
                 held_back,
                 ..
+            }
+            | Self::Agent {
+                person: id,
+                roles,
+                held_back,
+                ..
             } => {
                 if fits(id, roles) {
                     return Ok(());
@@ -247,9 +257,6 @@ impl Actor {
                 }
                 Err(Denied::NotAllowed)
             }
-            Self::Agent {
-                person: id, roles, ..
-            } => fits(id, roles).then_some(()).ok_or(Denied::NotAllowed),
             Self::OnSite { person, .. } => {
                 fits(person, &[]).then_some(()).ok_or(Denied::NotAllowed)
             }
@@ -425,6 +432,7 @@ mod tests {
                 role: HeldRole::Named(Role::Owner),
                 at: Scope::Company,
             }],
+            held_back: Vec::new(),
             grant: id(1),
             scopes: vec![],
         };
@@ -433,6 +441,47 @@ mod tests {
             agent.meets(&Need::Strong(Box::new(edit(Scope::Company)))),
             Err(Denied::PersonOnly)
         );
+    }
+
+    fn held_back_agent(number: u64, roles: &[(Role, Scope)]) -> Actor {
+        let held_back = roles
+            .iter()
+            .map(|(role, at)| RoleAt {
+                role: HeldRole::Named(*role),
+                at: at.clone(),
+            })
+            .collect();
+        Actor::Agent {
+            person: id(number),
+            roles: Vec::new(),
+            held_back,
+            grant: id(1),
+            scopes: vec![],
+        }
+    }
+
+    #[test]
+    fn an_agent_whose_person_has_no_second_factor_is_held_back() {
+        let owner = [(Role::Owner, Scope::Company)];
+        let agent = held_back_agent(1, &owner);
+        assert!(agent.is_held_back() && agent.works_here());
+        assert_eq!(
+            agent.meets(&edit(Scope::Company)),
+            Err(Denied::SecondFactor)
+        );
+        assert_eq!(
+            agent.meets(&Need::CanSomewhere(Permission::PeopleView)),
+            Err(Denied::SecondFactor)
+        );
+    }
+
+    #[test]
+    fn a_held_back_agent_gets_second_factor_for_its_own_person_or_any_of() {
+        let owner = [(Role::Owner, Scope::Company)];
+        let agent = held_back_agent(1, &owner);
+        assert_eq!(agent.meets(&Need::Own(id(1))), Err(Denied::SecondFactor));
+        let need = Need::AnyOf(vec![Need::Own(id(2)), edit(Scope::Company)]);
+        assert_eq!(agent.meets(&need), Err(Denied::SecondFactor));
     }
 
     #[test]

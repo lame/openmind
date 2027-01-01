@@ -601,6 +601,7 @@ fn the_log_says_when_a_program_did_it() {
     let agent = Actor::Agent {
         person,
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::Draft],
     };

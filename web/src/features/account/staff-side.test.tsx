@@ -151,7 +151,7 @@ it('shows the sign-in to a visitor', async () => {
   expect(await screen.findByRole('button', { name: 'Email me a code' })).toBeTruthy();
 });
 
-it('goes on at once when the second factor is already on', async () => {
+it('says so when the second factor is already on, and goes on', async () => {
   open('/staff-side?to=%2Ftoday', { '/api/v1/me': done });
   expect(await screen.findByText('Your second factor is on.')).toBeTruthy();
   const link = await screen.findByRole('link', {

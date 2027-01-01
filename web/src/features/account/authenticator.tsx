@@ -53,6 +53,14 @@ export function Authenticator({ me, onCodes }: { me: Me; onCodes: OnCodes }) {
               }
             }}
           />
+          <Button
+            quiet
+            onPress={() => {
+              setStarted(null);
+            }}
+          >
+            {messages.cancel}
+          </Button>
         </>
       )}
       <Failed failure={starting.failure ?? removing.failure} />

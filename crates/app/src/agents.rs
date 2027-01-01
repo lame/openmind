@@ -61,12 +61,12 @@ pub(crate) fn caller(
             return Ok(());
         };
         if let Some(grant) = repos.agents().grant(&access.grant, now)? {
-            let roles = recovery::roles_in_use(&grant.person, repos)?;
-            found = Some((grant, roles));
+            let (roles, held_back) = recovery::roles_without_sign_in(&grant.person, repos)?;
+            found = Some((grant, roles, held_back));
         }
         Ok(())
     })?;
-    let Some((grant, roles)) = found else {
+    let Some((grant, roles, held_back)) = found else {
         return Ok(Caller::VISITOR);
     };
     if grant
@@ -82,6 +82,7 @@ pub(crate) fn caller(
         actor: Actor::Agent {
             person: grant.person,
             roles,
+            held_back,
             grant: grant.id,
             scopes: grant.scopes,
         },
@@ -193,6 +194,7 @@ impl Query for GetAccessAsked {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AccessAsked, Stop> {
+        ask.check_not_held_back()?;
         let program = asked::program_of(self, repos, ask)?;
         Ok(match asked::check(program, self, ask) {
             Ok(checked) => AccessAsked::Ask(asked::info(checked, self, ask)?),
@@ -229,6 +231,7 @@ impl Command for AllowAgent {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AgentAllowed, Stop> {
+        ask.check_not_held_back()?;
         let program = asked::program_of(&self.asked, repos, ask)?;
         let checked = asked::check(program, &self.asked, ask);
         let checked = checked.map_err(|_| ProblemCode::UnreadableRequest)?;
@@ -425,6 +428,7 @@ impl Command for CreateApiKey {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ApiKeyMade, Stop> {
+        ask.check_not_held_back()?;
         let mut form = check_choice(&self.scopes, self.days, &asked::of_use(ask.actor));
         let program = Program {
             id: ask.new_id::<ApiClient>()?.to_string(),

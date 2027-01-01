@@ -69,6 +69,22 @@ it('replaces the authenticator app by starting again and confirming the new one'
   expect(sent.map(({ input }) => input)).toEqual([{}, { code: '654321' }]);
 });
 
+it('goes back to the old app when someone changes their mind', async () => {
+  const on = { ...ana, second_ways: ['authenticator' as const] };
+  open('/account', {
+    '/api/v1/me': on,
+    '/api/v1/auth/authenticator/start': {
+      secret: 'WXYZ 1234',
+      address: 'otpauth://totp/y?secret=WXYZ1234',
+    },
+  });
+  await press('Use another phone or app');
+  expect(await screen.findByText('WXYZ 1234')).toBeTruthy();
+  await press('Cancel');
+  expect(await screen.findByText('It is on.')).toBeTruthy();
+  expect(screen.queryByText('WXYZ 1234')).toBeNull();
+});
+
 it('keeps the recovery codes shown when a replacement app sends none', async () => {
   const on = { ...ana, second_ways: ['authenticator' as const] };
   open('/account', {

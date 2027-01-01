@@ -35,6 +35,7 @@ fn agent(roles: Vec<RoleAt>, scopes: Vec<ApiScope>) -> Actor {
     Actor::Agent {
         person: id(CALLER),
         roles,
+        held_back: Vec::new(),
         grant: id(1),
         scopes,
     }
@@ -175,8 +176,9 @@ fn needs_of_each() -> BTreeMap<&'static str, Need> {
 
 /// What is open to every client says nothing more to someone whose role is held back.
 fn check_reads_as_a_client(door: &mut Door, context: &str, (client, held): (&Actor, &Actor)) {
-    // A command changes what the next one finds, and `get_me` says that the role is held back.
-    if door.action.step.is_some() || door.action.facts.name == "get_me" {
+    // A command changes what the next one finds, `get_me` says that the role is held back, and
+    // `list_grants` names the scopes a program may ask for, which follow who works here.
+    if door.action.step.is_some() || matches!(door.action.facts.name, "get_me" | "list_grants") {
         return;
     }
     let told = |outcome: Outcome| match outcome {
@@ -228,6 +230,29 @@ fn check_held_back(
     held_refusal == ProblemCode::NeedsSecondFactor
 }
 
+fn check_held_back_agent(door: &mut Door, context: &str, (role, at): (Role, &Scope)) -> bool {
+    let client = agent(vec![], ApiScope::ALL.to_vec());
+    let held = Actor::Agent {
+        person: id(CALLER),
+        roles: vec![],
+        held_back: one(role, at.clone()),
+        grant: id(1),
+        scopes: ApiScope::ALL.to_vec(),
+    };
+    let Some(client_refusal) = door.refusal(&client) else {
+        check_reads_as_a_client(door, context, (&client, &held));
+        return false;
+    };
+    let Some(held_refusal) = door.refusal(&held) else {
+        panic!("{context}: the held-back agent got past the door");
+    };
+    assert!(
+        held_refusal == client_refusal || held_refusal == ProblemCode::NeedsSecondFactor,
+        "{context}: {held_refusal:?}, client {client_refusal:?}"
+    );
+    held_refusal == ProblemCode::NeedsSecondFactor
+}
+
 #[test]
 fn with_one_factor_every_role_is_only_a_client() {
     let places = [
@@ -256,6 +281,13 @@ fn with_one_factor_every_role_is_only_a_client() {
                 let needed = check_held_back(&mut door, &context, need, (role, at), strength);
                 second_factors = second_factors.saturating_add(usize::from(needed));
             }
+        }
+        let roles = Role::ALL.into_iter();
+        let cases = roles.flat_map(|role| places.iter().map(move |at| (role, at)));
+        for (role, at) in cases {
+            let context = format!("{name} for an agent with {role:?} at {at:?}");
+            let needed = check_held_back_agent(&mut door, &context, (role, at));
+            second_factors = second_factors.saturating_add(usize::from(needed));
         }
     }
     assert!(second_factors > 0, "no answer ever needed a second factor");

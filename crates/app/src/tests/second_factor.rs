@@ -555,7 +555,7 @@ fn someone_who_lost_their_phone_can_change_to_a_new_app_with_a_recovery_code() {
 }
 
 #[test]
-fn after_eleven_minutes_another_app_needs_a_strong_sign_in() {
+fn someone_who_has_a_factor_and_showed_one_cannot_add_another() {
     let desk = Desk::of(Studio::empty());
     let owner = cookie(desk.act(None, &SetUp::example()));
     let person = desk.me(&owner).unwrap().person_id;
@@ -567,7 +567,6 @@ fn after_eleven_minutes_another_app_needs_a_strong_sign_in() {
         )
     });
     assert_eq!(added, Ok(1));
-    desk.pass(11);
     let refused = desk.act(Some(&owner), &StartAuthenticator {});
     assert_eq!(code(refused), Some(ProblemCode::NeedsStrongSignIn));
 }

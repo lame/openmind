@@ -125,6 +125,7 @@ impl Assistant<'_> {
         let actor = Actor::Agent {
             person: id(ANA),
             roles: owns_all(),
+            held_back: Vec::new(),
             grant: id::<ApiGrant>(1),
             scopes: self.scopes.clone(),
         };

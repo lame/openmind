@@ -10,6 +10,7 @@ use openmind_contract::agents::{
     EndGrant, GetAccessAsked, Grants, ProgramInfo, RemoveProgram, ReturnPlace, StopAgents,
 };
 use openmind_contract::instructors::ListStaff;
+use openmind_contract::pay::GetMyPay;
 use openmind_contract::sign_in::{
     AuthenticatorStarted, ConfirmAuthenticator, SetPassword, StartAuthenticator,
 };
@@ -695,7 +696,7 @@ fn a_program_gets_nothing_of_a_role_until_its_person_shows_two_factors() {
     let actor = office.whose(&access);
     assert_eq!(
         list_staff_as(&office, &actor),
-        Some(ProblemCode::NotAllowed)
+        Some(ProblemCode::NeedsSecondFactor)
     );
 
     // The first second factor stops the programs let in before.
@@ -711,6 +712,149 @@ fn a_program_gets_nothing_of_a_role_until_its_person_shows_two_factors() {
     add_second_factor(&office, ANA);
     let actor = office.whose(&access);
     assert_eq!(list_staff_as(&office, &actor), None);
+}
+
+fn run_as<C: Command>(office: &Office, actor: &Actor, command: &C, key: &str) -> Outcome {
+    let sent = Sent {
+        input: Input::Json(&serde_json::to_string(command).unwrap()),
+        idempotency_key: Some(key),
+    };
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(actor)
+    };
+    execute::<C>(&office.studio.store, &ask, sent)
+}
+
+fn read_as<Q: Query>(office: &Office, actor: &Actor, input: &str) -> Outcome {
+    let sent = Sent {
+        input: Input::Json(input),
+        idempotency_key: None,
+    };
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(actor)
+    };
+    answer::<Q>(&office.studio.store, &ask, sent)
+}
+
+fn get_my_pay_as(office: &Office, actor: &Actor) -> Option<ProblemCode> {
+    code(read_as::<GetMyPay>(office, actor, "{}"))
+}
+
+fn connects_for_money(office: &Office) -> (String, Reply) {
+    let program = office.program();
+    let requested = GetAccessAsked {
+        scope: Some("read_money".to_owned()),
+        ..asked(&program)
+    };
+    let yes = AllowAgent {
+        asked: requested,
+        scopes: vec![ApiScope::ReadMoney],
+        days: 90,
+    };
+    let code = office.code(ANA, &yes);
+    let tokens = office.exchange(&program, &code);
+    assert_eq!(tokens.status, 200, "{tokens:?}");
+    let access = field(&tokens, "access_token");
+    (access, tokens)
+}
+
+fn held_back_person() -> Actor {
+    Actor::Person {
+        id: id(ANA),
+        roles: vec![],
+        held_back: owns_all(),
+        strength: Strength::Strong,
+    }
+}
+
+fn client_person() -> Actor {
+    Actor::Person {
+        id: id(BO),
+        roles: vec![],
+        held_back: vec![],
+        strength: Strength::Strong,
+    }
+}
+
+#[test]
+fn a_held_back_person_cannot_say_yes_to_a_program() {
+    let office = Office::open();
+    let program = office.program();
+    let (held, client) = (held_back_person(), client_person());
+    let input = serde_json::to_string(&asked(&program)).unwrap();
+    assert_eq!(
+        code(read_as::<GetAccessAsked>(&office, &held, &input)),
+        Some(ProblemCode::NeedsSecondFactor)
+    );
+    assert_eq!(
+        code(read_as::<GetAccessAsked>(&office, &client, &input)),
+        None
+    );
+    let for_client = AllowAgent {
+        asked: GetAccessAsked {
+            scope: Some("read_public".to_owned()),
+            ..asked(&program)
+        },
+        scopes: vec![ApiScope::ReadPublic],
+        days: 90,
+    };
+    assert_eq!(
+        code(run_as(&office, &held, &for_client, "key-held-back-agent")),
+        Some(ProblemCode::NeedsSecondFactor)
+    );
+    assert_eq!(
+        code(run_as(&office, &client, &for_client, "key-client-agent")),
+        None
+    );
+}
+
+#[test]
+fn a_held_back_person_cannot_make_an_api_key() {
+    let office = Office::open();
+    let (held, client) = (held_back_person(), client_person());
+    assert_eq!(
+        code(run_as(
+            &office,
+            &held,
+            &CreateApiKey::example(),
+            "key-held-back-key-0001"
+        )),
+        Some(ProblemCode::NeedsSecondFactor)
+    );
+    assert_eq!(
+        code(run_as(
+            &office,
+            &client,
+            &CreateApiKey::example(),
+            "key-client-key-0001"
+        )),
+        Some(ProblemCode::NotAllowed)
+    );
+}
+
+#[test]
+fn a_grant_for_money_needs_its_person_to_have_two_factors() {
+    let office = Office::open();
+    let (access, _) = connects_for_money(&office);
+    let actor = office.whose(&access);
+    assert_eq!(
+        get_my_pay_as(&office, &actor),
+        Some(ProblemCode::NeedsSecondFactor)
+    );
+
+    add_second_factor(&office, ANA);
+    let (access, _) = connects_for_money(&office);
+    let actor = office.whose(&access);
+    assert_eq!(get_my_pay_as(&office, &actor), None);
+
+    office.studio.script("DELETE FROM authenticators");
+    let actor = office.whose(&access);
+    assert_eq!(
+        get_my_pay_as(&office, &actor),
+        Some(ProblemCode::NeedsSecondFactor)
+    );
 }
 
 #[test]

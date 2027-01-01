@@ -207,6 +207,7 @@ fn a_ticket_needs_an_owner_a_strong_sign_in_and_a_second_factor() {
             role: HeldRole::Named(Role::Owner),
             at: Scope::Company,
         }],
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::ReadStudio],
     };

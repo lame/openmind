@@ -276,18 +276,16 @@ pub fn at_their_best(actor: &Actor) -> Actor {
             roles,
             held_back,
             ..
+        }
+        | Actor::Agent {
+            person: id,
+            roles,
+            held_back,
+            ..
         } => Actor::Person {
             id: id.clone(),
             roles: roles.clone(),
             held_back: held_back.clone(),
-            strength: Strength::Strong,
-        },
-        Actor::Agent {
-            person: id, roles, ..
-        } => Actor::Person {
-            id: id.clone(),
-            roles: roles.clone(),
-            held_back: Vec::new(),
             strength: Strength::Strong,
         },
         Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => actor.clone(),

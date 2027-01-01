@@ -29,7 +29,7 @@ There are two ways. The browser way is first, and it works for most people. The 
 3. Cloudflare copies that repository to your GitHub account and asks for `ROOT_SECRET` and `SETUP_CODE`. Paste both values from the keys page.
 4. Wait for the first deploy to finish. Cloudflare makes the bucket and the Worker for you.
 5. Open the address Cloudflare gives you, add `/set-up` at the end, and enter the set-up code. Then answer the questions about your studio.
-6. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows: until email works, they are the only other way in. If you missed the day, begin again with a new installation.
+6. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
 7. Make the copy **private**. In the copy, open Settings, then General, and change its visibility.
 
 ### In a terminal
@@ -46,7 +46,7 @@ There are two ways. The browser way is first, and it works for most people. The 
 4. Wait. A new address can take a few minutes. If the installer says that the address does not answer yet, run the same command again later. It goes on where it stopped, and never makes anything twice.
 5. The installer prints a **recovery sheet**. Print it or put it in your password manager **now**. It is shown once.
 6. It also prints a link and a **set-up code**. Open the link, type the code, and answer the questions about your studio.
-7. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows: until email works, they are the only other way in. If you missed the day, begin again with a new installation.
+7. Add a second way to prove that it is you, a passkey or an authenticator app, **in the same browser and on the same day**. The page leads you there, and nothing else opens before. Keep the recovery codes it shows. Then set a **password** on the page that follows: until email works, an authenticator app and the recovery codes get you in only after a password. If you missed the day, begin again with a new installation.
 
 The terminal way also has checks (`doctor`), takes a backup before each upgrade, and puts the release before back by itself if an upgrade does not work. The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 

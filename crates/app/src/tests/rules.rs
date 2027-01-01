@@ -94,13 +94,23 @@ fn every_action() -> Vec<Known> {
 
 fn todays(known: &Known, ask: &Ask<'_>) -> Verdict {
     let open = verdict(allow(ask, &known.facts, &known.need));
-    let Some(risk) = known.risk else {
-        return open;
+    let answer = if let Some(risk) = known.risk {
+        let answer = verdict(admit(ask, &known.facts, risk, &known.need));
+        // Today both an agent that may never, and one that may propose, hear that it needs a person.
+        if open == Verdict::Yes && answer == Verdict::PersonOnly {
+            Verdict::PersonAgrees
+        } else {
+            answer
+        }
+    } else {
+        open
     };
-    let answer = verdict(admit(ask, &known.facts, risk, &known.need));
-    // Today both an agent that may never, and one that may propose, hear that it needs a person.
-    if open == Verdict::Yes && answer == Verdict::PersonOnly {
-        Verdict::PersonAgrees
+    let checks_held_back = matches!(
+        known.facts.name,
+        "get_access_asked" | "allow_agent" | "create_api_key"
+    );
+    if checks_held_back && ask.actor.is_held_back() && answer == Verdict::Yes {
+        Verdict::SecondFactor
     } else {
         answer
     }
@@ -236,6 +246,17 @@ fn agent(number: u8, roles: Vec<RoleAt>, scopes: Vec<ApiScope>) -> Actor {
     Actor::Agent {
         person: id(number),
         roles,
+        held_back: Vec::new(),
+        grant: id(1),
+        scopes,
+    }
+}
+
+fn held_back_agent(number: u8, held_back: Vec<RoleAt>, scopes: Vec<ApiScope>) -> Actor {
+    Actor::Agent {
+        person: id(number),
+        roles: Vec::new(),
+        held_back,
         grant: id(1),
         scopes,
     }
@@ -334,6 +355,16 @@ fn agents() -> Vec<Asking> {
         let alone = ApiScope::ALL.map(|scope| vec![scope]);
         for scopes in alone.into_iter().chain([vec![], ApiScope::ALL.to_vec()]) {
             callers.push((agent(number, roles.clone(), scopes), false));
+        }
+    }
+    for role in Role::ALL {
+        for at in &places() {
+            let held_back = vec![named(role, at)];
+            callers.push((held_back_agent(CALLER, held_back.clone(), vec![]), false));
+            callers.push((
+                held_back_agent(CALLER, held_back, ApiScope::ALL.to_vec()),
+                false,
+            ));
         }
     }
     callers

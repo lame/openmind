@@ -6,7 +6,7 @@ use openmind_core::access::{Need, RoleAt};
 use openmind_core::id::{Id, Person};
 use openmind_core::keys::Purpose;
 use openmind_core::secret::Secret;
-use openmind_core::sign_in::{Proof, STRONG_LASTS, after};
+use openmind_core::sign_in::{Factors, Proof, STRONG_LASTS, after, counting};
 use openmind_core::totp;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::Notice;
@@ -34,14 +34,27 @@ pub enum Before {
     Some,
 }
 
+/// The roles that count, and those held back, without a sign-in, such as for an agent or a link.
+pub(crate) fn roles_without_sign_in(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+) -> Result<(Vec<RoleAt>, Vec<RoleAt>), DbFault> {
+    let roles = repos.people().roles(person)?;
+    if roles.is_empty() {
+        return Ok((Vec::new(), Vec::new()));
+    }
+    let shown = if has_any(person, repos)? {
+        Factors::Two
+    } else {
+        Factors::One
+    };
+    Ok(counting(roles, shown))
+}
+
 /// The roles that count without a sign-in, such as for an agent or a link. None without a second
 /// factor.
 pub(crate) fn roles_in_use(person: &Id<Person>, repos: &dyn Repos) -> Result<Vec<RoleAt>, DbFault> {
-    let roles = repos.people().roles(person)?;
-    if roles.is_empty() || !has_any(person, repos)? {
-        return Ok(Vec::new());
-    }
-    Ok(roles)
+    Ok(roles_without_sign_in(person, repos)?.0)
 }
 
 /// Nobody adds another second factor with only one factor shown.

@@ -273,6 +273,7 @@ fn callers(roles: &[Vec<RoleAt>], who: &[u8]) -> Vec<Actor> {
                 callers.push(Actor::Agent {
                     person: id(number),
                     roles: roles.clone(),
+                    held_back: Vec::new(),
                     grant: id(number),
                     scopes,
                 });

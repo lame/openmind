@@ -92,6 +92,9 @@ to change **before** the first studio.
 - Whoever holds a role is only a client until the sign-in has shown two factors. It holds for everyone who works here, not only
   for those who handle money.
 - Programs count a person's roles only while that person has a second factor, and the first one ends every program let in before.
+  Only a sign-in with both factors lets a program in for someone who works here.
+- The email with the studio's numbers goes only to someone who has a second factor. Reminders and news of a flag go to all
+  staff, because they open nothing.
 - The last second factor of someone who works here can't be removed, only replaced.
 - After the set-up, the owner has a day to add the first second factor. Without email there is no other way back in.
 - Until there are joining numbers ([#121](https://github.com/lame/openmind/issues/121)), whoever reads the mailbox of a new member

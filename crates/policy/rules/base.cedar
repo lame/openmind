@@ -12,20 +12,33 @@ permit (principal is Person, action in Action::"own", resource)
 when { resource has owner && resource.owner == principal };
 
 @id("own-held-back") @answer("second_factor")
-forbid (principal is Person, action in Action::"own", resource)
-when { principal.held_back };
+forbid (
+  principal,
+  action in Action::"own",
+  resource
+)
+when {
+  (principal is Person && principal.held_back)
+  || (principal is Agent && principal.person.held_back)
+};
 
 @id("work-held-back") @answer("second_factor")
 forbid (
-  principal is Person,
+  principal,
   action in [
     Action::"get_change_set",
     Action::"apply_changes",
-    Action::"refuse_changes"
+    Action::"refuse_changes",
+    Action::"get_access_asked",
+    Action::"allow_agent",
+    Action::"create_api_key"
   ],
   resource
 )
-when { principal.held_back };
+when {
+  (principal is Person && principal.held_back)
+  || (principal is Agent && principal.person.held_back)
+};
 
 @id("our-pages") @answer("on_our_pages")
 forbid (principal, action in Action::"pages.ours", resource)

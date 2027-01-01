@@ -572,6 +572,7 @@ fn an_agent_reads_the_hours_of_others_only_if_it_may_read_about_money() {
         let agent = Actor::Agent {
             person: person.clone(),
             roles: roles.clone(),
+            held_back: Vec::new(),
             grant: id(1),
             scopes: scopes.to_vec(),
         };

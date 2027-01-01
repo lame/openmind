@@ -401,6 +401,7 @@ fn an_agent_needs_the_grant_and_never_does_what_only_a_person_may() {
     let agent = |scopes: &[ApiScope]| Actor::Agent {
         person: id(1),
         roles: owns_all(),
+        held_back: Vec::new(),
         grant: id(1),
         scopes: scopes.to_vec(),
     };

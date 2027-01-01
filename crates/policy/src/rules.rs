@@ -111,7 +111,8 @@ impl Rules {
             None,
         );
         let request = request.map_err(broken)?;
-        let known = [caller.facts.clone(), action.clone(), thing];
+        let mut known = vec![caller.facts.clone(), action.clone(), thing];
+        known.extend(caller.person.clone());
         let known = Entities::from_entities(known, None).map_err(broken)?;
         let response = self.engine.is_authorized(&request, &self.policies, &known);
         let said = response.diagnostics();
@@ -145,9 +146,14 @@ impl Rules {
             Actor::Agent {
                 grant,
                 person,
+                roles,
+                held_back,
                 scopes,
                 ..
-            } => Caller::agent(grant.as_str(), person, scopes, names),
+            } => {
+                let owner = Caller::person(person, roles, !held_back.is_empty(), about, names)?;
+                Caller::agent(grant.as_str(), owner, scopes, names)
+            }
         }
     }
 
@@ -200,17 +206,24 @@ impl Rules {
             ..now
         };
         let best = self.ask(caller, it, best)?;
-        Ok(if may_the_owner {
-            self.missing(it, &said, &best)
+        if may_the_owner {
+            let held_back = self.held_back_caller(it.actor, it.about)?;
+            self.missing(it, &said, &best, held_back.as_ref())
         } else {
-            self.refused(it, &best)
-        })
+            Ok(self.refused(it, &best))
+        }
     }
 
     /// The same person with the roles that this sign-in held back.
     fn held_back_caller(&self, actor: &Actor, about: &About) -> Result<Option<Caller>, Broken> {
-        let Actor::Person { id, held_back, .. } = actor else {
-            return Ok(None);
+        let (id, held_back) = match actor {
+            Actor::Person { id, held_back, .. }
+            | Actor::Agent {
+                person: id,
+                held_back,
+                ..
+            } => (id, held_back),
+            Actor::Visitor | Actor::OnSite { .. } | Actor::Job(_) => return Ok(None),
         };
         if held_back.is_empty() {
             return Ok(None);
@@ -224,30 +237,65 @@ impl Rules {
         )?))
     }
 
+    /// Whether the held-back roles would let this caller through, with two factors shown.
+    fn held_back_yes(&self, it: &Question<'_>, caller: &Caller, now: Now) -> Result<bool, Broken> {
+        if !self.ask(caller, it, now)?.is_yes {
+            return Ok(false);
+        }
+        let Actor::Agent { person, .. } = it.actor else {
+            return Ok(true);
+        };
+        let owns_own_work = it.about.owner.as_ref() == Some(person)
+            && in_group("own").any(|name| name == it.action);
+        if owns_own_work {
+            return Ok(true);
+        }
+        let baseline = Caller::person(person, &[], false, it.about, &self.names)?;
+        Ok(!self.ask(&baseline, it, now)?.is_yes)
+    }
+
     /// What they could do if this sign-in showed a second factor.
     fn second_factor(&self, it: &Question<'_>, caller: &Caller) -> Result<Verdict, Broken> {
         let now = Now {
-            strength: best_of(it.actor),
+            strength: Strength::Strong,
             is_agreed: true,
             from_elsewhere: it.from_elsewhere,
         };
         let said = self.ask(caller, it, now)?;
-        Ok(if said.is_yes {
-            Verdict::SecondFactor
+        if said.is_yes && self.held_back_yes(it, caller, now)? {
+            Ok(Verdict::SecondFactor)
         } else {
-            self.refused(it, &said)
-        })
+            Ok(self.refused(it, &said))
+        }
     }
 
     /// What the caller can do about it, by what the rules said now and at best.
-    fn missing(&self, it: &Question<'_>, now: &Said, best: &Said) -> Verdict {
+    fn missing(
+        &self,
+        it: &Question<'_>,
+        now: &Said,
+        best: &Said,
+        held_back: Option<&Caller>,
+    ) -> Result<Verdict, Broken> {
         if best.has("person_only") && !best.has("not_found") {
-            Verdict::PersonOnly
-        } else if best.is_yes {
-            missing(now)
-        } else {
-            self.refused(it, best)
+            return Ok(Verdict::PersonOnly);
         }
+        if best.is_yes {
+            return Ok(missing(now));
+        }
+        if best.has("second_factor")
+            && let Some(caller) = held_back
+        {
+            let best_now = Now {
+                strength: Strength::Strong,
+                is_agreed: true,
+                from_elsewhere: it.from_elsewhere,
+            };
+            if self.held_back_yes(it, caller, best_now)? {
+                return Ok(second_factor_for(now));
+            }
+        }
+        Ok(self.refused(it, best))
     }
 
     fn refused(&self, it: &Question<'_>, best: &Said) -> Verdict {
@@ -273,6 +321,14 @@ impl Rules {
             Actor::Visitor | Actor::Job(_) => true,
         };
         !is_told && self.hidden.contains(it.action)
+    }
+}
+
+fn second_factor_for(now: &Said) -> Verdict {
+    if now.has("fresh_sign_in") {
+        Verdict::FreshSignIn
+    } else {
+        Verdict::SecondFactor
     }
 }
 

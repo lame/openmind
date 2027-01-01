@@ -235,6 +235,7 @@ fn only_who_may_change_the_email_may_test_it() {
     let agent = Actor::Agent {
         person: id(ANA),
         roles: owns_all(),
+        held_back: Vec::new(),
         grant: id(1),
         scopes: vec![ApiScope::Draft, ApiScope::SendMessages],
     };
