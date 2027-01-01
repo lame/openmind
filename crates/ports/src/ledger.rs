@@ -93,17 +93,38 @@ pub struct Sending {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Care {
     pub generation: Id<Generation>,
+    /// Those that this database wrote before.
+    #[serde(default)]
+    pub before: Vec<Id<Generation>>,
     /// The last full copy that was proven, or else the first one.
     pub base: Option<Id<Backup>>,
     /// The files with changes before this place are not needed after that copy.
     pub needed_from: u64,
     pub prove_next_at: Option<Timestamp>,
+    /// How many proofs did not come to an end since the last one that did.
+    #[serde(default)]
+    pub proof_tries: u32,
     /// Until it is settled nothing is marked.
     pub failed: Option<FailedProof>,
     /// Since when something is to be marked as replaced. Nothing is, if it is not there.
     pub marks_since: Option<Timestamp>,
     /// Since when a note of a deleted client can't be sent.
     pub notes_since: Option<Timestamp>,
+    /// Since when an uploaded file is missing in one of the two places.
+    #[serde(default)]
+    pub files_since: Option<Timestamp>,
+    /// The last part that was brought to where it was missing, if there are more.
+    #[serde(default)]
+    pub files_after: Option<String>,
+    /// One of those before it could not be.
+    #[serde(default)]
+    pub files_went_wrong: bool,
+    /// When all uploaded files last got a longer lock.
+    #[serde(default)]
+    pub files_locked_at: Option<Timestamp>,
+    /// The last one that did, if there is more to do.
+    #[serde(default)]
+    pub files_locked_after: Option<String>,
     /// When all that is needed last got a longer lock.
     pub locked_at: Option<Timestamp>,
     /// The last name that did, if there is more to do.
@@ -121,16 +142,35 @@ pub struct FailedProof {
 }
 
 impl Care {
-    pub fn new(generation: Id<Generation>, failed: Option<FailedProof>) -> Self {
+    /// `last`: what was known of the generation before this one.
+    pub fn new(generation: Id<Generation>, last: Option<Self>) -> Self {
+        let (mut before, mut failed) = (Vec::new(), None);
+        let (mut files_since, mut files_locked_at) = (None, None);
+        if let Some(last) = last {
+            // The uploaded files belong to no generation.
+            files_since = last.files_since;
+            files_locked_at = last.files_locked_at;
+            before = last.before;
+            before.push(last.generation);
+            // A fault that no person has seen yet stays, and with it all that is older.
+            failed = last.failed;
+        }
         Self {
             generation,
+            before,
             base: None,
             needed_from: 0,
             prove_next_at: None,
+            proof_tries: 0,
             failed,
             // The first copy is not proven, so it replaces nothing.
             marks_since: None,
             notes_since: None,
+            files_since,
+            files_after: None,
+            files_went_wrong: false,
+            files_locked_at,
+            files_locked_after: None,
             locked_at: None,
             locked_after: None,
             next_at: Timestamp::MIN,

@@ -212,7 +212,7 @@ pub trait BookingRepo {
 
     /// Who is live in a session, and who cancelled late. By family name.
     fn roster(&self, session: &Id<Session>) -> Result<Vec<RosterRow>, DbFault>;
-    /// Of one person, for sessions that end after a time. The soonest first.
+    /// Of one person, for sessions that end after a time, also those cancelled late. The soonest first.
     fn coming(
         &self,
         person: &Id<Person>,

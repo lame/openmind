@@ -12,6 +12,7 @@ import {
   soon,
 } from '../worker/journeys/cast.ts';
 import { codeNow, numberAt, textAt } from '../worker/studio.ts';
+import { privately } from './furnished.ts';
 import { type Desk, expectMenu, goTo, test } from './team.ts';
 import { button } from './visitor.ts';
 
@@ -277,4 +278,91 @@ test('a marketer writes a post and an email, and a manager approves both', async
   await expect(line(page, 'Winter news')).toContainText('Sent', { timeout: 30_000 });
   cast.mails.expect(email, 'Winter workshop', 'Hello Yara, come in.');
   await expect.poll(() => cast.mails.missing(), { timeout: 30_000 }).toEqual([]);
+});
+
+/** Someone with ten visits who has booked a class today, one later, and a private session then. */
+async function hasBooked(desk: Desk, day: string): Promise<Person> {
+  const { owner, studio_id } = desk.cast;
+  const mia = await desk.cast.client('mia@example.com');
+  const { person_id } = mia;
+  await mia.post('/api/v1/me/update', { given_name: 'Mia', family_name: 'Client' });
+  await sellPack(desk, person_id);
+  const flow = async (name: string, at: { day: string; time: string }) =>
+    classOn(owner, {
+      studio_id,
+      service_id: await makeService(owner, { name }),
+      ...at,
+      capacity: 5,
+    });
+  const today = { day: localDay(soon()), time: localTime(soon()) };
+  const session_id = await flow('Near flow', today);
+  await book(owner, { studio_id, session_id, person_id });
+  const early = await flow('Early flow', { day, time: '07:00' });
+  await book(owner, { studio_id, session_id: early, person_id });
+  await flow('Late flow', { day, time: '20:00' });
+  const ian = await desk.cast.hires('Ian', 'instructor');
+  await privately(desk.cast, ian.person_id, day);
+  const options = await mia.get('/api/v1/appointments/options');
+  await mia.post('/api/v1/appointments/book', {
+    studio_id,
+    appointment_option_id: textAt(options, 'items', 0, 'appointment_option_id'),
+    starts_at: new Date(`${day}T15:00:00Z`).toISOString(),
+  });
+  return mia;
+}
+
+// Last, because from then on the studio has private sessions, and the menu of the staff has one line more.
+test('a client changes a class, moves a session, and sees what a late cancel costs', async ({
+  keys,
+}) => {
+  const { page, hands, cast, check, sitsDown } = keys;
+  const day = aFutureDay();
+  const mia = await hasBooked(keys, day);
+  await sitsDown(mia, '/bookings');
+
+  await hands.press(button(page, 'Change class: Early flow'));
+  await hands.press(inDialog(page, 'Later week'));
+  await hands.press(inDialog(page, 'Earlier week'));
+  await expect(inDialog(page, /^Choose: Late flow/)).toBeVisible();
+  await check('the classes that fit');
+  await hands.press(inDialog(page, /^Choose: Late flow/));
+  const sure = page.getByRole('group', { name: 'Is this right?' });
+  await expect(sure).toContainText(/NowEarly flow, .*7:00.AMNewLate flow, .*8:00.PM/);
+  await expect(sure).toContainText('The change costs nothing if you make it until');
+  await check('before a class is changed');
+  await hands.press(inDialog(page, 'Change class'));
+  await expect(line(page, 'Late flow')).toContainText('Booked');
+  await expect(line(page, 'Early flow')).toBeHidden();
+
+  await hands.press(button(page, /^Move it: Alone/));
+  const times = inDialog(page, /^\d+:\d\d.[AP]M, /);
+  await expect(times.first()).toBeVisible();
+  await hands.press(times.first());
+  await expect(sure).toContainText(/Now.*New/);
+  await check('before a session is moved');
+  await hands.press(inDialog(page, 'Move it'));
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await hands.press(button(page, 'Cancel it: Near flow'));
+  await expect(page.getByRole('dialog')).toContainText(
+    'It is too late to cancel for free. The visit is used up.',
+  );
+  await check('before a late cancel');
+  await hands.press(inDialog(page, 'Cancel it'));
+  const gone = 'Cancelled late · The visit was used up';
+  await expect(line(page, 'Near flow')).toContainText(gone);
+  await expect(button(page, 'Cancel it: Near flow')).toBeHidden();
+  await check('the bookings, after a late cancel');
+
+  await sitsDown(await cast.hires('Dick', 'front_desk'), `/clients/${mia.person_id}`);
+  await expect(line(page, 'Near flow')).toContainText(gone);
+  await page.goto(`/today?day=${day}`);
+  await hands.press(button(page, /^Who comes: .*Late flow/));
+  await hands.press(button(page, 'More: Mia Client'));
+  await hands.press(inDialog(page, 'Change the class'));
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText(/Now.*Late flow.*New/);
+  await check('the desk changes a class');
+  await page.getByLabel('New class').selectOption({ label: '7:00 AM Early flow · 0 of 5 booked' });
+  await hands.press(inDialog(page, 'Change the class'));
+  await expect(page.getByText('Nobody has booked yet.')).toBeVisible();
 });

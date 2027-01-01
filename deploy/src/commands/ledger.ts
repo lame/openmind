@@ -22,7 +22,7 @@ const WHY_NOT: Readonly<Record<string, string>> = {
   running:
     'Another rebuild, a restore or a check of a backup is running. Wait some minutes and run the same command again.',
   no_ledger:
-    'This instance has no copy with another company, or its settings are not whole. Run npx openmind-host doctor to see what is missing. After a new installation, give the Worker the same LEDGER_BUCKET, LEDGER_REGION, LEDGER_KEY_ID and LEDGER_KEY as before.',
+    'This instance has no copy with another company, or its settings are not whole. Run npx openmind-host doctor to see what is missing. After a new installation, run npx openmind-host ledger-on with the same bucket and region as before.',
   no_copy:
     'There is no whole full copy from before this moment with the other company. Choose a later moment. If none works, look whether the root secret is the one from the recovery sheet.',
   needs_newer_release:

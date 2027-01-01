@@ -24,7 +24,7 @@ groups:
       - record: openmind:booking_seconds:p95_30m
         expr: |
           histogram_quantile(0.95, sum by (service_name, le) (
-            increase(openmind_span_duration_seconds_bucket{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)"}[30m])
+            increase(openmind_span_duration_seconds_bucket{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|bookings/change|appointments/book|appointments/requests/create|desk/book|desk/change|checkout/box/pay)"}[30m])
           ))
 
       # Three looks in a row without an answer, or the installation says itself that it can't start.
@@ -57,10 +57,10 @@ groups:
       - alert: BookingsSlow
         expr: |
           openmind:booking_seconds:p95_30m > 2
-          and sum by (service_name) (increase(openmind_span_duration_seconds_count{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)"}[30m])) >= 4
+          and sum by (service_name) (increase(openmind_span_duration_seconds_count{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|bookings/change|appointments/book|appointments/requests/create|desk/book|desk/change|checkout/box/pay)"}[30m])) >= 4
           # At least two of them, because one alone says little.
-          and sum by (service_name) (increase(openmind_span_duration_seconds_count{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)"}[30m]))
-          - sum by (service_name) (increase(openmind_span_duration_seconds_bucket{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|appointments/book|appointments/requests/create|desk/book|checkout/box/pay)", le="2"}[30m])) > 1.5
+          and sum by (service_name) (increase(openmind_span_duration_seconds_count{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|bookings/change|appointments/book|appointments/requests/create|desk/book|desk/change|checkout/box/pay)"}[30m]))
+          - sum by (service_name) (increase(openmind_span_duration_seconds_bucket{deployment_environment_name!="test", span_name=~"POST /api/v1/(bookings/create|bookings/change|appointments/book|appointments/requests/create|desk/book|desk/change|checkout/box/pay)", le="2"}[30m])) > 1.5
         for: 5m
         labels: { severity: now }
         annotations:

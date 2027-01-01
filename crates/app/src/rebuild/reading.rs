@@ -55,9 +55,9 @@ pub(crate) async fn generations(ledger: &dyn Ledger) -> Result<Vec<Id<Generation
 }
 
 /// The writings of each name, the oldest first.
-type Named = BTreeMap<String, Vec<Writing>>;
+pub(crate) type Named = BTreeMap<String, Vec<Writing>>;
 
-async fn all_in(ledger: &dyn Ledger, folder: &str) -> Result<Named, ServiceFault> {
+pub(crate) async fn all_in(ledger: &dyn Ledger, folder: &str) -> Result<Named, ServiceFault> {
     let mut all = Named::new();
     let mut after: Option<String> = None;
     loop {

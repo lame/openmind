@@ -815,6 +815,24 @@ function keyNameOf(root: string): string {
   return name;
 }
 
+function ledgerToBody(secrets: ReadonlyMap<string, string>) {
+  const [bucket = null, region = null, key_id = null] = [
+    secrets.get('LEDGER_BUCKET'),
+    secrets.get('LEDGER_REGION'),
+    secrets.get('LEDGER_KEY_ID'),
+  ];
+  return bucket === null ? null : { bucket, region, key_id };
+}
+
+/** On as soon as its settings are there. */
+function ledgerBody(secrets: ReadonlyMap<string, string>) {
+  const bucket = secrets.get('LEDGER_BUCKET');
+  // A real bucket has no capitals in its name.
+  const is_set = bucket === undefined ? 'off' : /[A-Z]/u.test(bucket) ? 'wrong' : 'on';
+  const isFine = { is_late: false, is_copy_late: false, is_off: false, proof: 'good' };
+  return { is_set, ...isFine, arrived_at: null, copied_at: null, proven_at: null };
+}
+
 function stateBody(
   state: FakeState,
   worker: FakeWorker,
@@ -832,6 +850,8 @@ function stateBody(
     steps_known: db.steps_known,
     is_set_up: db.database === 'ready' ? worker.is_set_up : null,
     has_root_key: rootKey !== null,
+    ledger: ledgerBody(version.secrets),
+    ledger_to: ledgerToBody(version.secrets),
     root_key: rootKey,
     has_set_up_code: code !== undefined && code.length >= 16,
     has_bucket: state.buckets.has(version.hosted.bucket),

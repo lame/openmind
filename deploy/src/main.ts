@@ -6,6 +6,7 @@ import { create } from './commands/create.ts';
 import { doctor } from './commands/doctor.ts';
 import { goBack } from './commands/go-back.ts';
 import { ledgerAnew, rebuild } from './commands/ledger.ts';
+import { ledgerOn } from './commands/ledger-on.ts';
 import { moveIn } from './commands/move-in.ts';
 import { propose, type ProposeOptions } from './commands/propose.ts';
 import { held, restore, type HeldOptions } from './commands/restore.ts';
@@ -25,6 +26,7 @@ const COMMANDS = [
   'restore',
   'held',
   'rebuild',
+  'ledger-on',
   'ledger-anew',
   'move-in',
 ] as const;
@@ -45,6 +47,9 @@ interface Raw {
   backup: string | undefined;
   then: string | undefined;
   at: string | undefined;
+  bucket: string | undefined;
+  region: string | undefined;
+  key_file: string | undefined;
   folder: string | undefined;
   report: string | undefined;
   without_backup: boolean;
@@ -70,6 +75,7 @@ const ALLOWED: Readonly<Record<CommandName, readonly string[]>> = {
   restore: ['--backup', '--yes', '--without-backup', '--other-side-is-gone'],
   held: ['--then'],
   rebuild: ['--at'],
+  'ledger-on': ['--bucket', '--region', '--key-file'],
   'ledger-anew': ['--yes'],
   'move-in': [
     '--domain',
@@ -103,6 +109,9 @@ function emptyRaw(): Raw {
     backup: undefined,
     then: undefined,
     at: undefined,
+    bucket: undefined,
+    region: undefined,
+    key_file: undefined,
     folder: undefined,
     report: undefined,
     without_backup: false,
@@ -163,6 +172,15 @@ const SETTERS: Readonly<Record<string, (raw: Raw, value: string) => void>> = {
   },
   '--at': (raw, value) => {
     raw.at = value;
+  },
+  '--bucket': (raw, value) => {
+    raw.bucket = value;
+  },
+  '--region': (raw, value) => {
+    raw.region = value;
+  },
+  '--key-file': (raw, value) => {
+    raw.key_file = value;
   },
   '--folder': (raw, value) => {
     raw.folder = value;
@@ -238,6 +256,9 @@ function given(raw: Raw): readonly string[] {
     ['--backup', raw.backup !== undefined],
     ['--then', raw.then !== undefined],
     ['--at', raw.at !== undefined],
+    ['--bucket', raw.bucket !== undefined],
+    ['--region', raw.region !== undefined],
+    ['--key-file', raw.key_file !== undefined],
     ['--folder', raw.folder !== undefined],
     ['--report', raw.report !== undefined],
     ['--yes', raw.yes],
@@ -347,6 +368,8 @@ const RUNS: Readonly<Record<CommandName, Runs>> = {
   },
   held: async (world, raw, whose) => await held(world, heldOptions(raw, whose)),
   rebuild: async (world, { at }, whose) => await rebuild(world, { ...whose, at }),
+  'ledger-on': async (world, { bucket, region, key_file }, whose) =>
+    await ledgerOn(world, { ...whose, bucket, region, key_file }),
   'ledger-anew': async (world, { yes }, whose) => await ledgerAnew(world, { ...whose, yes }),
   'move-in': async (world, raw, whose) => {
     const { call_off, forget } = raw;
@@ -417,6 +440,10 @@ function sayHelp(world: World): void {
   world.say('  openmind-host rebuild [--at <time>]');
   world.say(
     '    Makes a backup from the copy with another company, of now or of an earlier moment such as "2027-01-05 14:30", and shows what it would bring back.',
+  );
+  world.say('  openmind-host ledger-on [--bucket <name> --region <region> --key-file <file>]');
+  world.say(
+    '    Copies every change to another company from now on, and tries each rule of the bucket there. Without options it only tries the rules.',
   );
   world.say('  openmind-host ledger-anew [--yes]');
   world.say('    Begins the copy with another company again, with a new full copy.');

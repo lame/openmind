@@ -367,7 +367,7 @@ impl Command for PayMyBill {
         name: "pay_my_bill",
         path: "/api/v1/me/memberships/pay",
         title: "Pay a bill",
-        description: "Begins to pay a bill of the caller by card, for a private session or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
+        description: "Begins to pay a bill of the caller by card, for a private session, a class or a fee, or for a period of a membership. Go on with it as with a checkout: on our own page in the card form, and on a website in the payment box. That is open for half an hour, and the bill is still owed after it. For a membership the page must say that the card is kept, and that the membership is charged to it from now on.",
         from: CalledFrom::StudioSites,
         scope: None,
     };

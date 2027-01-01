@@ -5,6 +5,8 @@ import { Stopped } from './stopped.ts';
 const FOLDER = '/api/upkeep/';
 /** It is tried in an empty database first, and a large one takes minutes. */
 const RESTORE_MS = 900_000;
+/** Some small files go there and back. */
+const TRY_MS = 300_000;
 /** All files of a week or more are read from the other company first. */
 const REBUILD_MS = 3_600_000;
 
@@ -66,6 +68,12 @@ export type RebuildAnswer =
       readonly good_until: string | null;
     };
 
+/** Whether one rule of the bucket at the other company holds. */
+export interface TriedRule {
+  readonly rule: string;
+  readonly holds: 'yes' | 'no' | 'unknown';
+}
+
 export type HeldThen = 'send' | 'drop';
 
 /** What the door does about backups that are there already. */
@@ -79,6 +87,8 @@ export interface RestoreDoor {
   rebuild(at: string | null): Promise<RebuildAnswer>;
   /** False where there is no such copy. */
   beginAnew(): Promise<boolean>;
+  /** Tries each rule of the bucket there. None where there is no such copy. */
+  tryLedger(): Promise<readonly TriedRule[]>;
 }
 
 const CAN: readonly CanRestore[] = ['restore', 'not_open', 'needs_newer_release', 'not_finished'];
@@ -180,6 +190,11 @@ function rebuiltOf(body: Json): RebuildAnswer | null {
     : null;
 }
 
+function ruleOf({ rule, holds }: Fields): TriedRule | null {
+  const isKnown = holds === 'yes' || holds === 'no' || holds === 'unknown';
+  return typeof rule === 'string' && isKnown ? { rule, holds } : null;
+}
+
 interface Asked {
   readonly method: 'GET' | 'POST';
   readonly path: string;
@@ -230,6 +245,39 @@ async function asked(call: DoorCall, what: Asked): Promise<Json> {
 
 const NO_ANSWER = 'The instance did not answer. Run npx openmind-host doctor to see what is wrong.';
 
+function ledgerDoor(call: DoorCall): Pick<RestoreDoor, 'rebuild' | 'beginAnew' | 'tryLedger'> {
+  return {
+    rebuild: async (at) => {
+      const moment = at === null ? '' : `?at=${encodeURIComponent(at)}`;
+      const body = await asked(call, {
+        method: 'POST',
+        path: `ledger/rebuild${moment}`,
+        silence:
+          'The instance did not say how it ended. A large studio can take long, and nothing of today changes meanwhile. Look in half an hour with npx openmind-host restore whether a backup with that time is there.',
+        patience_ms: REBUILD_MS,
+      });
+      return readable(rebuiltOf(body));
+    },
+    beginAnew: async () => {
+      const body = await asked(call, {
+        method: 'POST',
+        path: 'ledger/anew',
+        silence: NO_ANSWER,
+      });
+      return readable(isFields(body) ? body : null)['has_begun'] === true;
+    },
+    tryLedger: async () => {
+      const body = await asked(call, {
+        method: 'POST',
+        path: 'ledger/try',
+        silence: NO_ANSWER,
+        patience_ms: TRY_MS,
+      });
+      return readable(isFields(body) ? listOf(body['rules'], ruleOf) : null);
+    },
+  };
+}
+
 export function restoreDoor(call: DoorCall): RestoreDoor {
   return {
     backups: async () => {
@@ -263,24 +311,6 @@ export function restoreDoor(call: DoorCall): RestoreDoor {
         silence: NO_ANSWER,
       });
     },
-    rebuild: async (at) => {
-      const moment = at === null ? '' : `?at=${encodeURIComponent(at)}`;
-      const body = await asked(call, {
-        method: 'POST',
-        path: `ledger/rebuild${moment}`,
-        silence:
-          'The instance did not say how it ended. A large studio can take long, and nothing of today changes meanwhile. Look in half an hour with npx openmind-host restore whether a backup with that time is there.',
-        patience_ms: REBUILD_MS,
-      });
-      return readable(rebuiltOf(body));
-    },
-    beginAnew: async () => {
-      const body = await asked(call, {
-        method: 'POST',
-        path: 'ledger/anew',
-        silence: NO_ANSWER,
-      });
-      return readable(isFields(body) ? body : null)['has_begun'] === true;
-    },
+    ...ledgerDoor(call),
   };
 }

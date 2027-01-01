@@ -75,7 +75,7 @@ They are in `deploy/monitoring/rules/openmind.yaml`, each with what to do. Few, 
 | The database fills up | 70% | An hour |
 | Changes do not reach the ledger at another company | For more than 5 minutes | 10 minutes |
 | No full copy there | 2 hours after it began without a first one, or 2 days after the week is over | 30 minutes |
-| The ledger is not proven | A weekly proof failed, none came to an end for 15 days, or for 3 days what was replaced could not be marked or a note of a deleted client could not be sent | 30 minutes |
+| The ledger is not proven | A weekly proof failed, none came to an end for 15 days, or for 3 days what was replaced could not be marked, a note of a deleted client could not be sent, or an uploaded file is missing in one of the two places | 30 minutes |
 | The ledger is off | Its settings can't be right, or were taken away within the last 30 days | 10 minutes |
 | The certificate ends | In less than 7 days | 6 hours |
 | The weekly check of packages is red | Only for whoever looks after Openmind itself | An hour |

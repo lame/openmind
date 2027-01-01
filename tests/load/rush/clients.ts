@@ -73,7 +73,7 @@ export async function comes(
   if (state !== 'booked' || !(habits.thinksAgain || habits.changesTo !== undefined)) {
     return [has];
   }
-  return leaves(asking, has, { studio_id, answer, to: habits.changesTo });
+  return leaves(asking, has, { classes, answer, to: habits.changesTo });
 }
 
 /** Presses once or more, and stands in line where it is full. */
@@ -90,20 +90,64 @@ async function tries(
   return isFull(best) && waits ? book(true) : best;
 }
 
-/** Cancels in time, and takes another class if there is one that they want more. */
+interface Leaving {
+  readonly classes: Classes;
+  readonly answer: Answered;
+  readonly to: string | undefined;
+}
+
+/** Cancels in time, or changes to another class in one step. */
 async function leaves(
   asking: Asking,
   { client, session_id }: Told,
-  { studio_id, answer, to }: { studio_id: string; answer: Answered; to: string | undefined },
+  { classes, answer, to }: Leaving,
 ): Promise<readonly Told[]> {
   await sleep(2_000);
-  const state = await cancels(asking, client, { studio_id, answer });
-  const before = { client, session_id, state };
-  if (to === undefined || state !== 'cancelled') {
-    return [before];
+  const { studio_id } = classes;
+  if (to === undefined) {
+    return [{ client, session_id, state: await cancels(asking, client, { studio_id, answer }) }];
   }
-  const got = await pressing(asking, client, { studio_id, session_id: to })(false);
-  return [before, { client, session_id: to, state: stateOf(got) }];
+  const booking_id = String(at(answer.answer, ['booking_id']));
+  const next = client.hasBrowser ? await fitting(asking, client, { classes, booking_id }) : to;
+  const before = { client, session_id };
+  if (next === undefined) {
+    return [{ ...before, state: 'booked' }];
+  }
+  const input = { booking_id, session_id: next };
+  const { status } = await asking.ask({
+    kind: 'change class',
+    who: client,
+    path: client.hasBrowser ? '/api/v1/bookings/change' : '/api/v1/desk/change',
+    input: client.hasBrowser ? input : { ...input, studio_id },
+  });
+  switch (status) {
+    case 200:
+      return [
+        { ...before, state: 'cancelled' },
+        { client, session_id: next, state: 'booked' },
+      ];
+    case 409:
+      // Somebody was faster, so they keep what they have.
+      return [{ ...before, state: 'booked' }];
+    default:
+      return [{ ...before, state: 'broken' }];
+  }
+}
+
+/** The first of the wanted classes that the page offers them. */
+async function fitting(
+  asking: Asking,
+  who: Client,
+  { classes, booking_id }: { classes: Classes; booking_id: string },
+): Promise<string | undefined> {
+  const { from, to, session_ids } = classes;
+  const path = `/api/v1/bookings/change-to?booking_id=${booking_id}&from=${from}&to=${to}`;
+  const { answer } = await asking.ask({ kind: 'what to change to', who, path });
+  const items = at(answer, ['items']);
+  const offered = Array.isArray(items)
+    ? items.map((one: unknown) => String(at(one, ['session_id'])))
+    : [];
+  return offered.find((id) => session_ids.includes(id));
 }
 
 /** A class besides the one that they have, if there is one. */

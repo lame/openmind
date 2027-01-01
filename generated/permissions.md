@@ -404,8 +404,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `get_booking_options` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `get_fee_terms` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `get_late_cost` | Reads | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | ReadPeople | OwnPages |
 | `book_session` | Change | `SignedIn` | BookForMe | StudioSites |
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
+| `list_classes_to_change_to` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `change_class` | Change | `SignedIn` | BookForMe | StudioSites |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `get_my_reminders` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `set_my_reminders` | Change | `SignedIn` | only a person | StudioSites |
@@ -414,6 +417,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_roster` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | ReadPeople | OwnPages |
 | `book_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
 | `cancel_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
+| `change_class_for_client` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
 | `check_in` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
 | `undo_check_in` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |
 | `mark_no_show` | Change | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | BookForPeople | OwnPages |

@@ -212,14 +212,14 @@ pub struct Orders {
     pub items: Vec<OrderInfo>,
 }
 
-/// Lets go of the bill of a private session that nobody paid.
+/// Lets go of the bill of a private session, a class or a fee that nobody paid.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LetBillGo {
     pub order_id: Id<Order>,
 }
 
-/// What the caller still has to pay for private sessions.
+/// What the caller still has to pay for private sessions, classes and fees.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ListMyBills {}
@@ -264,7 +264,7 @@ pub struct OrderInfo {
     /// The last day to pay a bill.
     #[schemars(with = "Option<String>")]
     pub pay_by: Option<Date>,
-    /// When the private session begins that it is the bill of.
+    /// When the private session or class begins that it is the bill of.
     #[schemars(with = "Option<String>")]
     pub session_at: Option<Timestamp>,
     /// The client whose code it was. Only where staff look at this one sale.

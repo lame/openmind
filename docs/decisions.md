@@ -58,6 +58,10 @@ to change **before** the first studio.
 - Going live can't be undone.
 - A pass for "any class" does not pay for a private session.
 - An offered private time is kept for a day.
+- Whoever changes a booked class gives the old one up by the rule of a cancel: free in time, and after that at the price of a late cancel. The new
+  class is paid in the same way as the old one, so a change never asks for money for the new class. Clients stay within one studio.
+  In an A/B test the new class counts as a class that they booked.
+- What was cancelled late stays in the lists of the client and of staff with what it cost. Before it is done, the page says exactly what it will cost.
 - A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
 - A course is joined as a whole. Cancelling one pays nothing back by itself.
 - Reminders go 24 hours before, and each person can change it.
@@ -189,6 +193,10 @@ to change **before** the first studio.
 - The settings of the copy at another company are given to the Worker only, and not in the app. Whoever takes over an owner's sign-in can then neither turn it off nor send it elsewhere ([31](design/31-ledger.md#the-settings)).
 - A state that is rebuilt from the copy at another company becomes an ordinary backup first, and a person restores it with the same command and the same care as any other. There is no second way to replace the data ([31](design/31-ledger.md#rebuilding)).
 - What a new full copy replaced there is marked only after the weekly comparison has found it equal, table by table. While a comparison fails, nothing goes, and a person decides when a new line begins.
+- The bucket of that copy comes from one template, which a person uploads at the other company. We never get a key there that could change its rules. The installer then tries each rule, and turns the copy on only with the root secret from the recovery sheet ([31](design/31-ledger.md#the-bucket)).
+- The tests also run against MiniStack, a local copy of Amazon that others wrote, with fixed versions and hashes. It is never part of a release ([31](design/31-ledger.md#the-bucket)).
+- Uploaded files go to that other company too, and the database alone says which there have to be. So what our bucket lacks comes back by itself, also after everything was rebuilt ([31](design/31-ledger.md)). Videos do not go: a studio keeps its originals.
+- A new installation sends nothing there before it is set up, so its empty state can't stand in front of the one that is to come back.
 - Its weekly full copy is a nightly backup that is copied there as it is sealed, so the tables are read once for both.
 - SQLite stays the standard, and PostgreSQL becomes a second choice: both are kept.
 - With PostgreSQL the rules stay as they are, and the Worker's engine pauses while the database answers. If that fails its trial at
@@ -248,3 +256,6 @@ to change **before** the first studio.
   Worker before it makes anything.
 - A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
   person allows more.
+- Someone who came to a class and never paid gets a bill a day later, for the cheapest single visit that is sold for that class, because
+  that is the least they would have paid at the desk. The email is on by default, as for a private session, and each studio can turn it
+  off. A class for which no single visit is sold makes no bill: a share of a pack or a membership would be a price that nobody was told.

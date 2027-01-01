@@ -379,16 +379,19 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
-    fn is_known(&self, person: &Id<Person>) -> Result<bool, DbFault> {
+    fn was_known(&self, person: &Id<Person>, before: Timestamp) -> Result<bool, DbFault> {
         let known = self.0.rows(
-            "SELECT EXISTS (SELECT 1 FROM orders WHERE buyer_id = ?1 AND paid_at IS NOT NULL)
+            "SELECT EXISTS (SELECT 1 FROM orders AS o WHERE o.buyer_id = ?1 AND o.paid_at IS NOT NULL
+                 AND NOT EXISTS (SELECT 1 FROM booking_orders AS f
+                   WHERE f.order_id = o.order_id AND f.part = 'fee'))
                OR EXISTS (SELECT 1 FROM entitlements WHERE person_id = ?1 AND source <> 'courtesy')
-               OR EXISTS (SELECT 1 FROM bookings WHERE person_id = ?1 AND state = 'attended')
+               OR EXISTS (SELECT 1 FROM bookings AS b JOIN sessions AS s USING (session_id)
+                 WHERE b.person_id = ?1 AND b.state = 'attended' AND s.starts_at < ?2)
                OR EXISTS (SELECT 1 FROM past_visits WHERE person_id = ?1
                  AND outcome IN ('attended', 'unknown'))
                OR EXISTS (SELECT 1 FROM past_sales WHERE person_id = ?1)
                AS known",
-            &[person.as_str().into()],
+            &[person.as_str().into(), at(before)],
             |row| Ok(row.int("known")? != 0),
         )?;
         Ok(first(known).unwrap_or(false))
@@ -506,11 +509,18 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         self.0.rows(sql, &values, order)
     }
 
-    fn owed_to(&self, studio: &Id<Studio>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
+    fn owed_to(
+        &self,
+        studio: &Id<Studio>,
+        above: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault> {
         let sql = orders!(
-            "WHERE studio_id = ? AND state = 'awaiting_payment' AND channel = 'billing' ORDER BY created_at LIMIT ?"
+            "WHERE studio_id = ? AND state = 'awaiting_payment' AND channel = 'billing'
+               AND number > ? ORDER BY number LIMIT ?"
         );
-        let values = [studio.as_str().into(), i64::from(most).into()];
+        let above = above.unwrap_or(0);
+        let values = [studio.as_str().into(), above.into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)
     }
 

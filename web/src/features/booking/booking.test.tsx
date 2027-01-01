@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import {
   client,
   free,
@@ -122,7 +123,7 @@ it('asks how to attend what is held in both ways', async () => {
   });
   await openTheClass();
   fireEvent.click(await screen.findByLabelText('Online'));
-  expect(await screen.findByText('You pay at the studio.')).toBeTruthy();
+  expect(await screen.findByText(/^You pay at the studio\./)).toBeTruthy();
   await press('Book');
   expect(sent).toMatchObject([{ input: { attendance: 'online', pass_id: null } }]);
 });
@@ -318,21 +319,122 @@ it('warns before a late cancel, and takes a place that is offered', async () => 
 
 it('moves a private session to another free time', async () => {
   const session = { ...visit, appointment_option_id: 'apo_1', can_move: true };
+  const now = {
+    ...free('10:00'),
+    when: { ...free('10:00').when, starts_at: visit.when.starts_at },
+  };
   const sent = open('/bookings', {
     ...client,
     '/api/v1/me/bookings': { coming: [session], past: [] },
+    '/api/v1/appointments/times': {
+      items: [free('09:00'), now, free('11:00', 'ask_first')],
+      time_zone: 'America/New_York',
+    },
     '/api/v1/appointments/move': {},
   });
   await press('Move it: Slow Flow, One hour');
-  fireEvent.click(await screen.findByRole('button', { name: /9:00\sAM/ }));
+  const nine = await screen.findByRole('button', { name: /9:00\sAM/ });
+  expect(screen.queryByRole('button', { name: /10:00\sAM|11:00\sAM/ })).toBeNull();
+  fireEvent.click(nine);
+  // Nothing moves before both times were shown.
+  const step = screen.getByRole('group', { name: 'Is this right?' });
+  expect(document.activeElement).toBe(step);
+  expect(step.textContent).toMatch(/NowThursday, January 7, 6:00\sPMNewWednesday, January 6, 9:00/);
+  expect(sent).toEqual([]);
+  await press('Move it');
   await screen.findByText('Booked · with Bo');
-  expect(screen.queryByRole('button', { name: /11:00\sAM/ })).toBeNull();
   expect(sent).toMatchObject([
     {
       path: '/api/v1/appointments/move',
       input: { booking_id: 'bok_1', starts_at: '2027-01-06T14:00:00Z' },
     },
   ]);
+});
+
+const other: Schemas['ClassToChangeTo'] = {
+  session_id: 'ses_2',
+  service_id: visit.service_id,
+  when: free('11:00').when,
+  instructor_id: 'per_2',
+  attendance: 'in_person',
+  pass_id: 'pas_1',
+  cancel_until: '2027-01-06T04:00:00Z',
+};
+const fitting: Schemas['ClassesToChangeTo'] = {
+  time_zone: visit.time_zone,
+  free_until: visit.cancel_until,
+  late: null,
+  items: [other],
+};
+const CHOOSE = /^Choose: Slow Flow, Wednesday, January 6, 11:00\sAM/;
+
+it('changes a class to another one, once both were shown', async () => {
+  const sent = open('/bookings', {
+    ...client,
+    '/api/v1/me/bookings': { coming: [{ ...visit, can_change: true }], past: [] },
+    '/api/v1/bookings/change-to': fitting,
+    '/api/v1/bookings/change': {},
+  });
+  await press('Change class: Slow Flow');
+  fireEvent.click(await screen.findByRole('button', { name: CHOOSE }));
+  expect(await screen.findByText(/The change costs nothing if you make it until/)).toBeTruthy();
+  expect(screen.getByText(/It is paid with: 10 visits/)).toBeTruthy();
+  expect(screen.getByRole('group', { name: 'Is this right?' }).textContent).toMatch(
+    /NowSlow Flow, Thursday, January 7, 6:00\sPMNewSlow Flow, Wednesday, January 6, 11:00\sAM/,
+  );
+  // Whoever goes back can choose again.
+  await press('Choose something else');
+  expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Choose another class' }));
+  fireEvent.click(await screen.findByRole('button', { name: CHOOSE }));
+  await press('Change class');
+  expect(sent).toMatchObject([
+    {
+      path: '/api/v1/bookings/change',
+      input: { booking_id: 'bok_1', session_id: 'ses_2', attendance: 'in_person' },
+    },
+  ]);
+});
+
+it('says what a late change costs, and that no class fits', async () => {
+  const late: Schemas['LateCost'] = { loss: 'visit', fee: null };
+  open('/bookings', {
+    ...client,
+    '/api/v1/me/bookings': { coming: [{ ...visit, can_change: true }], past: [] },
+    '/api/v1/bookings/change-to': [
+      { ...fitting, late },
+      { ...fitting, items: [] },
+    ],
+  });
+  await press('Change class: Slow Flow');
+  fireEvent.click(await screen.findByRole('button', { name: CHOOSE }));
+  expect(
+    await screen.findByText(/too late to change for free.*The visit is used up\./),
+  ).toBeTruthy();
+  await press('Choose something else');
+  await press('Later week');
+  expect(await screen.findByText(/there is no class that you can change to/)).toBeTruthy();
+});
+
+it('keeps a late cancel in sight, with what it cost', async () => {
+  const gone: Schemas['Visit'] = { ...visit, state: 'late_cancelled' };
+  const fee = { amount: cents(1_605), currency: 'USD', due_at: '2027-01-08T05:00:00Z' };
+  const coming: Schemas['Visit'][] = [
+    { ...gone, late: { loss: 'visit', fee: null } },
+    { ...gone, booking_id: 'bok_2', late: { loss: 'fee', fee } },
+    { ...gone, booking_id: 'bok_3', late: { loss: 'fee', fee: { ...fee, due_at: null } } },
+  ];
+  open('/bookings', { ...client, '/api/v1/me/bookings': { coming, past: [] } });
+  expect(await screen.findByText(/^Cancelled late .*The visit was used up$/)).toBeTruthy();
+  expect(screen.getByText(/a fee of \$16.05 from Friday, January 8, 12:00\sAM/)).toBeTruthy();
+  expect(screen.getByText(/a fee of \$16.05$/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Cancel it/ })).toBeNull();
+});
+
+it('does not call a class booked that was cancelled late', async () => {
+  const gone = { ...visit, state: 'late_cancelled' };
+  open('/', { ...client, '/api/v1/me/bookings': { coming: [gone], past: [] } });
+  expect(await screen.findByRole('button', { name: /Slow Flow/ })).toBeTruthy();
+  expect(screen.queryByText(/Cancelled late/)).toBeNull();
 });
 
 it('says yes to a time that the studio offers', async () => {
@@ -580,7 +682,8 @@ it('moves once, however often it is pressed, and only what can be moved', async 
   // The second one is on request only, for example.
   await press('Move it: Slow Flow, One hour');
   fireEvent.click(await screen.findByRole('button', { name: /9:00\sAM/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /10:00\sAM/ }));
+  await press('Move it');
+  await press('Move it');
   expect(sent).toHaveLength(1);
 });
 
