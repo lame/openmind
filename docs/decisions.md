@@ -222,5 +222,9 @@ to change **before** the first studio.
 - The installer takes an address that leads somewhere already only with `--take-address`. Wrangler itself replaces the record, or
   the domain of another Worker, without a question when it does not run in a terminal of its own. The same when nobody can say whether
   it is free. A repair puts Openmind back at the address it had, and does not ask.
+- Whoever installs Openmind says in which region the database is made (`--near`, the variable `NEAR`), and the installer makes nothing
+  without it. Otherwise Cloudflare makes it near whoever asks first, and never moves it. In our first real installation that was
+  somebody on another continent, two minutes before us, and every answer had to cross an ocean. A region that is not understood stops the
+  Worker before it makes anything.
 - A load test of an installation that somebody pays for ends at once after 60,000 requests or 30 minutes, whichever comes first, unless a
   person allows more.

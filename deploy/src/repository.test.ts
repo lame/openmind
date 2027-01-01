@@ -142,7 +142,7 @@ describe('repositoryFiles', () => {
     expect(config['keep_vars']).toBe(true);
     expect(config['r2_buckets']).toEqual([{ binding: 'FILES', bucket_name: 'openmind-files' }]);
     const vars = fields(config['vars']);
-    expect(Object.keys(vars)).toEqual(['RELEASE']);
+    expect(Object.keys(vars)).toEqual(['RELEASE', 'NEAR']);
     expect(vars['RELEASE']).toBe('1.2.0');
     expect(configText).not.toContain('HOSTED');
     expect(configText).not.toContain('ROOT_SECRET');
@@ -164,6 +164,7 @@ describe('repositoryFiles', () => {
     expect(root).toContain('recovery sheet');
     expect(setup).toContain(OPTIONS.keys_page);
     expect(fields(bindings['FILES'])['description']).toEqual(expect.any(String));
+    expect(fields(bindings['NEAR'])['description']).toContain('enam');
 
     const devVars = textOf(files, '.dev.vars.example');
     expect(devVars).toContain('ROOT_SECRET=');

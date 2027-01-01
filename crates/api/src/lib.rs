@@ -106,7 +106,16 @@ async fn answer(request: Request, env: Env) -> Result<Response> {
 
 /// The only way to the company's object.
 async fn ask_object(request: Request, env: &Env) -> Result<Response> {
-    let object = env.durable_object("COMPANY_STORE")?.get_by_name(COMPANY)?;
+    let objects = env.durable_object("COMPANY_STORE")?;
+    let object = match settings::near(env) {
+        Ok(Some(place)) => objects.get_by_name_with_location_hint(COMPANY, place)?,
+        Ok(None) => objects.get_by_name(COMPANY)?,
+        Err(settings::NoSuchRegion) => {
+            let why = "the variable NEAR is no region. docs/guide/host-it-yourself.md lists them";
+            crate::trouble::log_platform("no database is made", &why);
+            return routes::problem(ProblemCode::Unavailable);
+        }
+    };
     taken_over(object.fetch_with_request(request).await)
 }
 

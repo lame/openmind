@@ -49,6 +49,32 @@ pub fn said(env: &Env, name: &str) -> Option<String> {
     text.filter(|text| !text.is_empty())
 }
 
+/// The regions that Cloudflare knows. `deploy/src/near.ts` has them too.
+const REGIONS: [&str; 11] = [
+    "enam", "wnam", "sam", "weur", "eeur", "apac", "apac-ne", "apac-se", "oc", "afr", "me",
+];
+
+/// Where the one object is made. It counts only for the very first request, and nobody can move the
+/// object later. Without it, whoever opens the address first decides, and that may be a stranger's
+/// program on another continent. So a region that is there and not understood is an error, also an
+/// empty one, and nothing is made before it is right. `None` is an instance from before there was one.
+pub fn near(env: &Env) -> Result<Option<&'static str>, NoSuchRegion> {
+    match env.var("NEAR") {
+        Ok(wanted) => region(&wanted.to_string()).map(Some),
+        Err(_) => Ok(None),
+    }
+}
+
+#[derive(Debug)]
+pub struct NoSuchRegion;
+
+/// A person typed it into a form at Cloudflare.
+fn region(wanted: &str) -> Result<&'static str, NoSuchRegion> {
+    let wanted = wanted.trim().to_ascii_lowercase();
+    let found = REGIONS.into_iter().find(|region| *region == wanted);
+    found.ok_or(NoSuchRegion)
+}
+
 /// Whether everything outside is made up. The database has to say so too.
 pub fn is_try_out(env: &Env) -> bool {
     // Whoever wrote `true` meant it too. Taken for a real studio, it would write to real people.

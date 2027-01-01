@@ -18,6 +18,7 @@ import { addressFor, notOpenmind, openmindAt, workerRef } from './common.ts';
 import {
   bucketOf,
   checkDomain,
+  checkNear,
   checkState,
   FIRST_ANSWER_MS,
   installed,
@@ -41,6 +42,7 @@ export interface MoveInOptions {
   readonly account: string | undefined;
   readonly domain: string | undefined;
   readonly take_address: boolean;
+  readonly near: string | undefined;
   readonly release: string | undefined;
   readonly trust: readonly string[];
   readonly call_off: boolean;
@@ -290,6 +292,7 @@ export async function moveIn(world: World, options: MoveInOptions): Promise<numb
       account: options.account,
       domain: options.domain,
       take_address: options.take_address,
+      near: options.near,
       release: options.release,
       trust: options.trust,
     },
@@ -300,6 +303,7 @@ export async function moveIn(world: World, options: MoveInOptions): Promise<numb
   if (now.kind === 'foreign') {
     throw notOpenmind(ref.name);
   }
+  checkNear(ctx, now);
   await checkDomain(ctx, now, NEVER_THE_OLD_ONE);
   const bucket = bucketOf(ctx, now);
   await ensureBucket(world, ref, bucket);

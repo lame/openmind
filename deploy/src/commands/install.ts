@@ -3,10 +3,11 @@ import type { Door, InstanceState } from '../door.ts';
 import { loadRelease, loadVersion } from '../release-source.ts';
 import type { Release } from '../release.ts';
 import { httpBase, type Hosted } from '../settings.ts';
+import { regionList } from '../near.ts';
 import { Stopped } from '../stopped.ts';
 import type { World } from '../world.ts';
 import { notOpenmind, stateNow, type OpenmindNow } from './common.ts';
-import { deployRelease } from './deploy-release.ts';
+import { deployRelease, type Target } from './deploy-release.ts';
 
 /** A new address needs a certificate before it answers. */
 export const FIRST_ANSWER_MS = 300_000;
@@ -18,6 +19,8 @@ export interface InstallOptions {
   readonly domain: string | undefined;
   /** The person knows that the domain leads elsewhere, and wants it for Openmind. */
   readonly take_address: boolean;
+  /** The region in which the database of a new instance is made. */
+  readonly near: string | undefined;
   readonly release: string | undefined;
   readonly trust: readonly string[];
 }
@@ -72,6 +75,21 @@ export const NEVER_THE_OLD_ONE =
   'Never take the address where the old studio still works: it would be gone before the move. Only if nothing needs this address any more, run the same command again with --take-address.';
 
 /**
+ * Cloudflare makes the database near whoever asks first, and never moves it. That can be a stranger's program
+ * on another continent, because those open each new address within minutes. So a person says where it belongs.
+ */
+export function checkNear(ctx: InstallContext, now: WorkerNow): void {
+  if (now.kind !== 'none' && ctx.options.near !== undefined) {
+    ctx.world.say('The database has its place already, so --near changes nothing.');
+  }
+  if (now.kind === 'none' && ctx.options.near === undefined) {
+    throw new Stopped(
+      `Say where most of the studio's people are, because the database is made there, or as near as Cloudflare can, and cannot be moved later. Nothing was changed. Run the same command again with --near and one of these:\n${regionList()}`,
+    );
+  }
+}
+
+/**
  * Wrangler replaces what is at a domain without a question when no person sits at it: the record, and also
  * the domain of another Worker. So a domain that leads somewhere is taken only when a person says so.
  * An Openmind that is repaired goes to the address it had, without this.
@@ -104,11 +122,11 @@ export async function checkDomain(
 export async function deployKnowingAddress(
   ctx: InstallContext,
   release: Release,
-  hosted: Hosted,
+  { hosted, near }: Target,
 ): Promise<Installed> {
   const { world, ref } = ctx;
   const { version } = release.manifest;
-  const ran = await deployRelease(world, ref, release, hosted);
+  const ran = await deployRelease(world, ref, release, { hosted, near });
   if (hosted.address !== '') {
     return { hosted, release: version, was_deployed: true };
   }
@@ -119,7 +137,7 @@ export async function deployKnowingAddress(
     );
   }
   const known = { ...hosted, address };
-  await deployRelease(world, ref, release, known);
+  await deployRelease(world, ref, release, { hosted: known, near });
   return { hosted: known, release: version, was_deployed: true };
 }
 
@@ -160,10 +178,8 @@ export async function installed(ctx: InstallContext, now: WorkerNow): Promise<In
     const domain = ctx.options.domain ?? null;
     const bucket = bucketOf(ctx, now);
     return await deployKnowingAddress(ctx, release, {
-      address: domain ?? '',
-      domain,
-      bucket,
-      previous: null,
+      hosted: { address: domain ?? '', domain, bucket, previous: null },
+      near: ctx.options.near,
     });
   }
   if (now.kind === 'foreign') {
@@ -171,7 +187,7 @@ export async function installed(ctx: InstallContext, now: WorkerNow): Promise<In
   }
   const hosted = withDomain(ctx.world, now.hosted, ctx.options.domain);
   if (hosted.address === '' || hosted.domain !== now.hosted.domain) {
-    return await deployKnowingAddress(ctx, await sameRelease(ctx, now.release), hosted);
+    return await deployKnowingAddress(ctx, await sameRelease(ctx, now.release), { hosted });
   }
   return { hosted, release: now.release ?? 'an unknown release', was_deployed: false };
 }
@@ -206,5 +222,5 @@ export async function repaired(
   const running: OpenmindNow | null = now.kind === 'openmind' ? now : null;
   const release = await sameRelease(ctx, running?.release ?? null);
   ctx.world.say(`The instance does not answer, so release ${done.release} is installed again.`);
-  return await deployKnowingAddress(ctx, release, done.hosted);
+  return await deployKnowingAddress(ctx, release, { hosted: done.hosted });
 }

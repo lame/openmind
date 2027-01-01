@@ -19,7 +19,16 @@ function fakeFor(release: BuiltRelease, options?: FakeOptions): FakeCloudflare {
 }
 
 function createArgs(extra: readonly string[] = []): readonly string[] {
-  return ['create', '--release', 'release.tar.gz', '--trust', 'trust.txt', ...extra];
+  return [
+    'create',
+    '--near',
+    'enam',
+    '--release',
+    'release.tar.gz',
+    '--trust',
+    'trust.txt',
+    ...extra,
+  ];
 }
 
 function secretSets(fake: FakeCloudflare, key: string): readonly { value: string; at: number }[] {
@@ -138,6 +147,27 @@ describe('create', () => {
     });
     expect(fake.lines).toContain('Finish the set-up at https://book.example.com/set-up');
     assertHygiene(fake);
+  });
+
+  it('makes nothing new without a region, and hands the region to the Worker', async () => {
+    const release = makeRelease({ version: '1.2.3', schema_version: 4 });
+    const fake = fakeFor(release);
+    const without = ['create', '--release', 'release.tar.gz', '--trust', 'trust.txt'];
+    expect(await run(without, fake)).toBe(1);
+    expect(fake.lines.join('\n')).toContain('weur  western Europe');
+    expect(fake.deployCount()).toBe(0);
+    expect(fake.buckets()).toEqual([]);
+    expect(await run([...without, '--near', 'mars'], fake)).toBe(2);
+    expect(await run([...without, '--near', 'weur'], fake)).toBe(0);
+    // Without a domain it deploys twice, and both have to say it.
+    expect(fake.regions()).toEqual(['weur', 'weur']);
+    // What is there already has its place.
+    expect(await run(without, fake)).toBe(0);
+    // Later the variable stays what it was, whatever is said then.
+    const moved = [...without, '--near', 'enam', '--domain', 'book.example.com'];
+    expect(await run(moved, fake)).toBe(0);
+    expect(fake.lines.join('\n')).toContain('--near changes nothing');
+    expect(fake.regions()).toEqual(['weur', 'weur', null]);
   });
 
   it('takes a domain that leads elsewhere only when a person says so', async () => {
@@ -369,7 +399,7 @@ describe('create', () => {
     fake.setDownload('https://github.com/made-up/1.2.3', running.archive);
     const hosted = { address: '', domain: null, bucket: 'openmind-files', previous: null };
     fake.addInstance('openmind', { release: '1.2.3', hosted });
-    expect(await run(['create', '--trust', 'trust.txt'], fake)).toBe(0);
+    expect(await run(['create', '--near', 'enam', '--trust', 'trust.txt'], fake)).toBe(0);
     expect(fake.current('openmind')?.release).toBe('1.2.3');
     expect(fake.current('openmind')?.hosted.address).toBe('https://openmind.made-up.workers.dev');
   });

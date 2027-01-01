@@ -25,7 +25,7 @@ Worker there with one of these numbers would share the count.
 ## The steps
 
 1. **Install from the source.** Build and pack a release ([how](ci-and-releases.md)), signed with a key that
-   is made for the trial and never trusted by anyone else. Then `create --domain … --release … --trust …`.
+   is made for the trial and never trusted by anyone else. Then `create --near … --domain … --release … --trust …`.
    *Done when* the address answers and the recovery sheet is put away.
 2. **Look.** `doctor`, and how long the first and the tenth answer take. *Done when* each line is fine or has an issue.
 3. **Sign in as owner.** Set up the studio, a passkey or an authenticator app, and a password.
@@ -40,7 +40,7 @@ Worker there with one of these numbers would share the count.
    from before the upgrade. *Done when* the three numbers stayed the same each time.
 8. **The busiest day,** in an installation of its own, which keeps its emails and sends none. It needs a yes of its own
    from whoever pays, because Cloudflare bills by use and has no limit that stops one Worker alone.
-   `create --name openmind-load`, then set the variable `TRY_OUT` to `yes` in the dashboard **before** anybody opens the
+   `create --near … --name openmind-load`, then set the variable `TRY_OUT` to `yes` in the dashboard **before** anybody opens the
    set-up page: later it is refused. The test does the set-up itself. It [ends by itself](design/30-busiest-day.md#to-run-it-again)
    after so many requests or minutes.
 

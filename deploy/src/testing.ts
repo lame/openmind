@@ -199,6 +199,7 @@ interface FakeState {
   readonly typed: string[];
   readonly taken: ReadonlySet<string>;
   readonly hears_no_names: boolean;
+  readonly regions: (string | null)[];
 }
 
 /** The made-up Cloudflare that tests drive without any network or Wrangler. */
@@ -259,6 +260,8 @@ export interface FakeCloudflare extends World {
   versionIds(name: string): readonly string[];
   isForeign(name: string): boolean;
   deployCount(): number;
+  /** The region that each deploy asked for, or null. */
+  regions(): readonly (string | null)[];
   /** The person types these lines, in order. */
   type(...lines: string[]): void;
 }
@@ -563,6 +566,12 @@ function configVars(parsed: Fields): ConfigVars | null {
   return { release, hostedText };
 }
 
+function regionIn(text: string): string | null {
+  const parsed = parseJson(text);
+  const vars = isFields(parsed) ? fieldsOf(parsed['vars']) : null;
+  return vars === null ? null : stringField(vars, 'NEAR');
+}
+
 function configFromText(text: string): DeployConfig {
   const parsed = parseJson(text);
   if (!isFields(parsed)) {
@@ -641,7 +650,9 @@ function deployConfig(state: FakeState, args: readonly string[]): DeployConfig {
   if (bytes === undefined) {
     throw new Error(`The fake deploy could not find ${configPath}.`);
   }
-  const config = configFromText(new TextDecoder().decode(bytes));
+  const text = new TextDecoder().decode(bytes);
+  const config = configFromText(text);
+  state.regions.push(regionIn(text));
   checkDeployFolder(files, config);
   if (!state.buckets.has(config.bucket)) {
     throw new Error(`The deploy names the bucket ${config.bucket}, which is not there.`);
@@ -1380,6 +1391,7 @@ function helperMethods(
       const worker = workerNamed(state, name);
       return worker !== null && !worker.openmind;
     },
+    regions: () => state.regions,
     deployCount: () => state.wranglerCalls.filter((call) => call.args[0] === 'deploy').length,
   };
 }
@@ -1518,6 +1530,7 @@ export function createFakeWorld(options?: FakeOptions): FakeCloudflare {
     askCalls: [],
     typed: [...(options?.typed ?? [])],
     taken: new Set(options?.taken),
+    regions: [],
     hears_no_names: options?.hears_no_names ?? false,
   };
   return {

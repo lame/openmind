@@ -189,7 +189,7 @@ Ryan's idea of 2026-12-31: clear the ledger at a fixed interval. That is how it 
 3. Show what would come back and what would go, in numbers.
 4. Put it in place as a restore does ([section 9](09-hosting.md#restore)), with the same care: what stays from today, and what is held so that nothing is sent or charged twice.
 
-**When everything is gone,** `openmind-host create --root-secret <file>` makes a new installation, also in another account, and the rebuild fills it. That needs the recovery sheet, the sign-in for the storage account, and a signed release.
+**When everything is gone,** `openmind-host create --near <region> --root-secret <file>` makes a new installation, also in another account, and the rebuild fills it. That needs the recovery sheet, the sign-in for the storage account, and a signed release.
 
 **To look up what was lost** without going back, the rebuilt database can stay beside the live one, for reading, and be thrown away after.
 

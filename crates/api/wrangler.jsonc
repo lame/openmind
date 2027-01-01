@@ -50,6 +50,8 @@
   // elsewhere. Make it once: npx wrangler r2 bucket create openmind-files
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "openmind-files" }],
   // ROOT_SECRET: 32 random bytes in base64url. SETUP_CODE: 16 letters or more, for the first set-up.
+  // NEAR: the region where the database is made, such as enam or weur. It counts only for the first request
+  // of all, and cannot be changed later.
   // RELEASE says what runs. The installer sets it, and opens its own door with a file in the bucket.
   // The rest is set in the app, under Settings, Variables. Where nothing is set there, these count too.
   // OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS and OTEL_SERVICE_NAME: your own monitoring, if

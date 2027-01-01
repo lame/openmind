@@ -1,3 +1,4 @@
+import { REGIONS } from '../near.ts';
 import { isFields, parseJson, type Fields, type Json } from '../json.ts';
 import { Stopped } from '../stopped.ts';
 
@@ -75,6 +76,9 @@ export function bindingsFor(keysPage: string): Fields {
     SETUP_CODE: {
       description: `Make it on ${link}. It opens the first set-up, once.`,
     },
+    NEAR: {
+      description: `Where most of the studio's people are. The database is made there, and cannot be moved later. One of: ${Object.keys(REGIONS).join(', ')}. For example \`enam\` is the east of North America, \`wnam\` the west, and \`weur\` western Europe.`,
+    },
     FILES: {
       description: 'The bucket holds backups and pictures. Cloudflare creates it for you.',
     },
@@ -115,7 +119,7 @@ export function readmeFor(options: RepositoryOptions): string {
     '## Install it',
     '',
     `1. Open ${options.keys_page} first, and save the recovery sheet.`,
-    '2. Press the button above. Cloudflare copies this repository to your GitHub account and asks for ROOT_SECRET and SETUP_CODE. Paste both.',
+    "2. Press the button above. Cloudflare copies this repository to your GitHub account and asks for ROOT_SECRET and SETUP_CODE. Paste both. For NEAR, type the region where most of the studio's people are: the text beside it says which there are.",
     '3. Wait for the first deploy to finish.',
     '4. Open the address that Cloudflare gives you, add /set-up at the end, and enter the set-up code.',
     '',

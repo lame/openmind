@@ -12,7 +12,13 @@ export function built(config: string, more: Record<string, string> = {}) {
   if (rawConfig.assets?.directory !== undefined) {
     rawConfig.assets.directory = resolve(dirname(config), rawConfig.assets.directory);
   }
-  rawConfig.vars = { ROOT_SECRET, SETUP_CODE, EMAIL_FROM: 'studio@example.com', ...more };
+  rawConfig.vars = {
+    ROOT_SECRET,
+    SETUP_CODE,
+    EMAIL_FROM: 'studio@example.com',
+    NEAR: 'enam',
+    ...more,
+  };
   delete rawConfig.build;
   delete rawConfig.env;
   return rawConfig;
