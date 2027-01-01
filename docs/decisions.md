@@ -46,6 +46,7 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2027-01-01 | The copy for reports is built before v0.1 | Reports are fully apart from the first day. Built. Its trial in a real account is still to come. [32](design/32-slow-work.md), [#231](https://github.com/lame/openmind/issues/231) |
 | 2027-01-01 | Three faults found in the rehearsal are mended before the first release: an unpaid class is forgotten, a class can't be changed in one step, a late cancel is not seen | [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) |
 | 2027-01-01 | The interface is arranged around what each role wants to do, with details one level down, a home page of one's own, long procedures in kept steps, and a front desk that is quick and stays signed in. The first public release waits for the new layout | The screens are crowded, and people have to find what they need at once. [#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284) |
+| 2027-01-01 | Check-ins without a connection come after v0.1 | The desk sees that a check-in did not go through and repeats it. The first release does not wait for it. [#286](https://github.com/lame/openmind/issues/286) |
 
 ## Chosen while building, open to change
 

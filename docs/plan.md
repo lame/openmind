@@ -70,6 +70,7 @@ interface: screens arranged by what each role wants to do ([#280](https://github
 | A copy for reports, apart from bookings ([#231](https://github.com/lame/openmind/issues/231)) | v0.1 | Ryan wants reports fully apart from the first day. Built. Its trial in a real account is part of [#131](https://github.com/lame/openmind/issues/131). No line of its own |
 | A bill after an unpaid class ([#269](https://github.com/lame/openmind/issues/269)), changing a class in one step ([#270](https://github.com/lame/openmind/issues/270)), late cancels in sight ([#271](https://github.com/lame/openmind/issues/271)) | v0.1 | Built. Found while the day was rehearsed. Ryan: they have to be mended before the release. No lines of their own |
 | A clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284)) | v0.1, and before the first public release | Ryan finds the screens crowded, and decided that the release waits for the new layout. That it waits for [#283](https://github.com/lame/openmind/issues/283) and [#284](https://github.com/lame/openmind/issues/284) too is how we read it. No line of its own |
+| Check-ins without a connection ([#286](https://github.com/lame/openmind/issues/286)) | Later | Ryan decided it. Until then a check-in without a connection fails and says so |
 | A studio's own website, with booking and payment in it | Later | Clients can book and pay on Openmind's own pages. What is built may be used. Also a change to the build plan |
 | Card reader at the desk | Later | The desk can take a saved card, cash, or type the amount into the studio's own machine |
 | Emails that send themselves, text messages | Later | Confirmations and reminders by email are enough to run a day. A studio that has such emails now can keep its present tool for them |
@@ -90,6 +91,7 @@ The first studio is chosen.
 3. [Make the key](ci-and-releases.md#the-key) that signs releases ([#130](https://github.com/lame/openmind/issues/130)).
 4. Have two phones and four email addresses at hand for the day that is played through ([#109](https://github.com/lame/openmind/issues/109)).
 5. Get the yes of the first studio's owner to the rehearsal in writing, and the studio's export ([#125](https://github.com/lame/openmind/issues/125)). The owner and Ryan have agreed to it.
+6. Before real client data goes in: an account at Amazon for the copy outside Cloudflare, and its set-up. Each step is in [#219](https://github.com/lame/openmind/issues/219) and in the [guide](guide/second-copy.md).
 
 ## The epics
 
@@ -172,7 +174,7 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 - [#248](https://github.com/lame/openmind/issues/248) The receiver of the monitoring beside other work: built, a whole day of it is left
 - [#255](https://github.com/lame/openmind/issues/255) On a phone, the parts of the settings are hard to find
 - [#279](https://github.com/lame/openmind/issues/279) The email that Openmind needs someone does not say what failed
-- [#286](https://github.com/lame/openmind/issues/286) Check-ins without a connection are not kept, though the design says so
+- [#286](https://github.com/lame/openmind/issues/286) Check-ins without a connection are not kept, though the design says so. After v0.1; a proposal is in the issue
 - [#287](https://github.com/lame/openmind/issues/287) Read again only what an action can have changed
 - [#288](https://github.com/lame/openmind/issues/288) Small things written more than once in the web interface
 
