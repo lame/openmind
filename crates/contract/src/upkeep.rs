@@ -2,6 +2,7 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Backup, Id};
+use openmind_core::ledger::TriedRule;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -131,9 +132,20 @@ pub struct InstanceState {
     pub moving: Option<MovingInfo>,
     /// The copy of every change with another company.
     pub ledger: LedgerFacts,
+    /// Where it goes, as the settings say it, also if they can't be right. `None` without any.
+    pub ledger_to: Option<LedgerTo>,
     /// The way back to before the newest steps, also if the database was refused. `None` if there
     /// were none since it is new, or nobody can tell.
     pub way_back: Option<WayBack>,
+}
+
+/// Tells one set of settings from another, without the secret itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LedgerTo {
+    pub bucket: Option<String>,
+    pub region: Option<String>,
+    /// The name of the key, which opens nothing.
+    pub key_id: Option<String>,
 }
 
 /// What the Worker was given for the ledger.
@@ -281,6 +293,12 @@ pub enum RestoreAnswer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BegunAnew {
     pub has_begun: bool,
+}
+
+/// What came of trying each rule at the other company. None where there is no such copy.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct LedgerTried {
+    pub rules: Vec<TriedRule>,
 }
 
 /// What came of making a backup from the ledger at the other company.

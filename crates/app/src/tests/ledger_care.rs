@@ -1,5 +1,7 @@
 //! What is done for the files at the other company that are there already.
 
+use std::slice;
+
 use futures_util::FutureExt;
 use jiff::SignedDuration;
 use openmind_contract::upkeep::RebuildAnswer;
@@ -54,7 +56,7 @@ impl RebuildRoom for Line {
 
 impl Line {
     /// As the timed task does it: again and again while there is more to do.
-    fn tends(&self) -> Care {
+    pub(super) fn tends(&self) -> Care {
         let root = secrets().root;
         let store = &self.studio.store;
         let care = CareTools {
@@ -76,7 +78,7 @@ impl Line {
     }
 
     /// Once, and it may fail.
-    fn tries_to_tend(&self) -> Care {
+    pub(super) fn tries_to_tend(&self) -> Care {
         let root = secrets().root;
         let store = &self.studio.store;
         let care = CareTools {
@@ -104,7 +106,7 @@ impl Line {
             .count()
     }
 
-    fn lives_on(&self) -> Id<Backup> {
+    pub(super) fn lives_on(&self) -> Id<Backup> {
         self.vault.now.set(self.clock.now());
         self.changes();
         self.sends();
@@ -121,7 +123,7 @@ impl Line {
         self.vault.kept.borrow_mut().insert(name, file);
     }
 
-    fn marked(&self) -> Vec<String> {
+    pub(super) fn marked(&self) -> Vec<String> {
         let marked = self.vault.marked.borrow();
         marked.iter().map(|(name, _)| name.clone()).collect()
     }
@@ -217,6 +219,39 @@ fn while_a_proof_fails_nothing_is_marked_and_a_person_begins_anew() {
     assert_eq!(line.names_of(&generation), 0);
 }
 
+/// A thief with our key can't remove anything, but what is marked goes after 90 days.
+#[test]
+fn the_proof_finds_what_somebody_marked_that_is_still_needed() {
+    let line = Line::begins();
+    line.lives_on();
+    line.tends();
+    let newest = line.lives_on();
+    line.changes();
+    line.sends();
+    let generation = line.sending().generation;
+    let names = line.vault.names();
+    let of_copy = names
+        .iter()
+        .find(|name| name.contains(newest.as_str()) && !name.ends_with("manifest"));
+    let changes = changes_folder(&generation);
+    let last = names.iter().rfind(|name| name.starts_with(&changes));
+    for name in [of_copy.unwrap(), last.unwrap()] {
+        let before = (
+            line.vault.kept.borrow().clone(),
+            line.vault.marked.borrow().len(),
+        );
+        let marks = openmind_ports::ledger::Ledger::replaced(&line.vault, slice::from_ref(name));
+        marks.now_or_never().unwrap().unwrap();
+        let care = line.tends();
+        assert_eq!(care.failed.map(|failed| failed.what).as_ref(), Some(name));
+        assert!(line.look().is_unfit);
+        assert_eq!(line.marked().len(), before.1 + 1, "nothing else went");
+        *line.vault.kept.borrow_mut() = before.0;
+        line.vault.marked.borrow_mut().truncate(before.1);
+        line.clock.pass(HOUR * 24);
+    }
+}
+
 #[test]
 fn another_installation_is_left_alone_while_it_lives_and_also_when_its_database_is_lost() {
     let line = Line::begins();
@@ -249,6 +284,58 @@ fn another_installation_is_left_alone_while_it_lives_and_also_when_its_database_
         panic!("{:?}", back.answer);
     };
     assert_eq!((begins_anew_at, is_passed_over), (None, false));
+}
+
+/// Someone lost the database, set up a new one with the same root key, and leaves getting the old data
+/// back for later. What is there is the only good copy.
+#[test]
+fn what_another_database_wrote_with_our_root_key_goes_only_if_it_is_of_the_same_company() {
+    for is_same in [false, true] {
+        let line = Line::begins();
+        line.lives_on();
+        let old = line.sending().generation;
+        line.tells_time(SignedDuration::ZERO);
+        let root = secrets().root;
+        let store = &line.studio.store;
+        begin_anew(line.tools(store, &root), store).unwrap();
+        line.sends();
+        if !is_same {
+            line.run("UPDATE company SET company_id = 'com_00000000000000000000000099'");
+        }
+        let forgets = || {
+            let care = store.care().unwrap().map(|care| Care {
+                before: Vec::new(),
+                ..care
+            });
+            care.is_some_and(|care| store.keep_care(&care).unwrap())
+        };
+        for _ in 0..7 {
+            line.lives_on();
+            line.tends();
+            assert!(forgets());
+        }
+        assert_eq!(line.names_of(&old) == 0, is_same);
+    }
+}
+
+#[test]
+fn a_proof_that_is_cut_short_each_time_comes_back_less_and_less_often() {
+    let line = Line::begins();
+    line.lives_on();
+    line.tends();
+    line.lives_on();
+    line.room_is_shut.set(true);
+    let mut waits = Vec::new();
+    for _ in 0..7 {
+        let next = line.tries_to_tend().prove_next_at.unwrap();
+        waits.push(next.duration_since(line.clock.now()).as_hours());
+        // It passes an hour itself.
+        line.clock
+            .pass(next.duration_since(line.clock.now()).saturating_sub(HOUR));
+    }
+    assert_eq!(waits, [1, 2, 4, 8, 16, 24, 24]);
+    line.room_is_shut.set(false);
+    assert_eq!(line.tends().proof_tries, 0);
 }
 
 #[test]

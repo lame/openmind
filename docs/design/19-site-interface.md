@@ -94,7 +94,7 @@ This list is the border. Whatever is not on it answers `on_our_pages_only`.
 |---|---|
 | Instance, studios, services, instructors, schedule, courses, products, booking rules | `sites/session/who`, `end`; `me/update` (the name) |
 | Private sessions: options and free times | Family, own bookings, passes, orders, credit, memberships, requests, standing times: to read. Not which card is saved: a membership comes without it |
-| Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, and cancel while that is free. A late cancel that costs a visit or a fee answers `on_our_pages_only` |
+| Snapshot, feeds, A/B tests, `sites/here`, enquiries | Booking: options, create, and cancel or change to another class while that is free. A late one that costs a visit or a fee answers `on_our_pages_only` |
 | The list of videos that are for everyone | Private sessions: book, move, ask, accept, withdraw. A visit at home, and one that needs a yes to charge a saved card later, answer `on_our_pages_only` |
 | `sites/session/start`, `finish`, `renew` | `checkout/start`, `check`, `leave`; `me/memberships/pay` |
 | | Reminders: read and set. Where they came from: `me/arrivals/note` |

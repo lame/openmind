@@ -37,20 +37,38 @@ const inside = (text: string, tag: string): string[] =>
   );
 
 let versions = 0;
+const newVersion = (): string => {
+  versions += 1;
+  return `v${String(versions)}`;
+};
+
+const LONGEST_LOCK_MS = 91 * 86_400_000;
+
+const isTooLong = (until: string): boolean =>
+  Date.parse(until) - performance.timeOrigin - performance.now() > LONGEST_LOCK_MS;
+
+const isLockedWell = (request: IncomingMessage): boolean =>
+  said(request, 'x-amz-object-lock-mode') === 'COMPLIANCE' &&
+  !isTooLong(said(request, 'x-amz-object-lock-retain-until-date'));
+
+const LIFECYCLE = `<LifecycleConfiguration><Rule><ID>marked</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><NoncurrentVersionExpiration><NoncurrentDays>90</NoncurrentDays></NoncurrentVersionExpiration></Rule><Rule><ID>marks</ID><Filter><Prefix></Prefix></Filter><Status>Enabled</Status><Expiration><ExpiredObjectDeleteMarker>true</ExpiredObjectDeleteMarker></Expiration></Rule></LifecycleConfiguration>`;
 
 function put(kept: Map<string, Kept>, request: IncomingMessage, file: [string, Buffer]): number {
   const [name, bytes] = file;
-  if (said(request, 'if-none-match') !== '*' || !isWhole(request, bytes)) {
+  if (!isWhole(request, bytes)) {
     return 400;
+  }
+  // These are the rules of the bucket in `deploy/storage/amazon.yaml`.
+  if (said(request, 'if-none-match') !== '*' || !isLockedWell(request)) {
+    return 403;
   }
   if (kept.has(name)) {
     return 412;
   }
   const mode = said(request, 'x-amz-object-lock-mode');
   const until = said(request, 'x-amz-object-lock-retain-until-date');
-  versions += 1;
   const at = new Date(performance.timeOrigin + performance.now()).toISOString();
-  kept.set(name, { bytes, mode, until, version: `v${String(versions)}`, at });
+  kept.set(name, { bytes, mode, until, version: newVersion(), at });
   return 200;
 }
 
@@ -71,7 +89,14 @@ function listVersions({ kept, marked }: Shelves, url: URL): string {
     ([name, { version, at }]) =>
       `<Version><Key>${name}</Key><VersionId>${version}</VersionId><LastModified>${at}</LastModified></Version>`,
   );
-  return `<?xml version="1.0"?><ListVersionsResult>${each.join('')}</ListVersionsResult>`;
+  const marks = marked
+    .filter(([name]) => name.startsWith(start) && name > after)
+    .map(
+      ([name, { version }]) =>
+        `<DeleteMarker><Key>${name}</Key><VersionId>mark-of-${version}</VersionId></DeleteMarker>`,
+    );
+  const both = [...each, ...marks].join('');
+  return `<?xml version="1.0"?><ListVersionsResult>${both}</ListVersionsResult>`;
 }
 
 function mark({ kept, marked }: Shelves, body: string): Said {
@@ -94,7 +119,7 @@ function lock(kept: Map<string, Kept>, name: string, body: string): Said {
   if (file === undefined || until === undefined) {
     return { status: 404 };
   }
-  if (until < file.until) {
+  if (until < file.until || isTooLong(until)) {
     return { status: 403, body: '<Error><Code>AccessDenied</Code></Error>' };
   }
   kept.set(name, { ...file, until });
@@ -112,6 +137,9 @@ function change(
   request: IncomingMessage,
   [name, url, body]: [string, URL, Buffer],
 ) {
+  if (request.method === 'DELETE') {
+    return { status: 403 };
+  }
   const isPlain = !url.searchParams.has('delete') && !url.searchParams.has('retention');
   if (isPlain) {
     return { status: put(shelves.kept, request, [name, body]) };
@@ -135,6 +163,9 @@ function answer(shelves: Shelves, request: IncomingMessage, body: Buffer): Said 
   }
   if (name !== '') {
     return read(shelves, name, url.searchParams.get('versionId'));
+  }
+  if (url.searchParams.has('lifecycle')) {
+    return { status: 200, body: LIFECYCLE };
   }
   const isOfVersions = url.searchParams.has('versions');
   return { status: 200, body: isOfVersions ? listVersions(shelves, url) : list(shelves.kept, url) };

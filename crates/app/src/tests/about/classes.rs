@@ -1,8 +1,8 @@
 //! Classes: what clients book, and who sees who comes.
 
 use openmind_contract::bookings::{
-    BookSession, BookingMade, CancelBooking, CheckIn, GetBookingOptions, GetRoster, ListMyBookings,
-    MarkNoShow, UndoCheckIn,
+    BookSession, BookingMade, CancelBooking, ChangeClass, CheckIn, GetBookingOptions, GetRoster,
+    ListClassesToChangeTo, ListMyBookings, MarkNoShow, UndoCheckIn,
 };
 use openmind_core::id::{Booking, Session};
 
@@ -55,6 +55,16 @@ fn cases(class: &Id<Session>, of_eve: &Id<Booking>, of_gus: &Id<Booking>) -> Vec
     }
     for booking_id in [of_eve, of_gus] {
         let booking_id = booking_id.clone();
+        cases.push(query(&ListClassesToChangeTo {
+            booking_id: booking_id.clone(),
+            ..ListClassesToChangeTo::example()
+        }));
+        cases.push(command(&ChangeClass {
+            booking_id: booking_id.clone(),
+            // Of whom it is comes before whether it fits.
+            session_id: class.clone(),
+            ..ChangeClass::example()
+        }));
         cases.push(command(&CancelBooking { booking_id }));
     }
     let nothing = id(99);

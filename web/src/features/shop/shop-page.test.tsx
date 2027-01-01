@@ -61,6 +61,7 @@ const shop = {
   '/api/v1/studios': { items: studios },
   '/api/v1/products': {
     items: [pack, month, gift],
+    takes_cards: true,
   },
 };
 
@@ -136,6 +137,67 @@ it('asks a visitor to sign in first', async () => {
   );
 });
 
+it('says at once when no cards are taken, and lets a code pay', async () => {
+  const noCards = {
+    ...shop,
+    '/api/v1/products': { items: [pack, month, gift], takes_cards: false },
+  };
+  open('/prices', noCards, { kept: keeper() });
+  expect(await screen.findByText(/cannot pay here by card at the moment/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Buy/ })).toBeNull();
+  await type('Do you have a code?', 'gift');
+  // No code pays for a gift card.
+  expect(screen.queryByRole('button', { name: /Gift/ })).toBeNull();
+  expect(await screen.findByRole('button', { name: 'Buy Five visits' })).toBeTruthy();
+  // Each period of it needs a card.
+  expect(screen.queryByRole('button', { name: 'Buy Every day' })).toBeNull();
+  cleanup();
+  const visitor = { ...noCards, '/api/v1/me': refused('needs_sign_in') };
+  open('/prices', visitor, { kept: keeper() });
+  const link = await screen.findByRole('link', { name: 'sign in to use it.' });
+  expect(link.getAttribute('href')).toBe('/sign-in?to=%2Fprices%3Fstudio%3Dstu_1');
+  expect(screen.queryByRole('link', { name: /Sign in to buy/ })).toBeNull();
+});
+
+it('offers what credit can pay for where no cards are taken', async () => {
+  const credit = {
+    merchant_id: 'mer_1',
+    merchant_name: 'Harbour',
+    studio_ids: ['stu_1'],
+    currency: 'USD',
+    time_zone: 'America/New_York',
+    left: 4_000,
+    moves: [],
+  };
+  const mat = { ...pack, product_id: 'prd_4', copy: { en: { name: 'Mat' } }, price: 3_000 };
+  const answers = {
+    ...shop,
+    '/api/v1/products': { items: [pack, mat], takes_cards: false },
+    '/api/v1/me/credit': { items: [credit] },
+  };
+  open('/prices', answers, { kept: keeper() });
+  fireEvent.click(await screen.findByRole('checkbox'));
+  expect(await screen.findByRole('button', { name: 'Buy Mat' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Buy Five visits' })).toBeNull();
+});
+
+it('says what the price of a private session is for', async () => {
+  const massage = { service_id: 'svc_9', kind: 'appointment', copy: { en: { name: 'Massage' } } };
+  const named = (name: string) => ({
+    ...pack,
+    product_id: name,
+    copy: { en: { name } },
+    coverage: [{ service_id: 'svc_9' }],
+  });
+  open('/prices', {
+    ...shop,
+    '/api/v1/services': { items: [massage] },
+    '/api/v1/products': { items: [named('One hour'), named('Massage at home')], takes_cards: true },
+  });
+  expect(await screen.findByRole('button', { name: 'Buy Massage, One hour' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Buy Massage at home' })).toBeTruthy();
+});
+
 it('speaks Spanish', async () => {
   open('/prices', shop, { language: 'es' });
   const [, second] = await screen.findAllByRole('listitem');
@@ -147,7 +209,7 @@ it('says who can buy it, and why someone cannot', async () => {
   const intro = { ...pack, tax_rate_millionths: 0, price: null, new_client_price: 3_000 };
   open('/prices', {
     ...shop,
-    '/api/v1/products': { items: [intro] },
+    '/api/v1/products': { items: [intro], takes_cards: true },
     '/api/v1/checkout/start': [
       refused('wrong_fields', [{ field: 'lines.product_id', code: 'wrong_form' }]),
       refused('wrong_fields', [{ field: 'lines.for_person_id', code: 'wrong_form' }]),
@@ -166,7 +228,7 @@ it('says who can buy it, and why someone cannot', async () => {
 it('shows what the studio itself sells', async () => {
   open('/prices?studio=stu_2', {
     ...shop,
-    '/api/v1/products?studio_id=stu_2': { items: [month] },
+    '/api/v1/products?studio_id=stu_2': { items: [month], takes_cards: true },
   });
   expect(await screen.findAllByRole('listitem')).toHaveLength(1);
 });

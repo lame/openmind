@@ -1,12 +1,28 @@
+import { Link, useLocation } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { Failure } from '../api/client.ts';
 import type { Reading } from '../api/hooks.ts';
 import { useMessages } from '../i18n/context.ts';
-import { Button } from '../ui/page.tsx';
+import { Button, Onward } from '../ui/page.tsx';
 import { Failed } from './form.tsx';
 
 const isNotFound = (failure: Failure): boolean =>
   failure.type === 'problem' && failure.problem.code === 'not_found';
+const isSignedOut = (failure: Failure): boolean =>
+  failure.type === 'problem' && failure.problem.code === 'needs_sign_in';
+
+/** For whoever came by a link in an email. They come back here. */
+function ToSignIn() {
+  const messages = useMessages();
+  const { href } = useLocation();
+  return (
+    <Onward>
+      <Link to="/sign-in" search={{ to: href }}>
+        {messages.signIn}
+      </Link>
+    </Onward>
+  );
+}
 
 /** What was read, or why it is not there yet. */
 export function Shown<T>({
@@ -36,7 +52,7 @@ export function Shown<T>({
   return (
     <>
       <Failed failure={outcome} />
-      <Button onPress={again}>{messages.tryAgain}</Button>
+      {isSignedOut(outcome) ? <ToSignIn /> : <Button onPress={again}>{messages.tryAgain}</Button>}
     </>
   );
 }

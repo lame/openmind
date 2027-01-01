@@ -53,6 +53,10 @@ describe('with a ledger at another company', () => {
     const door = createHash('sha256').update(KEY).digest('base64url');
     const env = await server.getWorker<Env>().getEnv();
     await env.FILES.put(`upkeep/door/${door}`, 'open');
+    expect(at(await ask('state', 'GET'), ['is_set_up'])).toBe(false);
+    await setTimeout(500);
+    // Nobody is in it yet, and an empty copy would be the newest one there.
+    expect(storage.asked).toEqual([]);
     owner = await openStudio(server);
   });
   afterAll(async () => {
@@ -139,6 +143,46 @@ describe('with a ledger at another company', () => {
     const news = () =>
       [...storage.kept.keys()].filter((name) => !before.has(name.split('/')[0])).length;
     await expect.poll(news, SOON).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('tries each rule of the bucket, and leaves nothing that counts', async () => {
+    const tried = await ask('ledger/try');
+    const all = [
+      'takes_files',
+      'each_name_once',
+      'only_locked',
+      'no_longer_lock',
+      'marked_stays',
+      'nothing_removed',
+      'marked_goes_later',
+    ];
+    expect(tried).toEqual({ rules: all.map((rule) => ({ rule, holds: 'yes' })) });
+    expect([...storage.kept.keys()].filter((name) => name.startsWith('tries/'))).toEqual([]);
+  });
+
+  it('fills a new installation with the same root secret', async () => {
+    const other = serve(CONFIG, storage.vars);
+    try {
+      await other.listen();
+      const env = await other.getWorker<Env>().getEnv();
+      const door = createHash('sha256').update(KEY).digest('base64url');
+      await env.FILES.put(`upkeep/door/${door}`, 'open');
+      const headers = { Authorization: `Bearer ${KEY}` };
+      const there = async (path: string, method = 'POST'): Promise<unknown> =>
+        (await other.fetch(`/api/upkeep/${path}`, { method, headers })).json();
+      expect(at(await there('state', 'GET'), ['is_set_up'])).toBe(false);
+      const id = textAt(await there('ledger/rebuild'), 'backup_id');
+      const generations = new Set([...storage.kept.keys()].map((name) => name.split('/')[0]));
+      const done = await there(`restore?backup=${id}&without_backup=yes`);
+      expect(done).toMatchObject({ outcome: 'restored' });
+      expect(at(await there('state', 'GET'), ['is_set_up'])).toBe(true);
+      // From here on it sends by itself.
+      const news = () =>
+        [...storage.kept.keys()].filter((name) => !generations.has(name.split('/')[0])).length;
+      await expect.poll(news, SOON).toBeGreaterThan(0);
+    } finally {
+      await other.close();
+    }
   }, 60_000);
 
   it('begins anew when a person asks for it', async () => {

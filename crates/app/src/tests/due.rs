@@ -11,11 +11,11 @@ use openmind_contract::checkout::{CheckCheckout, Checkout, StartCheckout};
 use openmind_contract::people::SetGuardian;
 use openmind_contract::requests::AcceptOffer;
 use openmind_contract::sales::{Bills, ListMyBills, SaleLine};
-use openmind_contract::schedule::CancelSession;
+use openmind_contract::schedule::{CancelSession, GetOfficeSchedule, OfficeSchedule};
 use openmind_core::appointment::{Deposit, DepositKept, PaidWhen};
 use openmind_core::booking::BookingState;
 use openmind_core::booking::policy::{BookingPolicy, MissedRule};
-use openmind_core::id::{Booking, Order};
+use openmind_core::id::{Booking, Order, Studio as StudioKind};
 use openmind_core::order::OrderState;
 use openmind_core::payment::{PaymentFailure, PaymentState};
 use openmind_ports::ambient::Clock;
@@ -26,6 +26,7 @@ use super::cards::buying::{PAID, Shop, minutes, stands};
 use super::office::{ANA, wrong};
 use super::private::{ELEVEN, FRIDAY, NINE, Private};
 use super::products::cents;
+use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
 use crate::appointments::options::ListAppointmentOptions;
@@ -78,6 +79,18 @@ impl Studio {
             booking_id: Some(booking.clone()),
             ..self.shop.wants()
         }
+    }
+
+    /// Of the hour, how many have a place, and how many of these are only kept.
+    fn places(&self) -> (u32, u32) {
+        let week = format!(
+            "studio_id={}&from=2027-01-04&to=2027-01-10",
+            id::<StudioKind>(1)
+        );
+        let office = &self.shop.till.office;
+        let all: OfficeSchedule = read(office.ask::<GetOfficeSchedule>(ANA, pairs(&week)));
+        let hour = all.items.iter().find(|one| one.booked > 0);
+        hour.map_or((0, 0), |one| (one.booked, one.kept))
     }
 
     fn starts(&self, booking: &Id<Booking>) -> Checkout {
@@ -150,12 +163,13 @@ fn a_deposit_that_is_paid_books_the_time() {
     let booking = studio.keeps();
     // Nobody else gets the time meanwhile, and asking twice is asking once.
     assert_eq!(code(studio.books(EVE)), Some(ProblemCode::TimeTaken));
-    assert_eq!(studio.keeps(), booking);
+    assert_eq!((studio.keeps(), studio.places()), (booking.clone(), (1, 1)));
     let begun = studio.starts(&booking);
     assert_eq!(begun.order.total, cents(3_000));
     let paid = studio.pays(&begun.order.order_id);
     assert_eq!(stands(&paid), PAID);
-    assert_eq!(paid.place.unwrap().state, BookingState::Booked);
+    let now = (paid.place.unwrap().state, studio.places());
+    assert_eq!(now, (BookingState::Booked, (1, 0)));
     assert_eq!(
         studio.coming(FLO),
         [(BookingState::Booked, Payment::Deposit)]

@@ -1,4 +1,5 @@
-import { LateFee } from '../../parts/fees.tsx';
+import { LateCancel } from '../../parts/fees.tsx';
+import { useLateTexts } from '../../parts/late.ts';
 import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -13,6 +14,7 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Button, Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { ForWhom } from '../../parts/for-whom.tsx';
 import { FormsOf } from './forms.tsx';
+import { ChangeIt } from './change-it.tsx';
 import { MoveIt } from './move-it.tsx';
 import { useOptionNames } from './options.ts';
 import { usePassText } from '../../parts/passes.ts';
@@ -107,12 +109,14 @@ function About({ visit }: { visit: Visit }) {
   const { momentIn } = useClock();
   const nameOf = useOptionNames();
   const instructor = useInstructors()(visit.instructor_id);
-  const { state, kept_until, paid_from, time_zone } = visit;
+  const { cost } = useLateTexts();
+  const { state, kept_until, paid_from, time_zone, late } = visit;
   const facts = [
     visit.session_cancelled ? texts.offByStudio : texts.states[state],
     instructor && texts.withName(instructor),
     visit.attendance === 'online' && texts.online,
     paymentText(visit, texts),
+    late != null && cost(late, time_zone),
   ];
   return (
     <>
@@ -126,6 +130,9 @@ function About({ visit }: { visit: Visit }) {
     </>
   );
 }
+
+/** Someone who is checked in already has nothing to cancel, nor has who did cancel. */
+const CAN_CANCEL: readonly Visit['state'][] = ['booked', 'held', 'waitlisted', 'offered'];
 
 function Coming({ visit, person }: { visit: Visit; person: string }) {
   const texts = useMessages().bookingPage;
@@ -165,10 +172,8 @@ function Coming({ visit, person }: { visit: Visit; person: string }) {
               </OpenForm>
             )}
             {visit.can_move && <MoveIt visit={visit} />}
-            {/* Someone who is checked in already has nothing to cancel. */}
-            {state !== 'attended' && state !== 'no_show' && (
-              <Cancel visit={visit} person={person} />
-            )}
+            {visit.can_change && <ChangeIt visit={visit} person={person} />}
+            {CAN_CANCEL.includes(state) && <Cancel visit={visit} person={person} />}
           </>
         )
       }
@@ -224,16 +229,12 @@ function Cancel({ visit, person }: { visit: Visit; person: string }) {
             </Button>
           }
         >
-          {state === 'booked' && (
-            <p>
-              {isFree
-                ? texts.freeNow(momentIn(visit.time_zone, visit.cancel_until))
-                : texts.lateNow}
-            </p>
-          )}
-          {state === 'booked' && !isFree && (
-            <LateFee studioId={visit.studio_id} person={person} booking={booking_id} />
-          )}
+          {state === 'booked' &&
+            (isFree ? (
+              <p>{texts.freeNow(momentIn(visit.time_zone, visit.cancel_until))}</p>
+            ) : (
+              <LateCancel studioId={visit.studio_id} person={person} booking={booking_id} />
+            ))}
         </ActForm>
       )}
     </OpenForm>

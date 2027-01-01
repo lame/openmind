@@ -299,6 +299,7 @@ const rules: Schemas['RuleSet'] = {
   quiet_minutes: 90,
   extra_days: 7,
   without_pass: 'refuse',
+  unpaid_class: 'email_bill',
   remind_hours: 24,
 };
 
@@ -378,6 +379,19 @@ it('keeps that people pay online when another rule changes', async () => {
   await pick('Cancelling is free until this long before the start: in', 'days');
   await press('Save');
   expect(sent.at(-1)?.input).toMatchObject({ rules: { without_pass: 'pay_online' } });
+});
+
+it('keeps the bill of an unpaid class off the email when the studio says so', async () => {
+  const sent = open('/settings/rules', {
+    ...answers,
+    '/api/v1/studios/booking-rules': { rules, version: 5, currency: 'USD' },
+    '/api/v1/studios/booking-rules/set': {},
+  });
+  expect(await screen.findByText('They get a bill by email a day later')).toBeTruthy();
+  await press('Change');
+  await pick('When someone came to a class and did not pay', 'list_bill');
+  await press('Save');
+  expect(sent.at(-1)?.input).toMatchObject({ rules: { unpaid_class: 'list_bill' } });
 });
 
 const waiver: Schemas['FormInfo'] = {

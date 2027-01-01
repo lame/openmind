@@ -3,20 +3,23 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { clockText, dayText, momentOn, timeText } from '../../domain/days.ts';
+import { clockText, dayText, isDay, momentOn, timeText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useOffer } from '../../parts/company.ts';
+import { LateAtDesk } from '../../parts/fees.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { NotesAt } from '../../parts/notes.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { PersonPicker } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { OldAndNew, Step } from '../../parts/two-steps.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
+import { ChangeClass } from './change-class.tsx';
 
 type Session = Schemas['OfficeSession'];
 type Line = Schemas['RosterLine'];
@@ -164,12 +167,58 @@ const canUsePass = ({ payment, state, paid_from }: Line): boolean =>
   (payment === 'bill' && state !== 'late_cancelled') ||
   (payment === 'open' && paid_from == null);
 
+const canChange = ({ state }: Line, { appointment_option_id }: Session): boolean =>
+  state === 'booked' && appointment_option_id == null;
+
 /** What is done less often. */
-function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) {
+function More(row: Row1 & { onDone: () => void }) {
+  const texts = useMessages().deskPage;
+  const { studio, session, line, onDone } = row;
+  const [isChanging, setIsChanging] = useState(false);
+  const [cameBack, setCameBack] = useState(false);
+  const to = (isOn: boolean) => () => {
+    setIsChanging(isOn);
+    setCameBack(!isOn);
+  };
+  if (!isChanging) {
+    return (
+      <Step key="more" title={texts.more} isNext={cameBack}>
+        <Stack>
+          <Rarer {...row} onChange={to(true)} />
+        </Stack>
+      </Step>
+    );
+  }
+  const back = (
+    <Button quiet onPress={to(false)}>
+      {texts.toMore}
+    </Button>
+  );
+  return (
+    <Step key="change" title={texts.change}>
+      <ChangeClass
+        studio={studio}
+        session={session}
+        booking={line.booking_id}
+        onDone={onDone}
+        back={back}
+      />
+    </Step>
+  );
+}
+
+function Rarer({
+  studio,
+  session,
+  line,
+  onDone,
+  onChange,
+}: Row1 & { onDone: () => void; onChange: () => void }) {
   const texts = useMessages().deskPage;
   const { studio_id } = studio;
   const { booking_id, state } = line;
   const hasBegun = usePlatform().now() >= new Date(session.when.starts_at);
+  const isPrivate = session.appointment_option_id != null;
   const input = { studio_id, booking_id };
   return (
     <>
@@ -191,20 +240,39 @@ function More({ studio, session, line, onDone }: Row1 & { onDone: () => void }) 
           {texts.forgive}
         </ActButton>
       )}
-      {state === 'booked' && session.appointment_option_id != null && (
+      {state === 'booked' && isPrivate && (
         <Move studio={studio} session={session} booking={booking_id} onDone={onDone} />
       )}
-      {isOne(IS_OPEN, state) && (
-        <ActForm
-          path="/api/v1/desk/cancel"
-          submit={texts.cancel}
-          read={(typed) => ({ ...input, forgive: typed.isOn('forgive') })}
-          onDone={onDone}
-        >
-          <Tick name="forgive" label={texts.forgiveToo} on={false} />
-        </ActForm>
+      {canChange(line, session) && !hasBegun && (
+        <Button quiet onPress={onChange}>
+          {texts.change}
+        </Button>
       )}
+      {isOne(IS_OPEN, state) && <Cancel studio={studio_id} line={line} onDone={onDone} />}
     </>
+  );
+}
+
+function Cancel({
+  studio,
+  line: { booking_id, state },
+  onDone,
+}: {
+  studio: string;
+  line: Line;
+  onDone: () => void;
+}) {
+  const texts = useMessages().deskPage;
+  return (
+    <ActForm
+      path="/api/v1/desk/cancel"
+      submit={texts.cancel}
+      read={(typed) => ({ studio_id: studio, booking_id, forgive: typed.isOn('forgive') })}
+      onDone={onDone}
+    >
+      {state === 'booked' && <LateAtDesk studioId={studio} booking={booking_id} />}
+      <Tick name="forgive" label={texts.forgiveToo} on={false} />
+    </ActForm>
   );
 }
 
@@ -216,7 +284,11 @@ function Move({
 }: Omit<About, 'worksDesk'> & { booking: string; onDone: () => void }) {
   const texts = useMessages().deskPage;
   const { staff } = useStaff(studio.studio_id);
+  const language = useLanguage();
   const { day, time } = session.when;
+  const [to, setTo] = useState({ day, time });
+  const said = (one: typeof to) => `${dayText(one.day, language)}, ${timeText(one.time, language)}`;
+  const isNew = isDay(to.day) && to.time !== '' && (to.day !== day || to.time !== time);
   return (
     <ActForm
       path="/api/v1/appointments/move-for-client"
@@ -225,13 +297,33 @@ function Move({
       read={(typed) => ({
         studio_id: studio.studio_id,
         booking_id: booking,
-        starts_at: momentOn(studio.time_zone, { day: typed.text('day'), time: typed.text('time') }),
+        starts_at: momentOn(studio.time_zone, {
+          day: typed.text('day'),
+          time: typed.text('time'),
+        }),
         instructor_id: typed.maybe('instructor_id'),
       })}
       onDone={onDone}
     >
-      <TextField name="day" type="date" label={texts.day} value={day} />
-      <TextField name="time" type="time" label={texts.time} value={time} />
+      <TextField
+        name="day"
+        type="date"
+        label={texts.day}
+        value={day}
+        onType={(text) => {
+          setTo((one) => ({ ...one, day: text }));
+        }}
+      />
+      <TextField
+        name="time"
+        type="time"
+        label={texts.time}
+        value={time}
+        onType={(text) => {
+          setTo((one) => ({ ...one, time: text }));
+        }}
+      />
+      <div role="status">{isNew && <OldAndNew old={said({ day, time })} next={said(to)} />}</div>
       <SelectField
         key={staff.length}
         name="instructor_id"

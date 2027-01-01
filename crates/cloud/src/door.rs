@@ -36,9 +36,10 @@ pub(crate) const COUNTS: [&str; 3] = [
     "/api/v1/flags/shown",
 ];
 
-pub(crate) const CLIENT_PATHS: [&str; 16] = [
+pub(crate) const CLIENT_PATHS: [&str; 17] = [
     "/api/v1/bookings/create",
     "/api/v1/bookings/cancel",
+    "/api/v1/bookings/change",
     "/api/v1/courses/leave",
     "/api/v1/appointments/book",
     "/api/v1/appointments/move",
@@ -178,7 +179,7 @@ mod tests {
     use openmind_app::me::GetMe;
     use openmind_app::sign_in::openid::server;
     use openmind_contract::appointments::{BookAppointment, MoveAppointment};
-    use openmind_contract::bookings::{BookSession, CancelBooking};
+    use openmind_contract::bookings::{BookSession, CancelBooking, ChangeClass};
     use openmind_contract::checkout::StartCheckout;
     use openmind_contract::company::ChangeCompany;
     use openmind_contract::consents::{PauseWeMissYou, StopMarketing};
@@ -399,6 +400,7 @@ mod tests {
         let expected = [
             command::<BookSession>(),
             command::<CancelBooking>(),
+            command::<ChangeClass>(),
             command::<LeaveCourse>(),
             command::<BookAppointment>(),
             command::<MoveAppointment>(),

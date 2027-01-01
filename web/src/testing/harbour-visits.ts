@@ -54,6 +54,7 @@ export const noFees: Schemas['FeeTerms'] = {
   currency: 'USD',
   card: null,
   is_yours: true,
+  late: null,
 };
 
 export const visit: Schemas['Visit'] = {
@@ -77,6 +78,8 @@ export const visit: Schemas['Visit'] = {
   payment: 'pass',
   paid_from: null,
   can_move: false,
+  can_change: false,
+  late: null,
   session_cancelled: false,
   cancel_until: '2027-01-07T11:00:00Z',
   client_place_id: null,
@@ -115,7 +118,12 @@ export const outside = {
   '/api/v1/studios': { items: [studio] },
   '/api/v1/services': office['/api/v1/services'],
   '/api/v1/instructors': {
-    items: [{ person_id: 'per_2', copy: { en: { name: 'Bo', summary: '', description: '' } } }],
+    items: [
+      {
+        person_id: 'per_2',
+        copy: { en: { name: 'Bo', summary: '', description: '' } },
+      },
+    ],
   },
   '/api/v1/schedule': { items: [openClass], time_zone: studio.time_zone },
   '/api/v1/appointments/options': { items: [hour] },

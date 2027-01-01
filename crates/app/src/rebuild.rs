@@ -12,7 +12,7 @@ use openmind_core::backup::{Contents, Line, Manifest, Seal};
 use openmind_core::id::{Backup, Generation, Id, Kind as _, id_text};
 use openmind_core::keys::{NONCE_BYTES, RootKey};
 use openmind_core::ledger::chain::Until;
-use openmind_core::ledger::{NOTES, Said, changes_folder};
+use openmind_core::ledger::{NOTES, Said, changes_folder, copy_folder, file_name};
 use openmind_ports::ambient::Entropy;
 use openmind_ports::backups::{Archive, Bench, Breath, Staging, StepName, Workshop};
 use openmind_ports::database::DbFault;
@@ -23,10 +23,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::backups::{Folder, Parts, REBUILT, Stuck, bring, place, write_copy};
 use crate::erasing::notes::is_note;
+use crate::ledger::all_names;
 
 mod reading;
-use reading::{Changes, FullCopy, Next, copies_by, generations};
-pub(crate) use reading::{has_later_file, is_ours, when};
+use reading::{Changes, Next, all_in, generations};
+pub(crate) use reading::{FullCopy, copies_by, has_later_file, is_ours, when};
 
 /// Where a state is kept for a moment while the steps of a release are done again.
 pub(crate) const BETWEEN: &str = "rebuilding/";
@@ -523,6 +524,22 @@ pub async fn prove(tools: Tools<'_>, pair: &Pair) -> Result<Proof, Stuck> {
     }
 }
 
+/// The first file there that is marked as replaced, from this name on.
+async fn marked_from(
+    ledger: &dyn Ledger,
+    folder: &str,
+    from: Option<&str>,
+) -> Result<Option<String>, ServiceFault> {
+    let is_wanted = |name: &String| from.is_none_or(|from| name.as_str() >= from);
+    // In this order, because new files come meanwhile.
+    let all = all_in(ledger, folder).await?;
+    let left: BTreeSet<_> = all_names(ledger, folder).await?.into_iter().collect();
+    Ok(all
+        .into_keys()
+        .filter(is_wanted)
+        .find(|name| !left.contains(name)))
+}
+
 async fn compare(tools: Tools<'_>, pair: &Pair) -> Result<Proof, Stop> {
     let bad = |id: &Id<Backup>| {
         Ok(Proof::Torn {
@@ -555,6 +572,17 @@ async fn compare(tools: Tools<'_>, pair: &Pair) -> Result<Proof, Stop> {
     }
     let copied = sum_up(tools, staging.as_mut()).await?;
     let tables = rebuilt.differ(copied);
+    // A marked file can still be read for a while, so the comparison alone would not show it.
+    let needed = [
+        (changes_folder(&pair.generation), Some(went.place)),
+        (copy_folder(&pair.generation, &pair.newer), None),
+    ];
+    for (folder, from) in needed {
+        let from = from.map(|place| file_name(&pair.generation, place));
+        if let Some(file) = marked_from(tools.ledger, &folder, from.as_deref()).await? {
+            return Ok(Proof::Torn { file });
+        }
+    }
     Ok(if tables.is_empty() {
         Proof::Same { place: went.place }
     } else {

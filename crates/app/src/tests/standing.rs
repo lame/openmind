@@ -1,7 +1,7 @@
 //! A client has the same time every week, and each session can go its own way.
 
 use openmind_contract::appointments::{ArchiveAppointmentOption, MoveAppointment, OptionPlan};
-use openmind_contract::bookings::{BookForClient, MarkNoShow, Payment, Visit};
+use openmind_contract::bookings::{BookForClient, LateLoss, MarkNoShow, Payment, Visit};
 use openmind_contract::people::ArchivePerson;
 use openmind_contract::schedule::{
     ChangeSeries, ChangeSession, CreateSeries, Plan, Repeats, SeriesCreated, SessionCreated,
@@ -164,7 +164,14 @@ fn a_late_cancel_costs_the_visit_also_before_the_job_was_there() {
     let late = private.desk.cancel(EVE, &visits[0].booking_id);
     assert_eq!(late.state, BookingState::LateCancelled);
     assert_eq!(private.desk.left(EVE), Some(4));
-    assert_eq!(private.days(EVE), ["2027-01-22 10:00", "2027-01-29 10:00"]);
+    // It stays in sight, with what it cost.
+    let gone = &private.coming(EVE)[0];
+    assert_eq!(gone.state, BookingState::LateCancelled);
+    assert_eq!(gone.late.as_ref().unwrap().loss, LateLoss::Visit);
+    assert_eq!(
+        private.days(EVE),
+        ["2027-01-08 10:00", "2027-01-22 10:00", "2027-01-29 10:00"]
+    );
 }
 
 #[test]
