@@ -151,6 +151,68 @@ A mistake is tied to its field for screen readers, and one quiet live region rea
 
 What does not do this yet, or does not need to, is in [docs/untyped-fields.md](../untyped-fields.md) with the reason. A commit is refused for anything else (gate 13).
 
+## Long procedures, step by step
+
+What takes long comes in steps of a few fields. Each step is saved when it is done, so that someone can stop and go on
+later, also on another device. There are four ways, by what the server has already:
+
+| Way | When | How |
+|---|---|---|
+| `StartForm` (`parts/started.tsx`) | Something new that only makes sense as a whole, such as a product | The server keeps what was typed with each step (`/api/v1/started`). Only the last step does anything |
+| `AnyStep` (`parts/steps.tsx`) | A change to something that is there | Every step can be opened, and each has Save. Nothing else has to be kept |
+| A list of parts | Each part is an action of its own, as when a studio is set up | `/settings/start` opens one part at a time. What is done is read from the studio, not noted a second time |
+| `StepList` with a part under it | The server knows how far it is, as with an import | The page opens at the part that is next |
+
+**What is kept** belongs to the one who typed it. Nobody else sees it, not even the owner, and agents have no way to
+it. There is one for each procedure, or for each studio or flag where `about` says which. It goes away when the last
+step is done, when someone starts anew or throws it away, and after 60 days without a change. When a client is deleted,
+every one goes that has their id, an address of theirs or their whole name in it. A first name alone is not found.
+Passwords and files are never kept. It is not in the export, because nothing came of it yet.
+
+**To split a form,** put its fields into `<Step at={0}>` and so on, pass `steps` to `ActForm`, and add its name to
+`Procedure` in `crates/core/src/started.rs`. The shared form does the rest:
+
+- Next looks only at the fields of its own step. Back never does, and loses nothing.
+- All steps stay on the page, hidden, so a mistake that the server finds later opens the step it is in.
+- The fields fill themselves with what was kept, by their names. Where one answer decides what else is asked, read it
+  with `useKept` or `useKeptChoice`, and put what depends on it into `KeptOnlyIf`.
+- The keyboard goes to the title of the new step.
+- Without a connection one can go on. It says that this is not kept yet, and the next step tries again.
+- What was sent into a lost connection is sent again with its own key, before anything newer. So a lost answer is never
+  taken for another device.
+- Did it go on on another device meanwhile, it says so and overwrites nothing.
+- The key of the last step says which form it finishes, and in which version (`finish:product:3::` and something
+  random). The server ends the form and makes what it was for in one change. So neither another try, nor a second window,
+  nor a page that is loaded again makes it twice.
+- What was typed in another language than the reader's is shown too.
+
+`StartedList` shows what someone began, with links that open it again. `NotLiveYet` says how much of the set-up is done.
+Both show nothing when there is nothing to say.
+
+**What is long, and what was done about it** (2027-01-01, every form that asks for much at once, or that is several actions in a
+row):
+
+| Procedure | Steps |
+|---|---|
+| Set up a studio | Up to 13 parts at `/settings/start`. Each can be left out, except the last |
+| The first page of a new instance | Three steps in the browser. They are not kept on the server: nobody can sign in yet, so there is nobody to keep them for |
+| Bring over a studio from another system | Files, names, what comes over, changing over. The server kept all of it before |
+| Something new to sell; a kind of private session; a course; a webinar; an A/B test | Three steps each, kept |
+| Change one of these (but a course); the booking rules | The same steps, in any order |
+
+These stay whole:
+
+| Procedure | Why |
+|---|---|
+| Plan a class or a series | Nearly all fields are filled in already from the service and the place in the calendar, and it is done many times a week. Steps would only slow it down |
+| A meeting | Only its title and time have to be looked at |
+| What someone is paid | It never asks for more than seven at once, and a rate without its rule would mislead |
+| Write an email or a post | It is one text. The post and the email are kept as drafts already, which others can see and approve |
+| A form or waiver for clients | Each question is a small part, and the draft is an edition of its own before it is published |
+| A flag's rules | The page is a list, and each change is made from it by itself |
+| Sell at the desk | It has to be quick, and the person waits. A sale that was begun is kept as an open order |
+| Sign in, and add a second factor | Each step is an answer of the server already. They end after some minutes on purpose |
+
 ## Speed targets
 
 First schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.

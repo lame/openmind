@@ -42,6 +42,7 @@ const LEFT_OUT: &[&str] = &[
     "service_troubles",
     "site_challenges",
     "site_sessions",
+    "started_forms",
     "webhook_receipts",
 ];
 

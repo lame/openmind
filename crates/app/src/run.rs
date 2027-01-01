@@ -141,6 +141,7 @@ fn execute_ready(
                     session: SessionChange::None,
                 });
             }
+            crate::started::finish(repos, ask, key.unwrap_or_default())?;
             let answer = permitted(command, repos, ask)?;
             note_address(repos, ask)?;
             once.keep(repos, &answer.body, ask)?;

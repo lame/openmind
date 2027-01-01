@@ -638,7 +638,31 @@ const variables = createRoute({
   },
 });
 
+const Start = lazyRouteComponent(
+  () => import('../features/settings/start-settings.tsx'),
+  'StartSettings',
+);
+const start = createRoute({
+  getParentRoute: () => settings,
+  path: '/start',
+  validateSearch: (search: Record<string, unknown>) => {
+    const part = text(search['part']);
+    return part === '' ? {} : { part };
+  },
+  component: function StartRoute() {
+    const navigate = useNavigate();
+    const { part } = start.useSearch();
+    return (
+      <Start
+        part={part}
+        onPart={(next) => void navigate({ to: '/settings/start', search: { part: next } })}
+      />
+    );
+  },
+});
+
 const settingsParts = [
+  start,
   websites,
   variables,
   createRoute({

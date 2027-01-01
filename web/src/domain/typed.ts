@@ -29,3 +29,14 @@ export function typed(form: FormData): Typed {
     all: texts,
   };
 }
+
+/** The same for what was kept, by the names of the fields. */
+export function typedBefore(answers: Readonly<Record<string, readonly string[]>>): Typed {
+  const form = new FormData();
+  for (const [name, all] of Object.entries(answers)) {
+    for (const text of all) {
+      form.append(name, text);
+    }
+  }
+  return typed(form);
+}

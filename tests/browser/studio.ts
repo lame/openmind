@@ -11,7 +11,12 @@ export interface Studio {
   readonly day: string;
   /** The newest code in the mail of this address that was not read before. */
   readonly codeFor: (email: string) => Promise<string>;
-  readonly owner: { readonly email: string; readonly nextCode: () => string };
+  readonly owner: {
+    readonly email: string;
+    readonly nextCode: () => string;
+    /** Of the browser in which the studio was set up. */
+    readonly cookie: () => string;
+  };
 }
 
 type Server = ReturnType<typeof serveForBrowsers>;
@@ -70,7 +75,11 @@ export const test = base.extend<{ hands: Hands; keys: Hands }, { studio: Studio 
         origin,
         day,
         codeFor: mailReader(server),
-        owner: { email: 'ana@example.com', nextCode: () => codeNow(secret, 1) },
+        owner: {
+          email: 'ana@example.com',
+          nextCode: () => codeNow(secret, 1),
+          cookie: owner.cookie,
+        },
       });
       await server.close();
     },

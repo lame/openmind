@@ -219,7 +219,8 @@ const isBehind = (failure: Failure): boolean =>
   ['changed_meanwhile', 'wrong_moment', 'not_found', 'not_settled'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
-  readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
+  /** `finishing` is what the key begins with, where it ends a form that was kept. */
+  readonly act: (input: ActInput<Path>, finishing?: string) => Promise<Outcome<ActAnswer<Path>>>;
   readonly busy: boolean;
   /** Why the last try did not work. */
   readonly failure: Failure | undefined;
@@ -251,10 +252,10 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
   const confirm = useContext(Confirmation);
   const [state, setState] = useState<{ busy: boolean; failure?: Failure }>({ busy: false });
 
-  async function act(input: ActInput<Path>): Promise<Outcome<ActAnswer<Path>>> {
+  async function act(input: ActInput<Path>, finishing = ''): Promise<Outcome<ActAnswer<Path>>> {
     const lost = lostIn(queries);
-    const text = `${path} ${JSON.stringify(input)}`;
-    const key = lost.get(text) ?? crypto.randomUUID();
+    const text = `${path} ${finishing} ${JSON.stringify(input)}`;
+    const key = lost.get(text) ?? `${finishing}${crypto.randomUUID()}`;
     setState({ busy: true });
     let outcome = await api.act(path, input, key);
     const needs = needed(outcome);

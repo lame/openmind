@@ -268,6 +268,16 @@ pub(super) const ERASES: &[&str] = &[
         named!("request_json")
     ),
     concat!("DELETE FROM auth_challenges WHERE ", named!("data_json")),
+    // What a colleague has not finished, if it names them. It is only a draft, so an address that
+    // someone else has too is no reason to keep it. `replace` is in both databases, and a pattern of
+    // LIKE may not be longer than 50 letters.
+    "DELETE FROM started_forms WHERE EXISTS (
+       SELECT 1 FROM people WHERE person_id = ?1
+         AND (replace(answers_json, person_id, '') <> answers_json
+           OR (given_name <> '' AND family_name <> '' AND replace(lower(answers_json),
+             lower(trim(given_name || ' ' || family_name)), '') <> lower(answers_json))))
+     OR EXISTS (SELECT 1 FROM contact_points WHERE person_id = ?1
+       AND replace(lower(answers_json), lower(value), '') <> lower(answers_json))",
     concat!(
         "DELETE FROM task_log WHERE what IN ('comment', 'title', 'notes') AND (",
         named!("was"),
@@ -899,7 +909,7 @@ mod tests {
          order_lines.for_person_id orders.buyer_id referrals.friend_id ",
         // A connection belongs to the studio, or to someone who works there, whose own record
         // cannot be erased while they work.
-        "connections.person_id ",
+        "connections.person_id left_out_steps.person_id ",
         // A merged record points to the record that stays, and who set something for another stays
         // a pointer.
         "people.merged_into message_wishes.set_by",

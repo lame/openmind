@@ -101,6 +101,7 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
     marketing('metrics', 'Flags'),
   ],
   'of the offer': [
+    settings('start', 'Set up your studio'),
     settings('company', 'Business'),
     settings('studios', 'Studios and rooms'),
     settings('offer', 'What you offer'),

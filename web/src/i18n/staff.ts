@@ -24,6 +24,7 @@ import { rules } from './texts/rules.ts';
 import { sales } from './texts/sales.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
+import { start } from './texts/start.ts';
 import { substitutes } from './texts/substitutes.ts';
 import { testsPage } from './texts/tests.ts';
 import { time } from './texts/time.ts';
@@ -60,6 +61,7 @@ export const staff = (language: AppLanguage) => ({
   testsPage: testsPage[language],
   variablesPage: variables[language],
   settingsPage: settings[language],
+  startPage: start[language],
   clientsPage: clients[language],
   accountsPage: accounts[language],
   notesPage: notes[language],

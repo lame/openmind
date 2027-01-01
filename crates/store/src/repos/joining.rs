@@ -438,7 +438,7 @@ mod tests {
         pay_statements.released_by people_apart.said_by person_levels.given_by
         person_tags.added_by practice.noted_by projects.led_by refunds.by_person_id report_emails.person_id role_grants.granted_by
         role_grants.person_id series.instructor_id session_staff.person_id session_staff.replaces
-        settled_disputes.by_person_id sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
+        left_out_steps.person_id started_forms.person_id settled_disputes.by_person_id sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
         staff_profiles.person_id standing_appointments.instructor_id
         substitution_noes.person_id substitution_requests.asked_by
         substitution_requests.instructor_id substitution_requests.taken_by task_log.person_id

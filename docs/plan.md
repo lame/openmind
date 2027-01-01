@@ -176,7 +176,8 @@ Where nothing else watches an installation, it emails its owners what needs a pe
 courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings and reminders ([#38](https://github.com/lame/openmind/pull/38)), screens ([#20](https://github.com/lame/openmind/pull/20), [#42](https://github.com/lame/openmind/pull/42)), substitutes ([#68](https://github.com/lame/openmind/pull/68)),
 changing a booked class to another one ([#270](https://github.com/lame/openmind/issues/270)), and late cancels that stay in sight with what they cost ([#271](https://github.com/lame/openmind/issues/271)).
 What came up when a day was played at phone size: links in emails ([#260](https://github.com/lame/openmind/issues/260)), prices where no cards are taken ([#261](https://github.com/lame/openmind/issues/261)), who hears of a class that is called off
-([#262](https://github.com/lame/openmind/issues/262)), and five small things ([#263](https://github.com/lame/openmind/issues/263)).
+([#262](https://github.com/lame/openmind/issues/262)), and five small things ([#263](https://github.com/lame/openmind/issues/263)),
+and long procedures in steps that are kept ([#281](https://github.com/lame/openmind/issues/281)).
 
 **For v0.1:**
 
@@ -448,6 +449,7 @@ Each piece of work takes a range, so that two never use the same number.
 | 0250 to 0254 | Unpaid classes become bills ([#269](https://github.com/lame/openmind/issues/269)) | |
 | 0255 to 0259 | Changing a class, and late cancels ([#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271)) | |
 | 0260 to 0264 | Where the pages are, for links in emails | 0260 |
-| **From 0265** | **The next work. Write your range here** | |
+| 0266 to 0268 | Long procedures in steps that are kept ([#281](https://github.com/lame/openmind/issues/281)) | 0267 |
+| **From 0269** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file stays as it is: [when it is raised](ci-and-releases.md#the-signed-package).

@@ -1,11 +1,18 @@
+import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { parted } from '../../domain/find.ts';
 import { isPercent, toBps } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { ChoicesField, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
-import { Tick } from '../../ui/field.tsx';
+import {
+  ChoicesField,
+  LongTextField,
+  SelectField,
+  TextField,
+  TickField,
+} from '../../parts/form.tsx';
+import { Step } from '../../parts/steps.tsx';
 import { Note } from '../../ui/page.tsx';
 import type { By, Flag, Serve } from './values.ts';
 import { nameOf } from './words.ts';
@@ -84,16 +91,19 @@ export const MARKS = {
   'plan.when_worse': ['when_worse'],
 } as const;
 
-/** `readPlan` reads them. */
+/** Step by step. `readPlan` reads them. */
 export function PlanFields({
   flag,
   serve,
   plan,
+  children,
 }: {
   flag: Flag;
   /** What is tested. */
   serve: Serve;
   plan?: Plan | undefined;
+  /** What stands before them in the first step. */
+  children?: ReactNode;
 }) {
   const { texts, metrics } = useMetrics();
   const { fields } = texts.proposed;
@@ -101,40 +111,50 @@ export function PlanFields({
   const choices = own.map(({ key, name }) => [key, name] as const);
   return (
     <>
-      <TextField name="name" label={fields.name} value={plan?.name} />
-      <LongTextField
-        name="hypothesis"
-        label={fields.hypothesis}
-        hint={texts.hypothesisHint}
-        value={plan?.hypothesis}
-      />
-      <SelectField
-        name="present"
-        label={fields.present}
-        value={plan?.present}
-        choices={given(serve).map((key) => [key, nameOf(flag, key)])}
-      />
-      <SelectField
-        name="metric"
-        label={texts.firstMetric}
-        value={plan?.metrics[0]}
-        choices={choices}
-      />
-      <ChoicesField
-        kind="any"
-        name="metrics"
-        label={texts.otherMetrics}
-        chosen={plan?.metrics.slice(1) ?? []}
-        choices={choices}
-      />
-      <Judging plan={plan} />
-      {serve.type === 'gradual' && <WhenWorse plan={plan} />}
-      <TextField
-        name="groups_by"
-        label={fields.groups_by}
-        hint={texts.groupsHint}
-        value={plan?.groups_by.map(({ kind, attribute }) => `${kind}.${attribute}`).join(', ')}
-      />
+      <Step at={0}>
+        {children}
+        <TextField name="name" label={fields.name} value={plan?.name} />
+        <LongTextField
+          name="hypothesis"
+          label={fields.hypothesis}
+          hint={texts.hypothesisHint}
+          value={plan?.hypothesis}
+        />
+        <SelectField
+          name="present"
+          label={fields.present}
+          value={plan?.present}
+          choices={given(serve).map((key) => [key, nameOf(flag, key)])}
+        />
+      </Step>
+      <Step at={1}>
+        <SelectField
+          // The one that was chosen can be picked only once the list is there.
+          key={`first ${choices.length}`}
+          name="metric"
+          label={texts.firstMetric}
+          value={plan?.metrics[0]}
+          choices={choices}
+        />
+        <ChoicesField
+          key={`others ${choices.length}`}
+          kind="any"
+          name="metrics"
+          label={texts.otherMetrics}
+          chosen={plan?.metrics.slice(1) ?? []}
+          choices={choices}
+        />
+        <TextField
+          name="groups_by"
+          label={fields.groups_by}
+          hint={texts.groupsHint}
+          value={plan?.groups_by.map(({ kind, attribute }) => `${kind}.${attribute}`).join(', ')}
+        />
+      </Step>
+      <Step at={2}>
+        <Judging plan={plan} />
+        {serve.type === 'gradual' && <WhenWorse plan={plan} />}
+      </Step>
     </>
   );
 }
@@ -198,7 +218,7 @@ function Judging({ plan }: { plan: Plan | undefined }) {
         value={judging.correction}
         choices={CORRECTIONS.map((one) => [one, words.correction[one]])}
       />
-      <Tick name="uses_before" label={fields.uses_before} on={judging.uses_before} />
+      <TickField name="uses_before" label={fields.uses_before} on={judging.uses_before} />
       <Note>{texts.usesBeforeMeans}</Note>
     </>
   );

@@ -2159,6 +2159,20 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "DropStarted": {
+   "is": "fields",
+   "of": {
+    "about": {
+     "is": "line",
+     "most": 80
+    },
+    "version": {
+     "is": "whole",
+     "least": 0,
+     "most": 4294967295
+    }
+   }
+  },
   "EndPayTerms": {
    "is": "fields",
    "of": {
@@ -2692,6 +2706,25 @@ export const rules: Rules = { kinds, ...{
      "is": "whole",
      "least": 0,
      "most": 65535
+    }
+   }
+  },
+  "KeepStarted": {
+   "is": "fields",
+   "of": {
+    "about": {
+     "is": "line",
+     "most": 80
+    },
+    "step": {
+     "is": "whole",
+     "least": 1,
+     "most": 20
+    },
+    "version": {
+     "is": "whole",
+     "least": 0,
+     "most": 4294967295
     }
    }
   },
@@ -5939,6 +5972,14 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/sites/session/start": {
    "is": "shared",
    "name": "StartSiteSignIn"
+  },
+  "/api/v1/started/drop": {
+   "is": "shared",
+   "name": "DropStarted"
+  },
+  "/api/v1/started/keep": {
+   "is": "shared",
+   "name": "KeepStarted"
   },
   "/api/v1/studios/booking-rules/set": {
    "is": "shared",

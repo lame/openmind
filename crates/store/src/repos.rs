@@ -34,6 +34,7 @@ use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::fees::FeeRepo;
+use openmind_ports::repos::first_steps::FirstStepRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
 use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
@@ -80,6 +81,7 @@ use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::site_sessions::SiteSessionRepo;
 use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
+use openmind_ports::repos::started::StartedRepo;
 use openmind_ports::repos::substitutes::SubstituteRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
@@ -128,6 +130,7 @@ mod exports;
 mod factors;
 mod feeds;
 mod fees;
+mod first_steps;
 mod flag_plans;
 mod flag_tests;
 mod flags;
@@ -179,6 +182,7 @@ mod sign_in;
 mod site_sessions;
 mod sites;
 mod standing;
+mod started;
 mod substitutes;
 mod tags;
 mod team;
@@ -330,6 +334,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     }
 
     fn older_browsers(&self) -> &dyn OlderBrowserRepo {
+        self
+    }
+    fn first_steps(&self) -> &dyn FirstStepRepo {
+        self
+    }
+    fn started(&self) -> &dyn StartedRepo {
         self
     }
 

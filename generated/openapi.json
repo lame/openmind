@@ -10315,6 +10315,32 @@
         ],
         "type": "object"
       },
+      "DropStarted": {
+        "additionalProperties": false,
+        "description": "Forgets a form that was finished, or that nobody wants any more.",
+        "properties": {
+          "about": {
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "version": {
+            "description": "The version that was read. One that went on since stays.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure",
+          "about",
+          "version"
+        ],
+        "type": "object"
+      },
       "EarlierWeek": {
         "properties": {
           "minutes": {
@@ -12071,6 +12097,47 @@
             "type": "object"
           }
         ]
+      },
+      "FirstStep": {
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/Part"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Standing"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Part"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part to fill in before this one, as long as it is missing."
+          }
+        },
+        "required": [
+          "part",
+          "standing"
+        ],
+        "type": "object"
+      },
+      "FirstSteps": {
+        "properties": {
+          "items": {
+            "description": "In the order that makes sense. Parts that this studio has no use for are missing.",
+            "items": {
+              "$ref": "#/components/schemas/FirstStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "FirstVisitCounts": {
         "description": "Clients whose first visit was in some days, and what became of them.",
@@ -16196,6 +16263,52 @@
         ],
         "type": "object"
       },
+      "KeepStarted": {
+        "additionalProperties": false,
+        "description": "Keeps what was typed so far. It is no record of the studio yet, and only who typed it sees it.",
+        "properties": {
+          "about": {
+            "description": "What the form is about, where there can be one for each, such as the id of a studio. Else empty.",
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "What stands in the fields, by their names. Never a password or a key.",
+            "type": "object"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "step": {
+            "description": "The step to go on with, counted from 1.",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer",
+            "x-typed": "whole"
+          },
+          "version": {
+            "description": "The version that was read, or 0 for a new one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure",
+          "about",
+          "step",
+          "answers",
+          "version"
+        ],
+        "type": "object"
+      },
       "KindInfo": {
         "properties": {
           "minutes": {
@@ -16559,6 +16672,23 @@
           "studio_id",
           "course_run_id",
           "person_id"
+        ],
+        "type": "object"
+      },
+      "LeaveOutFirstStep": {
+        "additionalProperties": false,
+        "description": "Leaves a part out, or takes it up again.",
+        "properties": {
+          "left_out": {
+            "type": "boolean"
+          },
+          "part": {
+            "$ref": "#/components/schemas/Part"
+          }
+        },
+        "required": [
+          "part",
+          "left_out"
         ],
         "type": "object"
       },
@@ -22163,6 +22293,57 @@
           }
         ]
       },
+      "Part": {
+        "description": "A part of the set-up.",
+        "oneOf": [
+          {
+            "enum": [
+              "address",
+              "rooms",
+              "team",
+              "prices",
+              "timetable",
+              "look"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "services",
+            "description": "What is taught: the kinds of classes and private sessions.",
+            "type": "string"
+          },
+          {
+            "const": "private_sessions",
+            "description": "How a private session is booked.",
+            "type": "string"
+          },
+          {
+            "const": "rules",
+            "description": "When clients can book and cancel.",
+            "type": "string"
+          },
+          {
+            "const": "forms",
+            "description": "A waiver, or what a new client is asked.",
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Taking cards.",
+            "type": "string"
+          },
+          {
+            "const": "clients",
+            "description": "Those the studio has already.",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "Clients can book from then on.",
+            "type": "string"
+          }
+        ]
+      },
       "PassChoice": {
         "properties": {
           "pass": {
@@ -26090,6 +26271,29 @@
           {
             "const": "old_connection",
             "description": "This browser made a connection that a quantum computer could open later, so it has to be\nupdated. The studio's own pages say how.",
+            "type": "string"
+          }
+        ]
+      },
+      "Procedure": {
+        "description": "A form that is long enough to have steps.",
+        "oneOf": [
+          {
+            "enum": [
+              "course",
+              "webinar",
+              "flag_test"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "product",
+            "description": "Something to sell.",
+            "type": "string"
+          },
+          {
+            "const": "private_session",
+            "description": "A way to book a private session.",
             "type": "string"
           }
         ]
@@ -32975,6 +33179,22 @@
         ],
         "type": "object"
       },
+      "Standing": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "left_out",
+            "description": "Someone said that this studio does not need it. It can be taken up again.",
+            "type": "string"
+          }
+        ]
+      },
       "StandingTimeInfo": {
         "properties": {
           "appointment_option_id": {
@@ -33561,6 +33781,77 @@
         "required": [
           "copy",
           "bytes"
+        ],
+        "type": "object"
+      },
+      "StartedForm": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "kept_at": {
+            "description": "When it was kept last.",
+            "type": "string"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "step": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure",
+          "about",
+          "step",
+          "answers",
+          "version",
+          "kept_at"
+        ],
+        "type": "object"
+      },
+      "StartedForms": {
+        "properties": {
+          "items": {
+            "description": "The one that was worked on last comes first.",
+            "items": {
+              "$ref": "#/components/schemas/StartedForm"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "StartedKept": {
+        "properties": {
+          "version": {
+            "description": "What the next change needs.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
         ],
         "type": "object"
       },
@@ -46182,6 +46473,93 @@
           }
         },
         "summary": "Every table to take along",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/first-steps": {
+      "get": {
+        "description": "The parts of setting up a studio, such as its address, prices and timetable, in the order that makes sense, and which are done, open or left out.",
+        "operationId": "get_first_steps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstSteps"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What is left to set up",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/first-steps/leave-out": {
+      "post": {
+        "description": "Says that this studio does not need a part of the set-up, or takes it up again. It changes only the list of what is left.",
+        "operationId": "leave_out_first_step",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "left_out": true,
+                "part": "team"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LeaveOutFirstStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstSteps"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Leave out a part of the set-up",
         "x-studio-sites": false
       }
     },
@@ -64882,6 +65260,158 @@
         },
         "summary": "Who is signed in on a website",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/started": {
+      "get": {
+        "description": "The long forms that the caller began and has not finished, with what stands in their fields and the step to go on with.",
+        "operationId": "list_started_forms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedForms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Forms that I began",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/started/drop": {
+      "post": {
+        "description": "Forgets a long form of the caller that was finished, or that they do not want any more.",
+        "operationId": "drop_started_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "about": "",
+                "procedure": "product",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DropStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Throw a form away",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/started/keep": {
+      "post": {
+        "description": "Keeps what stands in the fields of a long form that is not finished, for the caller alone. It changes nothing of the studio.",
+        "operationId": "keep_started_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "about": "",
+                "answers": {
+                  "copy.name": [
+                    "Ten visits"
+                  ]
+                },
+                "procedure": "product",
+                "step": 2,
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/KeepStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedKept"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep a form for later",
+        "x-studio-sites": false
       }
     },
     "/api/v1/studios": {

@@ -38,7 +38,7 @@ export function CompanySettings() {
 }
 
 /** Whether clients can book, for each one who takes the money. */
-function Bookings({ merchants }: { merchants: readonly Schemas['MerchantInfo'][] }) {
+export function Bookings({ merchants }: { merchants: readonly Schemas['MerchantInfo'][] }) {
   const texts = useMessages().settingsPage;
   return (
     <Section title={texts.bookings}>

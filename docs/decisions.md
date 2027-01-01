@@ -156,6 +156,14 @@ to change **before** the first studio.
 - Bringing a friend counts only for people who are new, and brings credit a day after the friend's first visit.
 - Prices are never tested.
 
+### Long procedures
+
+- What is long comes in steps of a few fields, and each is kept ([7](design/07-frontend.md), _Long procedures_). What is done often and quickly, such as a class or a sale, stays on one page.
+- An unfinished form is seen only by the one who began it, and is deleted 60 days after the last change.
+- Nothing is made before the last step: there is no half product or half course for others to stumble over.
+- In the set-up, a part counts as done because it is there, never because someone ticked it. Any part but the last can be left out.
+- What is left to set up is shown until clients can book, and not after that.
+
 ### Websites, agents and connections
 
 - Our own box around Stripe's form, and not Stripe's form in the site. Waivers are signed on our own page.

@@ -6,6 +6,7 @@ import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
 import { Failed, Form } from './form.tsx';
 import type { Check } from './live-check.ts';
+import type { Steps } from './steps.tsx';
 import { found, useRules } from './use-rules.ts';
 
 /** So many digits as every number of ours has, or fewer. */
@@ -37,6 +38,7 @@ export function ActForm<Path extends ActPath>({
   onDone,
   onTyped,
   more,
+  steps,
   children,
 }: {
   path: Path;
@@ -65,6 +67,8 @@ export function ActForm<Path extends ActPath>({
   onDone?: (answer: ActAnswer<Path>) => void;
   onTyped?: () => void;
   more?: ReactNode;
+  /** For a long one that is filled in step by step. Its fields stand in `Step`s. */
+  steps?: Steps | undefined;
   children: ReactNode;
 }) {
   const messages = useMessages();
@@ -72,9 +76,12 @@ export function ActForm<Path extends ActPath>({
   const acting = useAct(path);
   const byRules = useRules(path, (typed) => read(typed, opened));
   const send = async (input: ActInput<Path>) => {
-    const outcome = await acting.act(input);
+    const finishing = steps === undefined ? '' : await steps.finishing();
+    const outcome = await acting.act(input, finishing);
     if (outcome.type === 'ok') {
       onDone?.(outcome.value);
+    } else {
+      steps?.onRefused(outcome);
     }
   };
   return (
@@ -97,6 +104,7 @@ export function ActForm<Path extends ActPath>({
       }}
       onTyped={onTyped}
       more={more}
+      steps={steps}
     >
       {children}
     </Form>
@@ -140,6 +148,8 @@ export function OpenForm({
   said,
   title = said ?? label,
   isShow = false,
+  isOpenAtFirst = false,
+  onClose,
   children,
 }: {
   label: string;
@@ -147,13 +157,16 @@ export function OpenForm({
   title?: string;
   /** It shows something, so there is nothing to cancel, only to close. */
   isShow?: boolean;
+  isOpenAtFirst?: boolean;
+  onClose?: () => void;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
 }) {
   const messages = useMessages();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst);
   const close = () => {
     setIsOpen(false);
+    onClose?.();
   };
   const cancel = (
     <Button quiet onPress={close}>

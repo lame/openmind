@@ -3122,6 +3122,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/first-steps": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What is left to set up
+         * @description The parts of setting up a studio, such as its address, prices and timetable, in the order that makes sense, and which are done, open or left out.
+         */
+        readonly get: operations["get_first_steps"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/first-steps/leave-out": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Leave out a part of the set-up
+         * @description Says that this studio does not need a part of the set-up, or takes it up again. It changes only the list of what is left.
+         */
+        readonly post: operations["leave_out_first_step"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/flags": {
         readonly parameters: {
             readonly query?: never;
@@ -9882,6 +9922,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/started": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Forms that I began
+         * @description The long forms that the caller began and has not finished, with what stands in their fields and the step to go on with.
+         */
+        readonly get: operations["list_started_forms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/started/drop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Throw a form away
+         * @description Forgets a long form of the caller that was finished, or that they do not want any more.
+         */
+        readonly post: operations["drop_started_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/started/keep": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a form for later
+         * @description Keeps what stands in the fields of a long form that is not finished, for the caller alone. It changes nothing of the studio.
+         */
+        readonly post: operations["keep_started_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/studios": {
         readonly parameters: {
             readonly query?: never;
@@ -14732,6 +14832,16 @@ export interface components {
         readonly DropSale: {
             readonly order_id: string;
         };
+        /** @description Forgets a form that was finished, or that nobody wants any more. */
+        readonly DropStarted: {
+            readonly about: string;
+            readonly procedure: components["schemas"]["Procedure"];
+            /**
+             * Format: uint32
+             * @description The version that was read. One that went on since stays.
+             */
+            readonly version: number;
+        };
         readonly EarlierWeek: {
             /**
              * Format: uint32
@@ -15179,6 +15289,16 @@ export interface components {
             readonly type: "grant";
             /** @description The text whose `code_challenge` the person was sent with (RFC 7636). */
             readonly verifier: string;
+        };
+        readonly FirstStep: {
+            readonly part: components["schemas"]["Part"];
+            readonly standing: components["schemas"]["Standing"];
+            /** @description The part to fill in before this one, as long as it is missing. */
+            readonly waits_for?: components["schemas"]["Part"] | null;
+        };
+        readonly FirstSteps: {
+            /** @description In the order that makes sense. Parts that this studio has no use for are missing. */
+            readonly items: readonly components["schemas"]["FirstStep"][];
         };
         /** @description Clients whose first visit was in some days, and what became of them. */
         readonly FirstVisitCounts: {
@@ -16314,6 +16434,23 @@ export interface components {
         readonly KeepMyMembership: {
             readonly membership_id: string;
         };
+        /** @description Keeps what was typed so far. It is no record of the studio yet, and only who typed it sees it. */
+        readonly KeepStarted: {
+            /** @description What the form is about, where there can be one for each, such as the id of a studio. Else empty. */
+            readonly about: string;
+            /** @description What stands in the fields, by their names. Never a password or a key. */
+            readonly answers: {
+                readonly [key: string]: readonly string[];
+            };
+            readonly procedure: components["schemas"]["Procedure"];
+            /** @description The step to go on with, counted from 1. */
+            readonly step: number;
+            /**
+             * Format: uint32
+             * @description The version that was read, or 0 for a new one.
+             */
+            readonly version: number;
+        };
         readonly KindInfo: {
             /**
              * Format: uint16
@@ -16409,6 +16546,11 @@ export interface components {
             readonly course_run_id: string;
             readonly person_id: string;
             readonly studio_id: string;
+        };
+        /** @description Leaves a part out, or takes it up again. */
+        readonly LeaveOutFirstStep: {
+            readonly left_out: boolean;
+            readonly part: components["schemas"]["Part"];
         };
         /** @description "I can't come": no more emails, and the seat is free. */
         readonly LeaveWebinar: {
@@ -18022,6 +18164,8 @@ export interface components {
             };
         };
         readonly Param: number | string;
+        /** @description A part of the set-up. */
+        readonly Part: ("address" | "rooms" | "team" | "prices" | "timetable" | "look") | "services" | "private_sessions" | "rules" | "forms" | "cards" | "clients" | "opening";
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
             /** @description Why it cannot be used. Nothing when it can. */
@@ -19014,6 +19158,8 @@ export interface components {
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
         readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "not_settled" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "pass_stopped" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
+        /** @description A form that is long enough to have steps. */
+        readonly Procedure: ("course" | "webinar" | "flag_test") | "product" | "private_session";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -21231,6 +21377,7 @@ export interface components {
             /** @description Clients see them. */
             readonly published: boolean;
         };
+        readonly Standing: ("open" | "done") | "left_out";
         readonly StandingTimeInfo: {
             readonly appointment_option_id: string;
             /** @description Set when it is at the client's place. */
@@ -21311,6 +21458,30 @@ export interface components {
         /** @description Begins to connect one or more apps of one provider. */
         readonly StartConnection: {
             readonly apps: readonly components["schemas"]["LinkedApp"][];
+        };
+        readonly StartedForm: {
+            readonly about: string;
+            readonly answers: {
+                readonly [key: string]: readonly string[];
+            };
+            /** @description When it was kept last. */
+            readonly kept_at: string;
+            readonly procedure: components["schemas"]["Procedure"];
+            /** Format: uint32 */
+            readonly step: number;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly StartedForms: {
+            /** @description The one that was worked on last comes first. */
+            readonly items: readonly components["schemas"]["StartedForm"][];
+        };
+        readonly StartedKept: {
+            /**
+             * Format: uint32
+             * @description What the next change needs.
+             */
+            readonly version: number;
         };
         readonly StartEmailSignIn: {
             readonly email: string;
@@ -28762,6 +28933,77 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ExportLines"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_first_steps: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FirstSteps"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly leave_out_first_step: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "left_out": true,
+                 *       "part": "team"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveOutFirstStep"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FirstSteps"];
                 };
             };
             /** @description A problem */
@@ -42344,6 +42586,127 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SiteVisitor"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_started_forms: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StartedForms"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly drop_started_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "about": "",
+                 *       "procedure": "product",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DropStarted"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly keep_started_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "about": "",
+                 *       "answers": {
+                 *         "copy.name": [
+                 *           "Ten visits"
+                 *         ]
+                 *       },
+                 *       "procedure": "product",
+                 *       "step": 2,
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["KeepStarted"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StartedKept"];
                 };
             };
             /** @description A problem */

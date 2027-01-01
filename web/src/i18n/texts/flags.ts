@@ -205,6 +205,7 @@ export const flagsPage = both(
     nothingToTest:
       'To test it, first give some visitors one variation and the rest another: with a split or a gradual change.',
     testNeedsSites: 'To test it, web pages must be able to ask for it.',
+    testSteps: ['What is tested', 'What counts', 'How it is judged'],
     makeTest: 'Make a test',
     noMetrics: 'There is no metric yet. A metric says what is counted.',
     whatIsTested: 'What is tested',
@@ -672,6 +673,7 @@ export const flagsPage = both(
     nothingToTest:
       'Para probarlo, primero da una variación a unos visitantes y otra a los demás: con un reparto o un cambio gradual.',
     testNeedsSites: 'Para probarlo, las páginas web tienen que poder pedirlo.',
+    testSteps: ['Qué se prueba', 'Qué cuenta', 'Cómo se decide'],
     makeTest: 'Crear una prueba',
     noMetrics: 'Todavía no hay medidas. Una medida dice qué se cuenta.',
     whatIsTested: 'Qué se prueba',

@@ -101,6 +101,9 @@ agents: with ReadMoney
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
 agents: never
+  list_started_forms
+  keep_started_form
+  drop_started_form
   start_connection
   finish_connection
   get_my_calendar
@@ -670,6 +673,7 @@ agents: never
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
+  leave_out_first_step
   list_sign_in_providers
   get_card_readers
   place_card_reader
@@ -715,6 +719,7 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
   get_browser_use
+  get_first_steps
   get_company
   list_sites
   list_webhooks

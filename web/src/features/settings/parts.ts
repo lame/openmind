@@ -26,6 +26,7 @@ const PARTS = [
   { to: '/settings/variables', name: 'variables', needs: 'connections.edit' },
   { to: '/settings/backups', name: 'backups', needs: 'upkeep.act' },
   { to: '/settings/health', name: 'health', needs: 'upkeep.act' },
+  { to: '/settings/start', name: 'start', needs: 'company.edit' },
 ] as const;
 
 const isOwner = (me: Me | null | undefined): boolean =>

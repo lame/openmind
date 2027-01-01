@@ -11,6 +11,7 @@ import { useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { CopyButton } from '../../parts/copy-button.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { AnyStep, type Steps } from '../../parts/steps.tsx';
 import { Badge, Entry, Facts, Item, List, Note, Row, Stack } from '../../ui/page.tsx';
 import { type LiveEvent, needsOfPlan, PlanFields, readPlan, wholesOf } from './plan-form.tsx';
 
@@ -107,24 +108,48 @@ function Change({ studio, event, title }: Titled) {
   return (
     <OpenForm label={texts.change} said={`${texts.change}: ${title}`} title={title}>
       {(close, cancel) => (
-        <ChangeForm studio={studio} event={event} onDone={close} cancel={cancel} />
+        <InSteps kind={event.kind}>
+          {(steps) => (
+            <ChangeForm
+              studio={studio}
+              event={event}
+              steps={steps}
+              onDone={close}
+              cancel={cancel}
+            />
+          )}
+        </InSteps>
       )}
     </OpenForm>
   );
 }
 
+/** Only a webinar asks enough for them. */
+function InSteps({
+  kind,
+  children,
+}: {
+  kind: LiveEvent['kind'];
+  children: (steps?: Steps) => ReactNode;
+}) {
+  const titles = useMessages().onlinePage.webinarSteps;
+  return kind === 'webinar' ? <AnyStep titles={titles}>{children}</AnyStep> : children();
+}
+
 function ChangeForm({
   studio,
   event,
+  steps,
   onDone,
   cancel,
-}: AboutEvent & { onDone: () => void; cancel: ReactNode }) {
+}: AboutEvent & { steps: Steps | undefined; onDone: () => void; cancel: ReactNode }) {
   const texts = useMessages().onlinePage;
   const { live_event_id, kind, is_at_once, version, copy } = event;
   const about = { studio, kind, languages: useCopyLanguages(copy), isNow: is_at_once, now: event };
   return (
     <ActForm
       path="/api/v1/live/change"
+      steps={steps}
       version={version}
       needs={needsOfPlan(about)}
       wholes={wholesOf(about)}

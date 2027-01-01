@@ -5,6 +5,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
 import { can, useMe } from '../../parts/me.ts';
 import { NotLiveYet } from '../../parts/not-live.tsx';
+import { StartedList } from '../../parts/started-list.tsx';
 import { OwnStudio, type Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
@@ -31,6 +32,7 @@ export function TodayPage({ place, onGo }: Going) {
   return (
     <Page title={texts.title}>
       <NotLiveYet />
+      <StartedList />
       <OwnStudio
         chosen={place.studio}
         onPick={(studio) => {

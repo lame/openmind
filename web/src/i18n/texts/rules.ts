@@ -4,6 +4,7 @@ export const rules = both(
   {
     unitOf: (label: string) => `${label}: in`,
     units: { days: 'Days', hours: 'Hours', minutes: 'Minutes' },
+    steps: ['Booking and canceling', 'Fees', 'Waitlist'],
     title: 'Booking rules',
     desk: 'Sales at the desk',
     mostOff: 'The most that the desk takes off a sale by itself, in percent',
@@ -89,6 +90,7 @@ export const rules = both(
   {
     unitOf: (label) => `${label}: en`,
     units: { days: 'Días', hours: 'Horas', minutes: 'Minutos' },
+    steps: ['Reservar y cancelar', 'Cargos', 'Lista de espera'],
     title: 'Reglas de reserva',
     desk: 'Ventas en recepción',
     mostOff: 'Lo máximo que recepción descuenta de una venta por su cuenta, en por ciento',

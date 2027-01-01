@@ -10,6 +10,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_browser_use` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `set_older_clients` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_up` | Access | `Public` | only a person | OwnPages |
+| `get_first_steps` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
+| `leave_out_first_step` | Draft | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `list_started_forms` | Reads | `SignedIn` | only a person | OwnPages |
+| `keep_started_form` | Draft | `SignedIn` | only a person | OwnPages |
+| `drop_started_form` | Draft | `SignedIn` | only a person | OwnPages |
 | `start_email_sign_in` | ReachesPeople | `Public` | only a person | OwnPages |
 | `finish_email_sign_in` | Change | `Public` | only a person | OwnPages |
 | `sign_in_with_password` | Change | `Public` | only a person | OwnPages |
