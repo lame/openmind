@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -14,6 +15,12 @@ import { dirname, join, resolve } from 'node:path';
 export interface Attempt {
   readonly made: boolean;
   readonly output: string;
+}
+
+/** The names of all gates in lefthook.yml, also of those inside a group, but not of the group. */
+export function gates(): readonly string[] {
+  const text = readFileSync('lefthook.yml', 'utf8');
+  return [...text.matchAll(/- name: (.+)\n(?!\s+group:)/g)].map(([, name = '']) => name);
 }
 
 /** A copy of this repository as it is on disk now, with its hooks, where a test can commit. */
@@ -40,10 +47,15 @@ export class Copy {
   }
 
   /**
-   * Tries to commit these files on top of the start, then goes back to the start. The gates with the
-   * tag or the names `without`, with commas between them, are left out, as in the check `lint`.
+   * Tries to commit these files on top of the start, then goes back to the start. With `only`, all
+   * gates but that one are left out, the way the check `lint` leaves out the tests.
    */
-  commit(files: Readonly<Record<string, string>>, without = ''): Attempt {
+  commit(files: Readonly<Record<string, string>>, only?: string): Attempt {
+    const all = gates();
+    if (only !== undefined && !all.includes(only)) {
+      throw new Error(`lefthook.yml has no gate "${only}"`);
+    }
+    const without = only === undefined ? [] : all.filter((name) => name !== only);
     for (const [path, text] of Object.entries(files)) {
       mkdirSync(dirname(join(this.folder, path)), { recursive: true });
       writeFileSync(join(this.folder, path), text);
@@ -56,7 +68,7 @@ export class Copy {
       env: {
         ...process.env,
         CARGO_TARGET_DIR: resolve('target/hooks'),
-        LEFTHOOK_EXCLUDE: without,
+        LEFTHOOK_EXCLUDE: without.join(),
         NO_COLOR: '1',
       },
     });

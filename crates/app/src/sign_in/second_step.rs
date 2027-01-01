@@ -12,10 +12,11 @@ use openmind_core::sign_in::{
     CODE_LASTS, CODES_WITHIN, Client, MOST_FAILED_STEPS, Proof, STRONG_LASTS, TRIES, Used, after,
 };
 use openmind_ports::database::DbFault;
+use openmind_ports::effects::Notice;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::sign_in::{ChallengeData, ChallengeKind, ChallengeRow, NewChallenge};
 
-use super::{authenticator, passkey, recovery, start_session, started};
+use super::{authenticator, passkey, recovery, start_session, started, ways_changed};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, SessionChange, Stop};
 use crate::form::too_many;
 
@@ -49,6 +50,7 @@ pub(super) fn begin(
         id: Id::clone(&id),
         kind: ChallengeKind::SecondStep,
         subject_hash: subject(&person, ask),
+        from_hash: None,
         data: ChallengeData {
             person: Some(person),
             session,
@@ -128,6 +130,10 @@ impl Command for FinishSecondStep {
             return Err(Stop::RefusedAndNoted(ProblemCode::WrongCode.into()));
         };
         repos.sign_in().use_up(&challenge.id, ask.now)?;
+        if proof == Proof::RecoveryCode {
+            // Whoever has one may have found the paper it stands on.
+            ways_changed(repos, ask, &person, Notice::RecoveryCodeUsed)?;
+        }
         match challenge.data.session {
             None => start_session(repos, ask, person, (self.client, proof)),
             Some(session) => {

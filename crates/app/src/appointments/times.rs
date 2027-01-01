@@ -495,8 +495,8 @@ impl Query for ListFreeTimes {
         Self {
             studio_id: Id::example(1),
             appointment_option_id: Id::example(1),
-            from: "2027-01-04".to_owned(),
-            to: "2027-01-10".to_owned(),
+            from: "2027-01-04".into(),
+            to: "2027-01-10".into(),
             instructor_id: None,
             person_id: None,
             client_place_id: None,

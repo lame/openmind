@@ -125,6 +125,64 @@ fn ten_wrong_passwords_close_that_way_for_an_hour() {
 }
 
 #[test]
+fn a_stranger_who_tries_passwords_does_not_keep_the_person_out() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    let too_many = Some(ProblemCode::TooManyRequests);
+    for network in ["192.0.2.66", "192.0.2.67", "192.0.2.68", "192.0.2.69"] {
+        desk.network.set(network);
+        for _ in 0..10 {
+            assert!(desk.password("bea@example.com", "wrong").is_err());
+        }
+        let closed = desk.password("bea@example.com", GOOD);
+        assert_eq!(code(closed), too_many, "{network}");
+        desk.network.set("192.0.2.1");
+        assert!(desk.password("bea@example.com", GOOD).is_ok());
+    }
+    // Their own right password does not give strangers more tries.
+    desk.network.set("192.0.2.70");
+    for _ in 0..10 {
+        let wrong = desk.password("bea@example.com", "wrong");
+        assert_eq!(code(wrong), Some(ProblemCode::WrongPassword));
+    }
+    desk.network.set("192.0.2.71");
+    let closed = desk.password("bea@example.com", GOOD);
+    assert_eq!(code(closed), too_many, "from everywhere");
+}
+
+/// How many emails begin with this.
+fn told(desk: &Desk, what: &str) -> usize {
+    desk.deliver();
+    let sent = desk.mail.sent.borrow();
+    let told = sent.iter().filter(|mail| mail.subject.starts_with(what));
+    told.count()
+}
+
+#[test]
+fn whoever_has_recovery_codes_hears_when_one_is_used_and_when_new_ones_are_made() {
+    let desk = Desk::open();
+    let session = desk.sign_in("bea@example.com");
+    desk.set_password(&session, GOOD).unwrap();
+    let (_, codes) = desk.add_app(&session);
+    let (used, made) = (
+        "One of your recovery codes was used",
+        "You have new recovery codes",
+    );
+    let step = desk.half_way("bea@example.com");
+    let show = |typed: &str| {
+        let code = typed.to_owned();
+        desk.show(None, &step, SecondProof::RecoveryCode { code })
+    };
+    assert!(show("AAAA AAAA AAAA AAAA").is_err());
+    assert_eq!((told(&desk, used), told(&desk, made)), (0, 0));
+    assert!(show(codes[0].0.reveal()).is_ok());
+    assert_eq!((told(&desk, used), told(&desk, made)), (1, 0));
+    assert!(desk.act(Some(&session), &RenewRecoveryCodes {}).is_ok());
+    assert_eq!((told(&desk, used), told(&desk, made)), (1, 1));
+}
+
+#[test]
 fn a_right_password_forgets_the_wrong_ones() {
     let desk = Desk::open();
     let session = desk.sign_in("bea@example.com");

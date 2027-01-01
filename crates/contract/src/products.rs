@@ -7,11 +7,14 @@ use jiff::civil::Date;
 use openmind_core::id::{
     AppointmentOption, ClientLevel, Id, Merchant, Price, Product, Service, Studio, Tag, TaxRate,
 };
+use openmind_core::looks::As;
 use openmind_core::money::Cents;
 use openmind_core::order::TaxMode;
 use openmind_core::product::{Audience, Coverage, Digital, ProductTerms};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Typed, Within};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Products {
@@ -66,12 +69,10 @@ pub struct PriceInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProductCopy {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// One or two sentences for a list.
     #[serde(default)]
-    #[schemars(length(max = 300))]
-    pub summary: String,
+    pub summary: Line<0, 300>,
 }
 
 /// Sessions it can be used for. What is left out means any, and all that is named must fit.
@@ -208,17 +209,16 @@ pub struct SetPrice {
     pub amount: Cents,
     /// Nothing means now.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub from: Option<Timestamp>,
     /// The first moment it no longer holds.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub until: Option<Timestamp>,
     pub audience: Audience,
     /// Such as "Opening week".
     #[serde(default)]
-    #[schemars(length(max = 80))]
-    pub label: String,
+    pub label: Line<0, 80>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -260,11 +260,9 @@ pub struct AddTaxRate {
     #[serde(default)]
     pub merchant_id: Option<Id<Merchant>>,
     /// Such as "City sales tax".
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    #[schemars(range(max = 1_000_000))]
-    pub rate_millionths: u32,
-    #[schemars(with = "String")]
+    pub name: Line<1, 80>,
+    pub rate_millionths: Within<u32, 0, 1_000_000>,
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
 }
 
@@ -279,6 +277,6 @@ pub struct TaxRateAdded {
 #[serde(deny_unknown_fields)]
 pub struct EndTaxRate {
     pub tax_rate_id: Id<TaxRate>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }

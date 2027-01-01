@@ -9,14 +9,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::problem::Problem;
+use crate::typed::Line;
 
 /// Proposes up to 50 changes. Nothing happens until they are applied.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ProposeChanges {
     /// What they are for, in the words of the person, such as `Classes for January`.
-    #[schemars(length(min = 1, max = 120))]
-    pub title: String,
+    pub title: Line<1, 120>,
     #[schemars(length(min = 1, max = 50))]
     pub changes: Vec<ProposedChange>,
 }

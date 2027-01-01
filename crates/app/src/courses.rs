@@ -29,7 +29,7 @@ use crate::places::kept;
 use crate::plan::{
     Planned, Setting, check_free_for_class, edits, example_plan, read_plan, setting, slot_on,
 };
-use crate::sessions::{LONGEST_REASON, call_off, take_out};
+use crate::sessions::{call_off, take_out};
 
 const MOST_DAYS: usize = 60;
 
@@ -171,7 +171,7 @@ fn read_days(
     let mut form = Form::default();
     let mut days = BTreeSet::new();
     for day in wanted.days.iter().take(MOST_DAYS) {
-        let day: Result<Date, _> = form.read("days", day);
+        let day: Result<Date, _> = form.take("days", day);
         form.check("days", day.is_ok_and(|day| days.insert(day)));
     }
     form.check("days", (1..=MOST_DAYS).contains(&wanted.days.len()));
@@ -179,7 +179,7 @@ fn read_days(
     form.check("service_id", is_joined_as_a_whole(service, repos)?);
     let planned = read_plan(&mut form, &wanted.plan, service, &studio.id, repos)?;
     let places = places_of(&planned.staging);
-    form.check("places", (1..=places).contains(&wanted.places));
+    form.check("places", (1..=places).contains(&wanted.places.get()));
     form.finish()?;
     let Planned {
         time,
@@ -224,9 +224,9 @@ impl Command for CreateCourseRun {
         Self {
             studio_id: Id::example(1),
             service_id: Id::example(1),
-            days: vec!["2027-01-05".to_owned(), "2027-01-12".to_owned()],
+            days: vec!["2027-01-05".into(), "2027-01-12".into()],
             plan: example_plan(),
-            places: 8,
+            places: 8.into(),
             join_until: None,
             single_visits: false,
             draft: false,
@@ -247,7 +247,7 @@ impl Command for CreateCourseRun {
             id: ask.new_id()?,
             service: self.service_id.clone(),
             studio: setting.studio.id,
-            capacity: self.places,
+            capacity: self.places.get(),
             join_until: check_until(until, last, ask.now)?,
             drop_in: self.single_visits,
             state: if self.draft {
@@ -283,7 +283,7 @@ impl Command for ChangeCourseRun {
         Self {
             studio_id: Id::example(1),
             course_run_id: Id::example(1),
-            places: 8,
+            places: 8.into(),
             join_until: Timestamp::UNIX_EPOCH,
             single_visits: false,
             version: 1,
@@ -301,8 +301,8 @@ impl Command for ChangeCourseRun {
         let most = coming.iter().map(|row| places_of(&row.staging)).min();
         let joined = repos.courses().enrolled(&run.id)?;
         let least = joined.max(1);
-        let fits = self.places >= least && most.is_none_or(|most| self.places <= most);
-        form.check("places", fits || self.places == run.capacity);
+        let fits = self.places.get() >= least && most.is_none_or(|most| self.places.get() <= most);
+        form.check("places", fits || self.places.get() == run.capacity);
         form.finish()?;
         let join_until = if self.join_until == run.join_until {
             run.join_until
@@ -312,7 +312,7 @@ impl Command for ChangeCourseRun {
             check_until(self.join_until, last_start, Timestamp::MIN)?
         };
         let row = RunRow {
-            capacity: self.places,
+            capacity: self.places.get(),
             join_until,
             drop_in: self.single_visits,
             version: self.version,
@@ -339,7 +339,7 @@ impl Command for AddCourseSession {
         Self {
             studio_id: Id::example(1),
             course_run_id: Id::example(1),
-            day: "2027-01-19".to_owned(),
+            day: "2027-01-19".into(),
             plan: example_plan(),
         }
     }
@@ -356,7 +356,7 @@ impl Command for AddCourseSession {
         let run = reopened(run, repos)?;
         let setting = setting(&self.studio_id, repos, ask)?;
         let mut form = Form::default();
-        let day: Result<Date, _> = form.read("day", &self.day);
+        let day: Result<Date, _> = form.take("day", &self.day);
         let planned = read_plan(&mut form, &self.plan, &run.service, &run.studio, repos)?;
         let places = places_of(&planned.staging);
         form.check("plan.capacity", places >= run.capacity);
@@ -443,7 +443,7 @@ impl Command for CancelCourseRun {
         Self {
             studio_id: Id::example(1),
             course_run_id: Id::example(1),
-            reason: String::new(),
+            reason: String::new().into(),
         }
     }
 
@@ -453,7 +453,7 @@ impl Command for CancelCourseRun {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let reason = form.maybe_text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         let reason = Some(reason).filter(|reason| !reason.is_empty());
         let run = going_on(&self.course_run_id, &self.studio_id, repos)?;

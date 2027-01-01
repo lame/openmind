@@ -1,5 +1,7 @@
 //! Emails that send themselves.
 
+use openmind_core::locale::Locale;
+use openmind_core::looks::WebAddress;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
@@ -9,6 +11,8 @@ use openmind_core::id::{Id, MediaItem, Person, Product, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines, Typed, or_blank};
+
 /// The words in one language. `{name}` stands for the first name of whoever gets it. In an email
 /// about a pass, `{left}` stands for what is left on it, such as "3 visits", and `{last_day}` for its
 /// last day. The button, the studio's name and address and the way to stop these emails are added
@@ -16,18 +20,15 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AutoLetter {
-    #[schemars(length(min = 1, max = 150))]
-    pub subject: String,
-    #[schemars(length(min = 1, max = 10_000))]
-    pub text: String,
+    pub subject: Line<1, 150>,
+    pub text: Lines<1, 10_000>,
     /// What stands before the link, such as "Book a class".
-    #[schemars(length(min = 1, max = 60))]
-    pub button: String,
+    pub button: Line<1, 60>,
     /// What its reader can answer with one tap, such as "I have been busy". Only for an email after a
     /// first visit or after a while, with as many in each language, in the same order.
     #[serde(default)]
     #[schemars(length(max = 8))]
-    pub answers: Vec<String>,
+    pub answers: Vec<Line<1, 80>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -109,8 +110,8 @@ pub struct ChangeAutoEmail {
     pub occasion: Occasion,
     pub number: u16,
     /// Only for a review, and needed there.
-    #[serde(default)]
-    pub link: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub link: Option<Typed<WebAddress>>,
     pub letters: BTreeMap<String, AutoLetter>,
     /// The first stands above the words, the others below, in every language. Send those it has as
     /// well: leaving them out takes them away.
@@ -140,7 +141,7 @@ pub struct TestAutoEmail {
     pub studio_id: Id<Studio>,
     pub occasion: Occasion,
     /// One of those the email is written in, such as `en` or `es-US`.
-    pub language: String,
+    pub language: Typed<Locale>,
 }
 
 /// The page behind one email. It opens without signing in, so it has no name on it.
@@ -199,8 +200,7 @@ pub struct AnswerLetter {
     pub answer: String,
     /// Whatever they want to add.
     #[serde(default)]
-    #[schemars(length(max = 1_000))]
-    pub note: String,
+    pub note: Lines<0, 1_000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

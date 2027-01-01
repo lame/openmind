@@ -137,7 +137,7 @@ pub const NAMED: &[(&str, &str)] = &[
     ("roo", "SELECT name FROM rooms WHERE room_id = ?"),
     (
         "tim",
-        "SELECT coalesce(t.title, l.note) || ': ' || printf('%.2f h', l.minutes / 60.0) AS name
+        "SELECT coalesce(t.title, l.note) || ': ' || printf('%d:%02d h', l.minutes / 60, l.minutes % 60) AS name
          FROM time_lines AS l LEFT JOIN tasks AS t USING (task_id) WHERE l.time_line_id = ?",
     ),
     ("tag", "SELECT name FROM tags WHERE tag_id = ?"),
@@ -167,7 +167,7 @@ pub const NAMED: &[(&str, &str)] = &[
     ),
     (
         "tax",
-        "SELECT name || ' ' || rate_millionths / 10000.0 || '%' AS name FROM tax_rates WHERE tax_rate_id = ?",
+        "SELECT name || ' ' || rtrim(rtrim(printf('%d.%04d', rate_millionths / 10000, rate_millionths % 10000), '0'), '.') || '%' AS name FROM tax_rates WHERE tax_rate_id = ?",
     ),
     (
         "liv",
@@ -192,8 +192,7 @@ pub const NAMED: &[(&str, &str)] = &[
     ),
     (
         "prc",
-        "SELECT json_extract(said.value, '$.name') || ': ' || CASE WHEN merchants.currency IN ('CLP','ISK','JPY','KRW','PYG','VND','XAF','XOF','XPF')
-                THEN amount_cents ELSE printf('%.2f', amount_cents / 100.0) END
+        "SELECT json_extract(said.value, '$.name') || ': ' || printf('%d.%02d', amount_cents / 100, amount_cents % 100)
            || ' ' || merchants.currency
            || coalesce(', ' || label, '') AS name
          FROM prices JOIN products USING (product_id) JOIN merchants USING (merchant_id),

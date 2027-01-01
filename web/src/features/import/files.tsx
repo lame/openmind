@@ -4,9 +4,9 @@ import { useSendTable } from '../../api/hooks.ts';
 import { csvOf } from '../../domain/csv.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { Failed, SelectField } from '../../parts/form.tsx';
+import { FileField, Form, SelectField } from '../../parts/form.tsx';
+import { found } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
-import { FileInput, FormBody } from '../../ui/field.tsx';
 import { Button, Dialog, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { LayoutForm } from './layout-form.tsx';
 
@@ -135,11 +135,10 @@ function SendForm({ importId, close }: { importId: string; close: () => void }) 
   const messages = useMessages();
   const texts = messages.importPage;
   const { send, sent, busy, failure } = useSendTable(importId);
-  const [wrong, setWrong] = useState<string>();
-  const start = async (file: File | undefined) => {
-    const isSheet = file !== undefined && /\.(xlsx?|numbers|ods|zip|pdf)$/i.test(file.name);
-    setWrong(isSheet ? texts.notCsv : file ? undefined : texts.noFile);
-    if (file !== undefined && !isSheet && (await send(file))) {
+  const [file, setFile] = useState<File>();
+  const isSheet = file !== undefined && /\.(xlsx?|numbers|ods|zip|pdf)$/i.test(file.name);
+  const start = async () => {
+    if (file !== undefined && (await send(file))) {
       close();
     }
   };
@@ -150,33 +149,31 @@ function SendForm({ importId, close }: { importId: string; close: () => void }) 
   };
   return (
     <Dialog title={texts.addFile} onClose={leave}>
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void start(event.currentTarget.querySelector('input')?.files?.[0]);
-        }}
-      >
-        <FormBody>
-          <FileInput
-            name="file"
-            label={texts.file}
-            hint={texts.fileHint}
-            accept=".csv,.txt,.tsv,text/csv"
-            wrong={wrong}
-          />
-        </FormBody>
-        {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
-        <Failed failure={failure} />
-        <Row>
-          <Button busy={busy}>{texts.send}</Button>
-          {!busy && (
+      <Form
+        acting={{ busy, failure }}
+        submit={texts.send}
+        check={() => [
+          ...(file === undefined ? [found('file', 'missing', texts.noFile)] : []),
+          ...(isSheet ? [found('file', 'wrong_form', texts.notCsv)] : []),
+        ]}
+        onSend={() => void start()}
+        more={
+          !busy && (
             <Button quiet onPress={close}>
               {messages.cancel}
             </Button>
-          )}
-        </Row>
-      </form>
+          )
+        }
+      >
+        <FileField
+          name="file"
+          label={texts.file}
+          hint={texts.fileHint}
+          accept=".csv,.txt,.tsv,text/csv"
+          onPick={setFile}
+        />
+        {sent !== null && <p role="status">{texts.sent(Math.round(sent * 100))}</p>}
+      </Form>
     </Dialog>
   );
 }

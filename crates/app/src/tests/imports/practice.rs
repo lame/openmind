@@ -30,8 +30,8 @@ impl Moving {
             import_id: moving.import.clone(),
             question: one.question,
             part: one.part,
-            outside_id: one.outside_id,
-            note: Some("Our rule is kinder".to_owned()),
+            outside_id: one.outside_id.into(),
+            note: Some("Our rule is kinder".into()),
         };
         (moving, says)
     }
@@ -124,15 +124,15 @@ fn a_cancel_that_was_late_there_and_in_time_here_is_explained_by_a_person() {
         import_id: moving.import.clone(),
         question: one.question,
         part: one.part,
-        outside_id: one.outside_id.clone(),
-        note: Some("Our rule is kinder".to_owned()),
+        outside_id: one.outside_id.clone().into(),
+        note: Some("Our rule is kinder".into()),
     };
     assert!(moving.office.act(ANA, &says).is_ok());
     assert_eq!(moving.sums(), [(Business::Classes, 1, 1, 0)]);
     says.note = None;
     assert!(moving.office.act(ANA, &says).is_ok());
     assert_eq!(moving.sums(), [(Business::Classes, 1, 1, 1)]);
-    says.outside_id = "another".to_owned();
+    says.outside_id = "another".into();
     let unknown = moving.office.act(ANA, &says);
     assert_eq!(code(unknown), Some(ProblemCode::NotFound));
     // Going back needs none of it.
@@ -157,8 +157,8 @@ fn whoever_changes_over_says_why_a_difference_may_stay() {
         import_id: moving.import.clone(),
         question: found.question,
         part: found.part,
-        outside_id: found.outside_id,
-        note: Some("Our rule is kinder".to_owned()),
+        outside_id: found.outside_id.into(),
+        note: Some("Our rule is kinder".into()),
     };
     assert!(moving.office.act(ANA, &says).is_ok());
     assert!(moving.cuts_over(None, None).is_ok());

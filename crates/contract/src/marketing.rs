@@ -2,11 +2,15 @@
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::civil::Time;
 use openmind_core::id::{Channel, Id, Idea, MarketingPlan, MediaItem, Person, SocialPost, Studio};
+use openmind_core::looks::{As, WebAddress};
 use openmind_core::posting::PostState;
 use openmind_core::social::{Network, NetworkRules, PostKind, PostProblem};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Lines, Typed, Within, or_blank};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Networks {
@@ -61,18 +65,17 @@ pub enum PostingDay {
 pub struct PostingTime {
     pub weekday: PostingDay,
     /// On the channel's clock, such as `09:30`.
-    pub time: String,
+    pub time: Typed<Time>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateChannel {
     pub network: Network,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// Its public page, beginning with `https://`.
-    #[serde(default)]
-    pub link: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub link: Option<Typed<WebAddress>>,
     /// Leave it out when the channel speaks for the whole company.
     #[serde(default)]
     pub studio_id: Option<Id<Studio>>,
@@ -87,10 +90,9 @@ pub struct ChannelCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeChannel {
     pub channel_id: Id<Channel>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    #[serde(default)]
-    pub link: Option<String>,
+    pub name: Line<1, 80>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub link: Option<Typed<WebAddress>>,
     pub version: u32,
 }
 
@@ -125,8 +127,7 @@ pub enum PlanMeasure {
 #[serde(deny_unknown_fields)]
 pub struct PlanGoal {
     pub measure: PlanMeasure,
-    #[schemars(range(min = 1, max = 1_000_000))]
-    pub target: u32,
+    pub target: Within<u32, 1, 1_000_000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -152,13 +153,12 @@ pub struct MarketingPlanInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateMarketingPlan {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[serde(default)]
     pub goal: Option<PlanGoal>,
     /// Such as `2027-01-04`.
-    pub first_day: String,
-    pub last_day: String,
+    pub first_day: Typed<Date>,
+    pub last_day: Typed<Date>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -170,12 +170,11 @@ pub struct MarketingPlanCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeMarketingPlan {
     pub plan_id: Id<MarketingPlan>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[serde(default)]
     pub goal: Option<PlanGoal>,
-    pub first_day: String,
-    pub last_day: String,
+    pub first_day: Typed<Date>,
+    pub last_day: Typed<Date>,
     pub version: u32,
 }
 
@@ -207,11 +206,9 @@ pub struct IdeaInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateIdea {
-    #[schemars(length(min = 1, max = 80))]
-    pub title: String,
+    pub title: Line<1, 80>,
     #[serde(default)]
-    #[schemars(length(max = 5000))]
-    pub note: String,
+    pub note: Lines<0, 5000>,
     #[serde(default)]
     pub plan_id: Option<Id<MarketingPlan>>,
 }
@@ -225,11 +222,9 @@ pub struct IdeaCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeIdea {
     pub idea_id: Id<Idea>,
-    #[schemars(length(min = 1, max = 80))]
-    pub title: String,
+    pub title: Line<1, 80>,
     #[serde(default)]
-    #[schemars(length(max = 5000))]
-    pub note: String,
+    pub note: Lines<0, 5000>,
     #[serde(default)]
     pub plan_id: Option<Id<MarketingPlan>>,
     pub version: u32,
@@ -247,12 +242,12 @@ pub struct ArchiveIdea {
 pub struct PostBody {
     /// Only some networks show one.
     #[serde(default)]
-    pub title: String,
+    pub title: Line<0, 300>,
     #[serde(default)]
-    pub text: String,
+    pub text: Lines<0, 70_000>,
     /// The studio's own first comment, where the network allows it.
     #[serde(default)]
-    pub first_comment: String,
+    pub first_comment: Lines<0, 70_000>,
     /// In the order they are shown.
     #[serde(default)]
     #[schemars(length(max = 20))]
@@ -340,7 +335,7 @@ pub enum PostWhen {
     /// The first weekly time of the channel that no other post has.
     NextFreeTime,
     At {
-        #[schemars(with = "String")]
+        #[schemars(with = "As<Timestamp>")]
         at: Timestamp,
     },
 }
@@ -371,8 +366,7 @@ pub struct ApprovePost {
 pub struct SendPostBack {
     pub post_id: Id<SocialPost>,
     /// What should change.
-    #[schemars(length(min = 1, max = 1000))]
-    pub note: String,
+    pub note: Lines<1, 1000>,
     pub version: u32,
 }
 
@@ -398,7 +392,7 @@ pub struct CancelPost {
 pub struct MarkPosted {
     pub post_id: Id<SocialPost>,
     /// Where it stands, beginning with `https://`.
-    #[serde(default)]
-    pub link: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub link: Option<Typed<WebAddress>>,
     pub version: u32,
 }

@@ -158,7 +158,7 @@ impl Command for AddWebhook {
 
     fn example() -> Self {
         Self {
-            address: "https://www.example.com/hooks/openmind".to_owned(),
+            address: "https://www.example.com/hooks/openmind".into(),
             kinds: vec![PublicEventKind::OrderPaid, PublicEventKind::BookingChanged],
         }
     }
@@ -169,7 +169,7 @@ impl Command for AddWebhook {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<WebhookSecret, Stop> {
         let mut form = Form::default();
-        let address = form.read::<CalledAddress>("address", &self.address);
+        let address = form.take("address", &self.address);
         if self.kinds.is_empty() {
             form.refuse("kinds", FieldCode::Missing);
         }

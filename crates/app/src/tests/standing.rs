@@ -31,7 +31,7 @@ impl Private {
             appointment_option_id: self.option.clone(),
             instructor_id: id(BO),
             person_id: id(person),
-            from: FRIDAY.to_owned(),
+            from: FRIDAY.to_owned().into(),
             ..StartStandingTime::example()
         }
     }
@@ -59,7 +59,7 @@ impl Private {
         let end = EndStandingTime {
             studio_id: id(1),
             standing_id: standing.clone(),
-            last_day: last_day.to_owned(),
+            last_day: last_day.to_owned().into(),
             version,
         };
         self.desk.act(who, &end)
@@ -251,10 +251,10 @@ fn nobody_else_gets_the_time_beyond_the_days_that_are_made() {
     let series = |time| CreateSeries {
         studio_id: id(1),
         service_id: classes.service.clone(),
-        from: "2027-02-05".to_owned(),
+        from: "2027-02-05".into(),
         repeats: Repeats {
             days: vec![Day::Friday],
-            every_weeks: 1,
+            every_weeks: 1.into(),
             until: None,
         },
         plan: classes.plan(time),
@@ -320,7 +320,7 @@ fn it_ends_after_a_last_day_and_the_time_is_free_again() {
     let stale = EndStandingTime {
         studio_id: super::id(1),
         standing_id: id.clone(),
-        last_day: "2027-01-10".to_owned(),
+        last_day: "2027-01-10".into(),
         version: 1,
     };
     assert_eq!(
@@ -369,17 +369,20 @@ fn only_the_desk_or_who_gives_it_starts_one() {
     let by_client = private.desk.act(EVE, &asked);
     assert_eq!(code(by_client), Some(ProblemCode::NotAllowed));
     let odd = StartStandingTime {
-        from: "2026-12-01".to_owned(),
-        time: "25:00".to_owned(),
-        every_weeks: 0,
-        until: Some("2026-11-01".to_owned()),
+        time: "25:00".into(),
+        every_weeks: 0.into(),
         ..asked.clone()
     };
-    let fields: Vec<_> = wrong(private.desk.act(BO, &odd))
-        .into_iter()
-        .map(|(field, _)| field)
-        .collect();
-    assert_eq!(fields, ["from", "time", "every_weeks", "until"]);
+    let past = StartStandingTime {
+        from: "2026-12-01".into(),
+        until: Some("2026-11-01".into()),
+        ..asked.clone()
+    };
+    for (odd, expected) in [(odd, ["time", "every_weeks"]), (past, ["from", "until"])] {
+        let fields = wrong(private.desk.act(BO, &odd)).into_iter();
+        let fields: Vec<_> = fields.map(|(field, _)| field).collect();
+        assert_eq!(fields, expected);
+    }
     assert!(private.desk.act(BO, &asked).is_ok());
 }
 
@@ -388,10 +391,10 @@ fn class_series(private: &Private, from: &str, time: &str) -> CreateSeries {
     CreateSeries {
         studio_id: id(1),
         service_id: classes.service.clone(),
-        from: from.to_owned(),
+        from: from.to_owned().into(),
         repeats: Repeats {
             days: vec![Day::Friday],
-            every_weeks: 1,
+            every_weeks: 1.into(),
             until: None,
         },
         plan: classes.plan(time),
@@ -427,16 +430,16 @@ fn a_class_that_has_its_time_can_still_be_edited() {
     let edit = |time, capacity| ChangeSession {
         studio_id: id(1),
         session_id: class.session_id.clone(),
-        day: "2027-03-05".to_owned(),
+        day: "2027-03-05".into(),
         plan: Plan {
             capacity,
             ..classes.plan(time)
         },
         version: 1,
     };
-    let later = private.desk.act(ANA, &edit("10:15", 8));
+    let later = private.desk.act(ANA, &edit("10:15", 8.into()));
     assert_eq!(code(later), Some(ProblemCode::RoomTaken));
-    assert!(private.desk.act(ANA, &edit("10:30", 8)).is_ok());
+    assert!(private.desk.act(ANA, &edit("10:30", 8.into())).is_ok());
 }
 
 #[test]
@@ -470,7 +473,7 @@ fn an_option_that_changes_its_rooms_takes_the_standing_time_along() {
 fn the_client_must_be_here_and_free_also_months_ahead() {
     let private = Private::open();
     let far = |person| StartStandingTime {
-        from: "2027-02-19".to_owned(),
+        from: "2027-02-19".into(),
         ..private.fridays(person)
     };
     let nobody = private.desk.act(CY, &far(88));
@@ -497,7 +500,7 @@ fn the_client_must_be_here_and_free_also_months_ahead() {
     let started = private.start(EVE);
     assert_eq!(started.not_free[0].to_string(), "2027-02-19");
     let seconds = StartStandingTime {
-        time: "10:00:30".to_owned(),
+        time: "10:00:30".into(),
         ..private.fridays(EVE)
     };
     assert_eq!(wrong(private.desk.act(CY, &seconds))[0].0, "time");
@@ -529,8 +532,8 @@ fn every_second_week_leaves_the_other_weeks_free() {
     let started: StandingTimeStarted = read(private.desk.act(
         CY,
         &StartStandingTime {
-            every_weeks: 2,
-            until: Some("2027-02-19".to_owned()),
+            every_weeks: 2.into(),
+            until: Some("2027-02-19".into()),
             ..private.fridays(EVE)
         },
     ));
@@ -561,7 +564,7 @@ fn those_without_a_pass_hold_up_nobody() {
     private.desk.give_pass(FLO, 5);
     private.start(EVE);
     let later = StartStandingTime {
-        time: "11:30".to_owned(),
+        time: "11:30".into(),
         ..private.fridays(FLO)
     };
     assert!(private.desk.act(CY, &later).is_ok());
@@ -609,13 +612,13 @@ fn a_new_series_never_gets_a_standing_time_however_late_they_meet() {
     assert_eq!(code(far), Some(ProblemCode::RoomTaken));
     let other = Private::open();
     let eighth = StartStandingTime {
-        every_weeks: 8,
+        every_weeks: 8.into(),
         ..other.fridays(EVE)
     };
     assert!(other.desk.act(CY, &eighth).is_ok());
     // They meet in June for the first time.
     let mut third = class_series(&other, "2027-01-29", "10:30");
-    third.repeats.every_weeks = 3;
+    third.repeats.every_weeks = 3.into();
     let third = other.desk.act(ANA, &third);
     assert_eq!(code(third), Some(ProblemCode::RoomTaken));
 }
@@ -631,7 +634,7 @@ fn a_series_that_was_there_first_can_still_be_changed_but_not_into_more() {
     let change = |time, capacity| ChangeSeries {
         studio_id: id(1),
         series_id: made.series_id.clone(),
-        from: "2027-02-19".to_owned(),
+        from: "2027-02-19".into(),
         repeats: series.repeats.clone(),
         plan: Plan {
             capacity,
@@ -639,9 +642,9 @@ fn a_series_that_was_there_first_can_still_be_changed_but_not_into_more() {
         },
         version: 1,
     };
-    let moved = private.desk.act(ANA, &change("10:15", 8));
+    let moved = private.desk.act(ANA, &change("10:15", 8.into()));
     assert_eq!(code(moved), Some(ProblemCode::RoomTaken));
-    let smaller = private.desk.act(ANA, &change("10:30", 8));
+    let smaller = private.desk.act(ANA, &change("10:30", 8.into()));
     assert!(smaller.is_ok(), "{smaller:?}");
 }
 
@@ -657,7 +660,7 @@ fn new_rooms_are_given_out_one_by_one_and_in_the_same_studio() {
     );
     private.start(EVE);
     let second = StartStandingTime {
-        time: "11:30".to_owned(),
+        time: "11:30".into(),
         ..private.fridays(FLO)
     };
     assert!(private.desk.act(CY, &second).is_ok());
@@ -678,7 +681,7 @@ fn new_rooms_are_given_out_one_by_one_and_in_the_same_studio() {
 fn a_client_is_not_given_the_same_hour_twice() {
     let private = Private::open();
     let far = StartStandingTime {
-        from: "2027-02-19".to_owned(),
+        from: "2027-02-19".into(),
         ..private.fridays(EVE)
     };
     assert!(private.desk.act(CY, &far).is_ok());

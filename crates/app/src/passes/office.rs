@@ -251,7 +251,7 @@ impl Command for SetPassEnd {
     fn example() -> Self {
         Self {
             pass_id: Id::example(1),
-            until: jiff::civil::Date::constant(2027, 6, 30),
+            until: "2027-06-30".into(),
         }
     }
 
@@ -266,7 +266,8 @@ impl Command for SetPassEnd {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let pass = own(&self.pass_id, repos, ask)?;
-        set_end(pass, self.until, repos, ask)
+        let until = Form::default().take("until", &self.until)?;
+        set_end(pass, until, repos, ask)
     }
 }
 

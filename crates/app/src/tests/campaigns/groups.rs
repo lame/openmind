@@ -1,6 +1,7 @@
 //! Who fits a group. The database answers, and a plain rule in Rust says the same about people
 //! made up at random.
 
+use openmind_contract::typed::Within;
 use std::num::{NonZeroU8, NonZeroU16};
 
 use jiff::Span;
@@ -169,13 +170,13 @@ impl Dice {
             tag_ids: self.some_of(16),
             without_tag_ids: self.some_of(16),
             service_ids: self.some_of(10),
-            visited_within_days: self.maybe(1, 50),
-            away_for_days: self.maybe(1, 50),
-            min_visits,
-            max_visits: self.maybe(min_visits.unwrap_or(0), 4),
-            first_visit_within_days: self.maybe(1, 60),
-            pass_ends_within_days: self.maybe(0, 40),
-            max_visits_left: self.maybe(1, 6),
+            visited_within_days: self.maybe(1, 50).map(Into::into),
+            away_for_days: self.maybe(1, 50).map(Into::into),
+            min_visits: min_visits.map(Into::into),
+            max_visits: self.maybe(min_visits.unwrap_or(0), 4).map(Into::into),
+            first_visit_within_days: self.maybe(1, 60).map(Into::into),
+            pass_ends_within_days: self.maybe(0, 40).map(Into::into),
+            max_visits_left: self.maybe(1, 6).map(Into::into),
             holds: holds.get(kind).copied(),
         }
     }
@@ -233,13 +234,14 @@ impl Someone {
     }
 
     fn fits_visits(&self, audience: &Audience) -> bool {
-        let within = audience.visited_within_days.map(i64::from);
+        let within = audience.visited_within_days.map(|n| i64::from(n.get()));
         let classes = &audience.service_ids;
         let mut counted = self.came(audience.of);
         counted.retain(|visit| within.is_none_or(|within| visit.ago < within));
         counted.retain(|visit| classes.is_empty() || classes.contains(&id(visit.class)));
         let counted = u16::try_from(counted.len()).unwrap();
-        match (audience.min_visits, audience.max_visits) {
+        let most = audience.max_visits.map(Within::get);
+        match (audience.min_visits.map(Within::get), most) {
             (Some(least), most) => (least..=most.unwrap_or(u16::MAX)).contains(&counted),
             (None, Some(0)) => counted == 0,
             (None, most) => {
@@ -256,8 +258,11 @@ impl Someone {
             let all = self.visits_at(audience.of);
             first.is_some() && !all.iter().any(|visit| visit.is_near(i64::from(days)))
         };
-        audience.first_visit_within_days.is_none_or(is_new)
-            && audience.away_for_days.is_none_or(is_away)
+        audience
+            .first_visit_within_days
+            .map(Within::get)
+            .is_none_or(is_new)
+            && audience.away_for_days.map(Within::get).is_none_or(is_away)
     }
 
     /// As booking sees it.
@@ -338,8 +343,8 @@ impl Someone {
         };
         let ends_then = audience.pass_ends_within_days;
         let left = audience.max_visits_left;
-        ends_then.is_none_or(|days| has_pass && ends(days))
-            && left.is_none_or(|most| has_pass && runs_out(most))
+        ends_then.is_none_or(|days| has_pass && ends(days.get()))
+            && left.is_none_or(|most| has_pass && runs_out(most.get()))
     }
 
     fn fits_tags(&self, audience: &Audience) -> bool {
@@ -542,8 +547,8 @@ fn a_month_from_january_31_ends_with_february() {
         pass_ends_within_days: Some(days),
         ..Audience::default()
     };
-    assert_eq!(office.fit(within(53)).1, 0);
-    assert_eq!(office.fit(within(54)).1, 1);
+    assert_eq!(office.fit(within(53.into())).1, 0);
+    assert_eq!(office.fit(within(54.into())).1, 1);
 }
 
 #[test]
@@ -593,27 +598,38 @@ fn a_tag_that_was_removed_widens_no_group_and_can_be_taken_out() {
 #[test]
 fn a_group_that_nobody_can_be_in_is_refused() {
     let office = town(&[]);
+    let fields = |audience| -> Vec<String> {
+        let create = CreateCampaign {
+            audience,
+            ..CreateCampaign::example()
+        };
+        let fields = wrong(office.act(BO, &create)).into_iter();
+        fields.map(|(field, _)| field).collect()
+    };
     let odd = Audience {
-        min_visits: Some(5),
-        max_visits: Some(2),
-        first_visit_within_days: Some(0),
-        max_visits_left: Some(0),
-        pass_ends_within_days: Some(4_000),
-        service_ids: vec![id(9)],
-        without_tag_ids: vec![id(9)],
+        first_visit_within_days: Some(0.into()),
+        max_visits_left: Some(0.into()),
+        pass_ends_within_days: Some(4_000.into()),
         ..Audience::default()
     };
-    let create = CreateCampaign {
-        audience: odd,
-        ..CreateCampaign::example()
-    };
-    let fields = wrong(office.act(BO, &create)).into_iter();
     assert_eq!(
-        fields.map(|(field, _)| field).collect::<Vec<_>>(),
+        fields(odd),
         [
             "audience.first_visit_within_days",
             "audience.pass_ends_within_days",
             "audience.max_visits_left",
+        ]
+    );
+    let empty = Audience {
+        min_visits: Some(5.into()),
+        max_visits: Some(2.into()),
+        service_ids: vec![id(9)],
+        without_tag_ids: vec![id(9)],
+        ..Audience::default()
+    };
+    assert_eq!(
+        fields(empty),
+        [
             "audience.max_visits",
             "audience.without_tag_ids",
             "audience.service_ids",
@@ -625,7 +641,7 @@ fn a_group_that_nobody_can_be_in_is_refused() {
 fn an_email_from_before_these_questions_keeps_its_group() {
     let old = r#"{"of":"studio","tag_ids":[],"visited_within_days":30,"away_for_days":null}"#;
     let wanted = Audience {
-        visited_within_days: Some(30),
+        visited_within_days: Some(30.into()),
         ..Audience::default()
     };
     assert_eq!(serde_json::from_str::<Audience>(old).unwrap(), wanted);

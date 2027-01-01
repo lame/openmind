@@ -1,9 +1,12 @@
 //! Who works here, and what each of them may do.
 
 use openmind_core::access::{Permission, Role};
+use openmind_core::contact::Email;
 use openmind_core::id::{CustomRole, Id, Person, RoleGrant, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Typed, or_blank};
 
 /// One of the roles that every company has, or one that this company made.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -72,8 +75,7 @@ pub struct CustomRoleInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateRole {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[schemars(length(min = 1))]
     pub permissions: Vec<Permission>,
 }
@@ -88,8 +90,7 @@ pub struct RoleCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeRole {
     pub custom_role_id: Id<CustomRole>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[schemars(length(min = 1))]
     pub permissions: Vec<Permission>,
     /// The version that was seen before the change. A stale one is refused.
@@ -113,8 +114,8 @@ pub struct GiveRole {
     /// Needed with the first role and with that of an owner, and only then: the email with which they
     /// sign in, as they told it. It is added if they do not have it yet, and every other way into
     /// their account ends.
-    #[serde(default)]
-    pub email: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub email: Option<Typed<Email>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

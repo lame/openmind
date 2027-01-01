@@ -131,7 +131,9 @@ actions from which the API, the web types and the agent tools are made ([#2](htt
 the web interface ([#74](https://github.com/lame/openmind/pull/74), [#77](https://github.com/lame/openmind/pull/77)). Tests that follow each role through its work
 ([#178](https://github.com/lame/openmind/issues/178)): `tests/worker/journeys`. A page
 that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/issues/179)). A smaller Worker, and what
-its size limit is for ([#191](https://github.com/lame/openmind/issues/191)).
+its size limit is for ([#191](https://github.com/lame/openmind/issues/191)). Packages are compared with the
+public lists of known vulnerabilities ([#206](https://github.com/lame/openmind/issues/206)). The tests of the commit
+hooks no longer run all other tests inside them, which took most of an hour.
 
 **For v0.1:**
 
@@ -140,6 +142,7 @@ its size limit is for ([#191](https://github.com/lame/openmind/issues/191)).
 
 **Open:**
 
+- [#195](https://github.com/lame/openmind/issues/195) Typed fields, and mistakes said while people type: built for most forms. The rest is in [untyped-fields.md](untyped-fields.md)
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 
@@ -162,7 +165,7 @@ courses ([#36](https://github.com/lame/openmind/pull/36)), emails about bookings
 **Done:** The books ([#15](https://github.com/lame/openmind/pull/15)), products and prices ([#22](https://github.com/lame/openmind/pull/22)), passes and desk sales ([#27](https://github.com/lame/openmind/pull/27)), memberships ([#30](https://github.com/lame/openmind/pull/30), [#39](https://github.com/lame/openmind/pull/39)), cards with
 the studio's own Stripe account ([#35](https://github.com/lame/openmind/pull/35)), screens ([#43](https://github.com/lame/openmind/pull/43)), Stripe's fees and payouts, cash ([#46](https://github.com/lame/openmind/pull/46)), discount codes ([#49](https://github.com/lame/openmind/pull/49)),
 credit and gift cards ([#50](https://github.com/lame/openmind/pull/50)), receipts and the nightly count ([#54](https://github.com/lame/openmind/pull/54)), bills and deposits ([#56](https://github.com/lame/openmind/pull/56)), late fees, paying while
-booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)).
+booking and the card reader ([#66](https://github.com/lame/openmind/pull/66)), one exact type for every amount, with checks that keep it ([#198](https://github.com/lame/openmind/pull/198)).
 
 **For v0.1:**
 
@@ -227,6 +230,7 @@ client's data is written down and what was missing is mended ([#181](https://git
 
 **Done:** The installer, upgrade, going back, doctor, backup, restore over live data with today’s money and access kept, and the guide ([#83](https://github.com/lame/openmind/pull/83)).
 The small repository behind a deploy button, and the page that makes its secrets ([#173](https://github.com/lame/openmind/pull/173)).
+The check that PostgreSQL understands new SQL too, and a budget of statements for ten common actions ([#199](https://github.com/lame/openmind/issues/199)).
 
 **For v0.1:**
 
@@ -398,7 +402,8 @@ Each piece of work takes a range, so that two never use the same number.
 | 0200 to 0204 | What stays of today after a restore | 0200 |
 | 0205 to 0209 | Who gets in to a client's account, and guardians who work here | 0205 |
 | 0210 to 0214 | Disputed payments | 0210 |
+| 0215 to 0219 | Counting tries to sign in by network | 0215 |
 | 0220 to 0229 | Records in a PostgreSQL hosted elsewhere | |
-| **From 0230** | **The next work. Write your range here.** 0215 to 0219 are free too | |
+| **From 0230** | **The next work. Write your range here** | |
 
 `READABLE_FROM` in the same file is the number of steps, until the first release.

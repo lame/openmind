@@ -340,6 +340,24 @@ export function FormBody({ children }: { children: ReactNode }) {
   );
 }
 
+/** Says something to whoever hears the page. Empty until there is something, so that it is noticed. */
+export const Heard = ({ children }: { children: string }) => (
+  <div aria-live="polite" className={style['heard']}>
+    {children}
+  </div>
+);
+
+/** What a field is called on the page. */
+export function labelOf(form: HTMLFormElement, name: string): string {
+  const field = [...form.elements].find((one) => one.getAttribute('name') === name);
+  const group = field?.closest('fieldset')?.querySelector('legend');
+  const own =
+    field instanceof HTMLButtonElement
+      ? null
+      : form.querySelector(`label[for="${CSS.escape(field?.id ?? '')}"]`);
+  return (own ?? group)?.textContent ?? '';
+}
+
 /** Goes to the first field that something is wrong with. */
 export function toWrong(form: HTMLFormElement): void {
   form.querySelector<HTMLElement>('[data-wrong] :is(input, select, textarea, button)')?.focus();

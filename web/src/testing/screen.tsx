@@ -34,7 +34,7 @@ export const NEVER = Symbol('never');
 
 export const harbour: Schemas['Instance'] = {
   name: 'Harbour Yoga',
-  brand: {},
+  brand: { color: null },
   languages: ['en', 'es'],
   sign_in_with: [],
   api: { oldest: 1, newest: 1 },
@@ -211,9 +211,10 @@ export function open(
 }
 
 export async function type(label: string, text: string): Promise<void> {
-  fireEvent.change(await screen.findByLabelText(label), {
-    target: { value: text },
-  });
+  const field = await screen.findByLabelText(label);
+  // As a browser does it: one while someone types, and one when they are done.
+  fireEvent.input(field, { target: { value: text } });
+  fireEvent.change(field, { target: { value: text } });
 }
 
 export async function press(name: string): Promise<void> {

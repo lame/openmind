@@ -1,5 +1,7 @@
 //! Feature flags, and the segments of visitors that they use.
 
+use openmind_core::looks::As;
+use openmind_core::slug::Slug;
 use std::collections::BTreeMap;
 
 use jiff::Timestamp;
@@ -12,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::sign_in::Token;
+use crate::typed::{Line, Lines, Typed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -27,11 +30,10 @@ pub enum FlagState {
 #[serde(deny_unknown_fields)]
 pub struct CreateFlag {
     /// Its name in code, such as `new-heading`. Small letters, digits and dashes. It never changes.
-    pub key: String,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub key: Typed<Slug>,
+    pub name: Line<1, 80>,
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 5000>,
     pub purpose: Purpose,
     pub value_kind: ValueKind,
     /// 2 to 20. A switch may leave them out, and then has `on` and `off`.
@@ -40,7 +42,7 @@ pub struct CreateFlag {
     /// Whether a web page may ask for it. Then anyone can see its values.
     pub for_sites: bool,
     #[serde(default)]
-    pub tags: Vec<String>,
+    pub tags: Vec<Line<1, 40>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -52,16 +54,15 @@ pub struct FlagCreated {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ChangeFlag {
-    pub key: String,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub key: Typed<Slug>,
+    pub name: Line<1, 80>,
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 5000>,
     pub purpose: Purpose,
     /// Once the flag was set, more can be added, but none taken away or given another value.
     pub variations: Vec<Variation>,
     #[serde(default)]
-    pub tags: Vec<String>,
+    pub tags: Vec<Line<1, 40>>,
     /// Whom to ask about it.
     #[serde(default)]
     pub keeper_id: Option<Id<Person>>,
@@ -75,7 +76,7 @@ pub struct ChangeFlag {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetFlagState {
-    pub key: String,
+    pub key: Typed<Slug>,
     pub state: FlagState,
     /// Whether a web page may ask for it. Then anyone can see its values.
     pub for_sites: bool,
@@ -85,13 +86,13 @@ pub struct SetFlagState {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetFlag {
-    pub key: String,
+    pub key: Typed<Slug>,
     pub environment: Environment,
     /// All of them are made, or none.
     pub steps: Vec<FlagStep>,
     /// Why. It stays in the history.
     #[serde(default)]
-    pub note: String,
+    pub note: Line<0, 300>,
     /// The version of the setting that was seen.
     pub version: u32,
     /// The version of the flag itself that was seen, because its values belong to what is set.
@@ -143,7 +144,7 @@ pub struct SettingInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GetFlagHistory {
-    pub key: String,
+    pub key: Typed<Slug>,
     pub environment: Environment,
     /// Only those before this version.
     #[serde(default)]
@@ -269,11 +270,10 @@ pub struct FlagSegmentInfo {
 #[serde(deny_unknown_fields)]
 pub struct SaveFlagSegment {
     /// Small letters, digits and dashes. It never changes.
-    pub key: String,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub key: Typed<Slug>,
+    pub name: Line<1, 80>,
     #[serde(default)]
-    pub description: String,
+    pub description: Lines<0, 5000>,
     /// Whoever fits one of them is in it.
     #[serde(default)]
     pub rules: Vec<SegmentRule>,
@@ -284,7 +284,7 @@ pub struct SaveFlagSegment {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct RemoveFlagSegment {
-    pub key: String,
+    pub key: Typed<Slug>,
     pub version: u32,
 }
 
@@ -299,7 +299,7 @@ pub struct ListInSegment {
     pub place: SegmentPlace,
     /// From then on only the rules count for them again.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub until: Option<Timestamp>,
 }
 
@@ -343,16 +343,16 @@ pub struct SegmentKey {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PlanFlagChange {
-    pub key: String,
+    pub key: Typed<Slug>,
     pub environment: Environment,
     /// All of them are made, or none.
     pub steps: Vec<FlagStep>,
     /// Why.
     #[serde(default)]
-    pub note: String,
+    pub note: Line<0, 300>,
     /// Without it, as soon as it is approved.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub at: Option<Timestamp>,
 }
 
@@ -417,7 +417,7 @@ pub struct FlagPlanInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateFlagTrigger {
-    pub key: String,
+    pub key: Typed<Slug>,
     pub environment: Environment,
     pub turns_on: bool,
 }

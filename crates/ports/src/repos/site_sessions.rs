@@ -3,9 +3,10 @@
 
 use jiff::Timestamp;
 use openmind_core::id::{Challenge, Id, Person, Site, SiteSession};
-use openmind_core::sign_in::ChallengeFacts;
+use openmind_core::sign_in::{ChallengeFacts, CodesSent};
 use openmind_core::site::Origin;
 
+use super::sign_in::CodeAsked;
 use crate::database::DbFault;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +36,8 @@ pub struct NewSiteCode {
     pub place: SitePlace,
     /// A keyed hash of the address.
     pub subject_hash: String,
+    /// The same of the address together with the network that asked for the code.
+    pub from_hash: String,
     pub address_sealed: String,
     pub language: String,
     pub tries_left: u8,
@@ -73,8 +76,9 @@ pub struct SiteGrantRow {
 pub trait SiteSessionRepo {
     fn add_code(&self, new: &NewSiteCode, at: Timestamp) -> Result<(), DbFault>;
     fn code(&self, id: &Id<Challenge>) -> Result<Option<SiteCodeRow>, DbFault>;
-    /// How many went to this address since then, for any website.
-    fn count_codes(&self, subject_hash: &str, since: Timestamp) -> Result<u32, DbFault>;
+    /// Those that went to this address since then, for any website.
+    fn site_codes_sent(&self, asked: CodeAsked<'_>, since: Timestamp)
+    -> Result<CodesSent, DbFault>;
     fn add_grant(&self, new: &NewSiteGrant, at: Timestamp) -> Result<(), DbFault>;
     fn grant(&self, code_hash: &str) -> Result<Option<SiteGrantRow>, DbFault>;
     fn spend_site_try(&self, id: &Id<Challenge>) -> Result<(), DbFault>;

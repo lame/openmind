@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use openmind_core::backup::Line;
 use openmind_ports::backups::Copier;
 use openmind_ports::database::{Database, DbFault, Sql, Table};
+use openmind_ports::two_texts;
 
 use crate::migrations::{self, MigrateFault};
 use crate::repos::SqlStore;
@@ -144,7 +145,10 @@ impl Filling {
     /// In this transaction a row may come before another of its table that it points to. All of
     /// it is checked at the end.
     pub fn check_later(tx: &impl Sql) -> Result<(), DbFault> {
-        tx.script("PRAGMA defer_foreign_keys = ON")
+        tx.script(two_texts!(
+            sqlite: "PRAGMA defer_foreign_keys = ON",
+            postgres: "SET CONSTRAINTS ALL DEFERRED",
+        ))
     }
 
     pub fn add(&mut self, tx: &impl Sql, line: Line<'_>) -> Result<(), DbFault> {

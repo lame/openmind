@@ -4,7 +4,7 @@ use jiff::Timestamp;
 use openmind_core::id::{AuthSession, Challenge, Id, Person};
 use openmind_core::linked::LinkedApp;
 use openmind_core::outside::Provider;
-use openmind_core::sign_in::{ChallengeFacts, Client, Proof};
+use openmind_core::sign_in::{ChallengeFacts, Client, CodesSent, Proof};
 use serde::{Deserialize, Serialize};
 
 use crate::database::DbFault;
@@ -45,12 +45,23 @@ pub struct ChallengeData {
     pub apps: Vec<LinkedApp>,
 }
 
+/// Keyed hashes of what someone asks a code for.
+#[derive(Clone, Copy, Debug)]
+pub struct CodeAsked<'a> {
+    /// Of the address.
+    pub subject: &'a str,
+    /// Of the address together with the network that asks.
+    pub from: &'a str,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewChallenge {
     pub id: Id<Challenge>,
     pub kind: ChallengeKind,
     /// A keyed hash of what it is about, such as an address.
     pub subject_hash: String,
+    /// Of a code: a keyed hash of the address together with the network that asked for it.
+    pub from_hash: Option<String>,
     pub data: ChallengeData,
     pub tries_left: u8,
     pub expires_at: Timestamp,
@@ -98,14 +109,14 @@ pub trait SignInRepo {
         kind: ChallengeKind,
         subject_hash: &str,
     ) -> Result<Option<ChallengeRow>, DbFault>;
-    /// How many about a subject end after a moment.
-    fn count_challenges(
+    /// The codes about a subject that end after a moment.
+    fn codes_sent(
         &self,
         kind: ChallengeKind,
-        subject_hash: &str,
+        asked: CodeAsked<'_>,
         ending_after: Timestamp,
-    ) -> Result<u32, DbFault>;
-    /// The same, but only those with a wrong try that never ended well.
+    ) -> Result<CodesSent, DbFault>;
+    /// How many about a subject end after a moment, had a wrong try and never ended well.
     fn count_failed(
         &self,
         kind: ChallengeKind,

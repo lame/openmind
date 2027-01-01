@@ -1,3 +1,4 @@
+import { type Cents, sumOf } from '../../domain/cents.ts';
 import { dayIn } from '../../domain/days.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -16,8 +17,7 @@ interface Asked {
   readonly currency: string;
 }
 
-const payOf = (people: readonly ToPay[]): number =>
-  people.reduce((all, { to_pay }) => all + to_pay, 0);
+const payOf = (people: readonly ToPay[]): Cents => sumOf(people.map(({ to_pay }) => to_pay));
 
 /** Says once more what is about to be fixed for good. */
 export function Release({

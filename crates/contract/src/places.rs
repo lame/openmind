@@ -1,9 +1,14 @@
 //! Studios, the addresses they have, and the rooms there.
 
 use openmind_core::id::{Id, Location, Room, Studio};
+use openmind_core::locale::Locale;
+use openmind_core::looks::Country;
 use openmind_core::studio::{StudioState, StudioStyle};
+use openmind_core::zone::Zone;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Typed, Within};
 
 /// The studios that are open, for everyone.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -37,15 +42,22 @@ pub struct LocationInfo {
 pub struct Address {
     /// The street and number, and what else stands above the city.
     #[schemars(length(min = 1, max = 3))]
-    pub lines: Vec<String>,
-    pub city: String,
+    pub lines: Vec<Line<0, 120>>,
+    pub city: Line<1, 80>,
     /// A state or province, where addresses have one.
     #[serde(default)]
-    pub region: String,
+    pub region: Line<0, 80>,
     #[serde(default)]
-    pub postal_code: String,
+    pub postal_code: Line<0, 80>,
     /// Two letters, such as `US`.
-    pub country: String,
+    pub country: Typed<Country>,
+}
+
+impl Address {
+    /// What stands above the city.
+    pub fn street(&self) -> Vec<&str> {
+        self.lines.iter().map(Line::as_typed).collect()
+    }
 }
 
 /// Every studio with its rooms, for staff.
@@ -77,11 +89,10 @@ pub struct RoomInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateStudio {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub style: StudioStyle,
-    pub time_zone: String,
-    pub language: String,
+    pub time_zone: Typed<Zone>,
+    pub language: Typed<Locale>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -94,11 +105,10 @@ pub struct StudioCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeStudio {
     pub studio_id: Id<Studio>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub style: StudioStyle,
-    pub time_zone: String,
-    pub language: String,
+    pub time_zone: Typed<Zone>,
+    pub language: Typed<Locale>,
     pub version: u32,
 }
 
@@ -120,8 +130,7 @@ pub struct CloseStudio {
 #[serde(deny_unknown_fields)]
 pub struct CreateLocation {
     pub studio_id: Id<Studio>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub address: Address,
 }
 
@@ -135,8 +144,7 @@ pub struct LocationCreated {
 pub struct ChangeLocation {
     pub studio_id: Id<Studio>,
     pub location_id: Id<Location>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     pub address: Address,
     pub version: u32,
 }
@@ -154,11 +162,9 @@ pub struct ArchiveLocation {
 pub struct CreateRoom {
     pub studio_id: Id<Studio>,
     pub location_id: Id<Location>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// How many people fit.
-    #[schemars(range(min = 1, max = 10_000))]
-    pub capacity: u32,
+    pub capacity: Within<u32, 1, 10_000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -171,10 +177,8 @@ pub struct RoomCreated {
 pub struct ChangeRoom {
     pub studio_id: Id<Studio>,
     pub room_id: Id<Room>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    #[schemars(range(min = 1, max = 10_000))]
-    pub capacity: u32,
+    pub name: Line<1, 80>,
+    pub capacity: Within<u32, 1, 10_000>,
     pub version: u32,
 }
 

@@ -1,5 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
+import { type Cents, ZERO } from '../../domain/cents.ts';
 import { amountOf } from '../../domain/money.ts';
+import { bpsOf } from '../../domain/percent.ts';
 import type { Typed } from '../../domain/typed.ts';
 import type { Terms } from './place.ts';
 
@@ -43,9 +45,6 @@ export const needsOf = (kind: Kind): readonly string[] => [
   ...(kind === 'share' ? ['share'] : []),
 ];
 
-const isPercent = (text: string): boolean =>
-  /^\d{1,3}([.,]\d{1,2})?$/.test(text) && Number(text.replace(',', '.')) <= 100;
-
 /** A bonus needs both of its fields. One alone would be lost without a word. */
 const halfBonus = (typed: Typed): readonly string[] => {
   const [above, extra] = [typed.text('above'), typed.text('extra')];
@@ -63,14 +62,12 @@ export function misfitsOf(kind: Kind, typed: Typed, currency: string): readonly 
     ...[...needs, ...may].filter(
       (name) => isFilled(name) && amountOf(typed.text(name), currency) === null,
     ),
-    ...percents.filter((name) => isFilled(name) && !isPercent(typed.text(name))),
+    ...percents.filter((name) => isFilled(name) && bpsOf(typed.text(name)) === null),
     ...(kind === 'per_session' ? halfBonus(typed) : []),
   ];
 }
 
-const bps = (text: string): number => Math.round(Number(text.replace(',', '.')) * 100);
-
-const maybeAmount = (typed: Typed, name: string, currency: string): number | null =>
+const maybeAmount = (typed: Typed, name: string, currency: string): Cents | null =>
   typed.text(name) === '' ? null : amountOf(typed.text(name), currency);
 
 function bonusOf(typed: Typed, currency: string): Schemas['Bonus'] | null {
@@ -80,7 +77,8 @@ function bonusOf(typed: Typed, currency: string): Schemas['Bonus'] | null {
 
 /** What was typed, once nothing in it is missing or wrong. */
 export function termsOf(kind: Kind, typed: Typed, currency: string): Terms {
-  const amount = (name: string): number => amountOf(typed.text(name), currency) ?? 0;
+  const amount = (name: string): Cents => amountOf(typed.text(name), currency) ?? ZERO;
+  const part = (name: string): number => bpsOf(typed.text(name)) ?? 0;
   const who = typed.text('who') === 'had_a_place' ? 'had_a_place' : 'came';
   switch (kind) {
     case 'per_session':
@@ -98,8 +96,8 @@ export function termsOf(kind: Kind, typed: Typed, currency: string): Terms {
     case 'share':
       return {
         type: kind,
-        share: bps(typed.text('share')),
-        fees: bps(typed.text('fees')),
+        share: part('share'),
+        fees: part('fees'),
         costs: amount('costs'),
         member_visit: amount('member_visit'),
         least: amount('least'),

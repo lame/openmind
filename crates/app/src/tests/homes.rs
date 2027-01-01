@@ -59,9 +59,9 @@ impl Private {
         let add = AddClientPlace {
             studio_id: id(1),
             person_id: id(person),
-            label: "Home".to_owned(),
+            label: "Home".into(),
             address: address(),
-            travel_minutes: 30,
+            travel_minutes: 30.into(),
         };
         let added: PlaceAdded = read(self.desk.act(CY, &add));
         added.client_place_id
@@ -280,7 +280,7 @@ fn moving_a_visit_keeps_its_place_and_a_new_way_counts_from_then() {
     let far = SetTravelTime {
         studio_id: id(1),
         client_place_id: home.clone(),
-        travel_minutes: 60,
+        travel_minutes: 60.into(),
     };
     assert!(private.desk.act(BO, &far).is_ok());
     let flo = private.home_of(FLO);
@@ -308,8 +308,8 @@ fn a_standing_time_at_home_keeps_the_way_free_for_months() {
         appointment_option_id: private.option.clone(),
         instructor_id: id(BO),
         person_id: id(EVE),
-        from: FRIDAY.to_owned(),
-        time: "09:00".to_owned(),
+        from: FRIDAY.to_owned().into(),
+        time: "09:00".into(),
         client_place_id: Some(eve.clone()),
         ..StartStandingTime::example()
     };
@@ -371,7 +371,7 @@ fn an_offer_for_a_visit_keeps_the_way_free_too() {
             starts_at: NINE.parse().unwrap(),
             instructor_id: id(BO),
         },
-        note: String::new(),
+        note: String::new().into(),
     };
     assert!(private.desk.act(CY, &answer).is_ok());
     assert_eq!(private.times_at(FLO, &flo), ["11:30", "12:00"]);
@@ -398,8 +398,8 @@ fn book_the_week(private: &Private, monday: &str) -> Id<Booking> {
         appointment_option_id: private.option.clone(),
         instructor_id: id(BO),
         person_id: id(EVE),
-        from: monday.to_owned(),
-        time: "09:00".to_owned(),
+        from: monday.to_owned().into(),
+        time: "09:00".into(),
         ..StartStandingTime::example()
     };
     assert!(private.desk.act(BO, &weekly).is_ok());
@@ -468,7 +468,7 @@ impl Private {
                 starts_at: NINE.parse().unwrap(),
                 instructor_id: id(BO),
             },
-            note: String::new(),
+            note: String::new().into(),
         };
         self.desk.act(CY, &answer)
     }
@@ -477,7 +477,7 @@ impl Private {
         let way = SetTravelTime {
             studio_id: id(1),
             client_place_id: home.clone(),
-            travel_minutes,
+            travel_minutes: travel_minutes.into(),
         };
         self.desk.act(who, &way)
     }
@@ -581,8 +581,8 @@ fn a_longer_way_tells_on_which_days_it_no_longer_fits() {
         appointment_option_id: private.option.clone(),
         instructor_id: id(BO),
         person_id: id(EVE),
-        from: FRIDAY.to_owned(),
-        time: "09:00".to_owned(),
+        from: FRIDAY.to_owned().into(),
+        time: "09:00".into(),
         client_place_id: Some(home.clone()),
         ..StartStandingTime::example()
     };

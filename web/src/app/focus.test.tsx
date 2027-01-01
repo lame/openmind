@@ -168,15 +168,18 @@ it('goes to the first wrong field, and takes the mark off once it is changed', a
     ...answers,
     '/api/v1/people/create': refused('wrong_fields', [
       { field: 'details.family_name', code: 'too_long' },
-      { field: 'details.given_name', code: 'missing' },
+      { field: 'details.given_name', code: 'too_long' },
     ]),
   });
   await press('Add a client');
   const dialog = await screen.findByRole('dialog');
-  await press('Save');
   const [first, last] = ['First name', 'Last name'].map((name) =>
     within(dialog).getByLabelText(name),
   );
+  for (const field of [first, last]) {
+    fireEvent.input(field ?? document.body, { target: { value: 'D' } });
+  }
+  await press('Save');
   await waitFor(() => {
     expect(focused()).toBe(first);
   });

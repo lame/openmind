@@ -5,7 +5,7 @@ use openmind_contract::people::{
     LetClientIn, ListPeople, MakeMainContact, People, PersonCreated, PersonDetails, PersonRecord,
     RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
-use openmind_contract::tags::{ArchiveTag, CreateTag, TagCreated, TagPerson, UntagPerson};
+use openmind_contract::tags::{ArchiveTag, CreateTag, TagCreated, TagPerson, Tags, UntagPerson};
 use openmind_contract::team::{TakeRole, Team};
 use openmind_core::access::Role;
 use openmind_core::contact::Email;
@@ -267,6 +267,23 @@ fn tagged(office: &Office) -> TagPerson {
     };
     assert!(office.act(BO, &put).is_ok());
     put
+}
+
+#[test]
+fn a_tag_is_kept_without_the_spaces_around_it() {
+    let office = Office::desk();
+    let typed = CreateTag {
+        name: " Mornings ".into(),
+        color: " #336699 ".into(),
+    };
+    assert!(office.act(BO, &typed).is_ok());
+    let tags: Tags = read(office.look::<crate::tags::ListTags>(BO));
+    let kept: Vec<_> = tags
+        .items
+        .iter()
+        .map(|tag| (&*tag.name, &*tag.color))
+        .collect();
+    assert_eq!(kept, [("Mornings", "#336699")]);
 }
 
 #[test]

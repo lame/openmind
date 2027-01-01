@@ -5,6 +5,8 @@ use openmind_core::social::PeopleShown;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Within};
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MediaInfo {
     pub media_id: Id<MediaItem>,
@@ -42,20 +44,17 @@ pub struct MediaList {
 #[serde(deny_unknown_fields)]
 pub struct ChangeMedia {
     pub media_id: Id<MediaItem>,
-    #[schemars(length(min = 1, max = 80))]
-    pub title: String,
+    pub title: Line<1, 80>,
     #[serde(default)]
-    #[schemars(length(max = 1000))]
-    pub alt_text: String,
+    pub alt_text: Line<0, 1000>,
     pub people: PeopleShown,
     #[serde(default)]
-    #[schemars(length(max = 80))]
-    pub credit: String,
+    pub credit: Line<0, 80>,
     /// Words to find it by, without commas and up to 40 letters each. They become small letters.
     /// Send those it has as well: leaving them out takes them away.
     #[serde(default)]
     #[schemars(length(max = 20))]
-    pub tags: Vec<String>,
+    pub tags: Vec<Line<1, 40>>,
     pub version: u32,
 }
 
@@ -68,11 +67,9 @@ pub struct RemoveMedia {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartClip {
-    #[schemars(length(min = 1, max = 80))]
-    pub title: String,
+    pub title: Line<1, 80>,
     /// How long the whole file is.
-    #[schemars(range(min = 1, max = 500_000_000))]
-    pub bytes: u32,
+    pub bytes: Within<u32, 1, 500_000_000>,
 }
 
 /// Send the parts in any order, each to the address for parts. Then say that the clip is whole.

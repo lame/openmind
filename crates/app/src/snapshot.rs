@@ -100,8 +100,8 @@ fn schedule(
     let to = from.saturating_add(DAYS.saturating_sub(1).days());
     let asked = GetSchedule {
         studio_id: studio.studio_id.clone(),
-        from: from.to_string(),
-        to: to.to_string(),
+        from: from.to_string().into(),
+        to: to.to_string().into(),
         service_id: None,
         instructor_id: None,
     };
@@ -240,7 +240,7 @@ impl Teller<'_> {
 fn address(address: &Address) -> Value {
     json!({
         "@type": "PostalAddress",
-        "streetAddress": address.lines.join(", "),
+        "streetAddress": address.street().join(", "),
         "addressLocality": address.city,
         "addressRegion": address.region,
         "postalCode": address.postal_code,

@@ -95,7 +95,7 @@ fn new_room(event: &LiveEventRow, repos: &dyn Repos) -> Result<(NewRoom, String)
     }
     words.dedup();
     let room = NewRoom {
-        title,
+        title: title.into_typed(),
         language: event.language.clone(),
         words,
     };

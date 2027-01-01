@@ -1,10 +1,14 @@
 //! Codes that make a sale cheaper.
 
 use jiff::Timestamp;
+use openmind_core::discount::DiscountCode;
 use openmind_core::id::{Discount, Id, Merchant};
+use openmind_core::looks::As;
 use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Typed, Within};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Discounts {
@@ -29,25 +33,22 @@ pub struct DiscountInfo {
 #[serde(deny_unknown_fields)]
 pub struct DiscountPlan {
     /// Letters, digits and dashes, with at least one letter. Small and large letters are the same.
-    #[schemars(length(min = 3, max = 20))]
-    pub code: String,
+    pub code: Typed<DiscountCode>,
     pub off: CodeOff,
     /// Nothing means from now on.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub from: Option<Timestamp>,
     /// The first moment it no longer works.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub until: Option<Timestamp>,
     /// How many sales it works for.
     #[serde(default)]
-    #[schemars(range(min = 1))]
-    pub most_uses: Option<u32>,
+    pub most_uses: Option<Within<u32, 1, { u32::MAX }>>,
     /// How many sales of one client it works for.
     #[serde(default)]
-    #[schemars(range(min = 1))]
-    pub most_each: Option<u32>,
+    pub most_each: Option<Within<u32, 1, { u32::MAX }>>,
 }
 
 /// Off the whole sale, before tax that is added. Of a membership only the first payment is cheaper.
@@ -56,8 +57,7 @@ pub struct DiscountPlan {
 pub enum CodeOff {
     /// In hundredths of a percent: 1000 is 10%.
     Percent {
-        #[schemars(range(min = 1, max = 10000))]
-        bps: u16,
+        bps: Within<u16, 1, 10000>,
     },
     Amount {
         amount: Cents,

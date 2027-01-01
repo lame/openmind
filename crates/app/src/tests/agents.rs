@@ -5,11 +5,14 @@ use std::collections::BTreeMap;
 use async_trait::async_trait;
 use futures_util::FutureExt;
 use jiff::SignedDuration;
+use openmind_contract::accounts::{ResetSecondFactor, SignOutPerson};
 use openmind_contract::agents::{
     AccessAsked, AccessInfo, AddProgram, AgentAllowed, AllowAgent, ApiKeyMade, CreateApiKey,
     EndGrant, GetAccessAsked, Grants, ProgramInfo, RemoveProgram, ReturnPlace, StopAgents,
 };
-use openmind_contract::sign_in::SetPassword;
+use openmind_contract::sign_in::{
+    AuthenticatorStarted, ConfirmAuthenticator, SetPassword, StartAuthenticator,
+};
 use openmind_core::agent::{COMMAND_LINE, Program};
 use openmind_ports::http::Url;
 use openmind_ports::outside_sign_in::{CodeExchange, OutsideSignIn};
@@ -555,6 +558,70 @@ fn stopping_all_and_a_new_password_also_end_what_has_only_just_been_allowed() {
         let access = field(&tokens, "access_token");
         assert_eq!(office.whose(&access), Actor::Visitor);
     }
+}
+
+/// One that was let in before may have been let in by someone else.
+#[test]
+fn a_first_second_factor_and_staff_who_sign_someone_out_stop_their_programs() {
+    let office = Office::open();
+    let adds_app = |office: &Office| {
+        let app: AuthenticatorStarted = read(office.act(BO, &StartAuthenticator {}));
+        let code = openmind_core::totp::shown(&app.secret.0, office.now).unwrap();
+        office.act(BO, &ConfirmAuthenticator { code })
+    };
+    let signs_out = |office: &Office| office.act(ANA, &SignOutPerson { person_id: id(BO) });
+    let resets = |office: &Office| office.act(ANA, &ResetSecondFactor { person_id: id(BO) });
+    let ways: [fn(&Office) -> Outcome; 3] = [adds_app, signs_out, resets];
+    for (number, way) in ways.into_iter().enumerate() {
+        let program = office.program();
+        let code = office.code(BO, &yes_of_client(&program));
+        let tokens = office.exchange(&program, &code);
+        let waiting = office.code(BO, &yes_of_client(&program));
+        let token = field(&tokens, "access_token");
+        assert!(matches!(office.whose(&token), Actor::Agent { .. }));
+        assert!(way(&office).is_ok(), "{number}");
+        assert_eq!(office.whose(&token), Actor::Visitor, "{number}");
+        let next = field(&tokens, "refresh_token");
+        assert_eq!(office.refresh(&program, &next).status, 400, "{number}");
+        assert_eq!(office.exchange(&program, &waiting).status, 400, "{number}");
+    }
+}
+
+fn yes_of_client(program: &str) -> AllowAgent {
+    let mut yes = yes(program);
+    yes.asked.scope = Some("book_for_me".to_owned());
+    yes.scopes = vec![ApiScope::BookForMe];
+    yes
+}
+
+#[test]
+fn letting_a_program_in_takes_all_factors_and_is_told() {
+    let office = Office::open();
+    let program = office.program();
+    let told = "SELECT count(*) AS n FROM effects WHERE effect_json LIKE '%program_allowed%'";
+    let Actor::Person { id, roles, .. } = office.person(ANA) else {
+        panic!("no person");
+    };
+    let actor = Actor::Person {
+        id,
+        roles,
+        strength: Strength::Fresh,
+    };
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&actor)
+    };
+    let sent = Sent {
+        input: Input::Json(&serde_json::to_string(&yes(&program)).unwrap()),
+        idempotency_key: Some("one-press-of-the-button"),
+    };
+    let refused = execute::<AllowAgent>(&office.studio.store, &ask, sent);
+    assert_eq!(code(refused), Some(ProblemCode::NeedsStrongSignIn));
+    assert_eq!(office.studio.count(told), 0);
+    office.code(ANA, &yes(&program));
+    assert_eq!(office.studio.count(told), 1);
+    assert!(office.act(ANA, &CreateApiKey::example()).is_ok());
+    assert_eq!(office.studio.count(told), 2);
 }
 
 #[test]

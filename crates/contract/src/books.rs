@@ -10,6 +10,8 @@ use openmind_core::money::Cents;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Typed};
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct MoneyStatement {
     pub merchant_id: Id<Merchant>,
@@ -194,7 +196,7 @@ pub struct CloseMonth {
     #[serde(default)]
     pub merchant_id: Option<Id<Merchant>>,
     /// The last day of a month that is over, such as `2026-11-30`.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub through: Date,
 }
 
@@ -264,7 +266,7 @@ pub struct CountCash {
     #[serde(default)]
     pub banked: Cents,
     #[serde(default)]
-    pub note: Option<String>,
+    pub note: Option<Line<0, 300>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

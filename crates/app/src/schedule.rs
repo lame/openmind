@@ -8,6 +8,7 @@ use openmind_contract::schedule::{
     GetOfficeSchedule, GetSchedule, ListSeries, OfficeSchedule, OfficeSession, PublicSession,
     Repeats, Schedule, SeriesInfo, SeriesList,
 };
+use openmind_contract::typed::Typed;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::booking::Places;
 use openmind_core::id::{Id, Room, Service};
@@ -26,10 +27,10 @@ use crate::plan::{setting, told, when};
 const MOST_DAYS: i32 = 62;
 
 /// The first and the last day that were asked for.
-pub fn days(from: &str, to: &str, most: i32) -> Result<(Date, Date), Refusal> {
+pub fn days(from: &Typed<Date>, to: &Typed<Date>, most: i32) -> Result<(Date, Date), Refusal> {
     let mut form = Form::default();
-    let from: Result<Date, _> = form.read("from", from);
-    let to: Result<Date, _> = form.read("to", to);
+    let from = form.take("from", from);
+    let to = form.take("to", to);
     if let (Ok(from), Ok(to)) = (&from, &to) {
         let long = to.since(*from).map(|span| span.get_days());
         form.check("to", long.is_ok_and(|days| (0..most).contains(&days)));
@@ -119,8 +120,8 @@ impl Query for GetSchedule {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
-            from: "2027-01-04".to_owned(),
-            to: "2027-01-10".to_owned(),
+            from: "2027-01-04".into(),
+            to: "2027-01-10".into(),
             service_id: None,
             instructor_id: None,
         }
@@ -195,8 +196,8 @@ impl Query for GetOfficeSchedule {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
-            from: "2027-01-04".to_owned(),
-            to: "2027-01-10".to_owned(),
+            from: "2027-01-04".into(),
+            to: "2027-01-10".into(),
         }
     }
 
@@ -233,8 +234,8 @@ fn series(row: SeriesRow) -> SeriesInfo {
         from: row.rule.from_on,
         repeats: Repeats {
             days: row.rule.days.list(),
-            every_weeks: row.rule.every_weeks,
-            until: row.rule.until_on.map(|day| day.to_string()),
+            every_weeks: row.rule.every_weeks.into(),
+            until: row.rule.until_on.map(|day| day.to_string().into()),
         },
         plan: told(row.rule.time, row.minutes, row.staging),
         version: row.version,

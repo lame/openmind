@@ -37,7 +37,7 @@ impl Office {
         let plan = TaskPlan {
             person_id: Some(id(BO)),
             due_on: Some(due_on.parse().unwrap()),
-            minutes: Some(minutes),
+            minutes: Some(minutes.into()),
             priority,
             ..called(title)
         };
@@ -73,7 +73,7 @@ impl Office {
         let asked = PostponeTask {
             task_id: task.clone(),
             to,
-            reason: "Two photo days".to_owned(),
+            reason: "Two photo days".into(),
             version,
         };
         self.act(by, &asked).unwrap();
@@ -84,7 +84,7 @@ impl Office {
             person_id: id(BO),
             plan: TimeLinePlan {
                 day: "2027-01-04".parse().unwrap(),
-                minutes,
+                minutes: minutes.into(),
                 ..SaveTimeLine::example().plan
             },
             ..SaveTimeLine::example()

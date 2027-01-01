@@ -82,7 +82,7 @@ pub fn back(order: &OrderInfo, place: usize, amount: i64) -> RefundOrder {
         amount: cents(amount),
         back_to: BackTo::Original,
         after: AfterRefund::Keeps,
-        reason: "Moved away".to_owned(),
+        reason: "Moved away".into(),
     }
 }
 
@@ -153,11 +153,22 @@ impl Till {
     }
 }
 
+/// A pack and a mat that only have to be paid, in cash.
+pub fn ready_to_pay() -> (Office, PaySale) {
+    let till = Till::open();
+    let order = till.starts(&cart(vec![line(&till.pack, 1), line(&till.mat, 1)]));
+    let pays = PaySale {
+        order_id: order.order_id,
+        payments: vec![cash(order.total.get())],
+    };
+    (till.office, pays)
+}
+
 #[test]
 fn a_sale_is_worked_out_first_and_paid_then() {
     let till = Till::open();
     let sale = StartSale {
-        discount: Some(SaleDiscount::Percent { bps: 1_000 }),
+        discount: Some(SaleDiscount::Percent { bps: 1_000.into() }),
         tip: cents(500),
         ..cart(vec![line(&till.pack, 1), line(&till.mat, 2)])
     };
@@ -522,7 +533,7 @@ fn the_desk_takes_off_only_what_the_studio_lets_it() {
         assert_eq!(wrong(office.act(CY, &less(amount)))[0].0, "discount");
     }
     let percent = StartSale {
-        discount: Some(SaleDiscount::Percent { bps: 9_999 }),
+        discount: Some(SaleDiscount::Percent { bps: 9_999.into() }),
         ..less(0)
     };
     assert_eq!(wrong(office.act(CY, &percent))[0].0, "discount");
@@ -579,7 +590,7 @@ fn a_refund_needs_the_right_a_strong_sign_in_and_a_paid_order() {
     assert!(keeper.is_ok());
     assert!(till.office.act(CY, &back).is_ok());
     let silent = RefundOrder {
-        reason: " ".to_owned(),
+        reason: " ".into(),
         ..back
     };
     assert_eq!(wrong(till.office.act(ANA, &silent))[0].0, "reason");

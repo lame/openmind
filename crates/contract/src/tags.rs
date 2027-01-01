@@ -1,8 +1,11 @@
 //! Tags that staff put on people.
 
 use openmind_core::id::{Id, Person, Tag};
+use openmind_core::looks::Color;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Typed};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Tags {
@@ -20,9 +23,8 @@ pub struct TagInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateTag {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    pub color: String,
+    pub name: Line<1, 80>,
+    pub color: Typed<Color>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -34,9 +36,8 @@ pub struct TagCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeTag {
     pub tag_id: Id<Tag>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    pub color: String,
+    pub name: Line<1, 80>,
+    pub color: Typed<Color>,
 }
 
 /// Nobody has it any more.

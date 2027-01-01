@@ -82,8 +82,8 @@ fn scene() -> Office {
 
 fn letter(subject: &str, text: &str) -> CampaignLetter {
     CampaignLetter {
-        subject: subject.to_owned(),
-        text: text.to_owned(),
+        subject: subject.to_owned().into(),
+        text: text.to_owned().into(),
     }
 }
 
@@ -410,11 +410,11 @@ fn the_group_is_who_fits_when_its_time_comes() {
     assert_eq!(count(everyone()), 4);
     // Hal has not booked at any of several studios.
     assert_eq!(count(Audience::default()), 3);
-    assert_eq!(count(came(Some(30))), 1);
-    assert_eq!(count(came(Some(300))), 3);
+    assert_eq!(count(came(Some(30.into()))), 1);
+    assert_eq!(count(came(Some(300.into()))), 3);
     // Gus was away as long as Flo, but comes next week.
-    assert_eq!(count(away(Some(90))), 1);
-    assert_eq!(count(away(Some(300))), 0);
+    assert_eq!(count(away(Some(90.into()))), 1);
+    assert_eq!(count(away(Some(300.into()))), 0);
     let tagged = Audience {
         tag_ids: vec![id(1)],
         ..everyone()
@@ -435,7 +435,7 @@ fn who_waited_for_a_place_that_never_came_was_away() {
          VALUES ('bkg_00000000050000000000000000', 'ses_00000000010000000000000001', 'per_00000000060000000000000000', 'in_person', 'waitlisted', 1, 'client', 0, 1)",
     );
     let away = || Audience {
-        away_for_days: Some(90),
+        away_for_days: Some(90.into()),
         ..everyone()
     };
     assert_eq!(office.would_send(away()), 1);
@@ -516,15 +516,14 @@ fn it_says_what_is_missing_before_it_can_go_out() {
         .script("UPDATE merchants SET state = 'paused'");
     assert_eq!(code(office.sends(ANA, None)), ProblemCode::NotLive);
 
-    let nameless = CreateCampaign {
-        letters: [("es".to_owned(), letter("", "x"))].into(),
-        ..CreateCampaign::example()
-    };
-    let fields: Vec<_> = wrong(office.act(BO, &nameless))
-        .into_iter()
-        .map(|(field, _)| field)
-        .collect();
-    assert_eq!(fields, ["letters", "letters.subject"]);
+    // Without a subject, and without the first language of the company.
+    for (subject, field) in [("", "letters.subject"), ("x", "letters")] {
+        let odd = CreateCampaign {
+            letters: [("es".to_owned(), letter(subject, "x"))].into(),
+            ..CreateCampaign::example()
+        };
+        assert_eq!(wrong(office.act(BO, &odd))[0].0, field);
+    }
 }
 
 #[test]

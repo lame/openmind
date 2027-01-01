@@ -166,9 +166,9 @@ impl Command for CreateShortLink {
 
     fn example() -> Self {
         Self {
-            target: "https://www.example.com/classes".to_owned(),
-            source: "instagram".to_owned(),
-            medium: "social".to_owned(),
+            target: "https://www.example.com/classes".into(),
+            source: "instagram".into(),
+            medium: "social".into(),
             plan_id: None,
             discount_id: None,
         }
@@ -180,11 +180,14 @@ impl Command for CreateShortLink {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ShortLinkInfo, Stop> {
         let mut form = Form::default();
-        let target = read_target(&mut form, &self.target);
-        let source = form.read::<Slug>("source", &self.source);
-        let medium = form.read::<Slug>("medium", &self.medium);
+        let target = read_target(&mut form, self.target.as_typed());
+        let source = form.take("source", &self.source);
+        let medium = form.take("medium", &self.medium);
         // Those words stand for sales that no link brought.
-        form.check("source", self.source != BY_CODE || self.medium != BY_CODE);
+        form.check(
+            "source",
+            self.source != BY_CODE.into() || self.medium != BY_CODE.into(),
+        );
         form.finish()?;
         check_plan(self.plan_id.as_ref(), repos)?;
         let brings = self.discount_id.as_ref();
@@ -219,7 +222,7 @@ impl Command for ChangeShortLink {
     fn example() -> Self {
         Self {
             code: "7k3mx9a".to_owned(),
-            target: "https://www.example.com/workshops".to_owned(),
+            target: "https://www.example.com/workshops".into(),
         }
     }
 
@@ -229,7 +232,7 @@ impl Command for ChangeShortLink {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let target = read_target(&mut form, &self.target);
+        let target = read_target(&mut form, self.target.as_typed());
         form.finish()?;
         let row = repos.links().get(&self.code)?;
         let row = row.ok_or(ProblemCode::NotFound)?;

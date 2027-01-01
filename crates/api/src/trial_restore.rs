@@ -11,7 +11,6 @@ use openmind_app::backups::fetch;
 use openmind_core::backup::{BITE, Line, Manifest, Seal, Stopped, TableSum, Tally, Unpacker};
 use openmind_platform::ambient::WorkerClock;
 use openmind_platform::archive::BucketArchive;
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
 use openmind_ports::backups::TrialRestore;
 use openmind_ports::database::{ConstraintName, Database, DbFault};
@@ -23,6 +22,7 @@ use worker::{
     State, durable_object, wasm_bindgen,
 };
 
+use crate::records::Db;
 use crate::settings;
 
 /// If a trial is cut short, what it left is wiped after this time.
@@ -124,7 +124,7 @@ impl TrialDatabase {
         let archive: BucketArchive = settings::archive(&self.env);
         let parts = fetch(&archive, seal, manifest.parts).await;
         let parts = parts.map_err(|fault| Trouble::Unreachable(fault.to_string()))?;
-        let database = DurableDatabase::of(&self.state);
+        let database = Db::of(&self.state);
         let filling = Filling::begin(&database, manifest.schema_version, WorkerClock.now());
         let filling = filling.map_err(|fault| cannot_begin(&fault))?;
         let storage = self.state.storage();
@@ -143,7 +143,7 @@ impl TrialDatabase {
             let fault = why.take().unwrap_or_else(|| at_the_end(&error));
             return Err(trouble(&fault));
         }
-        let sums = sum(&DurableDatabase::of(&self.state)).await;
+        let sums = sum(&Db::of(&self.state)).await;
         sums.map_err(|fault| trouble(&fault))
     }
 }
@@ -154,7 +154,7 @@ async fn pause() {
 }
 
 async fn fill(
-    database: &DurableDatabase,
+    database: &Db,
     mut filling: Filling,
     parts: &[Vec<u8>],
 ) -> std::result::Result<(), DbFault> {
@@ -181,7 +181,7 @@ fn stopped(stopped: Stopped<DbFault>) -> DbFault {
     }
 }
 
-async fn sum(database: &DurableDatabase) -> std::result::Result<Vec<TableSum>, DbFault> {
+async fn sum(database: &Db) -> std::result::Result<Vec<TableSum>, DbFault> {
     let mut tally = Tally::default();
     let mut reading = database.look(Reading::begin)?;
     let mut each = |line: Line<'_>| {

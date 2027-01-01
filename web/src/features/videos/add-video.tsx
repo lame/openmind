@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { Failure } from '../../api/client.ts';
 import { useSendVideo } from '../../api/hooks.ts';
 import { begunBefore } from '../../api/send-video.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { useCopyLanguages } from '../../parts/copy-fields.tsx';
-import { FileField, Form, wrongIn } from '../../parts/form.tsx';
+import { FileField, Form } from '../../parts/form.tsx';
+import { found, useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Alert, Button, Dialog, Note } from '../../ui/page.tsx';
 import { CopyFields, needsOfCopy, readCopy } from './access-fields.tsx';
@@ -40,15 +40,6 @@ export function AddVideo() {
   );
 }
 
-/** What is wrong before anything is sent. */
-function wrongWith(file: File | undefined, needs: readonly string[], typed: Typed) {
-  const missing = needs.filter((name) => typed.text(name) === '');
-  const names = [...(file === undefined ? ['file'] : []), ...missing];
-  return names.length === 0
-    ? undefined
-    : wrongIn(names.map((field) => ({ field, code: 'missing' })));
-}
-
 type Copy = ReturnType<typeof readCopy>;
 
 /** The file that was picked, and its way to the service. */
@@ -76,12 +67,12 @@ function SendIt({ onDone }: { onDone: (hasCome: boolean) => void }) {
   const texts = messages.videosOfficePage;
   const { file, setFile, isTooLarge, goesOn, send, sent, busy, failure } = useOneVideo();
   const languages = useCopyLanguages({});
-  const [wrong, setWrong] = useState<Failure>();
   const needs = goesOn ? () => [] : needsOfCopy(languages);
+  const byRules = useRules('/api/v1/videos/start', (typed) => ({
+    copy: readCopy(typed, languages),
+  }));
   const start = async (typed: Typed) => {
-    const found = wrongWith(file, needs(typed), typed);
-    setWrong(found);
-    if (!isTooLarge && found === undefined && (await send(readCopy(typed, languages)))) {
+    if (await send(readCopy(typed, languages))) {
       onDone(true);
     }
   };
@@ -95,9 +86,17 @@ function SendIt({ onDone }: { onDone: (hasCome: boolean) => void }) {
   return (
     <Dialog title={texts.add} onClose={leave}>
       <Form
-        acting={{ busy, failure: wrong ?? (isLost ? undefined : failure) }}
+        acting={{ busy, failure: isLost ? undefined : failure }}
         submit={texts.send}
         needs={(typed) => ['file', ...needs(typed)]}
+        check={(typed) => [
+          ...(file === undefined ? [found('file', 'missing')] : []),
+          ...(isTooLarge ? [found('file', 'wrong_form', messages.problems.too_large)] : []),
+          ...needs(typed)
+            .filter((name) => typed.text(name) === '')
+            .map((name) => found(name, 'missing')),
+          ...(goesOn ? [] : byRules(typed)),
+        ]}
         onSend={(typed) => void start(typed)}
         more={
           !busy && (
@@ -114,7 +113,6 @@ function SendIt({ onDone }: { onDone: (hasCome: boolean) => void }) {
           accept="video/*,.mkv,.mov"
           onPick={setFile}
         />
-        {isTooLarge && <Alert>{messages.problems.too_large}</Alert>}
         {goesOn ? <Note>{texts.goesOn}</Note> : <CopyFields languages={languages} />}
         <OnItsWay sent={sent} isLost={isLost} />
       </Form>

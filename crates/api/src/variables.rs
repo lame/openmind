@@ -12,13 +12,13 @@ use openmind_app::variables::live_values;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::variable::{Deployment, Values};
 use openmind_platform::ambient::{IDS, WorkerClock, WorkerEntropy};
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::ambient::Clock;
 use openmind_ports::messages::MessageSender as _;
 use openmind_ports::service::FaultKind;
 use openmind_store::repos::SqlStore;
 use worker::{Env, Request, State, Storage};
 
+use crate::records::{Db, Records};
 use crate::settings::{self, ForTests, KeptMail, Mail};
 
 /// How long a test deployment goes on with what it got.
@@ -39,6 +39,7 @@ impl Loaded {
             actor: &who.actor,
             page: who.page.as_ref(),
             connection: who.connection,
+            network: who.network.as_deref().unwrap_or_default(),
             at_box: who.at_box.as_ref(),
             session: who.session.as_ref(),
             now,
@@ -70,7 +71,7 @@ pub struct InUse {
 
 impl InUse {
     pub fn of(env: Env, state: &State) -> Self {
-        let kept = || Rc::new(SqlStore(DurableDatabase::of(state)));
+        let kept = || Rc::new(SqlStore(Db::of(state)));
         Self {
             for_tests: settings::for_tests(&env),
             kept: settings::is_try_out(&env).then(kept),
@@ -85,7 +86,7 @@ impl InUse {
     }
 
     /// Reads them if that is due. A test deployment that gets no answer goes on with what it has.
-    pub async fn now(&self, store: &SqlStore<DurableDatabase>) -> Result<Rc<Loaded>, ProblemCode> {
+    pub async fn now(&self, store: &Records) -> Result<Rc<Loaded>, ProblemCode> {
         if let Some(for_tests) = &self.for_tests {
             self.ask_live(for_tests).await;
         }
@@ -175,7 +176,7 @@ impl InUse {
         self.loaded.take();
     }
 
-    fn load(&self, store: &SqlStore<DurableDatabase>) -> Result<Loaded, ProblemCode> {
+    fn load(&self, store: &Records) -> Result<Loaded, ProblemCode> {
         let root = settings::root(&self.env).ok_or(ProblemCode::NotSetUp)?;
         let given = settings::given(&self.env);
         let is_test = self.for_tests.is_some();

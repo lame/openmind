@@ -13,6 +13,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::saved_cards::SavedCard;
+use crate::typed::Typed;
 
 /// Stops a membership for some days. The paid days it takes are given back after it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -20,10 +21,10 @@ use crate::saved_cards::SavedCard;
 pub struct FreezeMembership {
     pub membership_id: Id<Membership>,
     /// Today, or a later day that is paid for already.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
     /// The first day it goes on.
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }
 
@@ -32,9 +33,9 @@ pub struct FreezeMembership {
 #[serde(deny_unknown_fields)]
 pub struct FreezeMyMembership {
     pub membership_id: Id<Membership>,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub from: Date,
-    #[schemars(with = "String")]
+    #[schemars(with = "Typed<Date>")]
     pub until: Date,
 }
 

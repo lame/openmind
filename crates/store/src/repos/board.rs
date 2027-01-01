@@ -61,8 +61,8 @@ fn task(row: &dyn Row) -> Result<TaskInfo, DbFault> {
     Ok(TaskInfo {
         task_id: parsed(row, "task_id")?,
         plan: TaskPlan {
-            title: row.text("title")?,
-            notes: row.text("notes")?,
+            title: row.text("title")?.into(),
+            notes: row.text("notes")?.into(),
             task_lane_id: maybe_parsed(row, "task_lane_id")?,
             task_kind_id: maybe_parsed(row, "task_kind_id")?,
             project_id: maybe_parsed(row, "project_id")?,
@@ -71,7 +71,7 @@ fn task(row: &dyn Row) -> Result<TaskInfo, DbFault> {
             review: chosen(row, "review")?,
             starts_on: maybe_parsed(row, "starts_on")?,
             due_on: maybe_parsed(row, "due_on")?,
-            minutes: own,
+            minutes: own.map(Into::into),
         },
         person: row.maybe_text("person")?,
         state: chosen(row, "state")?,
@@ -89,7 +89,7 @@ fn project(row: &dyn Row) -> Result<ProjectRow, DbFault> {
     let info = ProjectInfo {
         project_id: parsed(row, "project_id")?,
         plan: ProjectPlan {
-            name: row.text("name")?,
+            name: row.text("name")?.into(),
             led_by: maybe_parsed(row, "led_by")?,
             starts_on: maybe_parsed(row, "starts_on")?,
             due_on: maybe_parsed(row, "due_on")?,
@@ -121,8 +121,8 @@ fn place(number: usize) -> SqlValue {
 /// In the order of the columns in the statements below.
 fn planned(plan: &TaskPlan) -> Result<[SqlValue; 11], DbFault> {
     Ok([
-        plan.title.as_str().into(),
-        plan.notes.as_str().into(),
+        plan.title.as_typed().into(),
+        plan.notes.as_typed().into(),
         id(plan.task_lane_id.as_ref()),
         id(plan.task_kind_id.as_ref()),
         id(plan.project_id.as_ref()),
@@ -131,7 +131,7 @@ fn planned(plan: &TaskPlan) -> Result<[SqlValue; 11], DbFault> {
         word(&plan.review)?,
         day(plan.starts_on),
         day(plan.due_on),
-        plan.minutes.map(i64::from).into(),
+        plan.minutes.map(|n| i64::from(n.get())).into(),
     ])
 }
 
@@ -452,7 +452,7 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
             &[
                 project.info.project_id.as_str().into(),
                 project.studio.as_str().into(),
-                plan.name.as_str().into(),
+                plan.name.as_typed().into(),
                 id(plan.led_by.as_ref()),
                 day(plan.starts_on),
                 day(plan.due_on),
@@ -473,7 +473,7 @@ impl<S: Sql> BoardRepo for SqlRepos<'_, S> {
             "UPDATE projects SET name = ?, led_by = ?, starts_on = ?, due_on = ?, state = ?,
                version = version + 1 WHERE project_id = ? AND version = ?",
             &[
-                plan.name.as_str().into(),
+                plan.name.as_typed().into(),
                 id(plan.led_by.as_ref()),
                 day(plan.starts_on),
                 day(plan.due_on),

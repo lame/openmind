@@ -11,8 +11,12 @@ pre-commit:
       run: node tools/gates/check-private.ts
     - name: cryptography
       run: node tools/gates/check-cryptography.ts
+    - name: exact money
+      run: node tools/gates/check-exact-money.ts
     - name: lint exceptions
       run: node tools/gates/check-exceptions.ts
+    - name: typed fields
+      run: node tools/gates/check-fields.ts
     - name: secrets
       run: npx --no-install secretlint --secretlintignore .gitignore {staged_files}
     - name: types
@@ -51,6 +55,17 @@ pre-commit:
             run: cargo clippy --locked -p openmind-api -p openmind-front -p openmind-control --target wasm32-unknown-unknown -- -D warnings
           - name: generated files
             run: node tools/gates/generate.ts --check
+          # After the one above, which has compiled the same crates already.
+          - name: sql for both databases
+            glob:
+              [
+                "**/*.{rs,toml,sql}",
+                "Cargo.lock",
+                "package-lock.json",
+                "tools/gates/*sql*",
+                "tools/statements/**",
+              ]
+            run: node tools/gates/check-sql.ts
           - name: tests rust
             tags: [tests]
             run: cargo test --locked -q

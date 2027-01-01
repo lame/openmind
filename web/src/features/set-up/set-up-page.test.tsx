@@ -46,3 +46,11 @@ it('marks what the server found wrong, and keeps what was typed', async () => {
   );
   expect(screen.getByDisplayValue('Harbour Yoga')).toBeTruthy();
 });
+
+it('offers only currencies with cents', async () => {
+  open('/set-up', {});
+  const choice = await screen.findByLabelText('Currency');
+  const codes = [...choice.querySelectorAll('option')].map(({ value }) => value);
+  expect(codes).toEqual(expect.arrayContaining(['USD', 'EUR', 'COP']));
+  expect(codes).not.toContain('JPY');
+});

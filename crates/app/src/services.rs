@@ -20,7 +20,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
-use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME, LONGEST_SUMMARY};
+use crate::form::Form;
 use crate::places::MOST_PLACES;
 use crate::plan::check_unused;
 
@@ -76,9 +76,9 @@ impl Query for ListServices {
 /// What is said in one language.
 fn read_copy(form: &mut Form, copy: &ServiceCopy) -> ServiceCopy {
     ServiceCopy {
-        name: form.text("copy.name", &copy.name, LONGEST_NAME),
-        summary: form.maybe_text("copy.summary", &copy.summary, LONGEST_SUMMARY),
-        description: form.lines("copy.description", &copy.description, LONGEST_DESCRIPTION),
+        name: form.words("copy.name", &copy.name).into(),
+        summary: form.words("copy.summary", &copy.summary).into(),
+        description: form.words("copy.description", &copy.description).into(),
     }
 }
 
@@ -119,9 +119,9 @@ fn note(service: Id<Service>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, 
 
 fn example_copy() -> BTreeMap<String, ServiceCopy> {
     let copy = ServiceCopy {
-        name: "Morning flow".to_owned(),
-        summary: "A slow start to the day.".to_owned(),
-        description: String::new(),
+        name: "Morning flow".into(),
+        summary: "A slow start to the day.".into(),
+        description: String::new().into(),
     };
     BTreeMap::from([("en".to_owned(), copy)])
 }
@@ -131,7 +131,7 @@ fn new_slug(copy: &BTreeMap<String, ServiceCopy>, repos: &dyn Repos) -> Result<S
     let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
     let otherwise: Slug = "service".parse().map_err(|_| ProblemCode::Unavailable)?;
     let own = copy.get(company.default_locale.as_str());
-    let name = own.map_or("", |copy| copy.name.as_str());
+    let name = own.map_or("", |copy| copy.name.as_typed());
     Ok(Slug::of(name, &otherwise).apart_from(&repos.services().slugs()?))
 }
 
@@ -151,8 +151,8 @@ impl Command for CreateService {
         Self {
             kind: ServiceKind::Class,
             copy: example_copy(),
-            minutes: 60,
-            default_capacity: 12,
+            minutes: 60.into(),
+            default_capacity: 12.into(),
             delivery: Delivery::InPerson,
         }
     }
@@ -167,8 +167,8 @@ impl Command for CreateService {
             kind: self.kind,
             slug: new_slug(&self.copy, repos)?,
             copy: BTreeMap::new(),
-            minutes: self.minutes,
-            default_capacity: self.default_capacity,
+            minutes: self.minutes.get(),
+            default_capacity: self.default_capacity.get(),
             delivery: self.delivery,
             version: 1,
         };
@@ -195,8 +195,8 @@ impl Command for ChangeService {
         Self {
             service_id: Id::example(1),
             copy: example_copy(),
-            minutes: 60,
-            default_capacity: 12,
+            minutes: 60.into(),
+            default_capacity: 12.into(),
             delivery: Delivery::InPerson,
             version: 1,
         }
@@ -208,8 +208,8 @@ impl Command for ChangeService {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let row = ServiceRow {
-            minutes: self.minutes,
-            default_capacity: self.default_capacity,
+            minutes: self.minutes.get(),
+            default_capacity: self.default_capacity.get(),
             delivery: self.delivery,
             version: self.version,
             ..service(&self.service_id, repos)?

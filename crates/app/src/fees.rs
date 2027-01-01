@@ -228,7 +228,13 @@ fn copy_of(reason: FeeReason) -> BTreeMap<String, ProductCopy> {
     let copy = |(language, name): (&str, &str)| {
         let summary = String::new();
         let name = name.to_owned();
-        (language.to_owned(), ProductCopy { name, summary })
+        (
+            language.to_owned(),
+            ProductCopy {
+                name: name.into(),
+                summary: summary.into(),
+            },
+        )
     };
     names.into_iter().map(copy).collect()
 }

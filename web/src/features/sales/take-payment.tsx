@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useReadIf } from '../../api/hooks.ts';
+import { type Cents, cents, ZERO } from '../../domain/cents.ts';
 import { amountOf, moneyText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -17,14 +18,14 @@ const WAYS = ['cash', 'check', 'external', 'credit'] as const;
 type Way = (typeof WAYS)[number];
 
 /** What the buyer has to spend here. */
-function useCreditOf({ buyer_id, studio_id }: Order): number {
+function useCreditOf({ buyer_id, studio_id }: Order): Cents {
   const person_id = buyer_id ?? '';
   const { outcome } = useReadIf(person_id !== '', '/api/v1/people/credit', { person_id });
-  return outcome?.type === 'ok' ? (creditAt(outcome.value.items, studio_id)?.left ?? 0) : 0;
+  return outcome?.type === 'ok' ? (creditAt(outcome.value.items, studio_id)?.left ?? ZERO) : ZERO;
 }
 
 /** Credit is only a way to pay for who has enough of it. */
-const waysWith = (credit: number, least: number): readonly Way[] =>
+const waysWith = (credit: Cents, least: Cents): readonly Way[] =>
   WAYS.filter((way) => way !== 'credit' || credit >= least);
 
 /** Takes a card at the reader, or notes how a sale was paid in another way. */
@@ -93,13 +94,13 @@ function InSeveralWays({
   onPaid,
 }: {
   order: Order;
-  credit: number;
+  credit: Cents;
   onPaid: (order: Order) => void;
 }) {
   const messages = useMessages();
   const texts = messages.salesPage;
   const language = useLanguage();
-  const ways = waysWith(credit, 1);
+  const ways = waysWith(credit, cents(1));
   const { order_id, total, currency } = order;
   return (
     <OpenForm label={texts.several}>
@@ -117,7 +118,10 @@ function InSeveralWays({
           marks={{ 'payments.amount': ways }}
           read={(typed) => ({
             order_id,
-            payments: paidIn(typed, currency).map((one) => ({ ...one, amount: one.amount ?? 0 })),
+            payments: paidIn(typed, currency).map((one) => ({
+              ...one,
+              amount: one.amount ?? ZERO,
+            })),
           })}
           onDone={onPaid}
           more={cancel}

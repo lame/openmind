@@ -127,25 +127,29 @@ impl Default for BookingPolicy {
     }
 }
 
-const YEAR: u32 = 366;
+/// The most that a studio can choose, in days or minutes. What a request takes is held to the same.
+pub const YEAR: u32 = 366;
 const DAY_MINUTES: u32 = 24 * 60;
+pub const TWO_DAYS: u32 = 2 * DAY_MINUTES;
+pub const ONE_WEEK: u32 = 7 * DAY_MINUTES;
+pub const TWO_WEEKS: u32 = 14 * DAY_MINUTES;
 
 impl BookingPolicy {
     /// The first field with a number that makes no sense.
     pub fn wrong_field(&self) -> Option<&'static str> {
         let limits = [
             ("opens_days", u32::from(self.opens_days), 1, YEAR),
-            ("closes_minutes", self.closes_minutes, 0, 7 * DAY_MINUTES),
-            ("cancel_minutes", self.cancel_minutes, 0, 14 * DAY_MINUTES),
+            ("closes_minutes", self.closes_minutes, 0, ONE_WEEK),
+            ("cancel_minutes", self.cancel_minutes, 0, TWO_WEEKS),
             ("waitlist_most", u32::from(self.waitlist_most), 1, 500),
-            ("offer_minutes", self.offer_minutes, 5, 2 * DAY_MINUTES),
-            ("quiet_minutes", self.quiet_minutes, 0, 2 * DAY_MINUTES),
+            ("offer_minutes", self.offer_minutes, 5, TWO_DAYS),
+            ("quiet_minutes", self.quiet_minutes, 0, TWO_DAYS),
             ("extra_days", u32::from(self.extra_days), 0, YEAR),
             (
                 "remind_hours",
                 u32::from(self.remind_hours),
                 0,
-                u32::from(EARLIEST_REMINDER_HOURS),
+                EARLIEST_REMINDER_HOURS,
             ),
         ];
         let wrong = limits

@@ -6,6 +6,8 @@ use openmind_core::id::{Id, Person, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines};
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Instructors {
     pub items: Vec<InstructorInfo>,
@@ -24,14 +26,11 @@ pub struct InstructorInfo {
 #[serde(deny_unknown_fields)]
 pub struct InstructorCopy {
     /// As clients know them.
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[serde(default)]
-    #[schemars(length(max = 300))]
-    pub summary: String,
+    pub summary: Line<0, 300>,
     #[serde(default)]
-    #[schemars(length(max = 5000))]
-    pub description: String,
+    pub description: Lines<0, 5000>,
 }
 
 /// Who can be put in front of a class in a studio.

@@ -23,11 +23,6 @@ use super::{about_channel, about_post, channel, check_plan, ideas, kept, makes, 
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::form::Form;
 
-/// More than any network takes. What each one takes is told as a problem of the post, so a text can
-/// be saved first and cut later.
-const LONGEST_TEXT: usize = 70_000;
-const LONGEST_TITLE: usize = 300;
-const LONGEST_NOTE: usize = 1_000;
 const MOST_CHANNELS: usize = 20;
 const MOST_MEDIA: usize = 20;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
@@ -46,9 +41,9 @@ fn problems(
     let shown: Vec<_> = rows.iter().flatten().map(media::facts).collect();
     let draft = PostDraft {
         kind,
-        title: &body.title,
-        text: &body.text,
-        first_comment: &body.first_comment,
+        title: body.title.as_typed(),
+        text: body.text.as_typed(),
+        first_comment: body.first_comment.as_typed(),
         media: &shown,
     };
     Ok(check_post(&draft, network.rules()))
@@ -77,9 +72,9 @@ pub(super) fn info(row: PostRow, network: Network, repos: &dyn Repos) -> Result<
 fn read_body(body: &PostBody, repos: &dyn Repos) -> Result<PostBody, Stop> {
     let mut form = Form::default();
     let body = PostBody {
-        title: form.maybe_text("body.title", &body.title, LONGEST_TITLE),
-        text: form.lines("body.text", &body.text, LONGEST_TEXT),
-        first_comment: form.lines("body.first_comment", &body.first_comment, LONGEST_TEXT),
+        title: form.words("body.title", &body.title).into(),
+        text: form.words("body.text", &body.text).into(),
+        first_comment: form.words("body.first_comment", &body.first_comment).into(),
         media: body.media.clone(),
     };
     form.check("body.media", body.media.len() <= MOST_MEDIA);
@@ -180,7 +175,7 @@ fn note(row: &PostRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
 
 fn example_body() -> PostBody {
     PostBody {
-        text: "Three new morning classes start in January. See you on the mat!".to_owned(),
+        text: "Three new morning classes start in January. See you on the mat!".into(),
         ..PostBody::default()
     }
 }
@@ -433,7 +428,7 @@ impl Command for SendPostBack {
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
-            note: "Please add the price.".to_owned(),
+            note: "Please add the price.".into(),
             version: 1,
         }
     }
@@ -455,7 +450,7 @@ impl Command for SendPostBack {
             ask,
         )?;
         let mut form = Form::default();
-        let text = form.lines("note", &self.note, LONGEST_NOTE);
+        let text = form.words("note", &self.note);
         form.must_be_there("note", &text);
         form.finish()?;
         post.step(PostStep::SendBack)?;
@@ -572,7 +567,7 @@ impl Command for MarkPosted {
     fn example() -> Self {
         Self {
             post_id: Id::example(1),
-            link: Some("https://www.instagram.com/p/example".to_owned()),
+            link: Some("https://www.instagram.com/p/example".into()),
             version: 1,
         }
     }
@@ -594,7 +589,7 @@ impl Command for MarkPosted {
             ask,
         )?;
         let mut form = Form::default();
-        let link = form.web_address("link", self.link.as_deref());
+        let link = form.link("link", &self.link);
         form.finish()?;
         post.step(PostStep::PostedByHand)?;
         post.row.published_at = Some(ask.now);

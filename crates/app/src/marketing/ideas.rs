@@ -5,6 +5,7 @@ use openmind_contract::marketing::{
 };
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::{Line, Lines};
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::id::{Id, Idea};
 use openmind_ports::repos::marketing::IdeaRow;
@@ -14,9 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{check_plan, kept, makes};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
-
-const LONGEST_NOTE: usize = 5_000;
+use crate::form::Form;
 
 fn note(idea: Id<Idea>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
     let event = DomainEvent::IdeaChanged { idea };
@@ -70,10 +69,10 @@ pub(super) fn idea(id: &Id<Idea>, repos: &dyn Repos) -> Result<IdeaRow, Stop> {
     Ok(found.ok_or(ProblemCode::NotFound)?)
 }
 
-fn checked(title: &str, note: &str) -> Result<(String, String), Refusal> {
+fn checked(title: &Line<1, 80>, note: &Lines<0, 5000>) -> Result<(String, String), Refusal> {
     let mut form = Form::default();
-    let title = form.text("title", title, LONGEST_NAME);
-    let note = form.lines("note", note, LONGEST_NOTE);
+    let title = form.words("title", title);
+    let note = form.words("note", note);
     form.finish()?;
     Ok((title, note))
 }
@@ -92,8 +91,8 @@ impl Command for CreateIdea {
 
     fn example() -> Self {
         Self {
-            title: "Show the new props".to_owned(),
-            note: "A short clip of the shelf before class.".to_owned(),
+            title: "Show the new props".into(),
+            note: "A short clip of the shelf before class.".into(),
             plan_id: None,
         }
     }
@@ -134,8 +133,8 @@ impl Command for ChangeIdea {
     fn example() -> Self {
         Self {
             idea_id: Id::example(1),
-            title: "Show the new props".to_owned(),
-            note: String::new(),
+            title: "Show the new props".into(),
+            note: String::new().into(),
             plan_id: None,
             version: 1,
         }

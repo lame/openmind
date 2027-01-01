@@ -19,6 +19,7 @@ use openmind_core::secret::Secret;
 use openmind_core::sign_in::{SEEN_EVERY, after};
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
+use openmind_ports::effects::Notice;
 use openmind_ports::repos::agents::{AccessToken, AuthCode, GrantRow, NewGrant, ProgramKind};
 use openmind_ports::repos::{DomainEvent, Ending, Repos, Store};
 use schemars::JsonSchema;
@@ -26,8 +27,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_NAME};
-use crate::sign_in::Caller;
+use crate::form::Form;
+use crate::sign_in::{Caller, tell};
 
 mod asked;
 pub mod oauth;
@@ -89,6 +90,7 @@ pub(crate) fn caller(
         at_box: None,
         page: None,
         connection: Connection::Unknown,
+        network: None,
     })
 }
 
@@ -152,6 +154,7 @@ fn allow(
         grant: grant.id.clone(),
     };
     repos.events().add(&event, ask.actor, ask.now)?;
+    tell(ask.person()?, Notice::ProgramAllowed, repos, ask)?;
     Ok((grant.id, grant.expires_at))
 }
 
@@ -209,7 +212,7 @@ impl Command for AllowAgent {
         name: "allow_agent",
         path: "/api/v1/agents/allow",
         title: "Let a program act for me",
-        description: "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves.",
+        description: "Gives a program some of what it asked for, until a day. It never gets more than the person may do themselves. Someone who works here shows a second factor first. The person is told by email.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -225,7 +228,8 @@ impl Command for AllowAgent {
     }
 
     fn needs(&self) -> Need {
-        Need::Fresh(Box::new(Need::SignedIn))
+        // It may act for months, so a colleague's open mailbox must not be enough.
+        Need::Strong(Box::new(Need::SignedIn))
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AgentAllowed, Stop> {
@@ -414,9 +418,9 @@ impl Command for CreateApiKey {
 
     fn example() -> Self {
         Self {
-            name: "Our own website".to_owned(),
+            name: "Our own website".into(),
             scopes: vec![ApiScope::ReadPublic],
-            days: 365,
+            days: 365.into(),
         }
     }
 
@@ -425,10 +429,10 @@ impl Command for CreateApiKey {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ApiKeyMade, Stop> {
-        let mut form = check_choice(&self.scopes, self.days, &asked::of_use(ask.actor));
+        let mut form = check_choice(&self.scopes, self.days.get(), &asked::of_use(ask.actor));
         let program = Program {
             id: ask.new_id::<ApiClient>()?.to_string(),
-            name: form.text("name", &self.name, LONGEST_NAME),
+            name: form.words("name", &self.name),
             returns: Vec::new(),
         };
         form.finish()?;
@@ -439,7 +443,7 @@ impl Command for CreateApiKey {
         let new = Allowed {
             program: program.id,
             scopes: self.scopes.clone(),
-            days: self.days,
+            days: self.days.get(),
         };
         let (grant, expires_at) = allow(new, repos, ask)?;
         // It is in use from the start.
@@ -516,8 +520,8 @@ impl Command for AddProgram {
 
     fn example() -> Self {
         Self {
-            name: "Our assistant".to_owned(),
-            redirect_uris: vec!["https://assistant.example/back".to_owned()],
+            name: "Our assistant".into(),
+            redirect_uris: vec!["https://assistant.example/back".into()],
         }
     }
 
@@ -527,8 +531,11 @@ impl Command for AddProgram {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ProgramInfo, Stop> {
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        let returns = &self.redirect_uris;
+        let name = form.words("name", &self.name);
+        let returns = self.redirect_uris.iter();
+        let returns: Vec<_> = returns
+            .map(|address| form.words("redirect_uris", address))
+            .collect();
         let fits = (1..=MOST_RETURNS).contains(&returns.len())
             && returns.iter().all(|address| returns_to(address).is_some());
         form.check("redirect_uris", fits);
@@ -536,7 +543,7 @@ impl Command for AddProgram {
         let program = Program {
             id: ask.new_id::<ApiClient>()?.to_string(),
             name,
-            returns: returns.clone(),
+            returns,
         };
         let by = ask.person()?;
         repos

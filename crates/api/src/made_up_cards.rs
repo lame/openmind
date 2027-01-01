@@ -10,12 +10,13 @@ use openmind_made_up::stripe::{
     CAREFUL_BANK, EMPTY_CARD, FakeStripe, Fields, GOOD_CARD, LATE_CARD, TypedIn,
 };
 use openmind_platform::ambient::WorkerClock;
-use openmind_platform::database::DurableDatabase;
 use openmind_ports::database::DbFault;
 use openmind_ports::http::{Answer, Http, Limits, NoAnswer, Request};
 use openmind_ports::repos::{Ending, Store as _};
 use openmind_store::repos::SqlStore;
 use worker::State;
+
+use crate::records::{Db, Records};
 
 /// So many payments, refunds and lines of the balance fit well into one value of the database.
 const MOST: usize = 500;
@@ -26,7 +27,7 @@ const LATE: &str = "ctoken_late";
 #[derive(Debug)]
 pub struct MadeUpCards {
     stripe: FakeStripe,
-    store: SqlStore<DurableDatabase>,
+    store: Records,
     /// What the database has.
     kept: RefCell<Option<String>>,
 }
@@ -34,7 +35,7 @@ pub struct MadeUpCards {
 impl MadeUpCards {
     /// The database has the shape of this release by now.
     pub fn of(state: &State) -> Result<Self, DbFault> {
-        let store = SqlStore(DurableDatabase::of(state));
+        let store = SqlStore(Db::of(state));
         let stripe = FakeStripe::new(Rc::new(WorkerClock), []).with_someone();
         let mut known = None;
         store.look(&mut |repos| {

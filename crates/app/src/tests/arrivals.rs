@@ -41,7 +41,7 @@ fn counts(visits: u32, sign_ups: u32, bookings: u32) -> ResultCounts {
 impl Desk {
     fn plan(&self, name: &str) -> Id<MarketingPlan> {
         let create = CreateMarketingPlan {
-            name: name.to_owned(),
+            name: name.to_owned().into(),
             ..CreateMarketingPlan::example()
         };
         read::<MarketingPlanCreated>(self.act(ANA, &create)).plan_id
@@ -50,7 +50,7 @@ impl Desk {
     /// Its code is the place where it stands, because chance is always the same here.
     fn link(&self, plan: &Id<MarketingPlan>, source: &str) {
         let create = CreateShortLink {
-            source: source.to_owned(),
+            source: source.to_owned().into(),
             plan_id: Some(plan.clone()),
             ..CreateShortLink::example()
         };

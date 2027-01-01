@@ -1,0 +1,48 @@
+# Are our packages on the public lists of known vulnerabilities? See docs/ci-and-releases.md.
+#
+# Not one of the six checks that `main` requires: a list can change overnight, and that must not hold
+# up work that has nothing to do with it. It runs when a pull request changes a package, and once a
+# week for `main`. It installs none of our packages, so it takes under a minute. Everybody can read
+# its log, so it says only how many there are.
+name: Packages
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - Cargo.lock
+      - package-lock.json
+      - docs/package-exceptions.md
+      - tools/gates/*packages.ts
+      - .github/workflows/packages.yml
+  schedule:
+    - cron: "17 11 * * 1"
+permissions:
+  contents: read
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NODE_VERSION: "22.24.0"
+  CARGO_AUDIT: "0.23.0"
+  CARGO_AUDIT_SHA256: 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+jobs:
+  packages:
+    name: packages
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ${{ vars.CI_RUNNER || 'ubicloud-standard-2-ubuntu-2404' }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # The finished program, because compiling it takes minutes. The sum pins what is in it.
+      - run: |
+          name=cargo-audit-x86_64-unknown-linux-musl-v$CARGO_AUDIT
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/audit.tgz" "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv$CARGO_AUDIT/$name.tgz"
+          echo "$CARGO_AUDIT_SHA256  $RUNNER_TEMP/audit.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/audit.tgz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - run: node tools/gates/check-packages.ts --public

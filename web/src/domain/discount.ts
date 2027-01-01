@@ -1,9 +1,10 @@
+import type { Cents } from './cents.ts';
 import { amountOf } from './money.ts';
-import { millionthsOf } from './percent.ts';
+import { bpsOf } from './percent.ts';
 
 export type Off =
   | { readonly type: 'percent'; readonly bps: number }
-  | { readonly type: 'amount'; readonly amount: number };
+  | { readonly type: 'amount'; readonly amount: Cents };
 
 /** "10%" or "5.00". `null` for what is neither. */
 export function offOf(text: string, currency: string): Off | null {
@@ -11,8 +12,8 @@ export function offOf(text: string, currency: string): Off | null {
     const amount = amountOf(text, currency);
     return amount === null || amount === 0 ? null : { type: 'amount', amount };
   }
-  const bps = (millionthsOf(text.slice(0, -1)) ?? 0) / 100;
-  return bps > 0 && Number.isInteger(bps) ? { type: 'percent', bps } : null;
+  const bps = bpsOf(text.slice(0, -1)) ?? 0;
+  return bps > 0 ? { type: 'percent', bps } : null;
 }
 
 /** Whether it can be a code. One has a letter, so it is never an amount. */

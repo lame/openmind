@@ -16,7 +16,7 @@ use openmind_core::id::{Id, Person, Site, SiteSession};
 use openmind_core::keys::{Purpose, RootKey, token, token_hash};
 use openmind_core::secret::Secret;
 use openmind_core::sign_in::{
-    CODE_LASTS, CODES_WITHIN, CodeCheck, MOST_CODES, TRIES, Used, after, check_code, code,
+    CODE_LASTS, CODES_WITHIN, CodeCheck, TRIES, Used, after, check_code, code,
 };
 use openmind_core::site::{Origin, origin_of};
 use openmind_core::site_session::{
@@ -25,18 +25,19 @@ use openmind_core::site_session::{
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
+use openmind_ports::repos::sign_in::CodeAsked;
 use openmind_ports::repos::site_sessions::{NewSiteCode, NewSiteGrant, SitePlace, SiteSessionRow};
 use openmind_ports::repos::sites::SiteRow;
 use openmind_ports::repos::{DomainEvent, Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::email::{address_hash, person_of, read_address};
+use super::email::{address_hash, check_sent, from_hash, person_of, read_address};
 use super::second_step::ways;
 use super::{Caller, may_sign_in};
 use crate::action::{Ask, CalledFrom, Command, Facts, Page, Query, Risk, SessionChange, Stop};
 use crate::effects::address;
-use crate::form::{Form, too_many};
+use crate::form::Form;
 use crate::levels::level_now;
 
 /// Our page for someone with a second factor, or who prefers another way than the code.
@@ -167,9 +168,12 @@ impl Command for StartSiteSignIn {
         let since = ask.now.saturating_sub(CODES_WITHIN);
         let since = since.unwrap_or(Timestamp::MIN);
         repos.site_sessions().forget_codes(since)?;
-        if repos.site_sessions().count_codes(&subject_hash, since)? >= MOST_CODES {
-            return Err(too_many(CODES_WITHIN));
-        }
+        let from_hash = from_hash(&email, ask);
+        let asked = CodeAsked {
+            subject: &subject_hash,
+            from: &from_hash,
+        };
+        check_sent(repos.site_sessions().site_codes_sent(asked, since)?)?;
         let plain = Secret::new(email.as_str().to_owned());
         let sealed = ask
             .secrets
@@ -182,6 +186,7 @@ impl Command for StartSiteSignIn {
                 id: Id::clone(&id),
                 place,
                 subject_hash,
+                from_hash,
                 address_sealed: sealed.map_err(|_| DbFault::TooLarge)?,
                 language: language.as_str().to_owned(),
                 tries_left: TRIES,

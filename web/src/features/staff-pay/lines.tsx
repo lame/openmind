@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { type Cents, negated, sumOf } from '../../domain/cents.ts';
 import { dateText, dayText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Facts, Item, List, Note, Stack } from '../../ui/page.tsx';
@@ -52,9 +53,9 @@ export function Sums({
   currency,
 }: {
   sum: {
-    readonly total: number;
-    readonly carried: number;
-    readonly to_pay: number;
+    readonly total: Cents;
+    readonly carried: Cents;
+    readonly to_pay: Cents;
     readonly paid?: {
       readonly on: string;
       readonly how: 'check' | 'bank' | 'cash' | 'payroll';
@@ -65,6 +66,7 @@ export function Sums({
   const texts = useMessages().staffPayPage;
   const language = useLanguage();
   const money = useMoney(currency);
+  const left = sumOf([total, carried]);
   return (
     <Stack>
       <Facts
@@ -73,8 +75,8 @@ export function Sums({
           [texts.pay, money(to_pay)],
         ]}
       />
-      {carried < 0 && <Note>{texts.carried(money(-carried))}</Note>}
-      {total + carried < 0 && <Note>{texts.leftOver(money(-total - carried))}</Note>}
+      {carried < 0 && <Note>{texts.carried(money(negated(carried)))}</Note>}
+      {left < 0 && <Note>{texts.leftOver(money(negated(left)))}</Note>}
       {paid != null && <p>{texts.paidThen(dateText(paid.on, language), texts.ways[paid.how])}</p>}
     </Stack>
   );

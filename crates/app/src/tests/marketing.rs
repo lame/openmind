@@ -91,7 +91,7 @@ impl Office {
         let change = ChangePost {
             post_id: post.post_id.clone(),
             body: PostBody {
-                text: text.to_owned(),
+                text: text.to_owned().into(),
                 ..PostBody::default()
             },
             version: post.version,
@@ -144,7 +144,7 @@ fn a_post_is_written_asked_for_approved_and_posted() {
     assert_eq!(approved.approved_by, Some(id(ANA)));
     let posted = MarkPosted {
         post_id: approved.post_id.clone(),
-        link: Some("https://www.facebook.com/example/posts/1".to_owned()),
+        link: Some("https://www.facebook.com/example/posts/1".into()),
         version: approved.version,
     };
     let posted: PostInfo = read(office.act(BO, &posted));
@@ -159,7 +159,7 @@ fn new_words_ask_for_approval_again_and_keep_the_time() {
     let office = hub();
     let channel = office.channel(Network::Facebook, None);
     let planned = office.planned(&channel, THURSDAY);
-    let same = office.reword(&planned, &planned.body.text);
+    let same = office.reword(&planned, planned.body.text.as_typed());
     assert_eq!(same.state, PostState::Scheduled, "nothing new was said");
     let changed = office.reword(&same, "Four new classes!");
     assert_eq!(changed.state, PostState::WaitingApproval);
@@ -193,6 +193,10 @@ fn the_next_free_time_is_one_that_no_other_post_has_or_asks_for() {
     };
     let no_times = office.approve(ANA, &office.draft(&channel), Some(PostWhen::NextFreeTime));
     assert_eq!(wrong(no_times), [("when".to_owned(), FieldCode::WrongForm)]);
+    let mut with_seconds = times.clone();
+    with_seconds.posting_times[0].time = "09:30:45".into();
+    let refused = wrong(office.act(BO, &with_seconds));
+    assert_eq!(refused[0].0, "posting_times", "only minutes are kept");
     assert!(office.act(BO, &times).is_ok());
     // Someone who still sees the channel as it was before.
     assert_eq!(
@@ -279,7 +283,7 @@ fn a_post_moves_without_new_approval_and_can_be_sent_back_or_cancelled() {
     let asked: PostInfo = read(office.ask_for(&office.draft(&channel), None));
     let back = SendPostBack {
         post_id: asked.post_id.clone(),
-        note: "Which day?".to_owned(),
+        note: "Which day?".into(),
         version: asked.version,
     };
     let back: PostInfo = read(office.act(ANA, &back));
@@ -329,8 +333,8 @@ fn a_channel_goes_only_when_nothing_waits_for_it() {
     let channel_id = office.channel(Network::Facebook, None);
     let change = ChangeChannel {
         channel_id: channel_id.clone(),
-        name: "Harbour".to_owned(),
-        link: Some("javascript:alert(1)".to_owned()),
+        name: "Harbour".into(),
+        link: Some("javascript:alert(1)".into()),
         version: 1,
     };
     assert_eq!(
@@ -385,7 +389,7 @@ fn a_plan_keeps_its_tag_and_a_tag_is_never_used_twice() {
     let made: MarketingPlanCreated = read(office.act(BO, &CreateMarketingPlan::example()));
     let change = ChangeMarketingPlan {
         plan_id: made.plan_id.clone(),
-        name: "Winter".to_owned(),
+        name: "Winter".into(),
         ..ChangeMarketingPlan::example()
     };
     assert!(office.act(BO, &change).is_ok());
@@ -394,7 +398,7 @@ fn a_plan_keeps_its_tag_and_a_tag_is_never_used_twice() {
         Some(ProblemCode::ChangedMeanwhile)
     );
     let turned = CreateMarketingPlan {
-        last_day: "2027-01-03".to_owned(),
+        last_day: "2027-01-03".into(),
         ..CreateMarketingPlan::example()
     };
     assert_eq!(
@@ -545,7 +549,7 @@ fn the_author_is_reminded_once_when_the_time_comes() {
     };
     assert_eq!(letter.to.as_str(), "bo@example.com");
     assert!(letter.subject.starts_with("Time to post on Facebook: "));
-    assert!(letter.text.contains(&post.body.text));
+    assert!(letter.text.contains(post.body.text.as_typed()));
     let steps = "SELECT count(*) AS n FROM events WHERE actor_kind = 'job'";
     assert_eq!(office.studio.count(steps), 1);
 }

@@ -159,17 +159,21 @@ fn discount_of(
     };
     match &wanted.discount {
         None => Ok(None),
-        Some(SaleDiscount::Percent { bps }) if *bps > 0 => {
-            let bps = Bps::new(*bps).map_err(|_| wrong())?;
+        Some(SaleDiscount::Percent { bps }) => {
+            let bps = Bps::new(bps.get()).map_err(|_| wrong())?;
             Ok(Some(by_hand(Discount::Percent(bps))))
         }
         Some(SaleDiscount::Amount { amount }) if *amount > Cents::ZERO => {
             Ok(Some(by_hand(Discount::Amount(*amount))))
         }
-        Some(SaleDiscount::Code { code }) => {
-            Ok(Some(off_with_code(code, wanted, merchant, repos, ask)?))
-        }
-        Some(SaleDiscount::Percent { .. } | SaleDiscount::Amount { .. }) => Err(wrong().into()),
+        Some(SaleDiscount::Code { code }) => Ok(Some(off_with_code(
+            code.as_typed(),
+            wanted,
+            merchant,
+            repos,
+            ask,
+        )?)),
+        Some(SaleDiscount::Amount { .. }) => Err(wrong().into()),
     }
 }
 
@@ -522,8 +526,9 @@ pub fn complete(
     receipts::plan(order, None, repos, ask)?;
     if let Some(buyer) = order.buyer.as_ref().filter(|_| is_bought(order)) {
         // In some countries the price has the tax in it, so what was paid is the place to start.
-        let amount = order.total.get().saturating_sub(order.tip.get());
-        let amount = amount.saturating_sub(order.tax.get());
+        let amount = order.total.minus(order.tip);
+        let amount = amount.and_then(|amount| amount.minus(order.tax));
+        let amount = amount.map_err(|_| DbFault::TooLarge)?;
         happened(buyer, ORDER_PAID, Some(amount), repos, ask)?;
     }
     let paid = DomainEvent::OrderPaid {

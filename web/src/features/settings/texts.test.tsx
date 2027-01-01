@@ -30,6 +30,8 @@ const send = async () => {
   fireEvent.submit(dialog.querySelector('form') ?? dialog);
 };
 
+const DIGITS = '0123456789abcdef'.repeat(2);
+
 it('connects the account of Twilio', async () => {
   const sent = open('/settings/texts', {
     ...office([sender]),
@@ -38,18 +40,18 @@ it('connects the account of Twilio', async () => {
   await press('Connect Twilio');
   await send();
   expect(sent.some(({ path }) => path.endsWith('/connect'))).toBe(false);
-  await type('Account SID', 'AC1');
-  await type('API key SID', 'SK1');
+  await type('Account SID', `AC${DIGITS}`);
+  await type('API key SID', `SK${DIGITS}`);
   await type('Secret of the API key', 's3cret');
-  await type('Messaging service SID', 'MG1');
+  await type('Messaging service SID', `MG${DIGITS}`);
   await send();
   await waitFor(() => {
     expect(sent.at(-1)?.input).toEqual({
       merchant_id: 'mer_1',
-      account: 'AC1',
-      key: 'SK1',
+      account: `AC${DIGITS}`,
+      key: `SK${DIGITS}`,
       secret: 's3cret',
-      service: 'MG1',
+      service: `MG${DIGITS}`,
     });
   });
 });

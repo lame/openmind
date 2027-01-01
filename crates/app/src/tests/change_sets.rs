@@ -58,7 +58,7 @@ fn new_class() -> Vec<ProposedChange> {
 
 fn proposal(changes: Vec<ProposedChange>) -> ProposeChanges {
     ProposeChanges {
-        title: "Classes for January".to_owned(),
+        title: "Classes for January".into(),
         changes,
     }
 }

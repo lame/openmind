@@ -1,6 +1,7 @@
 //! The page behind an email that sent itself: its reader answers, takes what it offers, or chooses
 //! another language. It works without signing in, so it names nobody and does nothing on its own.
 
+use openmind_contract::typed::Line;
 use std::collections::BTreeMap;
 
 use openmind_contract::auto_emails::{
@@ -31,7 +32,6 @@ use crate::passes::worth::{earliest_today, state_shown};
 use crate::people::known;
 use crate::products::product;
 
-const LONGEST_NOTE: usize = 1_000;
 /// Not a real one, because those are made for one email.
 const MADE_UP: &str = "aem_00000000010000000000000000.x";
 
@@ -103,7 +103,7 @@ impl Opened {
                     name: row
                         .copy
                         .into_iter()
-                        .map(|(name, copy)| (name, copy.name))
+                        .map(|(name, copy)| (name, copy.name.into_typed()))
                         .collect(),
                     until: offer_until(self.one.on),
                 })
@@ -165,7 +165,10 @@ impl Query for LookAtLetter {
                 .iter()
                 .map(|one| one.as_str().to_owned())
                 .collect(),
-            answers: letter.map_or_else(Vec::new, |letter| letter.answers),
+            answers: letter.map_or_else(Vec::new, |letter| {
+                let answers = letter.answers.into_iter();
+                answers.map(Line::into_typed).collect()
+            }),
             is_answered: repos.auto_emails().is_answered(&opened.one.id)?,
             offer: opened.offer(repos, ask)?,
             studio_name: opened.studio.name,
@@ -182,9 +185,15 @@ fn for_the_studio(
     // Theirs first: another language may use the same word for something else.
     let theirs = in_language(letters, reader, company).map(|(_, letter)| letter);
     let mut all = theirs.into_iter().chain(letters.values());
-    let place = all.find_map(|letter| letter.answers.iter().position(|one| one == answer))?;
+    let place = all.find_map(|letter| {
+        letter
+            .answers
+            .iter()
+            .position(|one| one.as_typed() == answer)
+    })?;
     let (_, own) = in_language(letters, None, company)?;
-    own.answers.get(place).cloned()
+    let own = own.answers.get(place)?;
+    Some(own.as_typed().to_owned())
 }
 
 impl Command for AnswerLetter {
@@ -203,7 +212,7 @@ impl Command for AnswerLetter {
         Self {
             token: MADE_UP.to_owned(),
             answer: "Time for myself".to_owned(),
-            note: String::new(),
+            note: String::new().into(),
         }
     }
 
@@ -225,7 +234,7 @@ impl Command for AnswerLetter {
         );
         let mut form = Form::default();
         form.check("answer", answer.is_some());
-        let note = form.lines("note", &self.note, LONGEST_NOTE);
+        let note = form.words("note", &self.note);
         form.finish()?;
         let note = Some(note.as_str()).filter(|note| !note.is_empty());
         let email = opened.one.id;

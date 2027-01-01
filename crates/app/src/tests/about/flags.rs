@@ -88,8 +88,8 @@ fn setup_flags(office: &Office) {
     assert!(office.give(ANA, EVE, Role::Marketer, None).is_ok());
     assert!(office.act(ANA, &CreateFlag::example()).is_ok());
     let guarded = CreateFlag {
-        key: "guarded".to_owned(),
-        name: "Guarded".to_owned(),
+        key: "guarded".into(),
+        name: "Guarded".into(),
         ..CreateFlag::example()
     };
     assert!(office.act(ANA, &guarded).is_ok());
@@ -98,8 +98,8 @@ fn setup_flags(office: &Office) {
         .script("INSERT INTO flag_two_people (flag_key) VALUES ('guarded');");
     assert!(office.act(ANA, &SaveFlagSegment::example()).is_ok());
     let unused = SaveFlagSegment {
-        key: "unused".to_owned(),
-        name: "Unused".to_owned(),
+        key: "unused".into(),
+        name: "Unused".into(),
         ..SaveFlagSegment::example()
     };
     assert!(office.act(ANA, &unused).is_ok());
@@ -113,10 +113,10 @@ fn setup_flags(office: &Office) {
     ]))
     .unwrap();
     let set = SetFlag {
-        key: "new-heading".to_owned(),
+        key: "new-heading".into(),
         environment: Environment::Live,
         steps,
-        note: String::new(),
+        note: String::new().into(),
         version: 1,
         flag_version: 1,
     };
@@ -127,9 +127,9 @@ fn setup_tests(office: &Office) -> (FlagTestCreated, FlagTestCreated) {
     assert!(office.act(ANA, &CreateMetric::example()).is_ok());
     let test: FlagTestCreated = read(office.act(ANA, &CreateFlagTest::example()));
     let paid = CreateMetric {
-        key: "paid".to_owned(),
-        name: "Paid".to_owned(),
-        description: "An order was paid.".to_owned(),
+        key: "paid".into(),
+        name: "Paid".into(),
+        description: "An order was paid.".into(),
         measure: Measure {
             counting: Counting::HowOften {
                 event: "order-paid".to_owned(),
@@ -200,18 +200,19 @@ fn create_and_change() -> Vec<Case> {
             } else {
                 "not-for-sites"
             }
-            .to_owned(),
+            .to_owned()
+            .into(),
             ..CreateFlag::example()
         })
     };
     let guard = ChangeFlag {
-        key: "guarded".to_owned(),
+        key: "guarded".into(),
         two_people: Some(false),
         version: 1,
         ..ChangeFlag::example()
     };
     let absent = ChangeFlag {
-        key: "not-there".to_owned(),
+        key: "not-there".into(),
         ..ChangeFlag::example()
     };
     vec![
@@ -240,7 +241,7 @@ fn setting(test: &Id<FlagTest>) -> Vec<Case> {
         ..SetFlag::example()
     };
     let absent = SetFlag {
-        key: "not-there".to_owned(),
+        key: "not-there".into(),
         ..live_on.clone()
     };
     let stop = |keep: Option<&str>, flag_test_id: Id<FlagTest>| StopFlagTest {
@@ -262,7 +263,7 @@ fn setting(test: &Id<FlagTest>) -> Vec<Case> {
 fn segments() -> Vec<Case> {
     let save = |key: &str, version| {
         staff_command(&SaveFlagSegment {
-            key: key.to_owned(),
+            key: key.to_owned().into(),
             version,
             ..SaveFlagSegment::example()
         })
@@ -345,7 +346,7 @@ fn auto_email_and_media() -> Vec<Case> {
         }),
         staff_command(&ChangeMedia {
             media_id: id(2),
-            alt_text: "An empty room ".to_owned(),
+            alt_text: "An empty room ".into(),
             ..media(PeopleShown::Nobody)
         }),
         missing(staff_command(&ChangeMedia {

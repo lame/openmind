@@ -5,8 +5,12 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use openmind_core::campaign::CampaignState;
 use openmind_core::id::{Campaign, Id, MarketingPlan, MediaItem, Person, Service, Studio, Tag};
+use openmind_core::locale::Locale;
+use openmind_core::looks::As;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Lines, Typed, Within};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -50,37 +54,30 @@ pub struct Audience {
     pub service_ids: Vec<Id<Service>>,
     /// Who came at least once in so many days.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 3650))]
-    pub visited_within_days: Option<u16>,
+    pub visited_within_days: Option<Within<u16, 1, 3650>>,
     /// Who came before, but not for so many days, and has nothing booked.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 3650))]
-    pub away_for_days: Option<u16>,
+    pub away_for_days: Option<Within<u16, 1, 3650>>,
     /// Who came at least so many times, in `visited_within_days` if that is said, or ever.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 10_000))]
-    pub min_visits: Option<u16>,
+    pub min_visits: Option<Within<u16, 1, 10_000>>,
     /// Who came no more than so many times, by the same rule. 0 is for who did not come in those
     /// days, or not to those `service_ids`, or never. With a larger number, someone who never came
     /// fits only if neither days nor services are said.
     #[serde(default)]
-    #[schemars(range(max = 10_000))]
-    pub max_visits: Option<u16>,
+    pub max_visits: Option<Within<u16, 0, 10_000>>,
     /// Whose first visit to anything, at the studios of `of`, was in so many days.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 3650))]
-    pub first_visit_within_days: Option<u16>,
+    pub first_visit_within_days: Option<Within<u16, 1, 3650>>,
     /// Whose last pass that still has visits ends in so many days. Who has a membership, or a pass
     /// whose end is not known, does not fit: one without an end, one that is frozen, and one that
     /// begins with its first visit and was not used yet.
     #[serde(default)]
-    #[schemars(range(max = 3650))]
-    pub pass_ends_within_days: Option<u16>,
+    pub pass_ends_within_days: Option<Within<u16, 0, 3650>>,
     /// Who has at least one visit left on passes, and no more than so many. Who has a membership,
     /// or a pass without a limit, does not fit.
     #[serde(default)]
-    #[schemars(range(min = 1, max = 10_000))]
-    pub max_visits_left: Option<u16>,
+    pub max_visits_left: Option<Within<u16, 1, 10_000>>,
     #[serde(default)]
     pub holds: Option<Holds>,
 }
@@ -90,10 +87,8 @@ pub struct Audience {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CampaignLetter {
-    #[schemars(length(min = 1, max = 150))]
-    pub subject: String,
-    #[schemars(length(min = 1, max = 10_000))]
-    pub text: String,
+    pub subject: Line<1, 150>,
+    pub text: Lines<1, 10_000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -144,8 +139,7 @@ pub struct CreateCampaign {
     #[serde(default)]
     pub plan_id: Option<Id<MarketingPlan>>,
     /// Only staff see it.
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[serde(default)]
     pub audience: Audience,
     /// By language. That of the company is needed.
@@ -168,8 +162,7 @@ pub struct ChangeCampaign {
     pub campaign_id: Id<Campaign>,
     #[serde(default)]
     pub plan_id: Option<Id<MarketingPlan>>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[serde(default)]
     pub audience: Audience,
     pub letters: BTreeMap<String, CampaignLetter>,
@@ -187,7 +180,7 @@ pub struct ScheduleCampaign {
     pub campaign_id: Id<Campaign>,
     /// Within a year. If it is left out, it goes out at once.
     #[serde(default)]
-    #[schemars(with = "Option<String>")]
+    #[schemars(with = "Option<As<Timestamp>>")]
     pub send_at: Option<Timestamp>,
     pub version: u32,
 }
@@ -212,7 +205,7 @@ pub struct CountAudience {
 pub struct TestCampaign {
     pub campaign_id: Id<Campaign>,
     /// One of those the email is written in, such as `en` or `es-US`.
-    pub language: String,
+    pub language: Typed<Locale>,
 }
 
 /// Where a test went, and whether emails there came back before.

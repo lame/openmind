@@ -12,9 +12,9 @@ use crate::services::ListServices;
 
 fn copy(name: &str) -> ServiceCopy {
     ServiceCopy {
-        name: name.to_owned(),
-        summary: String::new(),
-        description: "First line\r\n\r\nSecond line \n".to_owned(),
+        name: name.to_owned().into(),
+        summary: String::new().into(),
+        description: "First line\r\n\r\nSecond line \n".into(),
     }
 }
 
@@ -47,8 +47,8 @@ fn a_service_is_described_in_the_companys_language_and_in_any_other() {
     assert!(made.is_ok());
     let services: Services = read(office.look::<ListServices>(BO));
     let copy = &services.items[0].copy;
-    assert_eq!(copy["es-US"].name, "Yoga");
-    assert_eq!(copy["en"].description, "First line\n\nSecond line");
+    assert_eq!(copy["es-US"].name, "Yoga".into());
+    assert_eq!(copy["en"].description, "First line\n\nSecond line".into());
     for copies in [
         &[("es-US", "Yoga")][..],
         &[("en", "Flow"), ("Spanish", "Yoga")],
@@ -76,7 +76,7 @@ fn a_change_keeps_the_kind_and_the_address() {
     let service_id = office.offers("Flow");
     let change = ChangeService {
         service_id,
-        minutes: 75,
+        minutes: 75.into(),
         ..ChangeService::example()
     };
     assert!(office.act(ANA, &change).is_ok());
@@ -84,7 +84,7 @@ fn a_change_keeps_the_kind_and_the_address() {
     let late = office.act(ANA, &change);
     assert_eq!(code(late), Some(ProblemCode::ChangedMeanwhile));
     let short = ChangeService {
-        minutes: 4,
+        minutes: 4.into(),
         ..change
     };
     let refused = office.act(ANA, &short);

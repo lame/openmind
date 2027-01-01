@@ -1,4 +1,6 @@
 import { type SubmitEvent, useId, useRef, useState } from 'react';
+import { kinds } from '../domain/rules/kinds/generated.ts';
+import { isLike } from '../domain/rules/rules.ts';
 import type { PartFacts } from './part.ts';
 import type { InRoom } from './room.ts';
 
@@ -73,13 +75,20 @@ function LinkToCopy({ invite: { link, copy }, texts }: Facts) {
 }
 
 function ByEmail({ invite: { send }, texts }: Facts) {
+  const field = useRef<HTMLInputElement>(null);
   const id = useId();
   const [email, setEmail] = useState('');
   const [said, setSaid] = useState('');
+  const [isWrong, setIsWrong] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (isBusy) {
+      return;
+    }
+    if (!isLike(kinds.email, email)) {
+      setIsWrong(true);
+      field.current?.focus();
       return;
     }
     setIsBusy(true);
@@ -99,25 +108,32 @@ function ByEmail({ invite: { send }, texts }: Facts) {
     setIsBusy(false);
   };
   return (
-    <form onSubmit={(event) => void submit(event)}>
+    <form noValidate onSubmit={(event) => void submit(event)}>
       <label htmlFor={id}>{texts.inviteEmail}</label>
       <div className="row">
         <input
+          ref={field}
           id={id}
           type="email"
           required
-          maxLength={254}
+          aria-invalid={isWrong}
+          aria-describedby={`${id}-said`}
           // Someone else's address, so the browser does not offer the host's own.
           autoComplete="off"
           value={email}
           onChange={(event) => {
             setEmail(event.currentTarget.value);
+            setIsWrong(isWrong && !isLike(kinds.email, event.currentTarget.value));
+          }}
+          // Not while they type it: only once they leave it can it be wrong.
+          onBlur={() => {
+            setIsWrong(email.trim() !== '' && !isLike(kinds.email, email));
           }}
         />
         <button disabled={isBusy}>{texts.inviteSend}</button>
       </div>
-      <p role="status" className="said">
-        {said}
+      <p id={`${id}-said`} role="status" className="said">
+        {isWrong ? texts.inviteAddress : said}
       </p>
     </form>
   );

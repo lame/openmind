@@ -1,0 +1,81 @@
+import { execFileSync } from 'node:child_process';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { report } from './files.ts';
+import { listOf, notAsListed, Postgres, type Statement } from './sql.ts';
+
+// Sends every step and every statement of `crates/store` to a PostgreSQL that runs inside this
+// process. The managed service has a database of its own, in `crates/cloud`, which stays SQLite.
+
+// How many lines the list has. Lower it with each that goes. Never raise it: write the SQL so that
+// both understand it, or give a second text with `two_texts!`.
+const MOST = 403;
+const LIST = 'tools/gates/only-sqlite.txt';
+const STEPS = 'crates/store/migrations';
+const MEGABYTES_50 = 50_000_000;
+
+const steps = readdirSync(STEPS)
+  .sort()
+  .map((name) => ({ name, sql: readFileSync(`${STEPS}/${name}`, 'utf8') }));
+const found = statementsOf('openmind-store');
+const statements = found.filter((one) => !one.is_step);
+const inFiles = new Set(steps.map(({ sql }) => sql));
+const withoutFile = found.filter((one) => one.is_step && !inFiles.has(one.sqlite));
+// The store makes two tables itself, before the first step.
+const makesTables = ({ sqlite }: Statement) => /^\s*CREATE TABLE\b/.test(sqlite);
+const own = statements
+  .filter(makesTables)
+  .map(({ place, sqlite }) => ({ name: place, sql: sqlite }));
+const postgres = await Postgres.start();
+const refusals = [
+  ...(await postgres.refusedSteps([...own, ...steps])),
+  ...(await postgres.refusedStatements(statements.filter((one) => !makesTables(one)))),
+];
+await postgres.stop();
+
+// For taking lines out. It adds new ones too, which MOST then refuses.
+if (process.argv.includes('--write')) {
+  writeFileSync(LIST, listOf(refusals));
+}
+report('check-sql', [
+  ...notAsListed(refusals, readFileSync(LIST, 'utf8'), MOST),
+  ...withoutFile.map(({ place }) => `${place}: a step has to be a file in ${STEPS}`),
+]);
+
+/** The compiler writes out the macros first, because many a statement is put together by one. */
+function statementsOf(name: string): readonly Statement[] {
+  const options = { encoding: 'utf8', maxBuffer: MEGABYTES_50 } as const;
+  const written = execFileSync(
+    'cargo',
+    ['rustc', '--locked', '-q', '-p', name, '--lib', '--', '-Zunpretty=expanded'],
+    {
+      ...options,
+      env: { ...process.env, RUSTC_WRAPPER: resolve('tools/statements/rustc-with-expansion.sh') },
+    },
+  );
+  const found: unknown = JSON.parse(
+    execFileSync('cargo', ['run', '--locked', '-q', '-p', 'openmind-statements'], {
+      ...options,
+      input: written,
+    }),
+  );
+  if (!areStatements(found)) {
+    throw new Error('openmind-statements has another form');
+  }
+  return found;
+}
+
+function areStatements(found: unknown): found is readonly Statement[] {
+  return (
+    Array.isArray(found) &&
+    found.every(
+      (one: unknown) =>
+        typeof one === 'object' &&
+        one !== null &&
+        'place' in one &&
+        'sqlite' in one &&
+        'postgres' in one &&
+        'is_step' in one,
+    )
+  );
+}

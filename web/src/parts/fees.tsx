@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
+import type { Cents } from '../domain/cents.ts';
 import { moneyText } from '../domain/money.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
@@ -104,7 +105,7 @@ const feeFor = ({ fee_for }: Terms, texts: { onlyNoLimit: string }): string =>
 
 function useFeeText() {
   const language = useLanguage();
-  return (amount: number, { currency }: Terms) => moneyText(amount, currency, language);
+  return (amount: Cents, { currency }: Terms) => moneyText(amount, currency, language);
 }
 
 function FeeLine({ terms, hint }: { terms: Terms; hint: string }) {

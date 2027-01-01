@@ -23,7 +23,6 @@ use crate::proposal::{self, Tried, action, at_their_best};
 /// Long enough for a holiday, short enough that the studio is still much the same.
 const WAITS: SignedDuration = SignedDuration::from_hours(14 * 24);
 const MOST_CHANGES: usize = 50;
-const LONGEST_TITLE: usize = 120;
 
 fn sees_all(ask: &Ask<'_>) -> bool {
     let need = Need::Can(Permission::CompanyEdit, Scope::Company);
@@ -204,7 +203,7 @@ impl Command for ProposeChanges {
         input.insert("name".to_owned(), "Regulars".into());
         input.insert("color".to_owned(), "#336699".into());
         Self {
-            title: "A tag for regulars".to_owned(),
+            title: "A tag for regulars".into(),
             changes: vec![ProposedChange {
                 action: "create_tag".to_owned(),
                 input,
@@ -218,7 +217,7 @@ impl Command for ProposeChanges {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<ChangeSetInfo, Stop> {
         let mut form = Form::default();
-        let title = form.text("title", &self.title, LONGEST_TITLE);
+        let title = form.words("title", &self.title);
         form.check("changes", (1..=MOST_CHANGES).contains(&self.changes.len()));
         form.finish()?;
         check_scopes(&self.changes, ask.actor)?;

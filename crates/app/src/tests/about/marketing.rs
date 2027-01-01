@@ -226,7 +226,7 @@ fn campaigns(things: &Things) -> Vec<Case> {
         }));
         cases.push(staff_command(&TestCampaign {
             campaign_id: campaign_id.clone(),
-            language: "en".to_owned(),
+            language: "en".into(),
         }));
         cases.push(staff_command(&CancelCampaign {
             campaign_id: campaign_id.clone(),

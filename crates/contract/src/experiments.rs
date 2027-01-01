@@ -3,8 +3,12 @@
 use jiff::Timestamp;
 use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{Experiment, ExperimentVersion, Id};
+use openmind_core::looks::WebAddress;
+use openmind_core::slug::Slug;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+use crate::typed::{Line, Lines, Typed, Within, or_blank};
 
 /// What a visitor should do. The page says when it happened.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -21,21 +25,20 @@ pub enum ExperimentGoal {
 #[serde(deny_unknown_fields)]
 pub struct VersionContent {
     #[serde(default)]
-    pub heading: String,
+    pub heading: Line<0, 200>,
     #[serde(default)]
-    pub text: String,
+    pub text: Lines<0, 2000>,
     #[serde(default)]
-    pub button: String,
+    pub button: Line<0, 60>,
     /// Where the button leads, beginning with `https://`.
-    #[serde(default)]
-    pub link: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub link: Option<Typed<WebAddress>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VersionDraft {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// What is there today. Exactly one version is, and it is shown whenever something is wrong.
     pub is_present: bool,
     /// The part of the visitors who see it, in hundredths of a percent. At least 1,000.
@@ -47,14 +50,12 @@ pub struct VersionDraft {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateExperiment {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// The name of the tested part of the site, such as `home-heading`. Small letters and dashes.
-    pub slot: String,
+    pub slot: Typed<Slug>,
     pub goal: ExperimentGoal,
     /// How long after seeing it the goal still counts.
-    #[schemars(range(min = 1, max = 60))]
-    pub goal_days: u8,
+    pub goal_days: Within<u8, 1, 60>,
     /// Two to four.
     pub versions: Vec<VersionDraft>,
     /// Whether more visitors see the better version, day by day. Each keeps at least 10%. Without
@@ -72,12 +73,10 @@ pub struct ExperimentCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeExperiment {
     pub experiment_id: Id<Experiment>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    pub slot: String,
+    pub name: Line<1, 80>,
+    pub slot: Typed<Slug>,
     pub goal: ExperimentGoal,
-    #[schemars(range(min = 1, max = 60))]
-    pub goal_days: u8,
+    pub goal_days: Within<u8, 1, 60>,
     pub versions: Vec<VersionDraft>,
     #[serde(default)]
     pub moves: bool,
@@ -158,7 +157,7 @@ pub struct VersionInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ForeseeExperiment {
-    pub slot: String,
+    pub slot: Typed<Slug>,
     pub goal: ExperimentGoal,
     /// The part of the visitors who see the version that is shown least, in hundredths of a percent.
     pub least_share_bps: u16,
