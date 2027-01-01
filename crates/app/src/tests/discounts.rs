@@ -18,8 +18,8 @@ const DAY: i64 = 24;
 
 pub fn ten_percent() -> DiscountPlan {
     DiscountPlan {
-        code: "Summer-10".to_owned(),
-        off: CodeOff::Percent { bps: 1_000 },
+        code: "Summer-10".into(),
+        off: CodeOff::Percent { bps: 1_000.into() },
         from: None,
         until: None,
         most_uses: None,
@@ -86,7 +86,7 @@ fn a_code_makes_a_sale_cheaper_however_it_is_written() {
     let unknown = desk.sells(Some(BO), "SUMMER-11");
     assert_eq!(code(unknown), Some(ProblemCode::UnknownDiscount));
     let codes = desk.office.codes();
-    let one = (codes[0].plan.code.as_str(), codes[0].used);
+    let one = (codes[0].plan.code.as_typed(), codes[0].used);
     assert_eq!((codes.len(), one), (1, ("SUMMER-10", 1)));
 }
 
@@ -105,7 +105,7 @@ fn an_amount_is_never_more_than_the_sale() {
 #[test]
 fn a_code_for_nothing_gives_a_pass_also_from_who_may_not_give_one() {
     let desk = Desk::open(DiscountPlan {
-        off: CodeOff::Percent { bps: 10_000 },
+        off: CodeOff::Percent { bps: 10_000.into() },
         ..ten_percent()
     });
     assert!(desk.office.give(ANA, CY, Role::FrontDesk, Some(1)).is_ok());
@@ -123,8 +123,8 @@ fn a_code_for_nothing_gives_a_pass_also_from_who_may_not_give_one() {
 #[test]
 fn a_code_works_as_often_as_it_may() {
     let desk = Desk::open(DiscountPlan {
-        most_uses: Some(2),
-        most_each: Some(1),
+        most_uses: Some(2.into()),
+        most_each: Some(1.into()),
         ..ten_percent()
     });
     let order: OrderInfo = read(desk.sells(Some(BO), "SUMMER-10"));
@@ -152,7 +152,7 @@ fn a_code_works_only_in_its_time() {
         Some(now.checked_add(hours).unwrap())
     };
     let made = desk.office.makes(DiscountPlan {
-        code: "LATER".to_owned(),
+        code: "LATER".into(),
         from: day(1),
         until: day(2),
         ..ten_percent()
@@ -171,7 +171,7 @@ fn a_code_works_only_in_its_time() {
 fn a_code_can_be_changed_and_ended() {
     let desk = Desk::open(ten_percent());
     let made: DiscountCreated = read(desk.office.makes(DiscountPlan {
-        code: "OTHER".to_owned(),
+        code: "OTHER".into(),
         ..ten_percent()
     }));
     let change = |discount_id: Id<Discount>, plan| ChangeDiscount {
@@ -180,9 +180,9 @@ fn a_code_can_be_changed_and_ended() {
         version: 1,
     };
     let taken = change(made.discount_id.clone(), ten_percent());
-    assert_eq!(wrong(desk.office.act(ANA, &taken))[0].0, "code");
+    assert_eq!(wrong(desk.office.act(ANA, &taken))[0].0, "plan.code");
     let ended = DiscountPlan {
-        code: "OTHER".to_owned(),
+        code: "OTHER".into(),
         from: Some(Timestamp::UNIX_EPOCH),
         until: Some(desk.office.now),
         ..ten_percent()
@@ -201,13 +201,13 @@ fn a_planned_code_can_be_called_off() {
     let hour = jiff::SignedDuration::from_hours(1);
     let from = desk.office.now.checked_add(hour).unwrap();
     let planned = DiscountPlan {
-        code: "OTHER".to_owned(),
+        code: "OTHER".into(),
         from: Some(from),
         until: Some(from),
         ..ten_percent()
     };
     // Nobody makes one that never works.
-    assert_eq!(wrong(desk.office.makes(planned.clone()))[0].0, "until");
+    assert_eq!(wrong(desk.office.makes(planned.clone()))[0].0, "plan.until");
     let made: DiscountCreated = read(desk.office.makes(DiscountPlan {
         until: None,
         ..planned.clone()
@@ -229,21 +229,21 @@ fn a_code_that_means_nothing_is_not_made() {
     let same = |change: fn(DiscountPlan) -> DiscountPlan| office.makes(change(ten_percent()));
     let wrongs = [
         (
-            "code",
+            "plan.code",
             same(|plan| DiscountPlan {
-                code: "50".to_owned(),
+                code: "50".into(),
                 ..plan
             }),
         ),
         (
-            "off",
+            "plan.off.bps",
             same(|plan| DiscountPlan {
-                off: CodeOff::Percent { bps: 0 },
+                off: CodeOff::Percent { bps: 0.into() },
                 ..plan
             }),
         ),
         (
-            "off",
+            "plan.off",
             same(|plan| DiscountPlan {
                 off: CodeOff::Amount {
                     amount: Cents::ZERO,
@@ -252,23 +252,23 @@ fn a_code_that_means_nothing_is_not_made() {
             }),
         ),
         (
-            "until",
+            "plan.until",
             same(|plan| DiscountPlan {
                 until: Some(Timestamp::UNIX_EPOCH),
                 ..plan
             }),
         ),
         (
-            "most_uses",
+            "plan.most_uses",
             same(|plan| DiscountPlan {
-                most_uses: Some(0),
+                most_uses: Some(0.into()),
                 ..plan
             }),
         ),
         (
-            "most_each",
+            "plan.most_each",
             same(|plan| DiscountPlan {
-                most_each: Some(0),
+                most_each: Some(0.into()),
                 ..plan
             }),
         ),
@@ -277,5 +277,5 @@ fn a_code_that_means_nothing_is_not_made() {
         assert_eq!(wrong(outcome)[0].0, field);
     }
     assert!(office.makes(ten_percent()).is_ok());
-    assert_eq!(wrong(office.makes(ten_percent()))[0].0, "code");
+    assert_eq!(wrong(office.makes(ten_percent()))[0].0, "plan.code");
 }

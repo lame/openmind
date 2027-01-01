@@ -44,7 +44,7 @@ fn gradual(site: &Site, share: u16) -> Value {
 fn plan(change: impl FnOnce(&mut FlagTestPlan)) -> FlagTestPlan {
     let mut plan = CreateFlagTest::example().plan;
     plan.judging.method = Method::Sequential;
-    plan.visitors = 20;
+    plan.visitors = 20.into();
     change(&mut plan);
     plan
 }
@@ -147,7 +147,7 @@ impl Site {
             visitor: Some(visitor.to_owned()),
             ..TrackFlagEvent::example()
         };
-        assert_eq!(event.event, EVENT);
+        assert_eq!(event.event, EVENT.into());
         assert!(self.0.act(by, &event).is_ok());
     }
 
@@ -427,7 +427,7 @@ fn a_flag_that_pages_can_not_ask_for_is_not_tested() {
     let site = Site::testing(&half());
     let shows = |for_sites: bool| {
         let command = SetFlagState {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             state: FlagState::Active,
             for_sites,
             version: site.flag("new-heading").version,
@@ -447,7 +447,7 @@ fn a_flag_that_pages_can_not_ask_for_is_not_tested() {
 fn what_a_page_says_twice_or_wrongly_does_not_count() {
     let site = Site::testing(&half());
     let how_often = CreateMetric {
-        key: "forms-sent".to_owned(),
+        key: "forms-sent".into(),
         measure: Measure {
             counting: Counting::HowOften {
                 event: EVENT.to_owned(),
@@ -563,7 +563,7 @@ fn a_page_can_not_say_what_only_openmind_knows() {
     let site = Site::testing(&half());
     let paid = TrackFlagEvent {
         event_id: "an-order".to_owned(),
-        event: "order-paid".to_owned(),
+        event: "order-paid".into(),
         amount: Some(1_000_000),
         visitor: None,
     };
@@ -686,7 +686,7 @@ fn the_visitors_of_a_test_can_be_taken_elsewhere() {
 fn an_agent_needs_money_to_read_what_visitors_paid() {
     let site = Site::testing(&half());
     let paid = CreateMetric {
-        key: "paid".to_owned(),
+        key: "paid".into(),
         measure: Measure {
             counting: Counting::HowOften {
                 event: "order-paid".to_owned(),
@@ -724,18 +724,18 @@ fn an_agent_needs_money_to_read_what_visitors_paid() {
 fn nobody_is_in_two_tests_that_exclude_each_other() {
     let site = Site::testing(&half());
     let deals = CreateFlag {
-        key: "heading-tests".to_owned(),
+        key: "heading-tests".into(),
         ..CreateFlag::example()
     };
     assert!(site.0.act(ANA, &deals).is_ok());
     let other = CreateFlag {
-        key: "new-button".to_owned(),
+        key: "new-button".into(),
         ..CreateFlag::example()
     };
     assert!(site.0.act(ANA, &other).is_ok());
     let set = |key: &str, steps: &Value| {
         let set = SetFlag {
-            key: key.to_owned(),
+            key: key.to_owned().into(),
             version: 1,
             flag_version: 1,
             ..site.setting(Environment::Live, steps)
@@ -752,7 +752,7 @@ fn nobody_is_in_two_tests_that_exclude_each_other() {
     site.set(&json!([needs("on")]));
     let heading = site.runs(plan(|_| {}));
     let button = CreateFlagTest {
-        key: "new-button".to_owned(),
+        key: "new-button".into(),
         plan: plan(|_| {}),
         ..CreateFlagTest::example()
     };
@@ -783,13 +783,13 @@ fn nobody_is_in_two_tests_that_exclude_each_other() {
 fn some_can_be_kept_out_of_everything_new() {
     let site = Site::testing(&half());
     let program = CreateFlag {
-        key: "new-things".to_owned(),
+        key: "new-things".into(),
         ..CreateFlag::example()
     };
     assert!(site.0.act(ANA, &program).is_ok());
     let turn_on = json!([{ "type": "turn_on" }, half()]);
     let on = SetFlag {
-        key: "new-things".to_owned(),
+        key: "new-things".into(),
         ..site.setting(Environment::Live, &turn_on)
     };
     let on = SetFlag {

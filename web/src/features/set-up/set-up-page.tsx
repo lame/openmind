@@ -3,6 +3,7 @@ import { useAct } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ChoicesField, Form, SelectField, TextField } from '../../parts/form.tsx';
+import { useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Note, Page } from '../../ui/page.tsx';
 
@@ -41,7 +42,12 @@ export function SetUpPage({ onDone }: { onDone: () => void }) {
   return (
     <Page title={texts.title}>
       <Note>{texts.intro}</Note>
-      <Form acting={acting} submit={texts.submit} onSend={(typed) => void send(read(typed))}>
+      <Form
+        acting={acting}
+        submit={texts.submit}
+        check={useRules('/api/v1/set-up', read)}
+        onSend={(typed) => void send(read(typed))}
+      >
         <TextField
           name="code"
           required

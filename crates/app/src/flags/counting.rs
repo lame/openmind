@@ -11,7 +11,6 @@ use openmind_core::id::{FlagTest, Id, Person};
 use openmind_core::keys::Purpose;
 use openmind_core::measure::{ORDER_PAID, Tally, is_own_event};
 use openmind_core::sign_in::after;
-use openmind_core::slug::Slug;
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::flag_tests::{Did, FlagTestRow, TestUnit};
@@ -322,7 +321,7 @@ impl Command for TrackFlagEvent {
     fn example() -> Self {
         Self {
             event_id: "0b9d7c1e-5a34-4f0e-8d21-6c7b8a9f0e1d".to_owned(),
-            event: "trial-form-sent".to_owned(),
+            event: "trial-form-sent".into(),
             amount: None,
             visitor: Some(EXAMPLE_VISITOR.to_owned()),
         }
@@ -336,7 +335,7 @@ impl Command for TrackFlagEvent {
         self.visitor.as_deref().map_or(Ok(()), check_visitor)?;
         let mut form = Form::default();
         form.check("event_id", (1..=LONGEST_ID).contains(&self.event_id.len()));
-        let event = form.read::<Slug>("event", &self.event)?;
+        let event = form.take("event", &self.event)?;
         if is_own_event(event.as_str()) {
             return Err(Refusal::wrong("event").into());
         }

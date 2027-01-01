@@ -7,6 +7,8 @@ use openmind_core::service::{Delivery, ServiceKind};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines, Within};
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Services {
     pub items: Vec<ServiceInfo>,
@@ -30,15 +32,12 @@ pub struct ServiceInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ServiceCopy {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// One or two sentences for a list.
     #[serde(default)]
-    #[schemars(length(max = 300))]
-    pub summary: String,
+    pub summary: Line<0, 300>,
     #[serde(default)]
-    #[schemars(length(max = 5000))]
-    pub description: String,
+    pub description: Lines<0, 5000>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -48,11 +47,9 @@ pub struct CreateService {
     /// By language. It must have the company's own.
     pub copy: BTreeMap<String, ServiceCopy>,
     /// How long it takes.
-    #[schemars(range(min = 5, max = 1440))]
-    pub minutes: u32,
+    pub minutes: Within<u32, 5, 1440>,
     /// How many people can join, unless a time says otherwise.
-    #[schemars(range(min = 1, max = 10_000))]
-    pub default_capacity: u32,
+    pub default_capacity: Within<u32, 1, 10_000>,
     pub delivery: Delivery,
 }
 
@@ -68,10 +65,8 @@ pub struct ServiceCreated {
 pub struct ChangeService {
     pub service_id: Id<Service>,
     pub copy: BTreeMap<String, ServiceCopy>,
-    #[schemars(range(min = 5, max = 1440))]
-    pub minutes: u32,
-    #[schemars(range(min = 1, max = 10_000))]
-    pub default_capacity: u32,
+    pub minutes: Within<u32, 5, 1440>,
+    pub default_capacity: Within<u32, 1, 10_000>,
     pub delivery: Delivery,
     pub version: u32,
 }

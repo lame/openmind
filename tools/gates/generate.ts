@@ -5,6 +5,7 @@ import openapiTS, { astToString } from 'openapi-typescript';
 import { report } from './files.ts';
 import { problemTexts, readFiles, staleFiles } from './generated.ts';
 import { nextTable, readProblems } from './problems.ts';
+import { kindsFile, rulesFile } from './rules.ts';
 import { forSites } from './site-part.ts';
 
 // Writes the files made from the list of actions. With --check it only says which are out of date.
@@ -24,17 +25,21 @@ files.set(
   'packages/sdk/src/next/generated.ts',
   nextTable(readProblems(files.get('generated/problems.json') ?? '')),
 );
-const CASES = 'generated/flag-cases.json';
-const cases = files.get(CASES);
-if (cases === undefined) {
-  throw new Error('openmind-gen decided no flags');
+files.set('web/src/domain/rules/generated.ts', rulesFile(description));
+files.set('web/src/domain/rules/kinds/generated.ts', kindsFile(description));
+// As TypeScript, so that their types are checked. Only tests read them.
+for (const kind of ['flag', 'typed']) {
+  const from = `generated/${kind}-cases.json`;
+  const cases = files.get(from);
+  if (cases === undefined) {
+    throw new Error(`openmind-gen made no cases: ${from}`);
+  }
+  files.delete(from);
+  files.set(
+    `web/src/testing/${kind}-cases/generated.ts`,
+    `// Made by \`npm run gen\`. Do not edit.\nimport type { Cases } from './cases.ts';\n\nexport const made: Cases = ${cases.trimEnd()};\n`,
+  );
 }
-// As TypeScript, so that its types are checked. Only a test reads it.
-files.delete(CASES);
-files.set(
-  'web/src/testing/flag-cases/generated.ts',
-  `// Made by \`npm run gen\`. Do not edit.\nimport type { Cases } from './cases.ts';\n\nexport const made: Cases = ${cases.trimEnd()};\n`,
-);
 
 files.set('packages/cli/src/generated.ts', problemTexts(description));
 

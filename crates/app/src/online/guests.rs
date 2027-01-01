@@ -8,6 +8,7 @@ use openmind_contract::online::{
 };
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::Token;
+use openmind_contract::typed::Line;
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::contact::Email;
 use openmind_core::id::Id;
@@ -29,9 +30,7 @@ use serde::{Deserialize, Serialize};
 use super::entry::is_like_ours;
 use super::{gifts, guests_changed, must_open, plans, studio_of, without_handout};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
-
-const LONGEST_CONSENT: usize = 1_000;
+use crate::form::Form;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -90,8 +89,8 @@ struct Typed {
     news_words: Option<String>,
 }
 
-fn news_words(form: &mut Form, typed: Option<&str>) -> Option<String> {
-    typed.map(|words| form.text("news_words", words, LONGEST_CONSENT))
+fn news_words(form: &mut Form, typed: Option<&Line<1, 1000>>) -> Option<String> {
+    typed.map(|words| form.words("news_words", words))
 }
 
 /// A name that is one, and that nobody takes for the studio.
@@ -102,11 +101,11 @@ fn is_fine(name: &str, repos: &dyn Repos) -> Result<bool, DbFault> {
 
 fn checked(typed: &SignUpForWebinar, repos: &dyn Repos) -> Result<Typed, Stop> {
     let mut form = Form::default();
-    let given_name = form.text("given_name", &typed.given_name, LONGEST_NAME);
-    let family_name = form.maybe_text("family_name", &typed.family_name, LONGEST_NAME);
-    let email = form.read("email", &typed.email);
-    let language = form.read("language", &typed.language);
-    let news_words = news_words(&mut form, typed.news_words.as_deref());
+    let given_name = form.words("given_name", &typed.given_name);
+    let family_name = form.words("family_name", &typed.family_name);
+    let email = form.take("email", &typed.email);
+    let language = form.take("language", &typed.language);
+    let news_words = news_words(&mut form, typed.news_words.as_ref());
     form.check("given_name", is_fine(&given_name, repos)?);
     form.check("family_name", is_fine(&family_name, repos)?);
     form.finish()?;
@@ -226,10 +225,10 @@ impl Command for SignUpForWebinar {
     fn example() -> Self {
         Self {
             live_event_id: Id::example(1),
-            given_name: "Eve".to_owned(),
-            family_name: "Hill".to_owned(),
-            email: "eve@example.com".to_owned(),
-            language: "en".to_owned(),
+            given_name: "Eve".into(),
+            family_name: "Hill".into(),
+            email: "eve@example.com".into(),
+            language: "en".into(),
             news_words: None,
         }
     }
@@ -352,7 +351,7 @@ impl Command for ClaimLiveGift {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<LiveGiftClaimed, Stop> {
         let (event, mut guest) = guest_with(&self.link, repos, ask)?;
         let mut form = Form::default();
-        let words = news_words(&mut form, self.news_words.as_deref());
+        let words = news_words(&mut form, self.news_words.as_ref());
         form.finish()?;
         if !can_ask(&event, ask) {
             return Err(ProblemCode::WrongMoment.into());
@@ -389,7 +388,7 @@ fn can_ask(event: &LiveEventRow, ask: &Ask<'_>) -> bool {
     let from = event
         .gift
         .as_ref()
-        .map(|gift| gift_from(event, gift.stays_for));
+        .map(|gift| gift_from(event, gift.stays_for.get()));
     is_in_time && event.elsewhere.is_none() && from.is_some_and(|from| from <= ask.now)
 }
 

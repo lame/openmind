@@ -101,10 +101,10 @@ impl Moving {
     pub(super) fn wish(&self, password: &str) -> ConnectOldSystem {
         ConnectOldSystem {
             import_id: self.import.clone(),
-            site: SITE.to_owned(),
-            user: USER.to_owned(),
+            site: SITE.to_owned().into(),
+            user: USER.to_owned().into(),
             password: Token(Secret::new(password.to_owned())),
-            country_code: Some("1".to_owned()),
+            country_code: Some("1".into()),
         }
     }
 
@@ -476,7 +476,7 @@ fn only_whoever_runs_the_company_connects_it() {
         [("password".to_owned(), FieldCode::WrongForm)]
     );
     let odd = ConnectOldSystem {
-        site: "9 X: 1".to_owned(),
+        site: "9 X: 1".into(),
         ..moving.wish(PASSWORD)
     };
     assert_eq!(

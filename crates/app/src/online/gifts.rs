@@ -82,7 +82,9 @@ pub(super) fn name_of(
 ) -> Result<std::collections::BTreeMap<String, String>, DbFault> {
     let product = product_of(event, repos)?;
     let copy = product.map(|row| row.copy).unwrap_or_default().into_iter();
-    Ok(copy.map(|(language, copy)| (language, copy.name)).collect())
+    Ok(copy
+        .map(|(language, copy)| (language, copy.name.into_typed()))
+        .collect())
 }
 
 /// Also when they are known by the plain form of the address that they came with.
@@ -120,7 +122,7 @@ pub(super) fn settle(
         is_client: is_client(&person, &mailbox, repos)?,
         had_one: repos.live().had_gift(&person, &hash)?,
     };
-    let state = settle_claim(who, gift.stays_for, gift.only_new);
+    let state = settle_claim(who, gift.stays_for.get(), gift.only_new);
     if !state.is_settled() {
         return Ok(());
     }

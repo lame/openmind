@@ -7,14 +7,13 @@ use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{ApiScope, Need};
 use openmind_core::measure::{Counting, Measure};
-use openmind_core::slug::Slug;
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{kept, makes, wrong};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
+use crate::form::Form;
 
 const MOST_METRICS: usize = 200;
 
@@ -68,9 +67,9 @@ impl Command for CreateMetric {
 
     fn example() -> Self {
         Self {
-            key: "trial-booked".to_owned(),
-            name: "Trial booked".to_owned(),
-            description: "The form for a first class was sent.".to_owned(),
+            key: "trial-booked".into(),
+            name: "Trial booked".into(),
+            description: "The form for a first class was sent.".into(),
             measure: Measure {
                 counting: Counting::Happened {
                     event: "trial-form-sent".to_owned(),
@@ -87,9 +86,9 @@ impl Command for CreateMetric {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<MetricCreated, Stop> {
         let mut form = Form::default();
-        let key = form.read::<Slug>("key", &self.key);
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        let description = form.lines("description", &self.description, LONGEST_DESCRIPTION);
+        let key = form.take("key", &self.key);
+        let name = form.words("name", &self.name);
+        let description = form.words("description", &self.description);
         form.finish()?;
         wrong(&self.measure.check())?;
         let key = key?.as_str().to_owned();
@@ -127,9 +126,9 @@ impl Command for ChangeMetric {
 
     fn example() -> Self {
         Self {
-            key: "trial-booked".to_owned(),
-            name: "First class booked".to_owned(),
-            description: String::new(),
+            key: "trial-booked".into(),
+            name: "First class booked".into(),
+            description: String::new().into(),
             is_archived: false,
             version: 1,
         }
@@ -141,11 +140,11 @@ impl Command for ChangeMetric {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        let description = form.lines("description", &self.description, LONGEST_DESCRIPTION);
+        let name = form.words("name", &self.name);
+        let description = form.words("description", &self.description);
         form.finish()?;
         let mut there = repos.flag_tests().metrics()?.into_iter();
-        let metric = there.find(|metric| metric.key == self.key);
+        let metric = there.find(|metric| metric.key == self.key.as_typed());
         let metric = metric.ok_or(ProblemCode::NotFound)?;
         kept(repos.flag_tests().change_metric(&MetricInfo {
             name,
@@ -154,7 +153,7 @@ impl Command for ChangeMetric {
             version: self.version,
             ..metric
         })?)?;
-        note(&self.key, repos, ask)?;
+        note(self.key.as_typed(), repos, ask)?;
         Ok(Done {})
     }
 }

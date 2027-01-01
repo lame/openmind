@@ -30,6 +30,7 @@ impl JsonSchema for Cents {
     fn json_schema(_: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "type": "integer",
+            "format": "cents",
             "description": "Whole cents: 1999 is 19.99",
             "minimum": -Self::MAX.0,
             "maximum": Self::MAX.0,

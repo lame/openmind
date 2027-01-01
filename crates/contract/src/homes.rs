@@ -6,6 +6,8 @@ use openmind_core::secret::Secret;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Lines, Within};
+
 /// Where someone lives. It is never printed, and stored only sealed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Address(pub Secret);
@@ -32,7 +34,7 @@ impl JsonSchema for Address {
     }
 
     fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
-        String::json_schema(generator)
+        Lines::<1, 500>::json_schema(generator)
     }
 }
 
@@ -43,8 +45,7 @@ pub struct AddMyPlace {
     #[serde(default)]
     pub person_id: Option<Id<Person>>,
     /// What they call it, such as "Home". Staff see it.
-    #[schemars(length(max = 60))]
-    pub label: String,
+    pub label: Line<1, 60>,
     /// With all that is needed to find the door. At most 500 characters.
     pub address: Address,
 }
@@ -86,13 +87,11 @@ pub struct MyPlaces {
 pub struct AddClientPlace {
     pub studio_id: Id<Studio>,
     pub person_id: Id<Person>,
-    #[schemars(length(max = 60))]
-    pub label: String,
+    pub label: Line<1, 60>,
     pub address: Address,
     /// How long the way there takes. It is also added for the way back.
     #[serde(default)]
-    #[schemars(range(max = 240))]
-    pub travel_minutes: u16,
+    pub travel_minutes: Within<u16, 0, 240>,
 }
 
 /// How long the way to a client takes, from now on. What is booked keeps the time it has.
@@ -101,8 +100,7 @@ pub struct AddClientPlace {
 pub struct SetTravelTime {
     pub studio_id: Id<Studio>,
     pub client_place_id: Id<ClientPlace>,
-    #[schemars(range(max = 240))]
-    pub travel_minutes: u16,
+    pub travel_minutes: Within<u16, 0, 240>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

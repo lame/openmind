@@ -234,7 +234,7 @@ it('sends a file, but no spreadsheet', async () => {
   expect(await screen.findByText('Choose a file first.')).toBeTruthy();
   const choose = async (name: string) => {
     const field = await screen.findByLabelText('File');
-    Object.defineProperty(field, 'files', { value: [new File(['a'], name)], configurable: true });
+    fireEvent.change(field, { target: { files: [new File(['a'], name)] } });
     await press('Send');
   };
   await choose('clients.xlsx');

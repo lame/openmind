@@ -85,7 +85,7 @@ fn requests(private: &Private) -> Vec<Case> {
                 studio_id: id(1),
                 request_id: made.request_id.clone(),
                 answer,
-                note: String::new(),
+                note: String::new().into(),
             };
             cases.push(staff_command(&answers));
             let studio_id = id(11);
@@ -115,7 +115,7 @@ fn sessions(private: &Private) -> Vec<Case> {
         let end = staff_command(&EndStandingTime {
             studio_id: id(studio),
             standing_id: started.standing_id.clone(),
-            last_day: "2027-01-20".to_owned(),
+            last_day: "2027-01-20".into(),
             version: 1,
         });
         cases.push(if studio == 1 { end } else { missing(end) });
@@ -138,7 +138,7 @@ fn homes(private: &Private) -> Vec<Case> {
         cases.push(staff_command(&SetTravelTime {
             studio_id: id(1),
             client_place_id: added.client_place_id,
-            travel_minutes: 10,
+            travel_minutes: 10.into(),
         }));
     }
     cases
@@ -150,7 +150,7 @@ fn substitutes(private: &Private) -> Vec<Case> {
     let asks = |session: &Id<Session>, studio: u8| AskForSubstitute {
         studio_id: id(studio),
         session_id: session.clone(),
-        note: String::new(),
+        note: String::new().into(),
     };
     let asked: SubstituteAsked = read(private.desk.act(BO, &asks(&sought, 1)));
     let substitution_id = asked.substitution_id;

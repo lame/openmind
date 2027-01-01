@@ -148,8 +148,10 @@ it('takes days of one’s own, once they can be right', async () => {
   await pick('Days', 'own');
   await type('From', '2027-02-01');
   await press('Show');
-  expect(screen.getByLabelText('From').getAttribute('aria-invalid')).toBe('true');
-  expect(document.activeElement).toBe(screen.getByLabelText('From'));
+  expect(screen.getByLabelText('To').getAttribute('aria-invalid')).toBe('true');
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByLabelText('To'));
+  });
   await type('From', '2026-01-01');
   await type('To', '2026-12-31');
   await press('Show');

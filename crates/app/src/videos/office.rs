@@ -31,7 +31,6 @@ use crate::checkout::follow::plan;
 use crate::form::Form;
 
 const LONGEST_TITLE: usize = 120;
-const LONGEST_DESCRIPTION: usize = 2_000;
 
 /// One list for the whole company, as with all that it sells.
 pub(super) fn manages() -> Need {
@@ -48,8 +47,8 @@ pub(super) fn checked_copy(
     let mut copy = BTreeMap::new();
     for (language, words) in typed {
         let words = VideoCopy {
-            title: form.text("copy.title", &words.title, LONGEST_TITLE),
-            description: form.lines("copy.description", &words.description, LONGEST_DESCRIPTION),
+            title: form.words("copy.title", &words.title).into(),
+            description: form.words("copy.description", &words.description).into(),
         };
         copy.insert(language.clone(), words);
     }
@@ -172,8 +171,8 @@ impl Query for ListOfficeVideos {
 
 fn example_copy() -> BTreeMap<String, VideoCopy> {
     let copy = VideoCopy {
-        title: "A slow morning".to_owned(),
-        description: "Twenty minutes on the floor. Bring a blanket.".to_owned(),
+        title: "A slow morning".into(),
+        description: "Twenty minutes on the floor. Bring a blanket.".into(),
     };
     BTreeMap::from([("en".to_owned(), copy)])
 }
@@ -394,8 +393,8 @@ impl Command for BringInVideos {
         });
         for seen in new {
             let copy = VideoCopy {
-                title: title_of(seen),
-                description: String::new(),
+                title: title_of(seen).into(),
+                description: String::new().into(),
             };
             let row = VideoRow {
                 id: ask.new_id()?,

@@ -24,15 +24,14 @@ use serde::{Deserialize, Serialize};
 
 use super::plans::check_alone;
 use super::setting::{change, stepped};
-use super::watching::{LOOKED_AT, MOST_DAYS, end, found, give_everyone, serve_at, tell};
+use super::watching::{LOOKED_AT, end, found, give_everyone, serve_at, tell};
 use super::{kept, makes, setting_of};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
-use crate::form::{Form, LONGEST_DESCRIPTION, LONGEST_NAME};
+use crate::form::{Form, LONGEST_NAME};
 
 const MOST_METRICS: usize = 10;
 const MOST_GROUPS: usize = 3;
-const VISITORS: std::ops::RangeInclusive<u32> = 20..=1_000_000;
 /// Each page view and each event looks at all of them.
 const MOST_RUNNING: usize = 30;
 
@@ -140,15 +139,13 @@ fn checked(plan: &FlagTestPlan, repos: &dyn Repos) -> Result<FlagTestPlan, Stop>
         .collect();
     let named: BTreeSet<_> = plan.metrics.iter().collect();
     let mut form = Form::default();
-    let name = form.text("plan.name", &plan.name, LONGEST_NAME);
-    let hypothesis = form.lines("plan.hypothesis", &plan.hypothesis, LONGEST_DESCRIPTION);
+    let name = form.words("plan.name", &plan.name);
+    let hypothesis = form.words("plan.hypothesis", &plan.hypothesis);
     let number = (1..=MOST_METRICS).contains(&plan.metrics.len());
     let metrics_fit = number && named.len() == plan.metrics.len() && named.is_subset(&there);
     form.check("plan.metrics", metrics_fit);
     let sure_at = plan.judging.sure_at_bps;
     form.check("plan.judging", (8_000..=9_990).contains(&sure_at));
-    form.check("plan.days", (1..=MOST_DAYS).contains(&plan.days));
-    form.check("plan.visitors", VISITORS.contains(&plan.visitors));
     let knows: BTreeSet<_> = plan.groups_by.iter().map(By::name).collect();
     let is_known = knows.len() == plan.groups_by.len() && knows.len() <= MOST_GROUPS;
     form.check(
@@ -157,16 +154,16 @@ fn checked(plan: &FlagTestPlan, repos: &dyn Repos) -> Result<FlagTestPlan, Stop>
     );
     form.finish()?;
     Ok(FlagTestPlan {
-        name,
-        hypothesis,
+        name: name.into(),
+        hypothesis: hypothesis.into(),
         ..plan.clone()
     })
 }
 
 fn example_plan() -> FlagTestPlan {
     FlagTestPlan {
-        name: "New heading".to_owned(),
-        hypothesis: "Naming the free class brings more trials.".to_owned(),
+        name: "New heading".into(),
+        hypothesis: "Naming the free class brings more trials.".into(),
         present: "off".to_owned(),
         metrics: vec!["trial-booked".to_owned()],
         judging: Judging {
@@ -175,8 +172,8 @@ fn example_plan() -> FlagTestPlan {
             correction: Correction::None,
             uses_before: false,
         },
-        days: 14,
-        visitors: 100,
+        days: 14.into(),
+        visitors: 100.into(),
         groups_by: Vec::new(),
         when_worse: None,
     }
@@ -196,7 +193,7 @@ impl Command for CreateFlagTest {
 
     fn example() -> Self {
         Self {
-            key: "new-heading".to_owned(),
+            key: "new-heading".into(),
             environment: Environment::Live,
             rule_id: None,
             plan: example_plan(),
@@ -209,13 +206,13 @@ impl Command for CreateFlagTest {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FlagTestCreated, Stop> {
         let plan = checked(&self.plan, repos)?;
-        let row = setting_of(&self.key, self.environment, repos)?;
+        let row = setting_of(self.key.as_typed(), self.environment, repos)?;
         if serve_at(&row.setting, self.rule_id.as_deref()).is_none() {
             return Err(Refusal::wrong("rule_id").into());
         }
         let test = FlagTestRow {
             id: ask.new_id()?,
-            flag: self.key.clone(),
+            flag: self.key.as_typed().to_owned(),
             environment: self.environment,
             rule: self.rule_id.clone(),
             plan,
@@ -496,5 +493,11 @@ fn keep_for_all(
     let step = give_everyone(test.rule.as_deref(), &row.setting, keep);
     let setting = stepped(&flag, &row, &[step], repos, ask)?;
     let person = Some(ask.person()?);
-    change(&row, &setting, (&test.plan.name, person), repos, ask)
+    change(
+        &row,
+        &setting,
+        (test.plan.name.as_typed(), person),
+        repos,
+        ask,
+    )
 }

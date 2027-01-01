@@ -56,7 +56,7 @@ impl Moving {
         let cut_over = CutOver {
             import_id: self.import.clone(),
             autopay_off_on: off.map(|day| day.parse().unwrap()),
-            note: Some("Gus pays.".to_owned()),
+            note: Some("Gus pays.".into()),
             lines: Some(lines.to_vec()),
         };
         self.office.act(ANA, &cut_over)

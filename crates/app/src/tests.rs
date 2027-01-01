@@ -262,7 +262,7 @@ impl Studio {
 
 fn named(name: &str, version: u32) -> ChangeCompany {
     ChangeCompany {
-        name: name.to_owned(),
+        name: name.to_owned().into(),
         version,
         ..ChangeCompany::example()
     }
@@ -360,8 +360,8 @@ fn a_refused_request_can_be_sent_again_with_its_key() {
 #[test]
 fn a_form_hears_about_every_wrong_field_at_once() {
     let mut wrong = named("  ", 1);
-    wrong.default_language = "English".to_owned();
-    wrong.brand.color = Some("red".to_owned());
+    wrong.default_language = "English".into();
+    wrong.brand.color = Some("red".into());
     let studio = Studio::set_up();
     let failed = studio.send(&owner(1), &wrong, Some(KEY)).unwrap_err();
     let fields = failed.problem.fields.iter();
@@ -373,8 +373,8 @@ fn a_form_hears_about_every_wrong_field_at_once() {
         fields,
         [
             ("name", FieldCode::Missing),
-            ("brand.color", FieldCode::WrongForm),
             ("default_language", FieldCode::WrongForm),
+            ("brand.color", FieldCode::WrongForm),
         ]
     );
 }

@@ -111,7 +111,7 @@ impl Desk {
 
     fn starts(&self, session: &str, email: &str) -> Outcome {
         let start = StartMyEmail {
-            email: email.to_owned(),
+            email: email.to_owned().into(),
             language: None,
         };
         self.act(Some(session), &start)
@@ -137,7 +137,7 @@ impl Desk {
 pub fn block(person_id: Id<Person>) -> BlockSignIn {
     BlockSignIn {
         person_id,
-        reason: "Someone else reads their email".to_owned(),
+        reason: "Someone else reads their email".into(),
     }
 }
 
@@ -235,7 +235,7 @@ fn a_reason_is_needed_and_a_fresh_sign_in() {
     let desk = open();
     let person = desk.who(&desk.sign_in("bea@example.com"));
     let without = BlockSignIn {
-        reason: "  ".to_owned(),
+        reason: "  ".into(),
         ..block(person.clone())
     };
     let refused = wrong(desk.staff(BO, "a", &without));

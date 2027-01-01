@@ -13,12 +13,13 @@ Requested: strict types, a cap on function complexity, linting, and unit and int
 | 3 | TypeScript types | `tsc -b` | TypeScript changed |
 | 4 | TypeScript lints, complexity | `eslint --max-warnings 0` | TypeScript changed |
 | 5 | Rust complexity; borders between modules | `tools/complexity`; `check-layers` (Rust); `dependency-cruiser` (web) | Rust, a `Cargo.toml` or web code changed |
-| 6 | Generated files are current | `tools/gates/generate.ts --check`: OpenAPI, TypeScript types, agent tools, permissions, the groups of actions for the rules of access | always |
+| 6 | Generated files are current | `tools/gates/generate.ts --check`: OpenAPI, TypeScript types, what the forms check, agent tools, permissions, the groups of actions for the rules of access | always |
 | 7 | Unit and integration tests, native | `cargo test`, `vitest run --project unit --project web` | always |
 | 8 | Integration tests, in the Workers runtime | `vitest run --project worker` | Rust, SQL or the Worker's settings changed |
 | 9 | No secrets, no private data, no large files | `secretlint`, `check-private` | always |
 | 10 | Exceptions to a rule are listed | `check-exceptions` | always |
 | 11 | No usual name of, or package for, a kind of key that a quantum computer can break, outside a short list | `check-cryptography` | always |
+| 12 | Every field of a request says what fits in it, and every form tells people while they type, or it is listed | `check-fields` | always |
 
 `cargo test` is used instead of `cargo nextest`, and `secretlint` instead of `gitleaks`, so `npm install` and rustup are all a new computer needs. If the time budget below is passed, `nextest` is the first thing to try.
 
@@ -90,7 +91,7 @@ disallowed-types = [
 
 **The cap is 10.** Older code often allows 15. New code can start lower, and 10 is the level where a function still fits in one reading. I checked that clippy 1.100 stops a commit on this lint. It is in clippy's experimental group, and it lets a long `match` or a chain of `?` pass. So `tools/complexity` also counts on its own, for Rust, the way ESLint does for TypeScript: 1, plus 1 for each `if`, `else if`, `let ... else`, loop, `&&`, `||`, match guard and match arm with logic in it. An arm that is only a value or one call does not count, so a full state table stays allowed. More than 10 stops the commit.
 
-An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. Gate 10 compares all of them with `docs/lint-exceptions.md`, in both directions. The composition root and wasm glue are the expected places.
+An exception needs `#[expect(..., reason = "...")]` on one item, never a file or crate. Gate 10 compares all of them with `docs/lint-exceptions.md`, in both directions. Gate 12 does the same with `docs/untyped-fields.md`. The composition root and wasm glue are the expected places.
 
 ## TypeScript settings
 

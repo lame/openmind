@@ -190,7 +190,9 @@ fn own_day(
 }
 
 fn titles<'a>(tasks: impl Iterator<Item = &'a &'a TaskInfo>) -> Vec<String> {
-    tasks.map(|task| task.plan.title.clone()).collect()
+    tasks
+        .map(|task| task.plan.title.as_typed().to_owned())
+        .collect()
 }
 
 fn due_today(
@@ -388,7 +390,7 @@ fn waiting(here: &Here<'_>, tasks: &[TaskInfo]) -> Result<Vec<String>, DbFault> 
     let looks = tasks
         .iter()
         .filter(|task| task.state == TaskState::InReview)
-        .map(|task| task.plan.title.clone())
+        .map(|task| task.plan.title.as_typed().to_owned())
         .collect();
     let mut hours = Vec::new();
     for week in here.repos.time_cards().waiting(&here.studio.id)? {
@@ -425,7 +427,7 @@ fn last_week(here: &Here<'_>, tasks: &[TaskInfo], monday: Date) -> Vec<String> {
         .filter(|task| task.plan.due_on.is_some_and(|due| due < monday));
     let left = left.map(|task| match &task.person {
         Some(person) => format!("{} ({person})", task.plan.title),
-        None => task.plan.title.clone(),
+        None => task.plan.title.as_typed().to_owned(),
     });
     let mut parts: Vec<_> = list(
         &here.say("Left from before", "Quedó de antes"),

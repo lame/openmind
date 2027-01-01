@@ -7,7 +7,7 @@ use openmind_contract::accounts::{
 };
 use openmind_contract::me::{Done, Sessions};
 use openmind_contract::people::ContactAddress;
-use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::problem::ProblemCode;
 use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::id::{Id, Person};
 use openmind_ports::decide::About;
@@ -17,7 +17,7 @@ use openmind_ports::repos::directory::Reach;
 use openmind_ports::repos::jobs::JobName;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
 use crate::form::Form;
 use crate::me::sessions;
 use crate::people::{check_reach, contact, known, reached};
@@ -25,8 +25,6 @@ use crate::sign_in::second_step::ways;
 use crate::sign_in::{end_all, recovery, tell_at};
 
 const USUAL_PAGE: u32 = 50;
-const LONGEST_PAGE: u32 = 200;
-const LONGEST_REASON: usize = 300;
 
 fn edits() -> Need {
     Need::CanSomewhere(Permission::PeopleEdit)
@@ -94,13 +92,10 @@ impl Query for ListAccounts {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Accounts, Stop> {
-        let most = self.limit.unwrap_or(USUAL_PAGE);
-        if !(1..=LONGEST_PAGE).contains(&most) {
-            return Err(Refusal::fields(&[("limit", FieldCode::WrongForm)]).into());
-        }
+        let most = self.limit.unwrap_or(USUAL_PAGE.into());
         let rows = match self.show {
-            AccountsShown::Recent => repos.accounts().recent(most, ask.now)?,
-            AccountsShown::Blocked => repos.accounts().blocked(most, ask.now)?,
+            AccountsShown::Recent => repos.accounts().recent(most.get(), ask.now)?,
+            AccountsShown::Blocked => repos.accounts().blocked(most.get(), ask.now)?,
         };
         let mut items = Vec::new();
         for row in rows {
@@ -250,7 +245,7 @@ impl Command for BlockSignIn {
     fn example() -> Self {
         Self {
             person_id: Id::example(2),
-            reason: "Someone else reads their email.".to_owned(),
+            reason: "Someone else reads their email.".into(),
         }
     }
 
@@ -264,7 +259,7 @@ impl Command for BlockSignIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let reason = form.text("reason", &self.reason, LONGEST_REASON);
+        let reason = form.words("reason", &self.reason);
         form.finish()?;
         let person = changeable(&self.person_id, repos, ask)?;
         let by = ask.person()?;

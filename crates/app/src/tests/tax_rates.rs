@@ -16,7 +16,7 @@ use crate::products::ListForSale;
 
 fn rate(millionths: u32, from: &str) -> AddTaxRate {
     AddTaxRate {
-        rate_millionths: millionths,
+        rate_millionths: millionths.into(),
         from: from.parse().unwrap(),
         ..AddTaxRate::example()
     }

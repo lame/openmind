@@ -21,8 +21,6 @@ pub mod lines;
 pub mod pay;
 pub mod show;
 
-const LONGEST_NOTE: usize = 500;
-
 /// Who answers the time cards of others in this studio.
 fn leads(studio: &Id<Studio>) -> Need {
     Need::Can(Permission::TeamEdit, Scope::Studio(studio.clone()))
@@ -130,7 +128,7 @@ pub(crate) fn week_facts(
         monday: week.monday(),
     };
     let lines = repos.time_cards().lines(&key)?;
-    let written = lines.iter().map(|line| u32::from(line.plan.minutes));
+    let written = lines.iter().map(|line| u32::from(line.plan.minutes.get()));
     let given = classes(studio, week, repos)?;
     Ok((written.fold(0, u32::saturating_add), taught(person, &given)))
 }

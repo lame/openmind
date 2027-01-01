@@ -112,7 +112,7 @@ impl Command for StartMyEmail {
 
     fn example() -> Self {
         Self {
-            email: "ana.diaz@example.com".to_owned(),
+            email: "ana.diaz@example.com".into(),
             language: Some("en".to_owned()),
         }
     }
@@ -124,7 +124,7 @@ impl Command for StartMyEmail {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<CodeSent, Stop> {
         let person = ask.person()?;
         let typed = StartEmailSignIn {
-            email: self.email.clone(),
+            email: self.email.as_typed().to_owned(),
             language: self.language.clone(),
         };
         let (email, language) = read_address(&typed, repos)?;

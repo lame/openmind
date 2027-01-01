@@ -462,7 +462,7 @@ fn a_visit_that_is_booked_again_after_midnight_is_paid_once() {
     let mut desk = Desk::open();
     desk.give_pass(EVE, 4);
     let mut plan = desk.classes.plan("23:50");
-    plan.capacity = 5;
+    plan.capacity = 5.into();
     let class = desk.act(ANA, &desk.classes.on("2027-01-31", plan));
     let class: openmind_contract::schedule::SessionCreated = read(class);
     let booked: BookingMade = read(desk.book(EVE, &class.session_id));

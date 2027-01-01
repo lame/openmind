@@ -5,6 +5,8 @@ use openmind_core::id::{CustomRole, Id, Person, RoleGrant, Studio};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::Line;
+
 /// One of the roles that every company has, or one that this company made.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -72,8 +74,7 @@ pub struct CustomRoleInfo {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateRole {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[schemars(length(min = 1))]
     pub permissions: Vec<Permission>,
 }
@@ -88,8 +89,7 @@ pub struct RoleCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeRole {
     pub custom_role_id: Id<CustomRole>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     #[schemars(length(min = 1))]
     pub permissions: Vec<Permission>,
     /// The version that was seen before the change. A stale one is refused.

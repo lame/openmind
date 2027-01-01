@@ -139,7 +139,7 @@ it('adds a kind of private session, with whom and where', async () => {
   fireEvent.click(await screen.findByLabelText('Blue room'));
   await type('Minutes', '');
   await press('Save');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
   await type('Minutes', '45');
   await press('Save');
   expect(sent).toMatchObject([
@@ -502,7 +502,7 @@ it('asks for a deposit, which is an amount', async () => {
   await press('Change: Massage, 45 minutes');
   await pick('When it is paid', 'deposit');
   await press('Save');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(await screen.findByText('This is missing.')).toBeTruthy();
   expect(sent).toEqual([]);
   await type('Deposit, in USD', '30');
   await pick('If they cancel late or do not come', 'never');

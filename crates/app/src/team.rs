@@ -176,7 +176,7 @@ impl Command for CreateRole {
 
     fn example() -> Self {
         Self {
-            name: "Weekend desk".to_owned(),
+            name: "Weekend desk".into(),
             permissions: vec![Permission::PeopleView, Permission::PeopleEdit],
         }
     }
@@ -187,7 +187,7 @@ impl Command for CreateRole {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<RoleCreated, Stop> {
         let rows = repos.team().custom_roles()?;
-        let (name, permissions) = checked((&self.name, &self.permissions), None, &rows)?;
+        let (name, permissions) = checked((self.name.as_typed(), &self.permissions), None, &rows)?;
         let role = CustomRoleRow {
             id: ask.new_id()?,
             name,
@@ -219,7 +219,7 @@ impl Command for ChangeRole {
     fn example() -> Self {
         Self {
             custom_role_id: Id::example(1),
-            name: "Weekend desk".to_owned(),
+            name: "Weekend desk".into(),
             permissions: vec![Permission::PeopleView, Permission::PeopleEdit],
             version: 1,
         }
@@ -232,7 +232,8 @@ impl Command for ChangeRole {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let id = custom_role(&self.custom_role_id, repos)?.id;
         let rows = repos.team().custom_roles()?;
-        let (name, permissions) = checked((&self.name, &self.permissions), Some(&id), &rows)?;
+        let (name, permissions) =
+            checked((self.name.as_typed(), &self.permissions), Some(&id), &rows)?;
         let role = CustomRoleRow {
             id,
             name,

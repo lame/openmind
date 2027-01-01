@@ -69,6 +69,11 @@ const refused: readonly Refused[] = [
   ],
   ['code that is not formatted', { 'tools/bad.ts': 'export const a   = 1\n' }, /format/],
   [
+    'a form that says nothing while someone types',
+    { 'web/src/parts/bad.tsx': 'export const Bad = () => <form />;\n' },
+    /see docs\/untyped-fields\.md: web\/src\/parts\/bad\.tsx/,
+  ],
+  [
     'an exception that is not listed',
     { 'tools/bad.ts': '// eslint-disable-next-line no-var -- a test\nexport var a = 1;\n' },
     /not in docs\/lint-exceptions\.md: tools\/bad\.ts \| no-var/,

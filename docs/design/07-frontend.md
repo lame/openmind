@@ -117,10 +117,38 @@ What every screen gets from the shared parts, so none has to do it itself:
 
 - **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
 - **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
-- **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`.
+- **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`. They also say what is wrong while someone types: see _Fields and what fits in them_.
 - **`Links`,** and `Tabs` made from it, fold into one button where they would fill too many lines: more than two for the menu, more than three for tabs. It measures that, so no width is written down anywhere. A page with many tabs passes `open`, which the button then says.
 - **A field for a password** has a button that shows what was typed.
 - **When what has the focus leaves the screen,** `app/focus.ts` moves it to what was around it. A step that starts with a field may still go there itself, as sign-in does.
+
+## Fields and what fits in them
+
+What fits in a field is written down once, as its type in the request (`crates/contract`):
+
+| Type | For |
+|---|---|
+| `Line<1, 80>`, `Lines<0, 2000>` | Words: at least and at most so many letters, on one line or several |
+| `Typed<Email>` | What has a form of its own: an email address, a phone number, a day, a time zone, a color and so on. The forms are in `crates/core/src/looks.rs` |
+| `Within<u32, 1, 60>` | A whole number from one to another |
+| `Cents` | An amount of money, with the field for amounts |
+
+- **The server** reads any text or number into them and keeps what was sent, so that it can answer with all wrong fields at once, by their names. `run.rs` asks for that before an action runs. An action gets only what fits. Rules between fields, and those that need the database, stay with the action and come after that.
+- **The web app** gets the same limits: they are in the API description, and `npm run gen` makes `web/src/domain/rules/generated.ts` from it. That file is loaded once a form is there. A limit is only told in numbers where a person types the unit that is sent: 25 hours are "more than fits here", not "more than 1,440". `ActForm` holds what it would send against it by itself. A plain `Form` takes `check={useRules(path, read)}`.
+- **One list of cases** is tried on both sides. The server's answers are in `web/src/testing/typed-cases`, and a test holds the browser's against them.
+
+When something is said (`parts/live-check.ts`):
+
+- Too long: with the letter that is too much.
+- Anything else: when someone leaves a field that they changed. Half an email address is no mistake while it is being typed.
+- It goes away with the letter that mends it.
+- A field that nobody touched is left alone until the form is sent. Then all that is wrong is marked, nothing is sent, and the first wrong field gets the focus.
+- Nothing appears while a mouse button or a finger is down, or the button under it could move away.
+- What the server says stays until that field is changed.
+
+A mistake is tied to its field for screen readers, and one quiet live region reads a new one aloud, with the name of the field. What is typed is never changed or taken away.
+
+What does not do this yet, or does not need to, is in [docs/untyped-fields.md](../untyped-fields.md) with the reason. A commit is refused for anything else (gate 12).
 
 ## Speed targets
 

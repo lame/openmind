@@ -11,6 +11,7 @@ use openmind_contract::imports::{
 use openmind_contract::me::Done;
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_contract::sign_in::Token;
+use openmind_contract::typed::Words;
 use openmind_core::access::Need;
 use openmind_core::id::{Connection, Id, Merchant};
 use openmind_core::import::columns::{Columns, Field};
@@ -46,9 +47,6 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Said, Stop};
 use crate::form::Form;
 use crate::run::require;
 
-const LONGEST_SITE: usize = 20;
-const LONGEST_USER: usize = 200;
-const LONGEST_COUNTRY: usize = 3;
 const LOOKED_AT_ONCE: u32 = 500;
 /// It let us in and still refuses to answer, so that person may not see enough there.
 const NOT_ALLOWED: &str = "not_allowed_there";
@@ -179,8 +177,8 @@ pub async fn try_out(
     };
     let account = old_system::OldAccount {
         app_key: app_key.clone(),
-        site: wanted.site.trim().to_owned(),
-        user: wanted.user.trim().to_owned(),
+        site: wanted.site.words().0,
+        user: wanted.user.words().0,
         password: wanted.password.0.clone(),
     };
     match system.sign_in(&account).await {
@@ -198,16 +196,15 @@ pub async fn try_out(
 
 fn check(wanted: &ConnectOldSystem) -> Result<(), Refusal> {
     let mut form = Form::default();
-    let site = form.text("site", &wanted.site, LONGEST_SITE);
+    let site = form.words("site", &wanted.site);
     // It goes into the head of each request.
     let is_plain = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'-';
     form.check("site", site.bytes().all(is_plain));
-    form.text("user", &wanted.user, LONGEST_USER);
+    form.words("user", &wanted.user);
     form.check("password", !wanted.password.0.reveal().is_empty());
-    let is_number = |code: &String| {
-        code.len() <= LONGEST_COUNTRY && code.bytes().all(|digit| digit.is_ascii_digit())
-    };
-    form.check("country_code", wanted.country_code.iter().all(is_number));
+    let code = form.maybe_words("country_code", wanted.country_code.as_ref());
+    let is_number = |code: &String| code.bytes().all(|digit| digit.is_ascii_digit());
+    form.check("country_code", code.iter().all(is_number));
     form.finish()
 }
 
@@ -226,10 +223,10 @@ impl Command for ConnectOldSystem {
     fn example() -> Self {
         Self {
             import_id: Id::example(1),
-            site: "-99".to_owned(),
-            user: "reader@example.com".to_owned(),
+            site: "-99".into(),
+            user: "reader@example.com".into(),
             password: Token(Secret::new("a-long-password".to_owned())),
-            country_code: Some("1".to_owned()),
+            country_code: Some("1".into()),
         }
     }
 
@@ -249,14 +246,15 @@ impl Command for ConnectOldSystem {
             .and_then(|row| unseal(row, &ask.secrets.root));
         let code = self
             .country_code
-            .clone()
+            .as_ref()
+            .map(|code| code.words().0)
             .or_else(|| old.as_ref().and_then(|kept| kept.country_code.clone()));
-        let site = self.site.trim().to_owned();
+        let site = self.site.words().0;
         let same_site = before.as_ref().is_some_and(|row| row.site == site);
         let notices = old.filter(|_| same_site).and_then(|kept| kept.notices);
         let id = before.map_or_else(|| ask.new_id(), |row| Ok(row.id))?;
         let kept = Kept {
-            user: self.user.trim().to_owned(),
+            user: self.user.words().0,
             password: self.password.clone(),
             access: Token(access.clone()),
             country_code: code.filter(|code| !code.is_empty()),

@@ -7,6 +7,7 @@ use openmind_contract::places::{
     RoomCreated, RoomInfo, StudioCreated, StudioInfo, StudioPlaces, Studios,
 };
 use openmind_contract::problem::ProblemCode;
+use openmind_contract::typed::Line;
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Location, Room, Studio};
 use openmind_core::locale::Locale;
@@ -20,12 +21,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 use crate::plan::check_unused;
 use crate::sales::lists::sees_some_sales;
 
 const MOST_LINES: usize = 3;
-const LONGEST_LINE: usize = 120;
 /// More than any room holds, so a slip of the finger is noticed.
 pub const MOST_PLACES: u32 = 10_000;
 
@@ -218,10 +218,10 @@ impl Command for CreateStudio {
 
     fn example() -> Self {
         Self {
-            name: "Harbour Yoga North".to_owned(),
+            name: "Harbour Yoga North".into(),
             style: StudioStyle::Both,
-            time_zone: "America/New_York".to_owned(),
-            language: "en".to_owned(),
+            time_zone: "America/New_York".into(),
+            language: "en".into(),
         }
     }
 
@@ -231,9 +231,9 @@ impl Command for CreateStudio {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<StudioCreated, Stop> {
         let said = Said {
-            name: &self.name,
-            time_zone: &self.time_zone,
-            language: &self.language,
+            name: self.name.as_typed(),
+            time_zone: self.time_zone.as_typed(),
+            language: self.language.as_typed(),
         };
         let others = repos.places().studios()?;
         let described = checked(&said, None, &others)?;
@@ -270,10 +270,10 @@ impl Command for ChangeStudio {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
-            name: "Harbour Yoga North".to_owned(),
+            name: "Harbour Yoga North".into(),
             style: StudioStyle::Both,
-            time_zone: "America/New_York".to_owned(),
-            language: "en".to_owned(),
+            time_zone: "America/New_York".into(),
+            language: "en".into(),
             version: 1,
         }
     }
@@ -284,9 +284,9 @@ impl Command for ChangeStudio {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let said = Said {
-            name: &self.name,
-            time_zone: &self.time_zone,
-            language: &self.language,
+            name: self.name.as_typed(),
+            time_zone: self.time_zone.as_typed(),
+            language: self.language.as_typed(),
         };
         let row = studio(&self.studio_id, repos)?;
         let described = checked(&said, Some(&row.id), &repos.places().studios()?)?;
@@ -370,25 +370,22 @@ impl Command for CloseStudio {
     }
 }
 
-/// Two letters, as countries have them.
-fn is_country(text: &str) -> bool {
-    text.len() == 2 && text.bytes().all(|byte| byte.is_ascii_uppercase())
-}
-
 fn read_address(form: &mut Form, address: &Address) -> Address {
     let lines = address.lines.iter();
     let lines: Vec<_> = lines
-        .map(|line| form.maybe_text("address.lines", line, LONGEST_LINE))
+        .map(|line| form.words("address.lines", line))
         .filter(|line| !line.is_empty())
+        .map(Line::from)
         .collect();
     form.check("address.lines", (1..=MOST_LINES).contains(&lines.len()));
-    form.check("address.country", is_country(&address.country));
     Address {
         lines,
-        city: form.text("address.city", &address.city, LONGEST_NAME),
-        region: form.maybe_text("address.region", &address.region, LONGEST_NAME),
-        postal_code: form.maybe_text("address.postal_code", &address.postal_code, LONGEST_NAME),
-        country: address.country.clone(),
+        city: form.words("address.city", &address.city).into(),
+        region: form.words("address.region", &address.region).into(),
+        postal_code: form
+            .words("address.postal_code", &address.postal_code)
+            .into(),
+        country: form.trimmed("address.country", &address.country),
     }
 }
 
@@ -406,11 +403,11 @@ fn location(
 
 fn example_address() -> Address {
     Address {
-        lines: vec!["1 Harbour Street".to_owned()],
-        city: "Harbour".to_owned(),
-        region: String::new(),
-        postal_code: String::new(),
-        country: "US".to_owned(),
+        lines: vec!["1 Harbour Street".into()],
+        city: "Harbour".into(),
+        region: String::new().into(),
+        postal_code: String::new().into(),
+        country: "US".into(),
     }
 }
 
@@ -429,7 +426,7 @@ impl Command for CreateLocation {
     fn example() -> Self {
         Self {
             studio_id: Id::example(1),
-            name: "Harbour Street".to_owned(),
+            name: "Harbour Street".into(),
             address: example_address(),
         }
     }
@@ -444,7 +441,7 @@ impl Command for CreateLocation {
         let row = LocationRow {
             id: ask.new_id()?,
             studio,
-            name: form.text("name", &self.name, LONGEST_NAME),
+            name: form.words("name", &self.name),
             address: read_address(&mut form, &self.address),
             version: 1,
         };
@@ -473,7 +470,7 @@ impl Command for ChangeLocation {
         Self {
             studio_id: Id::example(1),
             location_id: Id::example(1),
-            name: "Harbour Street".to_owned(),
+            name: "Harbour Street".into(),
             address: example_address(),
             version: 1,
         }
@@ -487,7 +484,7 @@ impl Command for ChangeLocation {
         let row = location(&self.location_id, &self.studio_id, repos)?;
         let mut form = Form::default();
         let row = LocationRow {
-            name: form.text("name", &self.name, LONGEST_NAME),
+            name: form.words("name", &self.name),
             address: read_address(&mut form, &self.address),
             version: self.version,
             ..row
@@ -577,8 +574,8 @@ impl Command for CreateRoom {
         Self {
             studio_id: Id::example(1),
             location_id: Id::example(1),
-            name: "Main room".to_owned(),
-            capacity: 16,
+            name: "Main room".into(),
+            capacity: 16.into(),
         }
     }
 
@@ -592,10 +589,14 @@ impl Command for CreateRoom {
             id: ask.new_id()?,
             location: location.id,
             name: String::new(),
-            capacity: self.capacity,
+            capacity: self.capacity.get(),
             version: 1,
         };
-        let row = named((&self.name, self.capacity), new, &repos.places().rooms()?)?;
+        let row = named(
+            (self.name.as_typed(), self.capacity.get()),
+            new,
+            &repos.places().rooms()?,
+        )?;
         repos.places().add_room(&row)?;
         note(&location.studio, repos, ask)?;
         Ok(RoomCreated { room_id: row.id })
@@ -618,8 +619,8 @@ impl Command for ChangeRoom {
         Self {
             studio_id: Id::example(1),
             room_id: Id::example(1),
-            name: "Main room".to_owned(),
-            capacity: 16,
+            name: "Main room".into(),
+            capacity: 16.into(),
             version: 1,
         }
     }
@@ -633,7 +634,11 @@ impl Command for ChangeRoom {
             version: self.version,
             ..room(&self.room_id, &self.studio_id, repos)?
         };
-        let row = named((&self.name, self.capacity), row, &repos.places().rooms()?)?;
+        let row = named(
+            (self.name.as_typed(), self.capacity.get()),
+            row,
+            &repos.places().rooms()?,
+        )?;
         kept(repos.places().change_room(&row)?)?;
         note(&self.studio_id, repos, ask)
     }

@@ -62,7 +62,7 @@ fn for_sale(repos: &dyn Repos) -> Result<Vec<ComesWith>, DbFault> {
         name: row
             .copy
             .into_iter()
-            .map(|(tag, copy)| (tag, copy.name))
+            .map(|(tag, copy)| (tag, copy.name.into_typed()))
             .collect(),
     });
     Ok(products.collect())

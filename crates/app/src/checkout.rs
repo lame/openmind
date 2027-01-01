@@ -171,10 +171,9 @@ fn wanted(checkout: &StartCheckout, repos: &dyn Repos, ask: &Ask<'_>) -> Result<
         studio_id: checkout.studio_id.clone(),
         buyer_id: Some(ask.person()?.clone()),
         lines: lines.collect::<Result<_, Stop>>()?,
-        discount: checkout
-            .code
-            .clone()
-            .map(|code| SaleDiscount::Code { code }),
+        discount: checkout.code.clone().map(|code| SaleDiscount::Code {
+            code: code.into_typed(),
+        }),
         tip: Cents::ZERO,
     })
 }

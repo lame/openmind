@@ -27,8 +27,6 @@ use crate::form::Form;
 
 /// More than any studio writes down in a month.
 const MOST: u32 = 500;
-const LONGEST_PAYEE: usize = 100;
-const LONGEST_NOTE: usize = 300;
 /// How long ago something can have been paid.
 const LOOKS_BACK: i32 = 366;
 
@@ -160,9 +158,8 @@ fn row(
     form.check("day", earliest <= asked.day && asked.day <= today);
     form.check("amount", asked.amount > Cents::ZERO);
     form.check("studio_id", fits_studio(asked, whose, repos)?);
-    let payee = form.text("payee", &asked.payee, LONGEST_PAYEE);
-    let note = asked.note.as_deref().filter(|note| !note.trim().is_empty());
-    let note = note.map(|note| form.text("note", note, LONGEST_NOTE));
+    let payee = form.words("payee", &asked.payee);
+    let note = form.maybe_words("note", asked.note.as_ref());
     form.finish()?;
     Ok(ExpenseRow {
         id: ask.new_id()?,
@@ -196,7 +193,7 @@ impl Command for AddExpense {
             studio_id: None,
             day: Date::constant(2027, 1, 4),
             kind: ExpenseKind::Rent,
-            payee: "Harbour Properties".to_owned(),
+            payee: "Harbour Properties".into(),
             amount: Cents::from(180_000),
             from: PaidFrom::Bank,
             note: None,

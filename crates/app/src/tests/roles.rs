@@ -104,7 +104,7 @@ fn a_role_of_the_company_gives_what_was_picked_and_a_change_counts_at_once() {
 
     let change = ChangeRole {
         custom_role_id: custom_role_id.clone(),
-        name: "weekend desk".to_owned(),
+        name: "weekend desk".into(),
         permissions: vec![Permission::PeopleView],
         version: 1,
     };

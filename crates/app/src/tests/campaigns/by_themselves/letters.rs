@@ -63,7 +63,7 @@ impl Office {
         self.opens(&AnswerLetter {
             token: token.to_owned(),
             answer: answer.to_owned(),
-            note: note.to_owned(),
+            note: note.to_owned().into(),
         })
     }
 
@@ -405,13 +405,13 @@ fn answers_are_the_same_in_each_language_and_only_where_one_asks() {
     assert_eq!(wrong_fields(one_less), ["letters.answers"]);
     let twice = changed(Occasion::FirstVisit, &|letters| {
         for letter in letters.values_mut() {
-            letter.answers = vec!["A".to_owned(), "A ".to_owned()];
+            letter.answers = vec!["A".into(), "A ".into()];
         }
     });
     assert_eq!(wrong_fields(twice), ["letters.answers"; 2]);
     let asks = changed(Occasion::PassEndsSoon, &|letters| {
         for letter in letters.values_mut() {
-            letter.answers = vec!["A".to_owned()];
+            letter.answers = vec!["A".into()];
         }
     });
     assert_eq!(wrong_fields(asks), ["letters.answers"; 2]);

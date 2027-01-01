@@ -42,14 +42,14 @@ pub struct Course {
 
 fn planned(desk: &Desk) -> CreateCourseRun {
     let mut plan = desk.classes.plan("18:00");
-    plan.capacity = 3;
+    plan.capacity = 3.into();
     CreateCourseRun {
         service_id: id(8),
         days: ["2027-01-26", "2027-01-12", "2027-02-02", "2027-01-19"]
-            .map(str::to_owned)
+            .map(Into::into)
             .to_vec(),
         plan,
-        places: 2,
+        places: 2.into(),
         ..CreateCourseRun::example()
     }
 }
@@ -118,7 +118,7 @@ impl Course {
     fn adds(&self, day: &str) -> Outcome {
         let command = AddCourseSession {
             course_run_id: self.run.clone(),
-            day: day.to_owned(),
+            day: day.to_owned().into(),
             plan: planned(&self.desk).plan,
             ..AddCourseSession::example()
         };
@@ -128,7 +128,7 @@ impl Course {
     pub fn cancels(&self) -> Outcome {
         let command = CancelCourseRun {
             course_run_id: self.run.clone(),
-            reason: "Ana is ill".to_owned(),
+            reason: "Ana is ill".into(),
             ..CancelCourseRun::example()
         };
         self.desk.act(ANA, &command)
@@ -299,7 +299,7 @@ fn a_client_books_a_single_session_only_if_the_studio_lets_them() {
 fn single_visits_take_places_from_the_course() {
     let course = Course::with(|run| {
         run.single_visits = true;
-        run.places = 3;
+        run.places = 3.into();
     });
     for person in [EVE, FLO] {
         course.desk.give_pass(person, 10);
@@ -536,14 +536,14 @@ fn wrong_plans_are_refused() {
     let desk = Course::open().desk;
     let good = CreateCourseRun {
         plan: openmind_contract::schedule::Plan {
-            time: "20:00".to_owned(),
+            time: "20:00".into(),
             ..planned(&desk).plan
         },
         ..planned(&desk)
     };
     let field = |wanted: CreateCourseRun| wrong(desk.act(ANA, &wanted))[0].0.clone();
-    let twice = vec!["2027-01-12".to_owned(), "2027-01-12".to_owned()];
-    let past = vec!["2027-01-04".to_owned()];
+    let twice = vec!["2027-01-12".into(), "2027-01-12".into()];
+    let past = vec!["2027-01-04".into()];
     for days in [Vec::new(), twice, past] {
         let days = CreateCourseRun {
             days,
@@ -552,7 +552,7 @@ fn wrong_plans_are_refused() {
         assert_eq!(field(days), "days");
     }
     let many = CreateCourseRun {
-        places: 4,
+        places: 4.into(),
         ..good.clone()
     };
     assert_eq!(field(many), "places");
@@ -577,18 +577,18 @@ fn a_change_never_puts_anyone_out() {
     let told = course.told();
     let change = ChangeCourseRun {
         course_run_id: course.run.clone(),
-        places: 3,
+        places: 3.into(),
         join_until: told.join_until,
         version: told.version,
         ..ChangeCourseRun::example()
     };
     let fewer = ChangeCourseRun {
-        places: 1,
+        places: 1.into(),
         ..change.clone()
     };
     assert_eq!(wrong(course.desk.act(ANA, &fewer))[0].0, "places");
     let more = ChangeCourseRun {
-        places: 4,
+        places: 4.into(),
         ..change.clone()
     };
     assert_eq!(wrong(course.desk.act(ANA, &more))[0].0, "places");
@@ -673,7 +673,7 @@ fn a_sale_for_two_wants_two_places() {
 /// Another course with these days, and its product.
 pub fn another(course: &Course, days: &[&str]) -> Id<Product> {
     let wanted = CreateCourseRun {
-        days: days.iter().map(|day| (*day).to_owned()).collect(),
+        days: days.iter().map(|day| (*day).into()).collect(),
         plan: openmind_contract::schedule::Plan {
             room_id: None,
             instructor_id: None,
@@ -847,7 +847,7 @@ fn a_change_to_the_first_session_never_opens_joining_again() {
     let mut course = Course::open();
     course.desk.at("2027-01-12T23:10:00Z");
     let longer = openmind_contract::schedule::Plan {
-        minutes: 75,
+        minutes: 75.into(),
         ..planned(&course.desk).plan
     };
     let first = change(course.session(0), "2027-01-12", longer, 1);
@@ -856,7 +856,7 @@ fn a_change_to_the_first_session_never_opens_joining_again() {
     let mut course = Course::open();
     course.desk.at("2027-01-12T22:40:00Z");
     let earlier = openmind_contract::schedule::Plan {
-        time: "17:30".to_owned(),
+        time: "17:30".into(),
         ..planned(&course.desk).plan
     };
     let first = change(course.session(0), "2027-01-12", earlier, 1);

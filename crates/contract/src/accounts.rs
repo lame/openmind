@@ -2,6 +2,7 @@
 //! themselves.
 
 use jiff::Timestamp;
+use openmind_core::contact::Email;
 use openmind_core::id::{Challenge, ContactPoint, Id, Person};
 use openmind_core::outside::Provider;
 use schemars::JsonSchema;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::me::Sessions;
 use crate::people::Contact;
 use crate::sign_in::SecondWay;
+use crate::typed::{Line, Typed, Within};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -27,8 +29,7 @@ pub struct ListAccounts {
     #[serde(default)]
     pub show: AccountsShown,
     /// 50 if it is not said.
-    #[schemars(range(min = 1, max = 200))]
-    pub limit: Option<u32>,
+    pub limit: Option<Within<u32, 1, 200>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -103,8 +104,7 @@ pub struct SignOutPerson {
 pub struct BlockSignIn {
     pub person_id: Id<Person>,
     /// For colleagues. The person is not told it.
-    #[schemars(length(min = 1, max = 300))]
-    pub reason: String,
+    pub reason: Line<1, 300>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -144,7 +144,7 @@ pub struct RemoveMyService {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StartMyEmail {
-    pub email: String,
+    pub email: Typed<Email>,
     /// Of the email with the code. Without one, that of the company.
     pub language: Option<String>,
 }

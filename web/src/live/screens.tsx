@@ -1,5 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react';
-import { Input } from '../ui/field.tsx';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { hold, type Rule } from '../domain/rules/rules.ts';
+import { type Typed, typed } from '../domain/typed.ts';
+import { useLive } from '../parts/live-check.ts';
+import { Heard, Input, toWrong } from '../ui/field.tsx';
 import { Alert, Button, Note, Row, Stack } from '../ui/page.tsx';
 import { AfterRoom } from './after.tsx';
 import style from './live.module.css';
@@ -255,6 +258,19 @@ function Door({ event, open }: { event: EventInfo; open: () => void }) {
   );
 }
 
+/** The same as the server takes. */
+const MOST_LETTERS = 40;
+const NAME_RULE: Rule = {
+  is: 'fields',
+  of: { name: { is: 'line', least: 1, most: MOST_LETTERS } },
+};
+const NO_KINDS = { kinds: {}, shared: {}, paths: {} };
+const NAME = {
+  marks: {},
+  names: ['name'],
+  check: (typed: Typed) => hold(NO_KINDS, NAME_RULE, { name: typed.text('name') }),
+};
+
 /** A meeting has one link for everyone, so each person says who they are. */
 function NameForm({
   visit,
@@ -267,19 +283,28 @@ function NameForm({
 }) {
   const { page } = useSpoken().texts;
   const title = useTitle(event);
-  const [isEmpty, setIsEmpty] = useState(false);
-  const wrong = isRefused ? page.nameWrong : undefined;
+  const place = useRef<HTMLFormElement>(null);
+  const live = useLive(place, NAME);
+  const [isChanged, setIsChanged] = useState(false);
+  const code = live.shown.get('name')?.code;
+  const known = code === 'missing' ? page.nameNeeded : page.nameWrong;
+  const wrong = code !== undefined || (isRefused && !isChanged) ? known : undefined;
   return (
     <Plain title={title}>
       <form
+        ref={place}
         noValidate
+        onInput={() => {
+          setIsChanged(true);
+          live.onType('name');
+        }}
         onSubmit={(submitted) => {
           submitted.preventDefault();
-          const typed = new FormData(submitted.currentTarget).get('name');
-          const name = typeof typed === 'string' ? typed.trim() : '';
-          setIsEmpty(name === '');
-          if (name !== '') {
-            visit.sayName(name);
+          setIsChanged(false);
+          if (live.onTry()) {
+            visit.sayName(typed(new FormData(submitted.currentTarget)).text('name'));
+          } else {
+            toWrong(submitted.currentTarget);
           }
         }}
       >
@@ -288,7 +313,7 @@ function NameForm({
             name="name"
             label={page.name}
             hint={page.nameHint}
-            wrong={isEmpty ? page.nameNeeded : wrong}
+            wrong={wrong}
             autoComplete="name"
             required
           />
@@ -296,6 +321,7 @@ function NameForm({
           <Row>
             <Button>{page.join}</Button>
           </Row>
+          <Heard>{live.latest === null ? '' : (wrong ?? '')}</Heard>
         </Stack>
       </form>
     </Plain>

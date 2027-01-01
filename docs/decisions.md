@@ -132,6 +132,10 @@ to change **before** the first studio.
 
 ### Tools
 
+- Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
+  value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to
+  the browser through the API description, and add no crate to the Worker.
+- A mistake in one field is said before one between two fields, so a form can come back twice.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
 - A small MCP server of our own, because the crate `rmcp` needs Tokio.
 - The progress towards v0.1 is counted over the lines of its finish line: half of a line when it is built, half when it is proven.

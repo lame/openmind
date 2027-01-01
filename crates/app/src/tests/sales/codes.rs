@@ -38,7 +38,7 @@ impl Hub {
 
     fn plan(till: &Till, name: &str) -> Id<MarketingPlan> {
         let wanted = CreateMarketingPlan {
-            name: name.to_owned(),
+            name: name.to_owned().into(),
             ..CreateMarketingPlan::example()
         };
         read::<MarketingPlanCreated>(till.office.act(ANA, &wanted)).plan_id
@@ -46,7 +46,7 @@ impl Hub {
 
     fn code(till: &Till, code: &str) -> Id<Discount> {
         let made = till.office.makes(DiscountPlan {
-            code: code.to_owned(),
+            code: code.to_owned().into(),
             ..ten_percent()
         });
         read::<DiscountCreated>(made).discount_id
@@ -81,7 +81,7 @@ impl Hub {
 
     fn comes(&self, person: u8, source: &str) {
         let link = CreateShortLink {
-            source: source.to_owned(),
+            source: source.to_owned().into(),
             plan_id: Some(self.plan.clone()),
             ..CreateShortLink::example()
         };
@@ -323,7 +323,7 @@ fn a_link_brings_the_code_along_also_when_it_gets_another_name() {
     let hub = Hub::open();
     let office = &hub.till.office;
     let create = CreateShortLink {
-        target: "https://a.example/prices".to_owned(),
+        target: "https://a.example/prices".into(),
         discount_id: Some(hub.code.clone()),
         ..CreateShortLink::example()
     };

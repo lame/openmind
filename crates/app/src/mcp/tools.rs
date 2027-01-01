@@ -187,7 +187,7 @@ fn propose(
     ask: &Ask<'_>,
 ) -> Answered {
     let proposal = json!(ProposeChanges {
-        title: action.facts.title.to_owned(),
+        title: action.facts.title.to_owned().into(),
         changes: vec![ProposedChange {
             action: action.facts.name.to_owned(),
             input,

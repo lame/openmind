@@ -5,6 +5,8 @@ use openmind_core::id::{ClientLevel, Id, Person, PersonLevel};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{Line, Typed, or_blank};
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClientLevels {
     /// The lowest first.
@@ -31,8 +33,7 @@ pub struct LevelNow {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CreateClientLevel {
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -44,8 +45,7 @@ pub struct ClientLevelCreated {
 #[serde(deny_unknown_fields)]
 pub struct RenameClientLevel {
     pub client_level_id: Id<ClientLevel>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
 }
 
 /// Says which level is above which.
@@ -70,8 +70,8 @@ pub struct GiveClientLevel {
     pub person_id: Id<Person>,
     pub client_level_id: Id<ClientLevel>,
     /// The last day it counts, such as `2027-06-30`. Without one, it counts until someone ends it.
-    #[serde(default)]
-    pub last_day: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub last_day: Option<Typed<Date>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

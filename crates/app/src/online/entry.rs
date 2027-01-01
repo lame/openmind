@@ -12,7 +12,6 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::sign_in::Token;
 use openmind_core::access::Need;
 use openmind_core::cloud::CloudAccess;
-use openmind_core::contact::Email;
 use openmind_core::keys::Purpose;
 use openmind_core::online::{
     Door, LinkOf, LiveKind, LiveLink, LiveRole, MOST_ENTRIES, MOST_INVITES, sounds_like_the_studio,
@@ -184,9 +183,9 @@ fn gift(
     };
     Ok(Some(LiveGiftState {
         name: gifts::name_of(event, repos)?,
-        stays_for: gift.stays_for,
+        stays_for: gift.stays_for.get(),
         only_new: gift.only_new,
-        from: gift_from(event, gift.stays_for),
+        from: gift_from(event, gift.stays_for.get()),
         needs_news: gift.needs_news && guest.news.is_none(),
         claim: match guest.claim {
             None => GiftClaim::NotAsked,
@@ -506,7 +505,7 @@ impl Command for InviteToMeeting {
     fn example() -> Self {
         Self {
             link: example_link(),
-            email: "gus@example.com".to_owned(),
+            email: "gus@example.com".into(),
         }
     }
 
@@ -516,7 +515,7 @@ impl Command for InviteToMeeting {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let mut form = Form::default();
-        let email = form.read::<Email>("email", &self.email);
+        let email = form.take("email", &self.email);
         form.finish()?;
         let mut event = host_with(&self.link, repos, ask)?;
         if event.kind != LiveKind::Meeting {

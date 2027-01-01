@@ -3,6 +3,7 @@
 
 pub mod builds;
 
+use openmind_contract::typed::{Line, Typed};
 use std::collections::BTreeMap;
 
 use jiff::{SignedDuration, Timestamp};
@@ -16,6 +17,7 @@ use openmind_contract::sites::{
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Site};
 use openmind_core::keys::RootKey;
+use openmind_core::looks::WebAddress;
 use openmind_core::sign_in::after;
 use openmind_core::site::{NotAnOrigin, Origin};
 use openmind_core::site_key::{KeyFacts, read_site_key, site_key};
@@ -35,7 +37,6 @@ const MOST_RETURNS: usize = 20;
 const MOST_SITES: usize = 200;
 /// Of one website: enough to change one for another.
 const MOST_KEYS: usize = 5;
-const MOST_DAYS: u16 = 400;
 const MONTH: SignedDuration = SignedDuration::from_hours(30 * 24);
 
 /// The same people as for the rest of the company's settings, also for the site of one studio.
@@ -49,10 +50,10 @@ fn find(id: &Id<Site>, repos: &dyn Repos) -> Result<SiteRow, Stop> {
     Ok(site.ok_or(ProblemCode::NotFound)?)
 }
 
-struct Typed<'a> {
+struct Said<'a> {
     name: &'a str,
-    origins: &'a [String],
-    returns: &'a [String],
+    origins: &'a [Line<0, 500>],
+    returns: &'a [Typed<WebAddress>],
     allows: SiteAllows,
 }
 
@@ -63,7 +64,7 @@ struct Read {
 }
 
 fn read(
-    typed: &Typed<'_>,
+    typed: &Said<'_>,
     this: Option<&Id<Site>>,
     repos: &dyn Repos,
     ask: &Ask<'_>,
@@ -77,8 +78,8 @@ fn read(
         form.refuse("returns", FieldCode::TooLong);
     }
     let returns = typed.returns.iter().take(MOST_RETURNS);
-    let returns = returns.filter_map(|address| form.web_address("returns", Some(address)));
-    let returns: Vec<String> = returns.collect();
+    let returns = returns.filter_map(|address| form.take("returns", address).ok());
+    let returns: Vec<String> = returns.map(WebAddress::into_text).collect();
     // What we say to the website goes behind the address, and a # would hide it from its server.
     form.check("returns", returns.iter().all(|own| !own.contains('#')));
     // Whoever buys has to be known first.
@@ -94,14 +95,19 @@ fn read(
     })
 }
 
-fn origins(form: &mut Form, typed: &[String], others: &[SiteRow], ask: &Ask<'_>) -> Vec<Origin> {
+fn origins(
+    form: &mut Form,
+    typed: &[Line<0, 500>],
+    others: &[SiteRow],
+    ask: &Ask<'_>,
+) -> Vec<Origin> {
     const FIELD: &str = "origins";
     if typed.len() > MOST_ORIGINS {
         form.refuse(FIELD, FieldCode::TooLong);
     }
     let mut origins: Vec<Origin> = Vec::new();
     for text in typed.iter().take(MOST_ORIGINS) {
-        match text.parse::<Origin>() {
+        match text.as_typed().parse::<Origin>() {
             // Our own pages are no website of the studio.
             Ok(origin) if origin.as_str() == ask.origin => form.check(FIELD, false),
             Ok(origin) if others.iter().any(|site| site.origins.contains(&origin)) => {
@@ -211,9 +217,9 @@ impl Command for CreateSite {
     fn example() -> Self {
         Self {
             studio_id: None,
-            name: "Our website".to_owned(),
-            origins: vec!["https://www.example.com".to_owned()],
-            returns: vec!["https://www.example.com/thank-you".to_owned()],
+            name: "Our website".into(),
+            origins: vec!["https://www.example.com".into()],
+            returns: vec!["https://www.example.com/thank-you".into()],
             allows: SiteAllows {
                 sign_in: true,
                 payment: true,
@@ -234,8 +240,8 @@ impl Command for CreateSite {
         if repos.sites().list()?.len() >= MOST_SITES {
             return Err(ProblemCode::WrongMoment.into());
         }
-        let typed = Typed {
-            name: &self.name,
+        let typed = Said {
+            name: self.name.as_typed(),
             origins: &self.origins,
             returns: &self.returns,
             allows: self.allows,
@@ -293,8 +299,8 @@ impl Command for ChangeSite {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let site = find(&self.site_id, repos)?;
-        let typed = Typed {
-            name: &self.name,
+        let typed = Said {
+            name: self.name.as_typed(),
             origins: &self.origins,
             returns: &self.returns,
             allows: self.allows,
@@ -371,8 +377,8 @@ impl Command for CreateSiteKey {
     fn example() -> Self {
         Self {
             site_id: Id::example(1),
-            name: "Our server".to_owned(),
-            days: 365,
+            name: "Our server".into(),
+            days: 365.into(),
         }
     }
 
@@ -383,8 +389,7 @@ impl Command for CreateSiteKey {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SiteKeyMade, Stop> {
         let site = find(&self.site_id, repos)?.id;
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_NAME);
-        form.check("days", (1..=MOST_DAYS).contains(&self.days));
+        let name = form.words("name", &self.name);
         form.finish()?;
         let keys = repos.sites().site_keys(ask.now)?;
         if keys.iter().filter(|key| key.facts.site == site).count() >= MOST_KEYS {
@@ -392,7 +397,7 @@ impl Command for CreateSiteKey {
         }
         let ends_at = after(
             ask.now,
-            SignedDuration::from_hours(i64::from(self.days).saturating_mul(24)),
+            SignedDuration::from_hours(i64::from(self.days.get()).saturating_mul(24)),
         );
         let facts = KeyFacts {
             id: ask.new_id()?,

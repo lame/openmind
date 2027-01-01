@@ -74,6 +74,7 @@ pub mod telling;
 pub mod texts;
 pub mod time_card;
 pub mod try_out;
+pub mod typed;
 pub mod upkeep;
 pub mod variables;
 pub mod videos;

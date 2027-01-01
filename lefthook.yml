@@ -13,6 +13,8 @@ pre-commit:
       run: node tools/gates/check-cryptography.ts
     - name: lint exceptions
       run: node tools/gates/check-exceptions.ts
+    - name: typed fields
+      run: node tools/gates/check-fields.ts
     - name: secrets
       run: npx --no-install secretlint --secretlintignore .gitignore {staged_files}
     - name: types

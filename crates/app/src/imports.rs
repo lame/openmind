@@ -49,7 +49,6 @@ mod settle;
 mod undo;
 pub mod view;
 
-const LONGEST_NOTE: usize = 1_000;
 const MOST_NAMES: usize = 500;
 /// More members than any studio has.
 const MOST_ASKED: u32 = 10_000;
@@ -555,8 +554,8 @@ impl Command for CutOver {
                 .any(|one| one.part == ImportPart::Memberships && is_maybe_here(one.verdict));
         let today = seller.zone.day(ask.now);
         let compared = repos.imports().compare(&import.id)?;
-        let note = self.note.as_deref().unwrap_or_default();
-        let note = form.lines("note", note, LONGEST_NOTE);
+        let note = form.maybe_words("note", self.note.as_ref());
+        let note = note.unwrap_or_default();
         let is_unclear = is_unclear(&counts, &compared)
             || practice::differs((&import, &seller), lines.as_ref(), repos)?;
         form.check("note", !note.is_empty() || !is_unclear);

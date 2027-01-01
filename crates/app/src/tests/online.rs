@@ -51,18 +51,18 @@ struct Studio {
 
 fn copy(title: &str) -> BTreeMap<String, LiveCopy> {
     let copy = LiveCopy {
-        title: title.to_owned(),
-        description: String::new(),
-        handout: Some("https://studio.example/sleep.pdf".to_owned()),
+        title: title.to_owned().into(),
+        description: String::new().into(),
+        handout: Some("https://studio.example/sleep.pdf".into()),
     };
     BTreeMap::from([("en".to_owned(), copy)])
 }
 
 fn at(day: &str, time: &str) -> LiveWhen {
     LiveWhen::At {
-        day: day.to_owned(),
-        time: time.to_owned(),
-        minutes: 60,
+        day: day.to_owned().into(),
+        time: time.to_owned().into(),
+        minutes: 60.into(),
     }
 }
 
@@ -70,9 +70,9 @@ fn at(day: &str, time: &str) -> LiveWhen {
 fn webinar() -> LivePlan {
     LivePlan {
         copy: copy("Better sleep"),
-        language: "en".to_owned(),
+        language: "en".into(),
         when: at("2027-01-08", "19:30"),
-        seats: Some(2),
+        seats: Some(2.into()),
         host_id: None,
         elsewhere: None,
         gift: None,
@@ -83,7 +83,7 @@ fn with_gift() -> LivePlan {
     LivePlan {
         gift: Some(LiveGift {
             product_id: id(1),
-            stays_for: 30,
+            stays_for: 30.into(),
             needs_news: true,
             only_new: true,
         }),
@@ -328,7 +328,7 @@ impl Studio {
     fn claims(&self, link: &str, news: bool) -> Outcome {
         let claim = ClaimLiveGift {
             link: as_link(link),
-            news_words: news.then(|| "Yes, send me news.".to_owned()),
+            news_words: news.then(|| "Yes, send me news.".into()),
         };
         self.asks(&claim)
     }
@@ -352,11 +352,11 @@ impl Studio {
 fn form(event: &Id<LiveEvent>, name: &str, news: bool) -> SignUpForWebinar {
     SignUpForWebinar {
         live_event_id: event.clone(),
-        given_name: name.to_owned(),
-        family_name: String::new(),
-        email: format!("{}@guests.example", name.to_lowercase()),
-        language: "en".to_owned(),
-        news_words: news.then(|| "Yes, send me news.".to_owned()),
+        given_name: name.to_owned().into(),
+        family_name: String::new().into(),
+        email: format!("{}@guests.example", name.to_lowercase()).into(),
+        language: "en".into(),
+        news_words: news.then(|| "Yes, send me news.".into()),
     }
 }
 
@@ -503,7 +503,7 @@ fn whoever_is_kept_out_runs_no_room_and_gets_no_new_link() {
     let refused = studio.plan(LiveKind::Webinar, plan.clone());
     assert_eq!(
         wrong(refused),
-        [("host_id".to_owned(), FieldCode::WrongForm)]
+        [("plan.host_id".to_owned(), FieldCode::WrongForm)]
     );
 
     let mut studio = Studio::open();
@@ -556,7 +556,7 @@ fn signing_up_again_sends_the_link_again_and_tells_nothing() {
     assert_eq!(studio.mails(), ["noa: Your link: Better sleep"]);
     assert_eq!(
         wrong(studio.asks(&SignUpForWebinar {
-            email: "nobody".to_owned(),
+            email: "nobody".into(),
             ..form(&event, "", false)
         }))
         .len(),
@@ -676,7 +676,7 @@ fn another_language_needs_another_room() {
     let mut studio = Studio::open();
     let event = studio.has(LiveKind::Webinar, webinar());
     let spanish = LivePlan {
-        language: "es".to_owned(),
+        language: "es".into(),
         ..webinar()
     };
     assert!(studio.change(&event, spanish).is_ok());
@@ -790,7 +790,7 @@ fn a_no_waits_for_the_end_and_is_the_same_for_every_reason() {
     let known = "SELECT COUNT(*) AS n FROM entitlements WHERE source = 'order'";
     assert_eq!(inner.count(known), 1);
     let as_eve = SignUpForWebinar {
-        email: "eve@example.com".to_owned(),
+        email: "eve@example.com".into(),
         ..form(&event, "Eve", true)
     };
     assert!(studio.asks(&as_eve).is_ok());
@@ -818,7 +818,7 @@ fn a_yes_to_news_counts_only_once_the_link_was_opened() {
     let people = "SELECT COUNT(*) AS n FROM people";
     let before = studio.desk.classes.office.studio.count(people);
     let as_flo = SignUpForWebinar {
-        email: "flo@example.com".to_owned(),
+        email: "flo@example.com".into(),
         ..form(&event, "Someone", true)
     };
     assert!(studio.asks(&as_flo).is_ok());
@@ -914,7 +914,7 @@ fn the_host_invites_someone_whose_address_is_not_kept() {
     let invites = |studio: &Studio, link: &str| {
         studio.asks(&InviteToMeeting {
             link: as_link(link),
-            email: "hal@guests.example".to_owned(),
+            email: "hal@guests.example".into(),
         })
     };
     assert!(invites(&studio, &host).is_ok());
@@ -964,7 +964,7 @@ fn another_place_takes_over_when_the_room_can_not_be_used() {
     );
     let elsewhere = "https://meet.example/room";
     let plan = LivePlan {
-        elsewhere: Some(elsewhere.to_owned()),
+        elsewhere: Some(elsewhere.to_owned().into()),
         ..webinar()
     };
     let event = studio.has(LiveKind::Webinar, plan);
@@ -1020,25 +1020,34 @@ fn only_what_makes_sense_can_be_planned() {
         change(&mut plan);
         fields(LiveKind::Webinar, plan)
     };
-    assert_eq!(webinar_with(&|plan| plan.seats = None), ["seats"]);
-    assert_eq!(webinar_with(&|plan| plan.seats = Some(501)), ["seats"]);
-    assert_eq!(webinar_with(&|plan| plan.when = LiveWhen::Now {}), ["when"]);
+    assert_eq!(webinar_with(&|plan| plan.seats = None), ["plan.seats"]);
+    assert_eq!(
+        webinar_with(&|plan| plan.seats = Some(501.into())),
+        ["plan.seats"]
+    );
+    assert_eq!(
+        webinar_with(&|plan| plan.when = LiveWhen::Now {}),
+        ["plan.when"]
+    );
     let yesterday = |plan: &mut LivePlan| plan.when = at("2027-01-04", "19:30");
-    assert_eq!(webinar_with(&yesterday), ["when.day"]);
+    assert_eq!(webinar_with(&yesterday), ["plan.when.day"]);
     assert_eq!(
         webinar_with(&|plan| plan.host_id = Some(id(EVE))),
-        ["host_id"]
+        ["plan.host_id"]
     );
-    let unsafe_one = |plan: &mut LivePlan| plan.elsewhere = Some("http://a.example".to_owned());
-    assert_eq!(webinar_with(&unsafe_one), ["elsewhere"]);
+    let unsafe_one = |plan: &mut LivePlan| plan.elsewhere = Some("http://a.example".into());
+    assert_eq!(webinar_with(&unsafe_one), ["plan.elsewhere"]);
     let long = |plan: &mut LivePlan| {
         let mut gift = with_gift().gift.unwrap();
-        gift.stays_for = 61;
+        gift.stays_for = 61.into();
         gift.product_id = id(9);
         plan.gift = Some(gift);
     };
-    assert_eq!(webinar_with(&long), ["gift.stays_for", "gift.product_id"]);
-    assert_eq!(fields(LiveKind::Meeting, webinar()), ["seats"]);
+    assert_eq!(
+        webinar_with(&long),
+        ["plan.gift.stays_for", "plan.gift.product_id"]
+    );
+    assert_eq!(fields(LiveKind::Meeting, webinar()), ["plan.seats"]);
 }
 
 #[test]
@@ -1194,7 +1203,7 @@ fn nobody_is_missed_who_was_in_a_room_elsewhere() {
     let event = studio.has(LiveKind::Webinar, webinar());
     let link = studio.guest(&event, "Mia", false);
     let elsewhere = LivePlan {
-        elsewhere: Some("https://rooms.example/1".to_owned()),
+        elsewhere: Some("https://rooms.example/1".into()),
         ..webinar()
     };
     assert!(studio.change(&event, elsewhere).is_ok());
@@ -1218,7 +1227,7 @@ fn a_name_is_a_name_and_not_that_of_the_studio() {
         "The studio",
     ] {
         let typed = SignUpForWebinar {
-            email: "mia@example.com".to_owned(),
+            email: "mia@example.com".into(),
             ..form(&event, name, false)
         };
         let fields = wrong(studio.asks(&typed));
@@ -1267,7 +1276,7 @@ fn another_address_of_the_same_mailbox_gets_no_second_pass() {
     let mut links = Vec::new();
     for (name, email) in [("Mia", "mia@example.com"), ("Noa", "mia+2@example.com")] {
         let typed = SignUpForWebinar {
-            email: email.to_owned(),
+            email: email.to_owned().into(),
             ..form(&event, name, true)
         };
         assert!(studio.asks(&typed).is_ok());

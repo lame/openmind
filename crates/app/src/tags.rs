@@ -5,15 +5,17 @@ use openmind_contract::problem::ProblemCode;
 use openmind_contract::tags::{
     ArchiveTag, ChangeTag, CreateTag, TagCreated, TagInfo, TagPerson, Tags, UntagPerson,
 };
+use openmind_contract::typed::Typed;
 use openmind_core::access::{ApiScope, Need, Permission};
 use openmind_core::id::{Id, Tag};
+use openmind_core::looks::Color;
 use openmind_ports::repos::tags::TagRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, is_color};
+use crate::form::Form;
 use crate::people::known;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, JsonSchema)]
@@ -52,14 +54,18 @@ impl Query for ListTags {
     }
 }
 
-/// `row` with this name and color, if no other tag has the name.
-fn named(row: TagRow, tags: &[TagRow]) -> Result<TagRow, Refusal> {
+/// A tag as it was typed, if no other one has the name.
+fn read(
+    id: Id<Tag>,
+    (name, color): (&str, &Typed<Color>),
+    tags: &[TagRow],
+) -> Result<TagRow, Refusal> {
     let mut form = Form::default();
-    let others = tags.iter().filter(|tag| tag.id != row.id);
-    let name = form.new_name("name", &row.name, others.map(|tag| tag.name.as_str()));
-    form.check("color", is_color(&row.color));
+    let others = tags.iter().filter(|tag| tag.id != id);
+    let name = form.new_name("name", name, others.map(|tag| tag.name.as_str()));
+    let color = form.trimmed("color", color).as_typed().to_owned();
     form.finish()?;
-    Ok(TagRow { name, ..row })
+    Ok(TagRow { id, name, color })
 }
 
 fn check_exists(tag: &Id<Tag>, tags: &[TagRow]) -> Result<(), ProblemCode> {
@@ -87,8 +93,8 @@ impl Command for CreateTag {
 
     fn example() -> Self {
         Self {
-            name: "Teacher training".to_owned(),
-            color: "#336699".to_owned(),
+            name: "Teacher training".into(),
+            color: "#336699".into(),
         }
     }
 
@@ -97,12 +103,8 @@ impl Command for CreateTag {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TagCreated, Stop> {
-        let new = TagRow {
-            id: ask.new_id()?,
-            name: self.name.clone(),
-            color: self.color.clone(),
-        };
-        let row = named(new, &repos.tags().all()?)?;
+        let typed = (self.name.as_typed(), &self.color);
+        let row = read(ask.new_id()?, typed, &repos.tags().all()?)?;
         repos.tags().add(&row)?;
         note_change(repos, ask)?;
         Ok(TagCreated { tag_id: row.id })
@@ -124,8 +126,8 @@ impl Command for ChangeTag {
     fn example() -> Self {
         Self {
             tag_id: Id::example(1),
-            name: "Teacher training".to_owned(),
-            color: "#336699".to_owned(),
+            name: "Teacher training".into(),
+            color: "#336699".into(),
         }
     }
 
@@ -136,12 +138,9 @@ impl Command for ChangeTag {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let tags = repos.tags().all()?;
         check_exists(&self.tag_id, &tags)?;
-        let row = TagRow {
-            id: self.tag_id.clone(),
-            name: self.name.clone(),
-            color: self.color.clone(),
-        };
-        repos.tags().change(&named(row, &tags)?)?;
+        let typed = (self.name.as_typed(), &self.color);
+        let row = read(self.tag_id.clone(), typed, &tags)?;
+        repos.tags().change(&row)?;
         note_change(repos, ask)
     }
 }

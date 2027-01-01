@@ -132,12 +132,12 @@ it('makes a link for a place it knows, and for one that someone names', async ()
 });
 
 it('marks a place without a name', async () => {
-  const wrong = refused('wrong_fields', [{ field: 'source', code: 'wrong_form' }]);
-  show({ [`${LINKS}/create`]: wrong });
+  const sent = show({ [`${LINKS}/create`]: {} });
   await press('Make a link');
   await type('Where it stands', 'other');
   await press('Save');
-  expect(await screen.findByText('This does not fit here.')).toBeTruthy();
+  expect(await screen.findAllByText('This is missing.')).not.toHaveLength(0);
+  expect(sent).toEqual([]);
 });
 
 it('copies a link, shows its code, and leads it elsewhere', async () => {

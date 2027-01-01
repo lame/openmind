@@ -65,7 +65,8 @@ cd crates/api && npx wrangler dev
 
 A commit is refused for a type error, a lint, a function with more than 10 branches, a failing test,
 a secret or a real person's details. Why each gate is there: `docs/design/11-quality-gates.md`. An
-exception to a lint rule needs a row in `docs/lint-exceptions.md`.
+exception to a lint rule needs a row in `docs/lint-exceptions.md`, and a field or form that says nothing
+while someone types needs one in `docs/untyped-fields.md`.
 
 To run it yourself, `crates/api/.dev.vars` (never committed) needs two secrets. Make them with:
 

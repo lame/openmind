@@ -448,12 +448,12 @@ pub fn time_to_post(locale: &Locale, channel: &ChannelRow, body: &PostBody) -> L
             "Cuando esté publicada, márcala como publicada en el calendario de marketing.",
         ),
     };
-    let mut words = [body.title.as_str(), body.text.as_str()]
+    let mut words = [body.title.as_typed(), body.text.as_typed()]
         .into_iter()
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n");
-    if !body.first_comment.is_empty() {
+    if !body.first_comment.as_typed().is_empty() {
         words = format!("{words}\n\n{first_comment}\n\n{}", body.first_comment);
     }
     if !body.media.is_empty() {
@@ -571,12 +571,15 @@ fn flag_news_in_spanish(news: &FlagNews) -> (&'static str, String, &'static str)
 
 /// An address on lines of its own, as on an envelope.
 fn envelope(address: &Address) -> String {
-    let place = [&address.city, &address.region, &address.postal_code];
-    let place = place.into_iter().map(String::as_str);
-    let place: Vec<_> = place.filter(|part| !part.is_empty()).collect();
+    let place = [
+        address.city.as_typed(),
+        address.region.as_typed(),
+        address.postal_code.as_typed(),
+    ];
+    let place: Vec<_> = place.into_iter().filter(|part| !part.is_empty()).collect();
     let place = place.join(" ");
-    let mut lines: Vec<_> = address.lines.iter().map(String::as_str).collect();
-    lines.extend([place.as_str(), address.country.as_str()]);
+    let mut lines = address.street();
+    lines.extend([place.as_str(), address.country.as_typed()]);
     lines.join("\n")
 }
 

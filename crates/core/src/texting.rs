@@ -2,6 +2,7 @@
 //! text that waits, or does not go at all, takes no news from anyone.
 
 use std::fmt;
+use std::str::FromStr;
 
 use jiff::Timestamp;
 use jiff::civil::{Date, Time, time};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::id::{Id, Merchant};
 use crate::keys::{Purpose, RootKey, same};
+use crate::looks::OtherForm;
 use crate::secret::Secret;
 use crate::zone::Zone;
 
@@ -166,9 +168,33 @@ pub enum TextState {
     Unknown,
 }
 
+macro_rules! sids {
+    ($($(#[$about:meta])* $name:ident: $letters:literal;)*) => {
+        $($(#[$about])*
+        #[derive(Clone, Debug, PartialEq, Eq)]
+        pub struct $name(String);
+
+        impl FromStr for $name {
+            type Err = OtherForm;
+
+            fn from_str(text: &str) -> Result<Self, OtherForm> {
+                sid(text, $letters).map(Self).ok_or(OtherForm)
+            }
+        })*
+    };
+}
+
+sids! {
+    /// An account at Twilio.
+    AccountSid: "AC";
+    /// The name of a key of such an account.
+    KeySid: "SK";
+    /// A service there that holds numbers.
+    ServiceSid: "MG";
+}
+
 /// Two letters, then 32 digits in base 16.
 fn sid(text: &str, kind: &str) -> Option<String> {
-    let text = text.trim();
     let rest = text.strip_prefix(kind)?;
     let fits = rest.len() == 32 && rest.bytes().all(|byte| byte.is_ascii_hexdigit());
     fits.then(|| text.to_owned())
@@ -182,8 +208,8 @@ impl TextKeys {
     ) -> Result<Self, WrongTextKeys> {
         let secret = secret.reveal().trim();
         let is_plain = secret.bytes().all(|byte| byte.is_ascii_alphanumeric());
-        let account = sid(account, "AC").ok_or(WrongTextKeys::Account)?;
-        let key = sid(key, "SK").ok_or(WrongTextKeys::Key)?;
+        let account = sid(account.trim(), "AC").ok_or(WrongTextKeys::Account)?;
+        let key = sid(key.trim(), "SK").ok_or(WrongTextKeys::Key)?;
         if !is_plain || !(16..=128).contains(&secret.len()) {
             return Err(WrongTextKeys::Secret);
         }
@@ -191,7 +217,7 @@ impl TextKeys {
             account,
             key,
             secret: Secret::new(secret.to_owned()),
-            service: sid(service, "MG").ok_or(WrongTextKeys::Service)?,
+            service: sid(service.trim(), "MG").ok_or(WrongTextKeys::Service)?,
         })
     }
 }

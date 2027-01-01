@@ -7,6 +7,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::id::{Id, Task};
+use crate::looks::As;
 use crate::zone::Zone;
 
 const QUARTER: i64 = 15;
@@ -54,9 +55,9 @@ pub struct WorkHours {
     /// 1 for Monday to 7 for Sunday.
     #[schemars(length(min = 1, max = 7), inner(range(min = 1, max = 7)))]
     pub days: Vec<i8>,
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Time>")]
     pub from: Time,
-    #[schemars(with = "String")]
+    #[schemars(with = "As<Time>")]
     pub until: Time,
 }
 

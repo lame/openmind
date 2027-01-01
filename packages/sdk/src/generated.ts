@@ -1222,11 +1222,13 @@ export interface components {
          */
         readonly AgreedFees: {
             /**
+             * Format: cents
              * @description Whole cents: 1999 is 19.99
              * @default null
              */
             readonly late_cancel?: number | null;
             /**
+             * Format: cents
              * @description Whole cents: 1999 is 19.99
              * @default null
              */
@@ -1263,7 +1265,10 @@ export interface components {
             readonly pay_days?: number | null;
             /** Format: uint16 */
             readonly people_max: number;
-            /** @description What everyone pays now for the whole session. */
+            /**
+             * Format: cents
+             * @description What everyone pays now for the whole session.
+             */
             readonly price?: number | null;
             readonly service_id: string;
             /** @description Without it, nobody can pay on the web, so a client needs a pass where it is paid at booking. */
@@ -1348,6 +1353,7 @@ export interface components {
         };
         readonly BookingCancelled: {
             /**
+             * Format: cents
              * @description What they will be asked to pay for it, before tax that is added, unless the desk lets it
              *     pass.
              */
@@ -1443,14 +1449,20 @@ export interface components {
         };
         /** @description How the company looks. Everything may be missing: the app has its own look. */
         readonly Brand: {
-            /** @description The main colour, such as `#336699`. */
+            /**
+             * @description The main colour, such as `#336699`.
+             * @default null
+             */
             readonly color?: string | null;
         };
         /** @description A client who brought the buyer. */
         readonly BroughtBy: {
             readonly name: string;
             readonly person_id: string;
-            /** @description The credit that they were promised. */
+            /**
+             * Format: cents
+             * @description The credit that they were promised.
+             */
             readonly reward: number;
             readonly state: components["schemas"]["ReferralState"];
         };
@@ -1530,12 +1542,14 @@ export interface components {
         };
         /** @description Off the whole sale, before tax that is added. Of a membership only the first payment is cheaper. */
         readonly CodeOff: {
-            /** Format: uint16 */
             readonly bps: number;
             /** @constant */
             readonly type: "percent";
         } | {
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly amount: number;
             /** @constant */
             readonly type: "amount";
@@ -1590,7 +1604,10 @@ export interface components {
             readonly currency: string;
             /** @description The old system still keeps it, so it cannot be spent here yet. */
             readonly followed: boolean;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly left: number;
             readonly merchant_id: string;
             readonly merchant_name: string;
@@ -1602,7 +1619,10 @@ export interface components {
             readonly time_zone: string;
         };
         readonly CreditMoveInfo: {
-            /** @description Below zero when it was spent or taken back. */
+            /**
+             * Format: cents
+             * @description Below zero when it was spent or taken back.
+             */
             readonly amount: number;
             readonly at: string;
             /** @description What staff wrote, for staff only. */
@@ -1616,9 +1636,15 @@ export interface components {
             readonly items: readonly components["schemas"]["CreditInfo"][];
         };
         readonly CustomAmount: {
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly least: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly most: number;
         };
         /** @enum {string} */
@@ -1627,7 +1653,10 @@ export interface components {
         readonly Delivery: ("in_person" | "online_one_to_one" | "online_group") | "hybrid";
         /** @description What is paid when it is booked. Whoever cancels in time gets it back. */
         readonly Deposit: {
-            /** @description If the session costs less, that is all there is to pay. */
+            /**
+             * Format: cents
+             * @description If the session costs less, that is all there is to pay.
+             */
             readonly amount: number;
             readonly kept: components["schemas"]["DepositKept"];
         };
@@ -1685,9 +1714,15 @@ export interface components {
             readonly fee_for: components["schemas"]["FeeFor"];
             /** @description The caller pays, and not someone else who looks after this person. */
             readonly is_yours: boolean;
-            /** @description With its tax. Nothing if there is no such fee. */
+            /**
+             * Format: cents
+             * @description With its tax. Nothing if there is no such fee.
+             */
             readonly late_cancel?: number | null;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly no_show?: number | null;
         };
         readonly FieldCode: ("missing" | "too_short" | "too_long" | "wrong_form") | "well_known" | "taken" | "shared_address";
@@ -1887,10 +1922,7 @@ export interface components {
             /** @description Only for whoever never booked or bought anything here. */
             readonly only_new: boolean;
             readonly product_id: string;
-            /**
-             * Format: uint32
-             * @description Minutes, counted from the planned start.
-             */
+            /** @description Minutes, counted from the planned start. */
             readonly stays_for: number;
         };
         readonly LocationInfo: {
@@ -1926,7 +1958,10 @@ export interface components {
             readonly owed: readonly components["schemas"]["OwedPeriod"][];
             readonly payer_id: string;
             readonly person_id: string;
-            /** @description For each period, before tax that is added. Missing for who may not see it. */
+            /**
+             * Format: cents
+             * @description For each period, before tax that is added. Missing for who may not see it.
+             */
             readonly price?: number | null;
             readonly product_id: string;
             readonly started_on: string;
@@ -1963,7 +1998,10 @@ export interface components {
              * @description For how many the caller got credit.
              */
             readonly rewarded: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly rewards: number;
             /** @description The studios where the code works. */
             readonly studio_ids: readonly string[];
@@ -2051,9 +2089,13 @@ export interface components {
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
             readonly merchant_id: string;
-            /** @description What someone new pays, where that is less. */
+            /**
+             * Format: cents
+             * @description What someone new pays, where that is less.
+             */
             readonly new_client_price?: number | null;
             /**
+             * Format: cents
              * @description What everyone pays now. Nothing for a gift card, whose buyer chooses the amount, and nothing
              *     for what only new clients can buy, or only people with some tag.
              */
@@ -2087,7 +2129,10 @@ export interface components {
         };
         readonly OptionInstructor: {
             readonly instructor_id: string;
-            /** @description What it costs with them, where that differs. */
+            /**
+             * Format: cents
+             * @description What it costs with them, where that differs.
+             */
             readonly own_price?: number | null;
         };
         readonly OrderInfo: {
@@ -2100,7 +2145,10 @@ export interface components {
             readonly created_at: string;
             /** @description Three letters, such as `USD`. */
             readonly currency: string;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly discount: number;
             readonly lines: readonly components["schemas"]["OrderLineInfo"][];
             /**
@@ -2120,21 +2168,39 @@ export interface components {
             readonly site?: components["schemas"]["OrderSite"] | null;
             readonly state: components["schemas"]["OrderState"];
             readonly studio_id: string;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly subtotal: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly tax: number;
             /** @description The clock of the studio, such as `America/New_York`. */
             readonly time_zone: string;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly tip: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly tip_refunded: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly total: number;
         };
         readonly OrderLineInfo: {
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly discount: number;
             readonly for_person_id?: string | null;
             /** @description The gift card it gave. */
@@ -2151,13 +2217,25 @@ export interface components {
             readonly product_id: string;
             /** Format: uint32 */
             readonly quantity: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly refunded: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly tax: number;
-            /** @description With tax. */
+            /**
+             * Format: cents
+             * @description With tax.
+             */
             readonly total: number;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly unit: number;
         };
         readonly Orders: {
@@ -2188,7 +2266,10 @@ export interface components {
             /** @description When the saved card is charged again. */
             readonly next_try_at?: string | null;
             readonly order_id: string;
-            /** @description With tax. */
+            /**
+             * Format: cents
+             * @description With tax.
+             */
             readonly total: number;
         };
         /**
@@ -2265,10 +2346,16 @@ export interface components {
         /** @description Why no money came. */
         readonly PaymentFailure: "declined" | "declined_for_good" | "needs_person" | "not_taken" | "given_up" | "sent_back" | "reader_off" | "reader_busy" | "not_known";
         readonly PaymentInfo: {
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly amount: number;
             readonly payment_id: string;
-            /** @description Also what is still on its way back. */
+            /**
+             * Format: cents
+             * @description Also what is still on its way back.
+             */
             readonly refunded: number;
             readonly with: components["schemas"]["Tender"];
         };
@@ -2330,7 +2417,10 @@ export interface components {
              * @description Unused visits that move on to the next period, at most.
              */
             readonly rollover?: number | null;
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly sign_up_fee: number;
             /** @constant */
             readonly type: "membership";
@@ -2438,12 +2528,18 @@ export interface components {
         readonly ReferralPromise: {
             /** @description What a friend gets off the first sale. */
             readonly off: components["schemas"]["CodeOff"];
-            /** @description The credit that the caller gets, once the friend has come. */
+            /**
+             * Format: cents
+             * @description The credit that the caller gets, once the friend has come.
+             */
             readonly reward: number;
         };
         readonly ReferralState: "rewarded" | "waiting" | "refused";
         readonly RefundInfo: {
-            /** @description Whole cents: 1999 is 19.99 */
+            /**
+             * Format: cents
+             * @description Whole cents: 1999 is 19.99
+             */
             readonly amount: number;
             readonly at: string;
             readonly back_to: components["schemas"]["BackTo"];
@@ -2563,12 +2659,14 @@ export interface components {
             readonly fee_for?: components["schemas"]["FeeFor"];
             readonly late_cancel: components["schemas"]["LateRule"];
             /**
+             * Format: cents
              * @description Where `late_cancel` is `fee`: how much, before tax that is added.
              * @default 0
              */
             readonly late_fee?: number;
             readonly no_show: components["schemas"]["MissedRule"];
             /**
+             * Format: cents
              * @description Whole cents: 1999 is 19.99
              * @default 0
              */
@@ -2614,6 +2712,7 @@ export interface components {
         };
         readonly SaleLine: {
             /**
+             * Format: cents
              * @description Of a gift card, whose buyer chooses it. Anything else has its price.
              * @default null
              */
@@ -2746,7 +2845,6 @@ export interface components {
         };
         readonly SetMyReminders: {
             /**
-             * Format: uint16
              * @description 0 is never. If it is left out, the studio decides. A week at the most.
              * @default null
              */

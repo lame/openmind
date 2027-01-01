@@ -564,7 +564,7 @@ fn whoever_is_kept_out_is_so_on_websites_too() {
     let person_id = website.desk.me(&bea).unwrap().person_id;
     let block = BlockSignIn {
         person_id,
-        reason: "Asked for it on the phone".to_owned(),
+        reason: "Asked for it on the phone".into(),
     };
     website.desk.studio.script(
         "INSERT OR IGNORE INTO people (person_id, given_name, family_name, state, created_at, updated_at)

@@ -10,7 +10,7 @@ use openmind_core::time_card::{HourLimits, WeekStep, is_week};
 use openmind_ports::repos::time_cards::WeekRow;
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use super::{LONGEST_NOTE, key, leads, step, week, works_there};
+use super::{key, leads, step, week, works_there};
 use crate::action::{Ask, CalledFrom, Command, Facts, Risk, Stop};
 use crate::board::zone;
 use crate::form::Form;
@@ -71,7 +71,7 @@ impl Command for GiveBackWeek {
             studio_id: Id::example(1),
             person_id: Id::example(1),
             monday: Date::constant(2027, 1, 4),
-            because: "Is Tuesday missing?".to_owned(),
+            because: "Is Tuesday missing?".into(),
             version: 2,
         }
     }
@@ -83,7 +83,7 @@ impl Command for GiveBackWeek {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let key = key(&self.studio_id, &self.person_id, self.monday)?;
         let mut form = Form::default();
-        let because = form.lines("because", &self.because, LONGEST_NOTE);
+        let because = form.words("because", &self.because);
         form.must_be_there("because", &because);
         form.finish()?;
         let row = WeekRow {

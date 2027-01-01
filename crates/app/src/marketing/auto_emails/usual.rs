@@ -1,6 +1,7 @@
 //! What the emails that send themselves say until a studio writes its own words. They promise
 //! nothing, guess nothing about anyone's life, and ask for no reason.
 
+use openmind_contract::typed::Line;
 use std::collections::BTreeMap;
 
 use openmind_contract::auto_emails::AutoLetter;
@@ -136,10 +137,10 @@ pub(super) fn letters(occasion: Occasion, own: &Locale) -> BTreeMap<String, Auto
         };
         let answers = answers(occasion, tongue).iter();
         AutoLetter {
-            subject: subject.to_owned(),
-            text: text.to_owned(),
-            button: button.to_owned(),
-            answers: answers.map(|answer| (*answer).to_owned()).collect(),
+            subject: subject.to_owned().into(),
+            text: text.to_owned().into(),
+            button: button.to_owned().into(),
+            answers: answers.map(|answer| Line::from(*answer)).collect(),
         }
     };
     let (own_words, other) = match language(own) {

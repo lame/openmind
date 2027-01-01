@@ -4,8 +4,9 @@ import { useAct } from '../../api/hooks.ts';
 import { momentOn, onClock } from '../../domain/days.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
-import { Form, LongTextField, SelectField, TextField, wrongIn } from '../../parts/form.tsx';
+import { Form, LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, type Me, useMe } from '../../parts/me.ts';
+import { useRules } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import type { Environment, Flag } from './values.ts';
 
@@ -47,27 +48,32 @@ function useSend({ flag, environment }: Place, way: When | undefined, close: () 
     return outcome;
   }
 
-  async function send(typed: Typed, steps: Steps) {
-    const isAt = way === 'at';
-    const moment = { day: typed.text('day'), time: typed.text('time') };
-    const at = isAt ? momentOn(timeZone, moment) : now().toISOString();
-    const change = {
+  const atIn = (typed: Typed) =>
+    momentOn(timeZone, { day: typed.text('day'), time: typed.text('time') });
+
+  function read(typed: Typed, steps: Steps) {
+    const at = way === 'at' ? atIn(typed) : now().toISOString();
+    return {
       key: flag.key,
       environment,
       steps: steps(typed, at),
       note: typed.text('note'),
     };
+  }
+
+  async function send(typed: Typed, steps: Steps) {
+    const change = read(typed, steps);
     const { version } = flag[environment];
     const outcome =
       way === 'now'
         ? await setting.act({ ...change, version, flag_version: flag.version })
-        : await plan(change, isAt ? at : null);
+        : await plan(change, way === 'at' ? atIn(typed) : null);
     if (outcome.type === 'ok') {
       close();
     }
   }
   const { busy, failure } = way === 'now' ? setting : planning;
-  return { send, busy, failure };
+  return { read, send, busy, failure };
 }
 
 const neededIn = (way: When | undefined): readonly string[] =>
@@ -107,10 +113,9 @@ export function StepsForm({
   const picked = ways.find((one) => one === way) ?? ways[0];
   // As it was when the form opened, so nobody undoes what they did not see.
   const [seen] = useState(place);
-  const [wrong, setWrong] = useState<readonly string[]>([]);
   const soon = onClock(timeZone, new Date(now().getTime() + DAY));
-  const { send, ...acting } = useSend(seen, picked, close);
-  const failure = wrongIn(wrong.map((field) => ({ field, code: 'wrong_form' })));
+  const { read, send, ...acting } = useSend(seen, picked, close);
+  const check = useRules('/api/v1/flags/plans/create', (typed) => read(typed, steps));
   const needed = neededIn(picked);
   if (picked === undefined) {
     return (
@@ -122,16 +127,13 @@ export function StepsForm({
   }
   return (
     <Form
-      acting={wrong.length > 0 ? { busy: false, failure } : acting}
+      acting={acting}
       submit={submit ?? messages.save}
       marks={{ at: ['day', 'time'], chosen: ['key'] }}
       needs={() => needed}
+      check={check}
       onSend={(typed) => {
-        const found = needed.filter((name) => typed.text(name) === '');
-        setWrong(found);
-        if (found.length === 0) {
-          void send(typed, steps);
-        }
+        void send(typed, steps);
       }}
       more={cancel}
     >

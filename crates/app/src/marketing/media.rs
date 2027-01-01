@@ -1,6 +1,7 @@
 //! Pictures and clips for posts: described, shown to staff and removed. Pictures are also taken in
 //! here, clips in `clips`.
 
+use openmind_contract::typed::Line;
 use std::ops::RangeInclusive;
 
 use jiff::SignedDuration;
@@ -38,7 +39,6 @@ use crate::run::{allow, failed};
 pub const ADDRESS: &str = "/api/v1/marketing/media/file";
 /// More than a phone makes of a photo, and little enough to hold in memory.
 pub const LARGEST_PICTURE: usize = openmind_core::media::LARGEST_FILE_PART;
-const LONGEST_ALT_TEXT: usize = 1_000;
 const KEEP_TRYING: SignedDuration = SignedDuration::from_hours(24 * 30);
 
 pub(crate) const UPLOAD: Facts = Facts {
@@ -318,11 +318,11 @@ impl Command for ChangeMedia {
     fn example() -> Self {
         Self {
             media_id: Id::example(1),
-            title: "Morning light".to_owned(),
-            alt_text: "An empty room with twelve mats in the morning sun".to_owned(),
+            title: "Morning light".into(),
+            alt_text: "An empty room with twelve mats in the morning sun".into(),
             people: PeopleShown::Nobody,
-            credit: String::new(),
-            tags: vec!["morning light".to_owned()],
+            credit: String::new().into(),
+            tags: vec!["morning light".into()],
             version: 1,
         }
     }
@@ -338,7 +338,7 @@ impl Command for ChangeMedia {
         };
         let mut about = about::takes(vec![Permission::MarketingEdit], self.risk());
         about.needs_person = is_word_of_people(self.people, &row)
-            || is_word_to_clients(&self.alt_text, &row, repos)?;
+            || is_word_to_clients(self.alt_text.as_typed(), &row, repos)?;
         Ok(about)
     }
 
@@ -350,11 +350,11 @@ impl Command for ChangeMedia {
             return Err(ProblemCode::NeedsPerson.into());
         }
         let mut form = Form::default();
-        let tags = tags(&self.tags);
+        let tags = tags(self.tags.iter().map(Line::as_typed));
         form.check("tags", tags.is_some());
-        let title = form.text("title", &self.title, LONGEST_NAME);
-        let alt_text = form.maybe_text("alt_text", &self.alt_text, LONGEST_ALT_TEXT);
-        let goes_out = is_word_to_clients(&self.alt_text, &row, repos)?;
+        let title = form.words("title", &self.title);
+        let alt_text = form.words("alt_text", &self.alt_text);
+        let goes_out = is_word_to_clients(self.alt_text.as_typed(), &row, repos)?;
         if goes_out && matches!(ask.actor, Actor::Agent { .. }) {
             return Err(ProblemCode::NeedsPerson.into());
         }
@@ -363,7 +363,7 @@ impl Command for ChangeMedia {
             tags: tags.unwrap_or_default(),
             title,
             alt_text,
-            credit: form.maybe_text("credit", &self.credit, LONGEST_NAME),
+            credit: form.words("credit", &self.credit),
             people: self.people,
             version: self.version,
             ..row

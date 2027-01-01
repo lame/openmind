@@ -129,6 +129,7 @@ that shows the progress towards v0.1 ([#179](https://github.com/lame/openmind/is
 
 **Open:**
 
+- [#195](https://github.com/lame/openmind/issues/195) Typed fields, and mistakes said while people type: built for most forms. The rest is in [untyped-fields.md](untyped-fields.md)
 - [#107](https://github.com/lame/openmind/issues/107) Small things left from the look over the web interface
 - [#184](https://github.com/lame/openmind/issues/184) The journeys that are not tested yet, and all of them in a browser
 - [#108](https://github.com/lame/openmind/issues/108) Back up a database that is larger than 64 MB packed

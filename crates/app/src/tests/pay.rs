@@ -611,7 +611,7 @@ fn a_statement_that_is_held_waits() {
     let hold = |because: Option<&str>| HoldPay {
         person_id: id(BO),
         day: TUESDAY,
-        because: because.map(str::to_owned),
+        because: because.map(Into::into),
         ..HoldPay::example()
     };
     assert_eq!(wrong(office.act(CY, &hold(Some(" "))))[0].0, "because");

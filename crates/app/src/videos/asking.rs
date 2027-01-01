@@ -81,7 +81,11 @@ async fn place(
         let company = repos.company().get()?.ok_or(ProblemCode::NotSetUp)?;
         let title = copy.get(company.default_locale.as_str());
         upload = Some(NewUpload {
-            name: title.map(|copy| copy.title.clone()).unwrap_or_default(),
+            name: title
+                .map(|copy| copy.title.clone())
+                .unwrap_or_default()
+                .as_typed()
+                .to_owned(),
             company: repos.company().id()?,
             bytes: wanted.bytes,
             longest: LONGEST,

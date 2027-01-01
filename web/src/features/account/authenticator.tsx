@@ -4,6 +4,7 @@ import { useAct } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { Failed, Form, TextField } from '../../parts/form.tsx';
 import type { Me } from '../../parts/me.ts';
+import { useRules } from '../../parts/use-rules.ts';
 import { Button, Item, List, Note, Row, Section } from '../../ui/page.tsx';
 import { QrCode } from '../../ui/qr-code.tsx';
 
@@ -77,6 +78,9 @@ function Confirming({
       <Form
         acting={confirming}
         submit={texts.turnOn}
+        check={useRules('/api/v1/auth/authenticator/confirm', (typed) => ({
+          code: typed.text('code'),
+        }))}
         onSend={(typed) => void confirm(typed.text('code'))}
       >
         <TextField

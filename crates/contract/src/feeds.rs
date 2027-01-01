@@ -1,12 +1,14 @@
 //! Posts of a channel on the studio's own website.
 
 use jiff::Timestamp;
+use openmind_core::feed::Hashtag;
 use openmind_core::id::{Channel, Id, SocialFeed, SocialPost};
 use openmind_core::social::Network;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::media::MediaInfo;
+use crate::typed::{Line, Typed, Within, or_blank};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -22,14 +24,12 @@ pub enum FeedLayout {
 pub struct CreateFeed {
     pub channel_id: Id<Channel>,
     /// For staff. Visitors do not see it.
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
+    pub name: Line<1, 80>,
     /// Only posts with this hashtag.
-    #[serde(default)]
-    pub hashtag: Option<String>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub hashtag: Option<Typed<Hashtag>>,
     /// How many posts it shows, the newest first.
-    #[schemars(range(min = 1, max = 24))]
-    pub most: u8,
+    pub most: Within<u8, 1, 24>,
     pub layout: FeedLayout,
 }
 
@@ -42,12 +42,10 @@ pub struct FeedCreated {
 #[serde(deny_unknown_fields)]
 pub struct ChangeFeed {
     pub feed_id: Id<SocialFeed>,
-    #[schemars(length(min = 1, max = 80))]
-    pub name: String,
-    #[serde(default)]
-    pub hashtag: Option<String>,
-    #[schemars(range(min = 1, max = 24))]
-    pub most: u8,
+    pub name: Line<1, 80>,
+    #[serde(default, deserialize_with = "or_blank")]
+    pub hashtag: Option<Typed<Hashtag>>,
+    pub most: Within<u8, 1, 24>,
     pub layout: FeedLayout,
     pub version: u32,
 }

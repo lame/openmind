@@ -71,7 +71,7 @@ impl Desk {
     /// A class with this many places.
     pub fn class(&self, day: &str, places: u32) -> Id<Session> {
         let mut plan = self.classes.plan("18:00");
-        plan.capacity = places;
+        plan.capacity = places.into();
         let made: openmind_contract::schedule::SessionCreated =
             read(self.act(ANA, &self.classes.on(day, plan)));
         made.session_id
@@ -447,7 +447,7 @@ fn a_series_that_ends_keeps_what_was_booked_as_cancelled() {
     let end = openmind_contract::schedule::EndSeries {
         studio_id: id(1),
         series_id: series.series_id,
-        last_day: "2027-01-12".to_owned(),
+        last_day: "2027-01-12".into(),
         version: 1,
     };
     assert!(desk.act(ANA, &end).is_ok());
@@ -646,7 +646,7 @@ fn an_offer_ends_with_booking_also_when_the_class_moves() {
     desk.wait(FLO, &class);
     desk.cancel(EVE, &made.booking_id);
     let mut plan = desk.classes.plan("18:00");
-    plan.capacity = 1;
+    plan.capacity = 1.into();
     assert!(desk.act(ANA, &change(class, "2027-01-06", plan, 1)).is_ok());
     let until = desk.bookings(FLO).coming[0].kept_until.unwrap();
     assert_eq!(until.to_string(), "2027-01-06T21:00:00Z");

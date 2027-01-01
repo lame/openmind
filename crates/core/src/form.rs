@@ -8,6 +8,8 @@ use jiff::{SignedDuration, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::looks::Words;
+
 pub const MOST_QUESTIONS: usize = 40;
 pub const MOST_OPTIONS: usize = 20;
 pub const LONGEST_ANSWER: usize = 2000;
@@ -53,6 +55,7 @@ pub struct Question {
     #[schemars(length(min = 1, max = 40))]
     pub key: String,
     /// By language, the same ones as the form.
+    #[schemars(with = "BTreeMap<String, Words<500>>")]
     pub ask: BTreeMap<String, String>,
     pub kind: QuestionKind,
     #[serde(default)]
@@ -74,7 +77,7 @@ pub enum QuestionKind {
     YesNo,
     OneOf {
         /// Each by language.
-        #[schemars(length(min = 2, max = 20))]
+        #[schemars(with = "Vec<BTreeMap<String, Words<200>>>", length(min = 2, max = 20))]
         options: Vec<BTreeMap<String, String>>,
     },
 }

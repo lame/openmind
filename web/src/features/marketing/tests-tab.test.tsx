@@ -155,6 +155,8 @@ it('says once what is wrong in one of the versions', async () => {
   const wrong = refused('wrong_fields', [{ field: 'versions.name', code: 'missing' }]);
   show([], { [at('create')]: wrong });
   await press('Make a test');
+  await type('Name of the part', 'home-heading');
+  await type('Name of the test', 'Which heading');
   await press('Save');
   expect(await screen.findAllByText(/^In one of the versions, Name:/)).toHaveLength(1);
 });

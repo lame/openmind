@@ -281,7 +281,7 @@ impl Command for SetReferralOffer {
         Self {
             merchant_id: Id::example(1),
             is_on: true,
-            off: openmind_contract::discounts::CodeOff::Percent { bps: 1_000 },
+            off: openmind_contract::discounts::CodeOff::Percent { bps: 1_000.into() },
             reward: Cents::new(2_000).unwrap_or(Cents::ZERO),
             version: 0,
         }

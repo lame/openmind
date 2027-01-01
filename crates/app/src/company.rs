@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
-use crate::form::{Form, LONGEST_NAME, is_color};
+use crate::form::Form;
 use crate::sign_in::offered;
 use crate::try_out::FEATURE;
 
@@ -136,10 +136,10 @@ impl Command for ChangeCompany {
 
     fn example() -> Self {
         Self {
-            name: "Harbour Yoga".to_owned(),
-            default_language: "en".to_owned(),
+            name: "Harbour Yoga".into(),
+            default_language: "en".into(),
             brand: Brand {
-                color: Some("#336699".to_owned()),
+                color: Some("#336699".into()),
             },
             version: 1,
         }
@@ -165,17 +165,16 @@ impl Command for ChangeCompany {
 
 fn checked(input: &ChangeCompany) -> Result<Company, Refusal> {
     let mut form = Form::default();
-    let name = form.text("name", &input.name, LONGEST_NAME);
-    form.check(
-        "brand.color",
-        input.brand.color.as_deref().is_none_or(is_color),
-    );
-    let default_locale = form.read("default_language", &input.default_language);
+    let name = form.words("name", &input.name);
+    let color = form.take("brand.color", &input.brand.color);
+    let default_locale = form.take("default_language", &input.default_language);
     form.finish()?;
     Ok(Company {
         name,
         default_locale: default_locale?,
-        brand: input.brand.clone(),
+        brand: Brand {
+            color: color?.map(|color| color.into_text().into()),
+        },
         version: input.version,
     })
 }

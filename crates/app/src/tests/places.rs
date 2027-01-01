@@ -37,8 +37,8 @@ impl Office {
         let create = CreateRoom {
             studio_id: id(1),
             location_id: location.clone(),
-            name: name.to_owned(),
-            capacity: 12,
+            name: name.to_owned().into(),
+            capacity: 12.into(),
         };
         self.act(ANA, &create)
     }
@@ -83,18 +83,17 @@ fn only_staff_see_a_studio_before_it_opens_and_after_it_closes() {
 fn a_studio_changes_its_name_and_clock_and_keeps_its_address_on_the_web() {
     let office = Office::open();
     let change = |name: &str, time_zone: &str| ChangeStudio {
-        name: name.to_owned(),
-        time_zone: time_zone.to_owned(),
+        name: name.to_owned().into(),
+        time_zone: time_zone.to_owned().into(),
         ..ChangeStudio::example()
     };
-    let refused = office.act(ANA, &change("a", "Mars/North"));
+    let refused = office.act(ANA, &change("Other", "Mars/North"));
     assert_eq!(
         wrong(refused),
-        [
-            ("name".to_owned(), FieldCode::Taken),
-            ("time_zone".to_owned(), FieldCode::WrongForm)
-        ]
+        [("time_zone".to_owned(), FieldCode::WrongForm)]
     );
+    let refused = office.act(ANA, &change("a", "America/Chicago"));
+    assert_eq!(wrong(refused), [("name".to_owned(), FieldCode::Taken)]);
     assert!(office.act(ANA, &change("Xi", "Europe/Madrid")).is_ok());
     let studios: Studios = read(office.look::<ListStudios>(BO));
     let xi = studios.items.iter().find(|one| one.name == "Xi").unwrap();
@@ -145,21 +144,32 @@ fn an_address_is_checked_and_can_be_changed() {
     };
     let good = ChangeLocation::example().address;
     let bad = Address {
-        lines: vec![" ".to_owned()],
-        city: String::new(),
-        country: "usa".to_owned(),
+        lines: vec!["x".repeat(121).into()],
+        city: String::new().into(),
+        country: "usa".into(),
         ..good.clone()
     };
     let fields: Vec<_> = wrong(office.act(ANA, &change(bad)))
         .into_iter()
         .map(|(field, _)| field)
         .collect();
-    assert_eq!(fields, ["address.lines", "address.country", "address.city"]);
+    assert_eq!(fields, ["address.lines", "address.city", "address.country"]);
+    let without_street = Address {
+        lines: vec![" ".into()],
+        ..good.clone()
+    };
+    let refused = wrong(office.act(ANA, &change(without_street)));
+    assert_eq!(refused[0].0, "address.lines");
     let moved = Address {
-        lines: vec!["2 Harbour Street".to_owned()],
+        lines: vec!["2 Harbour Street".into()],
         ..good
     };
-    assert!(office.act(ANA, &change(moved.clone())).is_ok());
+    // The spaces around what was typed are not kept.
+    let typed = Address {
+        country: format!(" {} ", moved.country.as_typed()).into(),
+        ..moved.clone()
+    };
+    assert!(office.act(ANA, &change(typed)).is_ok());
     let studios: Studios = read(office.look::<ListStudios>(BO));
     let found = studios.items.iter().flat_map(|one| &one.locations);
     let found: Vec<_> = found.map(|one| (&one.address, one.version)).collect();
@@ -177,9 +187,9 @@ fn a_room_has_its_own_name_and_leaves_with_its_address() {
         capacity,
         ..ChangeRoom::example()
     };
-    let none = office.act(ANA, &change(0));
+    let none = office.act(ANA, &change(0.into()));
     assert_eq!(wrong(none), [("capacity".to_owned(), FieldCode::WrongForm)]);
-    assert!(office.act(ANA, &change(20)).is_ok());
+    assert!(office.act(ANA, &change(20.into())).is_ok());
     let rooms = |office: &Office| {
         let items = office.places().items.into_iter();
         let rooms = items.flat_map(|one| one.rooms);
@@ -194,6 +204,6 @@ fn a_room_has_its_own_name_and_leaves_with_its_address() {
     };
     assert!(office.act(ANA, &archive).is_ok());
     assert_eq!(rooms(&office), []);
-    let gone = office.act(ANA, &change(5));
+    let gone = office.act(ANA, &change(5.into()));
     assert_eq!(code(gone), Some(ProblemCode::NotFound));
 }

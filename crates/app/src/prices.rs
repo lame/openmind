@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::books::merchant;
-use crate::form::{Form, LONGEST_NAME};
+use crate::form::Form;
 use crate::products::{note, product, runs_offer};
 
 fn read_price(
@@ -68,7 +68,7 @@ impl Command for SetPrice {
             from: None,
             until: None,
             audience: Audience::NewClients,
-            label: "First week".to_owned(),
+            label: "First week".into(),
         }
     }
 
@@ -79,7 +79,7 @@ impl Command for SetPrice {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<PriceSet, Stop> {
         let mut form = Form::default();
         let price = read_price(self, &mut form, repos, ask.now)?;
-        let label = form.maybe_text("label", &self.label, LONGEST_NAME);
+        let label = form.words("label", &self.label);
         form.finish()?;
         let row = PriceRow {
             id: ask.new_id()?,
@@ -206,8 +206,8 @@ impl Command for AddTaxRate {
     fn example() -> Self {
         Self {
             merchant_id: None,
-            name: "City sales tax".to_owned(),
-            rate_millionths: 88_750,
+            name: "City sales tax".into(),
+            rate_millionths: 88_750.into(),
             from: Date::constant(2027, 1, 1),
         }
     }
@@ -219,9 +219,9 @@ impl Command for AddTaxRate {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<TaxRateAdded, Stop> {
         let seller = merchant(repos, self.merchant_id.as_ref())?;
         let mut form = Form::default();
-        let name = form.text("name", &self.name, LONGEST_NAME);
+        let name = form.words("name", &self.name);
         let wrong = [("rate_millionths", FieldCode::WrongForm)];
-        let rate = TaxRate::new(self.rate_millionths).map_err(|_| Refusal::fields(&wrong))?;
+        let rate = TaxRate::new(self.rate_millionths.get()).map_err(|_| Refusal::fields(&wrong))?;
         let all = repos.products().tax_rates()?.into_iter();
         let same = all.filter(|row| row.merchant == seller.id && row.name == name);
         let same: Vec<_> = same.map(|row| row.days).collect();

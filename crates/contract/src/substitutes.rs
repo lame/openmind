@@ -6,6 +6,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schedule::When;
+use crate::typed::Lines;
 
 /// Asks everyone who can give this class, and is free then, to take it over. Whoever was to give it
 /// stays in the schedule until someone does.
@@ -16,8 +17,7 @@ pub struct AskForSubstitute {
     pub session_id: Id<Session>,
     /// Everyone who is asked can read it.
     #[serde(default)]
-    #[schemars(length(max = 500))]
-    pub note: String,
+    pub note: Lines<0, 500>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
