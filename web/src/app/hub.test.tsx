@@ -1,10 +1,33 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { isMeant } from '../domain/find.ts';
+import { parts } from '../i18n/texts/parts.ts';
 import { flagHub, heading as flag } from '../testing/harbour-flags.ts';
 import { open } from '../testing/screen.tsx';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+/** As on a phone. */
+const narrow = () => {
+  const real = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    Object.defineProperty(real(query), 'matches', { value: query.includes('max-width') }),
+  );
+};
+
+const search = async (words: string) => {
+  const line = await screen.findByRole('searchbox', { name: 'Find something in marketing' });
+  fireEvent.change(line, { target: { value: words } });
+  return line;
+};
+const linksIn = (place: HTMLElement) =>
+  within(place)
+    .queryAllByRole('link')
+    .map((one) => one.textContent);
 
 const onPage = () => within(screen.getByRole('main'));
 
@@ -53,4 +76,79 @@ it('goes to the name of the flag that one opens, and names the window after it',
 it('says so where someone may change nothing', async () => {
   open('/settings', flagHub([]));
   expect(await screen.findByText('There is nothing here that you may change.')).toBeTruthy();
+});
+
+it('finds a part by its name, by what it is for and by other words, in all groups', async () => {
+  open('/marketing', flagHub([]));
+  await search('discount');
+  expect(linksIn(screen.getByRole('region', { name: 'Offers' }))).toEqual([
+    'What codes brought in',
+  ]);
+  expect(screen.queryByRole('region', { name: 'Plan' })).toBeNull();
+  expect(screen.getByText('1 page found')).toBeTruthy();
+  const line = await search('newsletter');
+  expect(linksIn(screen.getByRole('region', { name: 'Send' }))).toEqual(['Emails']);
+  fireEvent.keyDown(line, { key: 'Enter' });
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Emails' }));
+  await search('zzz');
+  expect(screen.getByText('Nothing found for "zzz". Try another word.')).toBeTruthy();
+  await search(' ');
+  expect(screen.getAllByRole('region')).toHaveLength(4);
+});
+
+it('shows only the groups on a phone, and opens the one that the address names', async () => {
+  narrow();
+  const scrolls = vi.spyOn(Element.prototype, 'scrollIntoView');
+  open('/marketing#trying', flagHub([]));
+  await screen.findByRole('heading', { level: 2, name: 'Try out' });
+  const folded = [...document.querySelectorAll('details')];
+  expect(folded.map(({ id }) => id)).toEqual(['plan', 'send', 'offers', 'trying']);
+  await waitFor(() => {
+    expect(folded.map((one) => one.open)).toEqual([false, false, false, true]);
+  });
+  scrolls.mockClear();
+  const line = await search('feed');
+  line.focus();
+  await search('');
+  expect(document.querySelector<HTMLDetailsElement>('#trying')?.open).toBe(true);
+  expect(scrolls).not.toHaveBeenCalled();
+});
+
+it('leads back to the group that it came from, and searches the folded ones too', async () => {
+  narrow();
+  open('/marketing/segments', flagHub([]));
+  await screen.findByRole('heading', { level: 1, name: 'Segments' });
+  const back = onPage().getByRole('link', { name: 'Marketing' });
+  expect(back.getAttribute('href')).toBe('/marketing#trying');
+  fireEvent.click(back);
+  await waitFor(() => {
+    expect(document.querySelector<HTMLDetailsElement>('#trying')?.open).toBe(true);
+  });
+  await search('picture');
+  expect(document.querySelector('details')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Pictures and videos' })).toBeTruthy();
+});
+
+it.each([
+  ['en', 'gift card', 'settings-products'],
+  ['en', 'coupons', 'settings-products'],
+  ['en', 'fees', 'settings-rules'],
+  ['en', 'card readers', 'settings-payments'],
+  ['en', 'EMAIL_FROM', 'settings-variables'],
+  ['en', 'AI', 'settings-programs'],
+  ['en', 'newsletters', 'marketing-emails'],
+  ['en', 'referrals', 'marketing-friends'],
+  ['es', 'tarjeta de regalo', 'settings-products'],
+  ['es', 'cargos', 'settings-rules'],
+  ['es', 'IA', 'settings-programs'],
+  ['es', 'boletines', 'marketing-emails'],
+  ['es', 'experimentos', 'marketing-tests'],
+] as const)('knows in %s what people mean by "%s"', (language, typed, part) => {
+  const { about, also } = parts[language];
+  const found = Object.entries(about).filter(([key, text]) =>
+    isMeant(typed, [text, also[key] ?? '']),
+  );
+  expect(found.map(([key]) => key)).toContain(part);
+  // So few that one sees at once which it is.
+  expect(found.length).toBeLessThan(4);
 });

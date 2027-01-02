@@ -77,6 +77,8 @@ export async function toPart({ page, hands }: Desk, hub: string, name: string): 
   await hands.press(main.getByRole('link', { name: hub, exact: true }));
   // Beside a part are some of the others too, so first it has to be the list.
   await expect(page.getByRole('heading', { level: 1, name: hub, exact: true })).toBeVisible();
+  // On a phone the groups are folded, and the search looks into all of them.
+  await hands.type(main.getByRole('searchbox'), name);
   await hands.press(main.getByRole('link', { name, exact: true }));
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }

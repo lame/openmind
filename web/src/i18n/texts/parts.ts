@@ -1,9 +1,62 @@
 import { both } from '../both.ts';
 
+/** Other words that people search for. They are not shown. */
+type Also = Partial<Record<string, string>>;
+
+const ENGLISH: Also = {
+  'settings-studios': 'location time zone',
+  'settings-rules': 'fee no-show cancellation policy',
+  'settings-products': 'prices gift cards coupons',
+  'settings-payments': 'Stripe credit card reader terminal',
+  'settings-connections': 'Google Mailchimp integrations',
+  'settings-texts': 'SMS Twilio phone',
+  'settings-import': 'import Mindbody Arketa CSV',
+  'settings-export': 'export download',
+  'settings-backups': 'restore recovery',
+  'settings-sign-in': 'login',
+  'settings-programs': 'AI agents API',
+  'settings-variables': 'EMAIL_FROM API environment',
+  'settings-health': 'status errors problems',
+  'marketing-posts': 'calendar social',
+  'marketing-media': 'photos images upload',
+  'marketing-emails': 'newsletter mail',
+  'marketing-channels': 'social media accounts',
+  'marketing-codes': 'promo coupon',
+  'marketing-friends': 'referral',
+  'marketing-tests': 'experiment',
+};
+
+const SPANISH: Also = {
+  'settings-studios': 'ubicación zona horaria',
+  'settings-rules': 'cargo ausencia política de cancelación',
+  'settings-products': 'precios tarjetas de regalo cupones',
+  'settings-payments': 'Stripe tarjeta de crédito lector terminal',
+  'settings-connections': 'Google Mailchimp integraciones',
+  'settings-texts': 'SMS Twilio teléfono',
+  'settings-import': 'importar Mindbody Arketa CSV',
+  'settings-export': 'exportar descargar',
+  'settings-backups': 'restaurar recuperar',
+  'settings-sign-in': 'iniciar sesión',
+  'settings-programs': 'IA agentes API',
+  'settings-variables': 'EMAIL_FROM email API entorno',
+  'settings-health': 'estado errores problemas',
+  'marketing-posts': 'calendario redes',
+  'marketing-media': 'fotos imágenes subir',
+  'marketing-emails': 'boletín email',
+  'marketing-channels': 'redes sociales cuentas',
+  'marketing-codes': 'promoción cupón',
+  'marketing-friends': 'referidos',
+  'marketing-tests': 'experimento',
+};
+
 /** The groups in which the settings and marketing stand, and what each part is for. */
 export const parts = both(
   {
     nothing: 'There is nothing here that you may change.',
+    find: { settings: 'Find a setting', marketing: 'Find something in marketing' },
+    found: (count: number) => (count === 1 ? '1 page found' : `${String(count)} pages found`),
+    notFound: (sought: string) => `Nothing found for "${sought}". Try another word.`,
+    also: ENGLISH,
     others: (group: string) => `More under "${group}"`,
     buckets: {
       business: 'Your business',
@@ -56,6 +109,11 @@ export const parts = both(
   },
   {
     nothing: 'Aquí no hay nada que puedas cambiar.',
+    find: { settings: 'Buscar un ajuste', marketing: 'Buscar algo en marketing' },
+    found: (count) =>
+      count === 1 ? '1 página encontrada' : `${String(count)} páginas encontradas`,
+    notFound: (sought) => `No se encontró nada para "${sought}". Prueba con otra palabra.`,
+    also: SPANISH,
     others: (group) => `Más en "${group}"`,
     buckets: {
       business: 'Tu negocio',

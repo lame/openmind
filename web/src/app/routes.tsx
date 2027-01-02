@@ -618,6 +618,9 @@ const accounts = createRoute({
 
 const Hub = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubPage');
 const HubParts = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubParts');
+/** What someone looks for in the list of all parts. */
+const readFind = ({ find }: Record<string, unknown>): { find?: string | undefined } =>
+  typeof find === 'string' ? { find } : {};
 const settings = createRoute({
   getParentRoute: () => root,
   path: '/settings',
@@ -704,6 +707,7 @@ const settingsParts = [
   createRoute({
     getParentRoute: () => settings,
     path: '/',
+    validateSearch: readFind,
     component: () => <HubParts hub="settings" />,
   }),
   createRoute({
@@ -998,6 +1002,7 @@ const marketingParts = [
   createRoute({
     getParentRoute: () => marketing,
     path: '/',
+    validateSearch: readFind,
     component: () => <HubParts hub="marketing" />,
   }),
   posts,

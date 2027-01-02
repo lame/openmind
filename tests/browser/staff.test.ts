@@ -315,6 +315,39 @@ async function wantsNews({ cast }: Desk, email: string): Promise<void> {
 
 const POST = 'Our winter workshop is open.';
 
+/** On a phone the groups are folded. What is opened, and what is searched, is there again on the way back. */
+async function findsPart({ page, hands, check }: Desk): Promise<void> {
+  const hasGroups = (page.viewportSize()?.width ?? 0) < 768;
+  const main = page.getByRole('main');
+  const emails = main.getByRole('link', { name: 'Emails', exact: true });
+  const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+  await page.goto('/marketing');
+  const send = main.locator('summary', { hasText: 'Send' });
+  if (hasGroups) {
+    await expect(send).toBeVisible();
+    await expect(emails).toBeHidden();
+    await hands.press(send);
+    await expect(page).toHaveURL(/\/marketing#send$/);
+  }
+  await hands.press(emails);
+  await expect(title('Emails')).toBeVisible();
+  await page.goBack();
+  await expect(emails).toBeVisible();
+  await check('a group of marketing');
+  if (hasGroups) {
+    await hands.press(send);
+    await expect(page).toHaveURL(/\/marketing$/);
+    await expect(emails).toBeHidden();
+  }
+  await hands.type(main.getByRole('searchbox'), 'coupons');
+  await expect(main.getByText('1 page found')).toBeVisible();
+  await hands.press(main.getByRole('link', { name: 'What codes brought in' }));
+  await expect(title('What codes brought in')).toBeVisible();
+  await page.goBack();
+  await expect(main.getByRole('searchbox')).toHaveValue('coupons');
+  await expect(main.getByText('1 page found')).toBeVisible();
+}
+
 async function writesPost(desk: Desk, mara: Person): Promise<void> {
   const { page, hands, check, sitsDown } = desk;
   await sitsDown(mara, '/marketing/channels');
@@ -325,6 +358,9 @@ async function writesPost(desk: Desk, mara: Person): Promise<void> {
   await check('a new channel');
   await hands.press(inDialog(page, 'Save'));
   await expect(line(page, 'Harbour Facebook')).toBeVisible();
+
+  await findsPart(desk);
+  await page.goto('/marketing/channels');
 
   await toPart(desk, 'Marketing', 'Posts');
   await hands.press(button(page, 'Write a post'));

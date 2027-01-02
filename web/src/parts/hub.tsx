@@ -1,6 +1,8 @@
-import { Link, useMatches } from '@tanstack/react-router';
-import { type ReactNode, useId } from 'react';
+import { Link, useLocation, useMatches, useNavigate, useSearch } from '@tanstack/react-router';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { isMeant } from '../domain/find.ts';
 import { useMessages } from '../i18n/context.ts';
+import { Input } from '../ui/field.tsx';
 import { Page, Tabs } from '../ui/page.tsx';
 import {
   allPartsOf,
@@ -12,6 +14,7 @@ import {
 } from './destinations.ts';
 import style from './hub.module.css';
 import { useMe } from './me.ts';
+import { useIsNarrow } from './narrow.ts';
 
 const useTitle = (hub: Hub): string => {
   const { settingsPage, marketingPage } = useMessages();
@@ -30,7 +33,6 @@ export function HubPage({ hub, children }: { hub: Hub; children: ReactNode }) {
   // Also for who may not see it. The server tells them so.
   const part = allPartsOf(hub).find(({ to }) => `${pathname}/`.startsWith(`${to}/`));
   const name = part?.name(messages) ?? title;
-  const back = part?.to === pathname ? { to: home, name: title } : part && { to: part.to, name };
   // Each is a page of its own, so the focus goes to its title.
   return (
     <Page
@@ -38,13 +40,7 @@ export function HubPage({ hub, children }: { hub: Hub; children: ReactNode }) {
       wide={hub === 'marketing' || pathname === home}
       title={name}
       of={title}
-      back={
-        back && (
-          <Link to={back.to} activeOptions={{ exact: true }}>
-            {back.name}
-          </Link>
-        )
-      }
+      back={part && <Back hub={hub} part={part} isOpen={part.to === pathname} />}
     >
       {part?.to === pathname && (
         <Others
@@ -54,6 +50,24 @@ export function HubPage({ hub, children }: { hub: Hub; children: ReactNode }) {
       )}
       {children}
     </Page>
+  );
+}
+
+/** From a part to the list of all, and from what stands under a part to that part. */
+function Back({ hub, part, isOpen }: { hub: Hub; part: PartOfHub; isOpen: boolean }) {
+  const messages = useMessages();
+  const title = useTitle(hub);
+  const isNarrow = useIsNarrow();
+  const exact = { exact: true };
+  return isOpen ? (
+    // Where the groups are folded, the one it stands in opens again.
+    <Link to={`/${hub}`} hash={isNarrow ? part.bucket : ''} activeOptions={exact}>
+      {title}
+    </Link>
+  ) : (
+    <Link to={part.to} activeOptions={exact}>
+      {part.name(messages)}
+    </Link>
   );
 }
 
@@ -74,6 +88,9 @@ function Others({ open, parts }: { open: PartOfHub; parts: readonly PartOfHub[] 
   );
 }
 
+/** As many as one sees at a glance. Where there are more, they can be searched, and a phone shows their groups first. */
+const FEW = 6;
+
 /** The first page of the settings or of marketing: all its parts, with what each is for. */
 export function HubParts({ hub }: { hub: Hub }) {
   const { nothing } = useMessages().partsPage;
@@ -82,34 +99,179 @@ export function HubParts({ hub }: { hub: Hub }) {
   if (parts.length === 0) {
     return me === undefined ? null : <p>{nothing}</p>;
   }
+  return parts.length > FEW ? (
+    <Searched hub={hub} parts={parts} />
+  ) : (
+    <All hub={hub} parts={parts} />
+  );
+}
+
+interface Parts {
+  hub: Hub;
+  parts: readonly PartOfHub[];
+}
+
+function Searched({ hub, parts }: Parts) {
+  const messages = useMessages();
+  const { find, found, notFound, buckets, about, also } = messages.partsPage;
+  const isNarrow = useIsNarrow();
+  const results = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const { find: asked } = useSearch({ strict: false });
+  const before = typeof asked === 'string' ? asked : '';
+  const [typed, setTyped] = useState(before);
+  const sought = typed.trim();
+  const fitting = parts.filter(({ key, name, bucket }) =>
+    isMeant(sought, [name(messages), about[key], also[key] ?? '', buckets[bucket]]),
+  );
+  const said = fitting.length === 0 ? notFound(sought) : found(fitting.length);
   return (
-    <div className={style['buckets']}>
-      {BUCKETS[hub].map((bucket) => (
-        <OneBucket
-          key={bucket}
-          bucket={bucket}
-          parts={parts.filter((one) => one.bucket === bucket)}
+    <>
+      <div role="search" className={style['search']}>
+        <Input
+          name="find"
+          type="search"
+          label={find[hub]}
+          autoComplete="off"
+          value={before}
+          onType={(text) => {
+            setTyped(text);
+            // For the browser's way back from what was found.
+            void navigate({
+              to: '.',
+              search: (all) => ({ ...all, find: text.trim() || undefined }),
+              hash: true,
+              replace: true,
+              resetScroll: false,
+              hashScrollIntoView: false,
+            });
+          }}
+          onKey={(key) => {
+            if (key === 'Enter' && sought !== '') {
+              results.current?.querySelector('a')?.focus();
+            }
+          }}
         />
-      ))}
+        <p role="status">{sought !== '' && said}</p>
+      </div>
+      <div ref={results}>
+        <All hub={hub} parts={fitting} isFolded={isNarrow && sought === ''} />
+      </div>
+    </>
+  );
+}
+
+function All({ hub, parts, isFolded = false }: Parts & { isFolded?: boolean }) {
+  const all = useRef<HTMLDivElement>(null);
+  const byHand = useRef('');
+  const hash = useLocation({ select: (at) => at.hash });
+  // To the group that the address names, such as `/settings#data`. One that somebody opened stays where it is.
+  useEffect(() => {
+    if (hash !== '' && hash !== byHand.current) {
+      all.current?.querySelector(`#${CSS.escape(hash)}`)?.scrollIntoView();
+    }
+  }, [hash]);
+  return (
+    <div ref={all} className={style['buckets']}>
+      {BUCKETS[hub]
+        .map((bucket) => ({ bucket, parts: parts.filter((one) => one.bucket === bucket) }))
+        .filter((one) => one.parts.length > 0)
+        .map((one) =>
+          isFolded ? (
+            <FoldedBucket
+              key={one.bucket}
+              {...one}
+              isNamed={hash === one.bucket}
+              onHand={(opened) => {
+                byHand.current = opened;
+              }}
+            />
+          ) : (
+            <OneBucket key={one.bucket} {...one} />
+          ),
+        )}
     </div>
   );
 }
 
-function OneBucket({ bucket, parts }: { bucket: Bucket; parts: readonly PartOfHub[] }) {
-  const messages = useMessages();
-  const { buckets, about } = messages.partsPage;
+interface InOneBucket {
+  bucket: Bucket;
+  parts: readonly PartOfHub[];
+}
+
+function OneBucket({ bucket, parts }: InOneBucket) {
+  const { buckets } = useMessages().partsPage;
   const id = useId();
-  return parts.length === 0 ? null : (
-    <section className={style['bucket']} aria-labelledby={id}>
+  return (
+    <section id={bucket} className={style['bucket']} aria-labelledby={id}>
       <h2 id={id}>{buckets[bucket]}</h2>
-      <ul role="list">
-        {parts.map(({ key, to, name }) => (
-          <li key={key}>
-            <Link to={to}>{name(messages)}</Link>
-            <small>{about[key]}</small>
-          </li>
-        ))}
-      </ul>
+      <Lines parts={parts} />
     </section>
+  );
+}
+
+/** Only its name and what is in it, until someone opens it. The address says which one was opened last, for the way back. */
+function FoldedBucket({
+  bucket,
+  parts,
+  isNamed,
+  onHand,
+}: InOneBucket & {
+  /** By the address. */
+  isNamed: boolean;
+  onHand: (opened: Bucket | '') => void;
+}) {
+  const messages = useMessages();
+  const navigate = useNavigate();
+  const place = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (isNamed) {
+      place.current?.toggleAttribute('open', true);
+    }
+  }, [isNamed]);
+  const keep = (isOpen: boolean) => {
+    // Another one may be open too, and then closing this one changes nothing.
+    if (isOpen !== isNamed) {
+      onHand(isOpen ? bucket : '');
+      void navigate({
+        to: '.',
+        search: true,
+        hash: isOpen ? bucket : '',
+        replace: true,
+        resetScroll: false,
+        hashScrollIntoView: false,
+      });
+    }
+  };
+  return (
+    <details
+      ref={place}
+      id={bucket}
+      className={style['bucket']}
+      onToggle={(event) => {
+        keep(event.currentTarget.open);
+      }}
+    >
+      <summary>
+        <h2>{messages.partsPage.buckets[bucket]}</h2>
+        <small>{parts.map(({ name }) => name(messages)).join(' · ')}</small>
+      </summary>
+      <Lines parts={parts} />
+    </details>
+  );
+}
+
+function Lines({ parts }: { parts: readonly PartOfHub[] }) {
+  const messages = useMessages();
+  const { about } = messages.partsPage;
+  return (
+    <ul role="list">
+      {parts.map(({ key, to, name }) => (
+        <li key={key}>
+          <Link to={to}>{name(messages)}</Link>
+          <small>{about[key]}</small>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -291,6 +291,9 @@ to change **before** the first studio.
 
 - The settings and marketing open with a list of their parts in groups. Before, 20 and 11 links stood in a row or behind a button, and on a
   phone nobody found them.
+- On a phone only the groups are there at first, each with the names of what is in it, because a list of 21 parts was too long to read. More
+  than one can be open. If opening one closed another above it, what a finger just touched would jump away.
+- The search of the settings also knows words that are not on the page, such as "Stripe" or "SMS". It looks at pages, not at each field.
 - The team and its roles are at `/team`, tags and levels at `/clients/tags`. They are about people, not about how the system is set up.
   The old addresses lead nowhere, because nothing was released with them.
 - Discount codes are made under "What is sold". Marketing shows only what they brought in.

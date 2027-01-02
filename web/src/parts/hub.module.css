@@ -1,31 +1,120 @@
-/* Each group stays whole, and the next one goes where there is room. */
+.search {
+  max-width: 30rem;
+  margin-bottom: var(--gap);
+}
+
+/* Its place is kept, so that what is under it does not jump. */
+.search p {
+  min-height: 1.5em;
+  margin: 0.25rem 0 0;
+  color: var(--quiet);
+}
+
+/* A box for each group, one under the other, so that none gets lost beside a longer one. */
 .buckets {
-  columns: 16rem 4;
-  column-gap: calc(var(--gap) * 2);
+  display: grid;
+  gap: var(--gap);
 }
 
 .bucket {
-  margin-bottom: calc(var(--gap) * 1.5);
-  break-inside: avoid;
+  display: grid;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
 }
 
 .bucket h2 {
   margin: 0;
-  padding-bottom: 0.5rem;
+  padding: 0.75rem var(--gap);
   border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
   font-size: 1.2rem;
 }
 
+/* A group that opens in place. Closed, it says what is in it. */
+.bucket summary {
+  position: relative;
+  padding: 0.75rem 2.5rem 0.75rem var(--gap);
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  cursor: pointer;
+  list-style: none;
+}
+
+.bucket summary::-webkit-details-marker {
+  display: none;
+}
+
+.bucket summary h2 {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.bucket summary::after {
+  position: absolute;
+  top: 1.1rem;
+  right: 1.1rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  content: "";
+  rotate: 45deg;
+}
+
+.bucket summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.bucket[open] summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.bucket[open] summary::after {
+  top: 1.4rem;
+  rotate: 225deg;
+}
+
+.bucket[open] summary small {
+  display: none;
+}
+
+/* Each part has a line after it and under it. The outermost ones lie under the edge of the box. */
 .bucket ul {
-  margin: 0;
+  display: grid;
+  margin: 0 -1px -1px 0;
   padding: 0;
   list-style: none;
 }
 
 .bucket li {
   position: relative;
-  padding-bottom: 0.6rem;
+  padding: 0 var(--gap) 0.6rem;
+  border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+}
+
+@media (width >= 40rem) {
+  .bucket ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The name of the group stands beside its parts, and all lines of all groups meet. */
+@media (width >= 64rem) {
+  .bucket {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+
+  .bucket h2 {
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .bucket ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .bucket a {
@@ -37,7 +126,7 @@
   text-underline-offset: 0.2em;
 }
 
-/* The whole line leads there, so that a finger finds it. Only the name is read aloud as the link. */
+/* The whole field leads there, so that a finger finds it. Only the name is read aloud as the link. */
 .bucket a::after {
   position: absolute;
   inset: 0;
@@ -48,8 +137,10 @@
   outline: none;
 }
 
+/* Inside, because the box cuts off what goes over its edge. */
 .bucket a:focus-visible::after {
   outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
 .bucket small {
