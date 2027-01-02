@@ -47,8 +47,10 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2027-01-01 | Three faults found in the rehearsal are mended before the first release: an unpaid class is forgotten, a class can't be changed in one step, a late cancel is not seen | [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) |
 | 2027-01-01 | The interface is arranged around what each role wants to do, with details one level down, a home page of one's own, long procedures in kept steps, and a front desk that is quick and stays signed in. The first public release waits for the new layout | The screens are crowded, and people have to find what they need at once. [#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284) |
 | 2027-01-01 | Check-ins without a connection come after v0.1 | The desk sees that a check-in did not go through and repeats it. The first release does not wait for it. [#286](https://github.com/lame/openmind/issues/286) |
-| 2027-01-01 | Clients can check themselves in with a tap at the desk, and it is part of v0.1 | Ryan wants it in the release. A studio turns it on. [#307](https://github.com/lame/openmind/issues/307) |
+| 2027-01-01 | Clients can check themselves in with a tap at the desk, in v0.1 | [2](design/02-domain.md#clients-who-check-themselves-in), [#307](https://github.com/lame/openmind/issues/307) |
 | 2027-01-01 | What a client signed is kept until the client is deleted: forms, their answers, and scans of paper | No signed document may disappear by itself. This ends the rule that answers go two years after the last visit |
+| 2027-01-01 | The staff get a calendar that they can work in, and the first public release waits for it | The one there is can be read, but not worked in. Ideas come from Cal.diy, no code. [#318](https://github.com/lame/openmind/issues/318) |
+| 2027-01-01 | Openmind gets a look of its own, which takes the color of the studio | Each studio sets a color already. [#317](https://github.com/lame/openmind/issues/317) |
 
 ## Chosen while building, open to change
 
@@ -66,12 +68,21 @@ to change **before** the first studio.
   class is paid in the same way as the old one, so a change never asks for money for the new class. Clients stay within one studio.
   In an A/B test the new class counts as a class that they booked.
 - What was cancelled late stays in the lists of the client and of staff with what it cost. Before it is done, the page says exactly what it will cost.
-- A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
+- A form that is missing never stops a booking. What was signed is kept until the client is deleted.
+- A form signed on paper is scanned at the desk. Whoever has no time for that goes on, and the form shows that its scan is missing. Of
+  a form with a health question the scan is for the same few people as the answers, because nobody can take a line out of a picture.
+  So the desk that scans it can't open it again. The desk adds pages, and only a manager removes them, or takes back that the form was signed.
 - A course is joined as a whole. Cancelling one pays nothing back by itself.
 - Reminders go 24 hours before, and each person can change it.
 - For one company, 1,000 people who come within a minute must be served quickly. More may wait ([30](design/30-busiest-day.md)).
 - Instructors that the studio does not show by name are never named to clients.
 - A search for a substitute is for classes, workshops and courses, never for a private session.
+- The tag and the code for clients who check themselves in hold a fixed address, not a code that changes. A changing one needs a screen at the
+  desk that is always on, and a tag or a sheet of paper cannot change. So someone could check in from home; the desk sees who did it by themselves.
+- They can do it from 30 minutes before the start to 15 minutes after it. Most people come in that time, and a short time leaves little room
+  for doing it from elsewhere. Who comes later talks to the desk.
+- That it was their own check-in stands in a table of its own, not in a column of the bookings. Adding a column reads the whole of a large table
+  during an upgrade ([3](design/03-data-model.md#changing-the-schema)), and few bookings need it.
 
 ### Money
 

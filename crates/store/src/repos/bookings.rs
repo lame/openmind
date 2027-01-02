@@ -606,6 +606,15 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
         )
     }
 
+    fn note_own_check_in(&self, booking: &Id<Booking>, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            "INSERT INTO own_check_ins (booking_id, at) VALUES (?, ?)
+             ON CONFLICT (booking_id) DO UPDATE SET at = excluded.at",
+            &[booking.as_str().into(), at(now)],
+        )?;
+        Ok(())
+    }
+
     fn roster(&self, session: &Id<Session>) -> Result<Vec<RosterRow>, DbFault> {
         self.0.rows(
             concat!(
@@ -614,10 +623,12 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
                 ", p.given_name, p.family_name,
                    NOT EXISTS (SELECT 1 FROM bookings AS e WHERE e.person_id = b.person_id
                      AND e.state = 'attended' AND e.booking_id <> b.booking_id) AS is_first,
-                   (SELECT photo_file_id FROM person_photos WHERE person_id = b.person_id) AS photo
+                   (SELECT photo_file_id FROM person_photos WHERE person_id = b.person_id) AS photo,
+                   EXISTS (SELECT 1 FROM own_check_ins AS c WHERE c.booking_id = b.booking_id
+                     AND c.at = b.checked_in_at) AS is_own
                  FROM bookings AS b JOIN people AS p USING (person_id)
                  WHERE b.session_id = ? AND b.state <> 'cancelled'
-                 ORDER BY p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, b.booking_id"
+                 ORDER BY lower(p.family_name), lower(p.given_name), b.booking_id"
             ),
             &[session.as_str().into()],
             |row| {
@@ -628,6 +639,7 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
                         family: row.text("family_name")?,
                     },
                     is_first_visit: row.int("is_first")? == 1,
+                    is_own_check_in: row.int("is_own")? == 1,
                     payment: payment(row)?,
                     photo: maybe_parsed(row, "photo")?,
                 })

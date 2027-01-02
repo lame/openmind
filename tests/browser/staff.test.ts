@@ -10,6 +10,7 @@ import {
   makeService,
   nowMs,
   type Person,
+  publishWaiver,
   soon,
 } from '../worker/journeys/cast.ts';
 import { codeNow, numberAt, textAt } from '../worker/studio.ts';
@@ -33,6 +34,12 @@ const FACE = {
     'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAPUlEQVR42u3PQQkAAAgEsItoFKMZ0Qw+hcEKLNP1WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELhYSWGDTQQpWBwAAAABJRU5ErkJggg==',
     'base64',
   ),
+};
+/** A second page of the same paper, which is kept as it is rather than drawn. */
+const PDF = {
+  name: 'rules.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n'),
 };
 /** The one photo in there came from the server, and is the square that the browser made. */
 const seesFace = (place: Locator) =>
@@ -654,6 +661,53 @@ test('the keyboard opens a group of the menu by its arrow', async ({ keys }) => 
   await expect(heading(page, 'Home')).toBeVisible();
 });
 
+test('the desk scans a form that was signed on paper, and opens it again', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Paper flow' });
+  await publishWaiver(cast, service_id, 'House rules');
+  const starts = soon();
+  const when = { day: localDay(starts), time: localTime(starts), capacity: 5 };
+  const session_id = await classOn(owner, { studio_id, service_id, ...when });
+  const percy = await makeClient(owner, 'Percy');
+  await book(owner, { studio_id, session_id, person_id: percy });
+
+  await sitsDown(await cast.hires('Gwen', 'front_desk'), `/today?person=${percy}`);
+  const toSign = line(page, 'Form to sign: House rules');
+  await expect(toSign).toBeVisible();
+  await hands.press(toSign.getByRole('button', { name: 'Scan the paper: House rules' }));
+  const dialog = page.getByRole('dialog');
+  const pictures = dialog.getByLabel('Or choose pictures or PDFs from this device');
+  await pictures.setInputFiles([FACE, PDF]);
+  await expect(dialog.getByText('Page 2', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('rules.pdf', { exact: true })).toBeVisible();
+  await expect
+    .poll(() => dialog.locator('canvas').evaluate((one: HTMLCanvasElement) => one.width))
+    .toBe(64);
+  await check('a paper that is scanned');
+  await hands.press(inDialog(page, 'Keep 2 pages: House rules'));
+  await expect(dialog).toBeHidden();
+  await expect(toSign).toBeHidden();
+
+  await page.goto(`/clients/${percy}`);
+  await expect(heading(page, /^Percy/)).toBeVisible();
+  if (await button(page, /^Visits/).isVisible()) {
+    await hands.press(button(page, /^Visits/));
+  }
+  await hands.press(page.getByRole('link', { name: 'About', exact: true }));
+  await expect(heading(page, 'Details')).toBeVisible();
+  await expect(line(page, 'House rules')).toContainText('2 pages');
+  await hands.press(button(page, 'Open: House rules'));
+  const signed = page.getByRole('dialog');
+  await expect(signed).toContainText('I agree to take part safely.');
+  const first = signed.getByRole('img', { name: 'Page 1 of 2', exact: true });
+  await expect.poll(() => first.evaluate((one: HTMLImageElement) => one.naturalWidth)).toBe(64);
+  await expect(signed.getByRole('link', { name: /Page 2 of 2/ })).toBeVisible();
+  await check('a signed form that is open');
+  await hands.press(inDialog(page, 'Close'));
+  await expect(signed).toBeHidden();
+});
+
 // Last, because from then on the studio has private sessions.
 test('a client changes a class, moves a session, and sees what a late cancel costs', async ({
   keys,
@@ -664,9 +718,15 @@ test('a client changes a class, moves a session, and sees what a late cancel cos
   await sitsDown(mia, '/bookings');
 
   await hands.press(button(page, 'Change class: Early flow'));
+  const fits = inDialog(page, /^Choose: Late flow/);
+  const earlier = inDialog(page, 'Earlier week');
+  await expect(fits).toBeVisible();
+  const place = await earlier.boundingBox();
   await hands.press(inDialog(page, 'Later week'));
-  await hands.press(inDialog(page, 'Earlier week'));
-  await expect(inDialog(page, /^Choose: Late flow/)).toBeVisible();
+  await expect(fits).toBeHidden();
+  expect(await earlier.boundingBox(), 'nothing moves from under the finger').toEqual(place);
+  await hands.press(earlier);
+  await expect(fits).toBeVisible();
   await check('the classes that fit');
   await hands.press(inDialog(page, /^Choose: Late flow/));
   const sure = page.getByRole('group', { name: 'Is this right?' });

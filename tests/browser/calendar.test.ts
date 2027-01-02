@@ -160,6 +160,8 @@ test('the keyboard reaches the grid once, moves with arrows, and opens and close
     capacity: 5,
   });
   await sitsDown(owner, `/calendar?view=week&day=${monday}`);
+  // Before the classes are read, the arrows find only the names of the days.
+  await expect(button(page, /^9:30 Key flow/)).toBeVisible();
   const grid = page.getByRole('group', { name: 'Calendar' });
   const inside = () => grid.evaluate((one) => one.contains(document.activeElement));
   for (let step = 0; step < 80 && !(await inside()); step += 1) {

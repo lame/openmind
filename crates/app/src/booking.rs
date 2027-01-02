@@ -47,6 +47,7 @@ use crate::places::kept;
 use crate::run::require;
 use crate::telling;
 
+pub mod arrival;
 pub mod cancel;
 pub mod change;
 pub mod client;

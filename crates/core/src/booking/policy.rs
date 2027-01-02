@@ -84,6 +84,14 @@ pub enum UnpaidClass {
     ListBill,
 }
 
+/// Whether clients say by themselves that they are there, from a tag or a code at the desk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OwnCheckIn {
+    Off,
+    On,
+}
+
 /// Read from what is stored, so a field that is missing there has its usual value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
@@ -114,6 +122,7 @@ pub struct BookingPolicy {
     /// How many hours before the start clients are reminded, unless they chose for themselves. 0 is
     /// never.
     pub remind_hours: u16,
+    pub own_check_in: OwnCheckIn,
 }
 
 impl Default for BookingPolicy {
@@ -135,6 +144,7 @@ impl Default for BookingPolicy {
             without_pass: WithoutPass::Refuse,
             unpaid_class: UnpaidClass::EmailBill,
             remind_hours: 24,
+            own_check_in: OwnCheckIn::Off,
         }
     }
 }

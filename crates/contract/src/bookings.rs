@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::policy::{
-    self, BookingPolicy, FeeFor, LateRule, MissedRule, UnpaidClass, WaitlistRule, WithoutPass,
+    self, BookingPolicy, FeeFor, LateRule, MissedRule, OwnCheckIn, UnpaidClass, WaitlistRule,
+    WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
@@ -18,7 +19,7 @@ use openmind_core::telling::EARLIEST_REMINDER_HOURS;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::forms::MissingForm;
+use crate::forms::{FormToScan, MissingForm};
 use crate::people::PersonLine;
 use crate::problem::ProblemCode;
 use crate::saved_cards::SavedCard;
@@ -413,6 +414,8 @@ pub struct PersonAtDesk {
     pub bookings: Vec<BookingAtDesk>,
     /// What they still have to sign before what they have booked.
     pub missing_forms: Vec<MissingForm>,
+    /// What they signed on paper and nobody has scanned yet.
+    pub to_scan: Vec<FormToScan>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -521,6 +524,8 @@ pub struct RosterLine {
     pub family_name: String,
     pub attendance: Attendance,
     pub state: BookingState,
+    /// They are here, and said so by themselves.
+    pub by_themselves: bool,
     pub payment: Payment,
     /// Set while a visit of a standing time is not due yet: from then on it is taken from a pass.
     #[schemars(with = "Option<String>")]
@@ -551,6 +556,64 @@ pub struct WaitingFee {
 #[serde(deny_unknown_fields)]
 pub struct CheckIn {
     pub studio_id: Id<Studio>,
+    pub booking_id: Id<Booking>,
+}
+
+/// What the caller, and those they may book for, have booked today in a studio where they stand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMyArrival {
+    pub studio_id: Id<Studio>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MyArrival {
+    pub studio_name: String,
+    /// The studio lets people check themselves in. Otherwise `items` is empty.
+    pub is_on: bool,
+    /// The soonest first. Only what is held in the studio and is not over.
+    pub items: Vec<ArrivingFor>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ArrivingFor {
+    pub booking_id: Id<Booking>,
+    pub person_id: Id<Person>,
+    pub given_name: String,
+    pub service_id: Id<Service>,
+    /// Set for a private session.
+    pub appointment_option_id: Option<Id<AppointmentOption>>,
+    pub when: When,
+    /// The studio's clock, which `when` is of.
+    pub time_zone: String,
+    pub step: ArrivalStep,
+    /// From when they can check themselves in.
+    #[schemars(with = "String")]
+    pub opens_at: Timestamp,
+    /// It is still to be paid, at the desk or with a bill.
+    pub to_pay: bool,
+    /// They have yet to fill in a form, such as the waiver.
+    pub form_missing: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrivalStep {
+    /// It is too early.
+    Early,
+    /// They can check in now.
+    Open,
+    /// It is too late to do it by themselves. The desk still can.
+    Late,
+    /// They are checked in.
+    Here,
+}
+
+/// The caller came, or someone they may book for. Only for a booking of today, shortly before or
+/// after the start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CheckMyselfIn {
     pub booking_id: Id<Booking>,
 }
 
@@ -650,6 +713,10 @@ pub struct RuleSet {
     /// themselves. 0 is never.
     #[serde(default = "usual_reminder")]
     pub remind_hours: Within<u16, 0, { EARLIEST_REMINDER_HOURS }>,
+    /// Whether clients can check themselves in with their phone, from a tag or a code at the desk.
+    /// Left out, it stays as it is. An answer always names it.
+    #[serde(default)]
+    pub own_check_in: Option<OwnCheckIn>,
 }
 
 fn usual_fee_for() -> FeeFor {
@@ -665,58 +732,68 @@ fn usual_reminder() -> Within<u16, 0, { EARLIEST_REMINDER_HOURS }> {
 }
 
 macro_rules! same_rules {
-    ($from:ident, $to:ident, |$number:ident| $read:expr) => {
-        impl From<$from> for $to {
-            fn from(rules: $from) -> Self {
-                Self {
-                    opens_days: {
-                        let $number = rules.opens_days;
-                        $read
-                    },
-                    closes_minutes: {
-                        let $number = rules.closes_minutes;
-                        $read
-                    },
-                    cancel_minutes: {
-                        let $number = rules.cancel_minutes;
-                        $read
-                    },
-                    late_cancel: rules.late_cancel,
-                    no_show: rules.no_show,
-                    late_fee: rules.late_fee,
-                    no_show_fee: rules.no_show_fee,
-                    fee_for: rules.fee_for,
-                    waitlist: rules.waitlist,
-                    waitlist_most: {
-                        let $number = rules.waitlist_most;
-                        $read
-                    },
-                    offer_minutes: {
-                        let $number = rules.offer_minutes;
-                        $read
-                    },
-                    quiet_minutes: {
-                        let $number = rules.quiet_minutes;
-                        $read
-                    },
-                    extra_days: {
-                        let $number = rules.extra_days;
-                        $read
-                    },
-                    without_pass: rules.without_pass,
-                    unpaid_class: rules.unpaid_class,
-                    remind_hours: {
-                        let $number = rules.remind_hours;
-                        $read
-                    },
-                }
-            }
+    ($to:ident, $source:ident, $own:expr, |$number:ident| $read:expr) => {
+        $to {
+            opens_days: {
+                let $number = $source.opens_days;
+                $read
+            },
+            closes_minutes: {
+                let $number = $source.closes_minutes;
+                $read
+            },
+            cancel_minutes: {
+                let $number = $source.cancel_minutes;
+                $read
+            },
+            late_cancel: $source.late_cancel,
+            no_show: $source.no_show,
+            late_fee: $source.late_fee,
+            no_show_fee: $source.no_show_fee,
+            fee_for: $source.fee_for,
+            waitlist: $source.waitlist,
+            waitlist_most: {
+                let $number = $source.waitlist_most;
+                $read
+            },
+            offer_minutes: {
+                let $number = $source.offer_minutes;
+                $read
+            },
+            quiet_minutes: {
+                let $number = $source.quiet_minutes;
+                $read
+            },
+            extra_days: {
+                let $number = $source.extra_days;
+                $read
+            },
+            without_pass: $source.without_pass,
+            unpaid_class: $source.unpaid_class,
+            remind_hours: {
+                let $number = $source.remind_hours;
+                $read
+            },
+            own_check_in: $own,
         }
     };
 }
-same_rules!(BookingPolicy, RuleSet, |number| number.into());
-// Whoever reads a request has held it against its limits before.
-same_rules!(RuleSet, BookingPolicy, |number| number.get());
+
+impl From<BookingPolicy> for RuleSet {
+    fn from(rules: BookingPolicy) -> Self {
+        same_rules!(RuleSet, rules, Some(rules.own_check_in), |number| number
+            .into())
+    }
+}
+
+impl RuleSet {
+    /// The policy, with a rule that was left out taken from before.
+    pub fn over(self, before: &BookingPolicy) -> BookingPolicy {
+        let own_check_in = self.own_check_in.unwrap_or(before.own_check_in);
+        // Whoever reads a request has held it against its limits before.
+        same_rules!(BookingPolicy, self, own_check_in, |number| number.get())
+    }
+}
 
 /// From now on this merchant runs on Openmind: its clients can book.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

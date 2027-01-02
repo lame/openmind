@@ -20,9 +20,8 @@ import type {
 } from './client.ts';
 import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
-import { type FileToSend, pauseFor, sendFile } from './send-file.ts';
+import type { FileToSend } from './send-file.ts';
 import type { VideoToSend, VideoWay } from './send-video.ts';
-import { sendTable } from './send-table.ts';
 
 export interface Reading<T> {
   /** Missing until the first answer. */
@@ -255,25 +254,59 @@ function useSending<What>(
 
 /** Sends a picture or video. */
 export const useSendFile = (shrink: (picture: Blob) => Promise<Blob | null>) =>
-  useSending((api, what: FileToSend, onProgress) => sendFile(api, what, { onProgress, shrink }));
+  useSending(async (api, what: FileToSend, onProgress) => {
+    // Most people never send a file, so how it is done comes with the first one.
+    const { sendFile } = await import('./send-file.ts');
+    return sendFile(api, what, { onProgress, shrink });
+  });
 
 /** Sends a video of the studio to the service that keeps it. */
 export const useSendVideo = (way: Omit<VideoWay, 'onProgress' | 'pause'>) =>
   useSending(async (api, what: VideoToSend, onProgress) => {
     // Few send videos, so nobody else loads how it is done.
-    const { sendVideo } = await import('./send-video.ts');
+    const [{ sendVideo }, { pauseFor }] = await Promise.all([
+      import('./send-video.ts'),
+      import('./send-file.ts'),
+    ]);
     return sendVideo(api, what, { ...way, onProgress, pause: pauseFor });
   });
 
 /** Sends a file of the system that a studio leaves. */
 export const useSendTable = (importId: string) =>
-  useSending((api, file: File, onProgress) => sendTable(api, importId, file, { onProgress }));
+  useSending(async (api, file: File, onProgress) => {
+    // A studio does this once, when it comes, so nobody else loads how it is done.
+    const { sendTable } = await import('./send-table.ts');
+    return sendTable(api, importId, file, { onProgress });
+  });
 
 const PHOTOS = { desk: '/api/v1/people/photo', self: '/api/v1/me/photo' } as const;
 
 /** Sends the photo of a client, or of oneself and those one looks after. */
 export const useSendPhoto = (by: keyof typeof PHOTOS, personId: string) =>
   useSending((api, photo: Blob) => api.send(PHOTOS[by], { person_id: personId }, photo));
+
+/** Which paper the pages are of: one that was noted already, or one still missing, which notes it too. */
+export type PaperOf =
+  | { readonly form_answer_id: string }
+  | { readonly person_id: string; readonly form_id: string; readonly edition: number };
+
+const scanAbout = (studioId: string, paper: PaperOf, pages: readonly Blob[]) => ({
+  studio_id: studioId,
+  ...('form_answer_id' in paper
+    ? { form_answer_id: paper.form_answer_id }
+    : {
+        person_id: paper.person_id,
+        form_id: paper.form_id,
+        edition: String(paper.edition),
+      }),
+  sizes: pages.map(({ size }) => String(size)).join(','),
+});
+
+/** Sends the pages of a form that was signed on paper, in one upload. */
+export const useSendScan = (studioId: string, paper: PaperOf) =>
+  useSending((api, pages: readonly Blob[]) =>
+    api.send('/api/v1/people/forms/scan', scanAbout(studioId, paper, pages), new Blob([...pages])),
+  );
 
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>

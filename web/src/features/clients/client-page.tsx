@@ -182,7 +182,7 @@ function AboutThem(about: About) {
     <>
       <Details {...about} />
       <Contacts {...about} />
-      <FormsOf person={person_id} />
+      <FormsOf person={person_id} name={nameOfRecord(about.person)} />
       <Family {...about} />
       <PersonTags {...about} />
       <Levels {...about} />

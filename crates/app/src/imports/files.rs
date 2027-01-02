@@ -12,6 +12,7 @@ use openmind_core::import::ImportPart;
 use openmind_core::import::columns::{header_of, lacking};
 use openmind_core::import::csv::Rest;
 use openmind_core::import::plan::{Layout, read_head};
+use openmind_core::keys::Purpose;
 use openmind_core::sign_in::after;
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
@@ -19,7 +20,6 @@ use openmind_ports::files::Files;
 use openmind_ports::repos::imports::ImportFileRow;
 use openmind_ports::repos::{Repos, Store};
 
-use super::sealed::Sealed;
 use super::{note, runs_it, waiting};
 use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
 use crate::actions::Outcome;
@@ -29,6 +29,7 @@ use crate::marketing::clips::change;
 use crate::marketing::media::outcome;
 use crate::parts::Parts;
 use crate::run::allow;
+use crate::sealed::Sealed;
 
 /// Where the parts of a file come in. They are no JSON, so this is no action.
 pub const PART_ADDRESS: &str = "/api/v1/imports/files/part";
@@ -153,7 +154,9 @@ pub async fn take_part(
         };
         // Without a head, the screen says that it is no file we can read.
         let head = (number == 0).then(|| read_head(&bytes, rest).ok());
-        parts.put(&Sealed::new(files, ask), number, bytes).await?;
+        parts
+            .put(&Sealed::new(files, ask, Purpose::ImportFile), number, bytes)
+            .await?;
         change(store, |repos| {
             let mut file = known(&id, repos)?;
             if file.parts_here == number {

@@ -1,12 +1,6 @@
 import { expect, it } from 'vitest';
-import {
-  dayBeside,
-  readCalendarPlace,
-  shownDays,
-  teachersOf,
-  withTeacher,
-  type CalendarPlace,
-} from './place.ts';
+import { readCalendarPlace, teachersOf, withTeacher, type CalendarPlace } from './place.ts';
+import { dayBeside, shownDays } from './shown-days.ts';
 
 it('reads the calendar place and leaves out what is missing or not known', () => {
   expect(

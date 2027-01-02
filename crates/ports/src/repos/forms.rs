@@ -4,9 +4,10 @@ use std::collections::BTreeSet;
 
 use jiff::Timestamp;
 use openmind_core::form::{FormBody, FormKind};
-use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Service, Session};
+use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Service, Session, StoredFile};
 
 use super::Saved;
+use super::media::FileRow;
 use crate::database::DbFault;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,6 +75,8 @@ pub struct SignedRow {
     pub body: FormBody,
     /// Of an edition that still counts. It may be over all the same.
     pub is_current: bool,
+    /// How many pages of the paper are kept.
+    pub pages: u32,
 }
 
 pub trait FormRepo {
@@ -116,6 +119,23 @@ pub trait FormRepo {
     /// How many this person signed after `since`.
     fn count_signed(&self, person: &Id<Person>, since: Timestamp) -> Result<usize, DbFault>;
     fn add_answer(&self, row: &AnswerRow) -> Result<(), DbFault>;
+    /// Those noted on paper that still count and have no page, the newest first.
+    fn unscanned(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<SignedRow>, DbFault>;
+    /// The pages of one, in their order.
+    fn pages(&self, id: &Id<FormAnswer>) -> Result<Vec<FileRow>, DbFault>;
+    /// Adds a page after the others. The file is about the client.
+    fn add_page(&self, answer: &AnswerRow, file: &FileRow, now: Timestamp) -> Result<(), DbFault>;
+    /// Puts a new file in the place of a page.
+    fn replace_page(
+        &self,
+        before: &Id<StoredFile>,
+        answer: &AnswerRow,
+        file: &FileRow,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    fn remove_pages(&self, id: &Id<FormAnswer>) -> Result<(), DbFault>;
+    /// Takes back that it was signed.
+    fn remove_answer(&self, id: &Id<FormAnswer>) -> Result<(), DbFault>;
     /// Whether this person leads a session that this client booked and that ends after `since`.
     fn teaches(
         &self,
@@ -123,7 +143,4 @@ pub trait FormRepo {
         client: &Id<Person>,
         since: Timestamp,
     ) -> Result<bool, DbFault>;
-    /// Deletes the answers of those who have not been here since, so they are asked again if they
-    /// come back. Answers how many.
-    fn forget_answers(&self, before: Timestamp, now: Timestamp, most: u32) -> Result<u64, DbFault>;
 }

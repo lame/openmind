@@ -250,9 +250,15 @@ export const browser: Platform = {
   // Few pages take a photo, so the first load goes without this. Where it can't be had, there is none.
   portrait: (from) =>
     import('./portrait.ts').then(({ portrait }) => portrait(from)).catch(() => null),
-  camera: (place, facing) =>
-    import('./portrait.ts').then(({ camera }) => camera(place, facing)).catch(() => null),
+  page: (from) => import('./portrait.ts').then(({ page }) => page(from)).catch(() => null),
+  sketch: (place, picture) =>
+    import('./portrait.ts').then(({ sketch }) => sketch(place, picture)).catch(() => undefined),
+  camera: (place, facing, size) =>
+    import('./portrait.ts').then(({ camera }) => camera(place, facing, size)).catch(() => null),
   saveCode,
+  print: () => {
+    window.print();
+  },
   saveFile,
   saveText,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in

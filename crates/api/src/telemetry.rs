@@ -10,6 +10,7 @@ use openmind_adapters::telemetry::{BadAddress, Receiver, ReceiverAddress, Signal
 use openmind_app::actions::{Kind as ActionKind, find};
 use openmind_app::checkout::{box_page, news};
 use openmind_app::flags::triggers::PULLED_AT;
+use openmind_app::forms::scans;
 use openmind_app::imports::files;
 use openmind_app::marketing::links::FOLDER as SHORT_LINKS;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
@@ -163,7 +164,7 @@ fn method(method: &Method) -> &'static str {
 /// The address as it stands in our code. What was asked for can hold a secret or anything that
 /// somebody typed, so it never goes out: what we do not know is `other`.
 fn route(method: &Method, path: &str) -> &'static str {
-    const WHOLE: [&str; 19] = [
+    const WHOLE: [&str; 21] = [
         "/api/health",
         "/api/v1/live-updates",
         "/api/v1/auth/outside/return",
@@ -179,6 +180,8 @@ fn route(method: &Method, path: &str) -> &'static str {
         small::ADDRESS,
         photos::ADDRESS,
         photos::MY_ADDRESS,
+        scans::ADDRESS,
+        scans::MY_ADDRESS,
         feeds::PICTURE_ADDRESS,
         clips::PART_ADDRESS,
         clips::FINISH_ADDRESS,

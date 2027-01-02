@@ -14,6 +14,7 @@ use openmind_app::checkout::box_page;
 use openmind_app::checkout::news::{News, hear_news};
 use openmind_app::consents;
 use openmind_app::flags::triggers;
+use openmind_app::forms::scans;
 use openmind_app::imports::answers::{self, News as AnswerNews};
 use openmind_app::imports::files;
 use openmind_app::imports::heard;
@@ -48,6 +49,7 @@ pub fn longest_body(path: &str) -> usize {
     match path {
         media::ADDRESS => media::LARGEST_PICTURE,
         small::ADDRESS => small::LARGEST,
+        scans::ADDRESS => scans::LARGEST,
         files::PART_ADDRESS => usize::try_from(files::PART.get()).unwrap_or(LONGEST_BODY),
         clips::PART_ADDRESS => usize::try_from(clips::PART.get()).unwrap_or(LONGEST_BODY),
         _ => LONGEST_BODY,

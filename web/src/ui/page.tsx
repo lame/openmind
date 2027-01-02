@@ -150,8 +150,8 @@ export function Section({
 export function Facts({ facts }: { facts: readonly (readonly [name: string, value: string])[] }) {
   return (
     <dl className={style['facts']}>
-      {facts.map(([name, value]) => (
-        <div key={name} className={style['fact']}>
+      {facts.map(([name, value], place) => (
+        <div key={place} className={style['fact']}>
           <dt>{name}</dt>
           <dd>{value}</dd>
         </div>

@@ -38,10 +38,15 @@ fn plan(private: &Private, amount: i64, kept: DepositKept) -> OptionPlan {
 }
 
 /// The desk booked an hour for $90 for Flo, who has no pass. The deposit is $30.
-fn booked(kept: DepositKept) -> Room {
+pub fn booked(kept: DepositKept) -> Room {
+    booked_for(3_000, kept)
+}
+
+/// The same, with a deposit of this many cents.
+pub fn booked_for(amount: i64, kept: DepositKept) -> Room {
     let private = Private::open();
     give_addresses(&private.desk.classes.office);
-    assert!(private.change(plan(&private, 3_000, kept)).is_ok());
+    assert!(private.change(plan(&private, amount, kept)).is_ok());
     let made: BookingMade = read(private.desk.act(ANA, &private.for_client(FLO, NINE)));
     Room::of(private, made)
 }
@@ -51,12 +56,12 @@ impl Room {
         assert_eq!(code(self.office().act(ANA, command)), None);
     }
 
-    fn at(&mut self, now: &str) {
+    pub fn at(&mut self, now: &str) {
         self.private.desk.classes.office.now = now.parse().unwrap();
     }
 
     /// Pays the one bill there is, in cash.
-    fn pays(&self) {
+    pub fn pays(&self) {
         let mut bills = self.bills(FLO);
         assert_eq!(bills.len(), 1);
         let bill = bills.remove(0);
@@ -91,7 +96,7 @@ impl Room {
         });
     }
 
-    fn owes(&self) -> Vec<i64> {
+    pub fn owes(&self) -> Vec<i64> {
         let bills = self.bills(FLO);
         bills.iter().map(|bill| bill.total.get()).collect()
     }

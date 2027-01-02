@@ -491,6 +491,29 @@ fn people_are_checked_in_on_the_day_and_after() {
 }
 
 #[test]
+fn a_ten_minute_session_closes_at_its_end() {
+    let time = OwnCheckInTime::of(start(), at(10));
+    assert_eq!(time.opens_at, at(-30));
+    assert_eq!(time.closes_at, at(10));
+    assert!(time.is_now(at(-30)));
+    assert!(!time.is_now(at(-31)));
+    assert!(time.is_now(at(9)));
+    assert!(!time.is_now(at(10)));
+    assert!(!time.is_now(at(15)));
+}
+
+#[test]
+fn an_hour_session_closes_a_quarter_later() {
+    let time = OwnCheckInTime::of(start(), at(60));
+    assert_eq!(time.opens_at, at(-30));
+    assert_eq!(time.closes_at, at(15));
+    assert!(time.is_now(at(-30)));
+    assert!(!time.is_now(at(-31)));
+    assert!(time.is_now(at(14)));
+    assert!(!time.is_now(at(15)));
+}
+
+#[test]
 fn a_policy_with_nothing_said_is_the_usual_one() {
     let policy: BookingPolicy = serde_json::from_str("{}").unwrap();
     assert_eq!(policy, BookingPolicy::default());

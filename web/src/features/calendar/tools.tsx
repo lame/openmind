@@ -1,6 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import {
-  dayBeside,
   BYS,
   teachersOf,
   VIEWS,
@@ -9,7 +8,9 @@ import {
   type CalendarPlace,
   type View,
 } from './place.ts';
-import { dayText, daysText, shortDayText } from '../../domain/days.ts';
+import { dayBeside } from './shown-days.ts';
+import { dayText } from '../../domain/days.ts';
+import { daysText, shortDayText } from '../../domain/short-times.ts';
 import { monthOf, monthText } from '../../domain/months.ts';
 import { fullName } from '../../domain/names.ts';
 import { teacherColor } from '../../domain/teacher-color.ts';

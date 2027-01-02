@@ -1,7 +1,7 @@
 /** Days without a time, as the API writes them: `2027-01-05`. */
 
 /** What is no day stays as it is. */
-function dayAs(day: string, language: string, look: Intl.DateTimeFormatOptions): string {
+export function dayAs(day: string, language: string, look: Intl.DateTimeFormatOptions): string {
   const at = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(at.getTime())
     ? day
@@ -16,17 +16,13 @@ export const dayText = (day: string, language: string): string =>
 export const dateText = (day: string, language: string): string =>
   dayAs(day, language, { dateStyle: 'long' });
 
-/** Such as "Tue, Jan 5". */
-export const shortDayText = (day: string, language: string): string =>
-  dayAs(day, language, { weekday: 'short', month: 'short', day: 'numeric' });
-
 /** The name of a day of the week, from 1 for Monday to 7 for Sunday. */
 export const weekdayText = (day: number, language: string): string =>
   // A Monday was the first of January 2024.
   dayAs(`2024-01-0${String(day)}`, language, { weekday: 'long' });
 
 const DAY = 24 * 60 * 60 * 1000;
-const inUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
+export const inUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
 const written = (at: Date): string => at.toISOString().slice(0, 10);
 
 /** The day that a clock in this time zone shows. */
@@ -37,16 +33,6 @@ export function dayIn(zone: string, at: Date): string {
 
 export const later = (day: string, days: number): string =>
   written(new Date(inUtc(day).getTime() + days * DAY));
-
-/** Such as "Jan 4 – 10". */
-export function daysText(first: string, last: string, language: string): string {
-  const format = new Intl.DateTimeFormat(language, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  });
-  return format.formatRange(inUtc(first), inUtc(last));
-}
 
 /** The place of a day in its week, from Monday, 0, to Sunday, 6. */
 export const placeInWeek = (day: string): number => (inUtc(day).getUTCDay() + 6) % 7;
@@ -66,44 +52,6 @@ export const timeText = (time: string, language: string): string =>
   new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: 'UTC' }).format(
     new Date(`2000-01-01T${time}:00Z`),
   );
-
-/** Such as "6:30 – 7:30 PM", also when it goes past midnight. */
-export function spanText(from: string, minutes: number, language: string): string {
-  const [hours = '0', rest = '0'] = from.split(':');
-  const start = Number(hours) * 60 + Number(rest);
-  const end = (start + minutes) % (24 * 60);
-  // Both ends stand on the same day, so that only their times are written.
-  const at = (since: number): Date => new Date(Date.UTC(2000, 0, 1, 0, since));
-  return new Intl.DateTimeFormat(language, { timeStyle: 'short', timeZone: 'UTC' }).formatRange(
-    at(start),
-    at(end),
-  );
-}
-
-/** As short as fits in a small box, such as "9:30" or "9" in English. */
-export function clockShort(time: string, language: string): string {
-  const parts = new Intl.DateTimeFormat(language, {
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).formatToParts(new Date(`2000-01-01T${time}:00Z`));
-  if (!parts.some(({ type }) => type === 'dayPeriod')) {
-    return parts.map(({ value }) => value).join('');
-  }
-  const isWhole = parts.find(({ type }) => type === 'minute')?.value === '00';
-  return parts
-    .filter((part, index) => {
-      if (part.type === 'dayPeriod') {
-        return false;
-      }
-      if (!isWhole) {
-        return true;
-      }
-      return part.type !== 'minute' && parts[index + 1]?.type !== 'minute';
-    })
-    .map(({ value }) => value)
-    .join('')
-    .trim();
-}
 
 export interface OnClock {
   readonly day: string;

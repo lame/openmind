@@ -2,8 +2,8 @@
 # it that are not ours. No text may become a part of the page or a script, not even by our own mistake.
 # There is no Cross-Origin-Opener-Policy: a program may open our page of consent in a window of its
 # own, and would lose hold of it.
-# The camera is for the photo of a client, which our own pages alone may take, and only once the
-# person says yes to the browser. Nothing listens here.
+# The camera is for the photo of a client and for the paper they signed, which our own pages alone may
+# take, and only once the person says yes to the browser. Nothing listens here.
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
   X-Content-Type-Options: nosniff

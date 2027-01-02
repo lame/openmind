@@ -37,6 +37,7 @@ const staffBoth = {
 
 const eve: RosterLine = {
   booking_id: 'bok_1',
+  by_themselves: false,
   person_id: 'per_5',
   given_name: 'Eve',
   family_name: 'Hill',
@@ -68,6 +69,7 @@ const eveHere: Schemas['PersonAtDesk'] = {
   passes: [],
   bookings: [],
   missing_forms: [],
+  to_scan: [],
 };
 
 const owner: Schemas['Me'] = {

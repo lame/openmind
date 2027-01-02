@@ -80,14 +80,14 @@ impl Command for SetBookingRules {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         setting(&self.studio_id, repos, ask)?;
-        let rules = BookingPolicy::from(self.rules);
+        let before = repos.places().rules(&self.studio_id)?;
+        let before = before.ok_or(ProblemCode::NotFound)?;
+        let rules = self.rules.over(&before.booking);
         let wrong = rules.wrong_field();
         if let Some(field) = wrong {
             let field = format!("rules.{field}");
             return Err(Refusal::fields(&[(&field, FieldCode::WrongForm)]).into());
         }
-        let before = repos.places().rules(&self.studio_id)?;
-        let before = before.ok_or(ProblemCode::NotFound)?;
         let is_new = before.booking.without_pass != rules.without_pass;
         if is_new && rules.without_pass == WithoutPass::PayOnline {
             check_takes_cards(&before.merchant, repos)?;

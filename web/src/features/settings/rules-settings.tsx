@@ -172,6 +172,8 @@ const readRules = (typed: Typed, before: Rules, currency: string): Rules => ({
   unpaid_class:
     UNPAID.find((one) => one === typed.text('rules.unpaid_class')) ?? before.unpaid_class,
   remind_hours: typed.number('rules.remind_hours'),
+  // It has a page of its own.
+  own_check_in: before.own_check_in,
 });
 
 function WhenFields({ rules }: { rules: Rules }) {

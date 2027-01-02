@@ -144,10 +144,10 @@ impl Album {
 }
 
 /// A bucket where something happens while the bytes arrive, and which may not say that they did.
-struct Meanwhile<'a> {
-    files: &'a MemoryFiles,
-    happens: &'a dyn Fn(),
-    says: Written<()>,
+pub(super) struct Meanwhile<'a> {
+    pub files: &'a MemoryFiles,
+    pub happens: &'a dyn Fn(),
+    pub says: Written<()>,
 }
 
 #[async_trait(?Send)]

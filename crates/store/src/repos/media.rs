@@ -116,6 +116,14 @@ fn part_bytes(row: &dyn Row) -> Result<NonZeroU32, DbFault> {
     NonZeroU32::new(number(row, column)?).ok_or(DbFault::Corrupt { column })
 }
 
+fn purpose(kind: MediaKind) -> &'static str {
+    match kind {
+        MediaKind::Picture(_) => "image",
+        MediaKind::Clip(_) => "video_master",
+        MediaKind::Pdf => "document",
+    }
+}
+
 impl<S: Sql> SqlRepos<'_, S> {
     pub(super) fn add_file(
         &self,
@@ -134,7 +142,7 @@ impl<S: Sql> SqlRepos<'_, S> {
                 i64::from(file.bytes).into(),
                 file.mark.as_str().into(),
                 at(now),
-                file.clip.map_or("image", |_| "video_master").into(),
+                purpose(file.kind).into(),
                 about.map(Id::as_str).into(),
             ],
         )?;

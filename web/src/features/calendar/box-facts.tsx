@@ -1,5 +1,6 @@
 import { useRead } from '../../api/hooks.ts';
-import { clockShort, dayText, spanText } from '../../domain/days.ts';
+import { dayText } from '../../domain/days.ts';
+import { clockShort, spanText } from '../../domain/short-times.ts';
 import { fullName } from '../../domain/names.ts';
 import { teacherColor } from '../../domain/teacher-color.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -133,6 +134,7 @@ export function useBoxFacts(studio: Studio): FactsOf {
     const room = studio.rooms.find(({ room_id }) => room_id === plan.room_id)?.name;
     const teacher = teacherOf({
       showRoom,
+      hasRooms: studio.rooms.length > 0,
       room,
       roomId: plan.room_id,
       instructorId: plan.instructor_id,
@@ -184,6 +186,8 @@ export function useBoxFacts(studio: Studio): FactsOf {
 
 interface TeacherInput {
   readonly showRoom: boolean;
+  /** A studio without rooms is not told at each class that it has none. */
+  readonly hasRooms: boolean;
   readonly room: string | undefined;
   readonly roomId: string | null;
   readonly instructorId: string | null;
@@ -198,6 +202,9 @@ function teacherOf(input: TeacherInput): {
   readonly tone: TeacherTone;
 } {
   if (input.showRoom) {
+    if (!input.hasRooms) {
+      return { text: undefined, tone: 'known' };
+    }
     const known = input.room !== undefined;
     return {
       text: known ? input.room : input.roomId === null ? input.texts.noRoom : undefined,

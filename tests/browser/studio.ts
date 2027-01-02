@@ -7,6 +7,8 @@ import { type Hands, keyboard, mouse, touch } from './hands.ts';
 /** A try-out studio with a class that has to be paid first, and ten visits to pay it with. */
 export interface Studio {
   readonly origin: string;
+  /** For the pages that take one, such as the tag at the desk. */
+  readonly id: string;
   /** When its classes are. */
   readonly day: string;
   /** The newest code in the mail of this address that was not read before. */
@@ -21,7 +23,7 @@ export interface Studio {
 
 type Server = ReturnType<typeof serveForBrowsers>;
 
-async function furnish(owner: Owner, day: string): Promise<void> {
+async function furnish(owner: Owner, day: string): Promise<string> {
   const studio_id = textAt(await owner.get('/api/v1/places'), 'items', 0, 'studio', 'studio_id');
   await owner.post('/api/v1/studios/open', { studio_id });
   await owner.post('/api/v1/company/go-live', {});
@@ -38,10 +40,11 @@ async function furnish(owner: Owner, day: string): Promise<void> {
   if (!(before instanceof Object)) {
     throw new Error('no rules for bookings');
   }
-  const rules = Object.assign({}, before, { without_pass: 'pay_online' });
+  const rules = Object.assign({}, before, { without_pass: 'pay_online', own_check_in: 'on' });
   await owner.post(`${path}/set`, { studio_id, rules, version: at(now, ['version']) });
   const service_id = await makeService(owner, { name: 'Morning flow' });
   await classOn(owner, { studio_id, service_id, day, time: '09:30', capacity: 12 });
+  return studio_id;
 }
 
 /** Reads the made-up mail of the studio. */
@@ -69,10 +72,11 @@ export const test = base.extend<{ hands: Hands; keys: Hands }, { studio: Studio 
       const server = serveForBrowsers('crates/api/wrangler.jsonc', { TRY_OUT: 'yes' });
       const owner = await openStudio(server);
       const day = aFutureDay();
-      await furnish(owner, day);
+      const id = await furnish(owner, day);
       const { origin, secret } = owner;
       await use({
         origin,
+        id,
         day,
         codeFor: mailReader(server),
         owner: {

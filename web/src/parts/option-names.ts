@@ -1,8 +1,8 @@
-import type { Schemas } from '../../api/client.ts';
-import { useRead } from '../../api/hooks.ts';
-import { inLanguage } from '../../domain/copy.ts';
-import { useLanguage } from '../../i18n/context.ts';
-import { useOffer, useOwnLanguage } from '../../parts/company.ts';
+import type { Schemas } from '../api/client.ts';
+import { useRead } from '../api/hooks.ts';
+import { inLanguage } from '../domain/copy.ts';
+import { useLanguage } from '../i18n/context.ts';
+import { useOffer, useOwnLanguage } from './company.ts';
 
 export type Option = Schemas['AppointmentOptionInfo'];
 

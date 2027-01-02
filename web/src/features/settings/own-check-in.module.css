@@ -1,0 +1,27 @@
+.sheet {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.sheet h3,
+.sheet p {
+  margin: 0;
+}
+
+@media print {
+  /* Only the sheet goes on the paper. */
+  :root:has(.sheet) body :not(:has(.sheet), .sheet, .sheet *) {
+    display: none;
+  }
+
+  .sheet {
+    font-size: 1.5rem;
+  }
+
+  .sheet svg {
+    width: 12cm;
+  }
+}

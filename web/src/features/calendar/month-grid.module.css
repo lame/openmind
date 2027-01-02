@@ -20,8 +20,11 @@
 
 .grid {
   display: grid;
+  /* The weeks share the height that is left, and the names of the days take only what they need. */
+  grid-template-rows: min-content;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   min-width: 100%;
+  min-height: 100%;
 }
 
 .weekday {

@@ -38,7 +38,7 @@ const BUDGET: [(&str, usize); 14] = [
     ("get_roster", 9),
     ("check_in", 17),
     // For one person who is found. Each more has the last five or so again, for at most six.
-    ("find_at_desk", 15),
+    ("find_at_desk", 16),
     ("list_people", 1),
     ("list_people", 4),
     ("pay_sale", 47),

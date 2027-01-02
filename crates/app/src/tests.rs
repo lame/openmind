@@ -85,6 +85,7 @@ mod on_site;
 mod online;
 mod openid;
 mod outside;
+mod own_check_in;
 mod passes;
 mod passkeys;
 mod pay;
@@ -102,6 +103,7 @@ mod restore;
 mod roles;
 mod rules;
 mod sales;
+mod scans;
 mod schedule;
 mod second_factor;
 mod series;
@@ -745,6 +747,8 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("get_late_cost", ProblemCode::NotFound),
     ("book_session", ProblemCode::NotFound),
     ("cancel_booking", ProblemCode::NotFound),
+    ("get_my_arrival", ProblemCode::NotFound),
+    ("check_myself_in", ProblemCode::NotFound),
     ("list_classes_to_change_to", ProblemCode::NotFound),
     ("change_class", ProblemCode::NotFound),
     ("find_at_desk", ProblemCode::NotFound),
@@ -824,6 +828,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("join_records", ProblemCode::NotFound),
     ("keep_apart", ProblemCode::NotFound),
     ("note_paper_form", ProblemCode::NotFound),
+    ("remove_form_scan", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),

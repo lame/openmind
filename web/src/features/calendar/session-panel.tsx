@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { dayText, isDay, later, spanText } from '../../domain/days.ts';
+import { dayText, isDay, later } from '../../domain/days.ts';
+import { spanText } from '../../domain/short-times.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm } from '../../parts/act.tsx';
@@ -654,7 +655,11 @@ function OneLine({ studio, line, isOpen }: { studio: Studio; line: Line; isOpen:
     <Item actions={<CheckIn studio={studio} line={line} isOpen={isOpen} />}>
       <WithFace name={line} photo={line.photo}>
         <strong>{fullName(line)}</strong>
-        <Note>{texts.states[line.state]}</Note>
+        <Note>
+          {[texts.states[line.state], line.by_themselves && texts.bySelf]
+            .filter(Boolean)
+            .join(' · ')}
+        </Note>
       </WithFace>
     </Item>
   );

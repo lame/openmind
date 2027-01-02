@@ -1,5 +1,5 @@
-//! The files of an import as they are kept: each part sealed with a key of the instance. They are
-//! the whole list of a studio's clients, so nobody can read them from the bucket alone.
+//! Files that nobody can read from the bucket alone: each part is sealed with a key of the instance.
+//! So are the files of an import, which are the whole list of a studio's clients, and scanned forms.
 
 use std::cell::Cell;
 
@@ -13,15 +13,17 @@ use crate::action::Ask;
 pub(crate) struct Sealed<'a> {
     pub files: &'a dyn Files,
     pub ask: &'a Ask<'a>,
+    pub purpose: Purpose,
     /// A part was there and did not open. Trying again would not help.
     pub broken: Cell<bool>,
 }
 
 impl<'a> Sealed<'a> {
-    pub fn new(files: &'a dyn Files, ask: &'a Ask<'a>) -> Self {
+    pub fn new(files: &'a dyn Files, ask: &'a Ask<'a>, purpose: Purpose) -> Self {
         Self {
             files,
             ask,
+            purpose,
             broken: Cell::new(false),
         }
     }
@@ -48,7 +50,7 @@ impl Files for Sealed<'_> {
     async fn put(&self, part: &FilePart, bytes: Vec<u8>) -> Written<()> {
         let root = &self.ask.secrets.root;
         let nonce = self.ask.random();
-        match root.seal_bytes(Purpose::ImportFile, &about(part), &bytes, nonce) {
+        match root.seal_bytes(self.purpose, &about(part), &bytes, nonce) {
             Ok(sealed) => self.files.put(part, sealed).await,
             Err(_) => Written::Not(fault("files.seal")),
         }
@@ -59,7 +61,7 @@ impl Files for Sealed<'_> {
             return Ok(None);
         };
         let root = &self.ask.secrets.root;
-        let plain = root.open_bytes(Purpose::ImportFile, &about(part), &sealed);
+        let plain = root.open_bytes(self.purpose, &about(part), &sealed);
         self.broken.set(self.broken.get() || plain.is_err());
         plain.map(Some).map_err(|_| fault("files.open"))
     }

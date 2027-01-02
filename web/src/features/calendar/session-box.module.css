@@ -18,6 +18,7 @@
   line-height: 1.25;
   text-align: start;
   cursor: pointer;
+  container-type: inline-size;
 }
 
 .first {
@@ -51,6 +52,23 @@
 .sep {
   flex: none;
   white-space: nowrap;
+}
+
+/* Where two stand side by side in a narrow day, the number goes under the name instead of over it. */
+@container (width < 5.5rem) {
+  .first,
+  .second {
+    line-height: 1.15;
+  }
+
+  .second {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .sep {
+    display: none;
+  }
 }
 
 .own {

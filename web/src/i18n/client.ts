@@ -6,8 +6,10 @@ import { courses } from './texts/courses.ts';
 import { credit } from './texts/credit.ts';
 import { discounts } from './texts/discounts.ts';
 import { emailsPage } from './texts/emails.ts';
+import { filled } from './texts/filled.ts';
 import { erasing } from './texts/erasing.ts';
 import { general } from './texts/general.ts';
+import { here } from './texts/here.ts';
 import { held } from './texts/held.ts';
 import { fitting, problems, wrongFields } from './texts/problems.ts';
 import { programs } from './texts/programs.ts';
@@ -38,6 +40,7 @@ export const client = (language: AppLanguage) => ({
   websitesPage: websites[language],
   openIdPage: openId[language],
   bookingPage: booking[language],
+  filledPage: filled[language],
   coursesPage: courses[language],
   schedulePage: schedule[language],
   emailsPage: emailsPage[language],
@@ -47,6 +50,7 @@ export const client = (language: AppLanguage) => ({
   shopPage: shop[language],
   creditPage: credit[language],
   discountsPage: discounts[language],
+  herePage: here[language],
   heldPage: held[language],
   payPage: pay[language],
   outages: outages[language],

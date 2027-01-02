@@ -62,6 +62,8 @@ pub struct RosterRow {
     pub name: PersonName,
     /// They have attended nothing before.
     pub is_first_visit: bool,
+    /// The check-in that counts now is their own.
+    pub is_own_check_in: bool,
     pub payment: PaidWith,
     pub photo: Option<Id<StoredFile>>,
 }
@@ -212,6 +214,9 @@ pub trait BookingRepo {
         until: Timestamp,
         most: u32,
     ) -> Result<Vec<Reached>, DbFault>;
+
+    /// Notes that whoever has this booking checked in by themselves, at the time of that check-in.
+    fn note_own_check_in(&self, booking: &Id<Booking>, at: Timestamp) -> Result<(), DbFault>;
 
     /// Who is live in a session, and who cancelled late. By family name.
     fn roster(&self, session: &Id<Session>) -> Result<Vec<RosterRow>, DbFault>;

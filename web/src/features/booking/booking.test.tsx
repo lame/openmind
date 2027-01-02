@@ -522,6 +522,56 @@ it('fills in a waiver with its questions', async () => {
   });
 });
 
+it('opens a form the client signed, with its answers and a page, and nothing to scan or remove', async () => {
+  const form: Schemas['SignedForm'] = {
+    counts: true,
+    form_id: 'frm_1',
+    kind: 'waiver',
+    on_paper: false,
+    pages: 1,
+    signed_at: '2027-01-04T15:00:00Z',
+    title: { en: 'Waiver' },
+    form_answer_id: 'fan_1',
+  };
+  const filled: Schemas['FilledForm'] = {
+    kind: 'waiver',
+    content: {
+      copy: { en: { title: 'Waiver', text: 'I agree to the rules.' } },
+      questions: [
+        {
+          key: 'injury',
+          ask: { en: 'Any injury?' },
+          kind: { type: 'yes_no' },
+          required: true,
+          sensitive: false,
+        },
+      ],
+    },
+    answers: { injury: { type: 'yes_no', yes: true } },
+    hidden: [],
+    by_guardian: false,
+    on_paper: false,
+    pages: [{ address: '/api/v1/media/page-1', is_pdf: false }],
+    pages_hidden: false,
+    signed_at: '2027-01-04T15:00:00Z',
+    signed_name: 'Ana Diaz',
+  };
+  open('/bookings', {
+    ...client,
+    '/api/v1/me/forms': { to_sign: [], signed: [form] },
+    '/api/v1/me/forms/one?form_answer_id=fan_1': filled,
+  });
+  await press('Open: Waiver');
+  expect(await screen.findByText('I agree to the rules.')).toBeTruthy();
+  expect(screen.getByText('Any injury?')).toBeTruthy();
+  expect(screen.getByText('Yes')).toBeTruthy();
+  const picture = await screen.findByRole('img', { name: 'Page 1 of 1' });
+  expect(picture.getAttribute('src')).toBe('/api/v1/media/page-1');
+  expect(
+    screen.queryByRole('button', { name: /Remove the scan|Scan the paper|Add pages/ }),
+  ).toBeNull();
+});
+
 it('sets the reminder', async () => {
   const sent = open('/bookings', {
     ...client,
