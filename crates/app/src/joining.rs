@@ -21,6 +21,7 @@ use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Ruled
 use crate::contacts::{emails, tell_each};
 use crate::letting_in::{end_ways_in, require_manager_of, takes_manager_of};
 use crate::people::{address, check_reach, known, line, reached};
+use crate::photos;
 use crate::saved_cards::forget_all_of;
 use crate::sign_in::end_all;
 
@@ -182,6 +183,9 @@ impl Command for JoinRecords {
         told.extend(emails(directory.contacts(&other)?));
         tell_each(&keep.id, &told, &Notice::RecordsJoined, (repos, ask))?;
         forget_cards(&keep.id, &other, repos, ask)?;
+        if repos.photos().photo(&keep.id)?.is_some() {
+            photos::forget(&other, repos, ask)?;
+        }
         repos.joining().join(&keep.id, &other, ask.now)?;
         let person = keep.id;
         if repos.accounts().block(&person)?.is_some() {

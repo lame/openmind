@@ -247,6 +247,11 @@ export const browser: Platform = {
   listen: (onChange) => listen(onChange, chance),
   chance,
   shrink,
+  // Few pages take a photo, so the first load goes without this. Where it can't be had, there is none.
+  portrait: (from) =>
+    import('./portrait.ts').then(({ portrait }) => portrait(from)).catch(() => null),
+  camera: (place, facing) =>
+    import('./portrait.ts').then(({ camera }) => camera(place, facing)).catch(() => null),
   saveCode,
   saveFile,
   saveText,

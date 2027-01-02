@@ -47,6 +47,8 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2027-01-01 | Three faults found in the rehearsal are mended before the first release: an unpaid class is forgotten, a class can't be changed in one step, a late cancel is not seen | [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) |
 | 2027-01-01 | The interface is arranged around what each role wants to do, with details one level down, a home page of one's own, long procedures in kept steps, and a front desk that is quick and stays signed in. The first public release waits for the new layout | The screens are crowded, and people have to find what they need at once. [#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284) |
 | 2027-01-01 | Check-ins without a connection come after v0.1 | The desk sees that a check-in did not go through and repeats it. The first release does not wait for it. [#286](https://github.com/lame/openmind/issues/286) |
+| 2027-01-01 | Clients can check themselves in with a tap at the desk, and it is part of v0.1 | Ryan wants it in the release. A studio turns it on. [#307](https://github.com/lame/openmind/issues/307) |
+| 2027-01-01 | What a client signed is kept until the client is deleted: forms, their answers, and scans of paper | No signed document may disappear by itself. This ends the rule that answers go two years after the last visit |
 
 ## Chosen while building, open to change
 
@@ -92,6 +94,16 @@ to change **before** the first studio.
 ### Clients, imports and data
 
 - Two records are joined by people, never by themselves, and it can't be undone.
+- A photo of a client helps a person at the desk to know who is there, and that person checks them in. Openmind recognizes no face and
+  computes nothing from one: that would need a written yes from each client in many places, and would be wrong at the worst moment.
+- Staff who may see clients see the photos, and an instructor those of whom they teach, until a day after the class. Programs, assistants
+  and websites get none. The client, or whoever may book for them, can add, change and remove it, also one that the studio took.
+- A photo that is replaced or removed is deleted at once. Two records that are joined keep the one of the record that stays. A backup that
+  is put back can show a removed one again ([what is open](design/13-open-points.md)).
+- The desk can also change the photo of a colleague, as it can change their name. An archived client keeps theirs, because archiving is
+  undone with one press; staff can remove it, and it goes when the client is erased.
+- The camera opens in our own pages, because a desk has no time to look for a file. One press takes the photo and keeps it. The
+  microphone stays closed there.
 - The rehearsal gets an installation of its own, in a Cloudflare account used only for Openmind, without email or payments. It is
   deleted afterwards as a whole. So it need not wait for #116, #117 and #118; the week of practice does.
 - The files of an import are sealed with a key of the instance. Pictures and clips are not, because they are made to be shown.
@@ -116,8 +128,14 @@ to change **before** the first studio.
 - Programs that act for a person stop with the first second factor, when staff sign the person out, and when staff take the second factor away.
   Signing out the other devices oneself leaves them running.
 - Changing to another authenticator app signs out everything else. Programs go on.
-- When a colleague's second factor is taken away, only a code to one email is left to sign in with, and whoever takes it away types that email as the colleague tells it. The account itself may list one that somebody else added. A client keeps the other ways.
+- When a colleague's second factor is taken away, only a code to one email is left to sign in with, and whoever takes it away types that email as the colleague tells it. The account itself may list one that somebody else added. A client keeps the other ways. While a payment of theirs is open, an email that does not open the account yet is refused, because their cards have to be forgotten with it. Keeping them out first ends what is open, and the page says so.
 - Whoever works here adds or removes no address, and links no other service, before they have a second factor.
+- The list of clients leaves out whoever works here. They have a list of their own beside it, "Team". A search or a tag finds everyone.
+- The last visit in that list is the last class that is over and that they had a place in, also if nobody checked them in.
+- The page of a client has parts, and the address says which is open: Visits, Purchases, Notes, About and Account. What is rarely
+  done and hard to undo (keep out, join, archive, delete) is together under Account.
+- On top of that page stands what is asked first: what they owe, what they come with, missing forms and what they have booked.
+  They owe what there is a bill for. A visit that only waits to be paid gets its bill a day later, and may have been paid elsewhere.
 
 ### Signing in
 
@@ -226,7 +244,7 @@ to change **before** the first studio.
 
 ### Tools
 
-- The staff have a menu of at most eight groups, and the pages of a group only once it is open. A role begins where its work is: the desk at the day, whoever leads at Home. We did not fold everything behind one button: what is used all day has to be one tap away.
+- The staff have a menu of at most eight groups, in one line, and the pages of a group fold down from its name. A second row with the pages of the open group took height from every page, which wide screens have least of, so it is gone. A role begins where its work is: the desk at the day, whoever leads at Home. We did not fold everything behind one button: what is used all day has to be one tap away.
 - Every page that someone goes to by itself stands once in `web/src/parts/destinations.ts`. Its key is kept for favorites, so it never changes. After an action, a button waits for what the page shows, not for the menu around it.
 - Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
   value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to
@@ -235,7 +253,7 @@ to change **before** the first studio.
 - Packages are compared with the public lists of vulnerabilities in a check that `main` does not require, because a list can
   change overnight. `cargo audit` and not `cargo deny`: it reads only the lock file, so it needs no Rust and takes seconds.
 - TypeScript 6.0, because `typescript-eslint` does not take 7 yet. `cargo test`, `secretlint`.
-- The limit for the size of the Worker is ours, 4,500 kB compressed (4,200 until 2027-01-01). It makes a jump in size a decision; the start does not get slower
+- The limit for the size of the Worker is ours, 4,800 kB compressed (4,200 and then 4,500 until 2027-01-01). It makes a jump in size a decision; the start does not get slower
   up to there. `docs/design/13-open-points.md`, (h), has the figures.
 - New SQL is checked with PGlite, a PostgreSQL that `npm install` brings, so no computer needs one of its own for it. To see SQL that
   macros put together, that check asks the pinned compiler for something that is not in stable Rust yet. Nothing that we ship is built that way.
@@ -289,8 +307,14 @@ to change **before** the first studio.
 
 ### Screens
 
+- On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
+- The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
+  of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.
 - The settings and marketing open with a list of their parts in groups. Before, 20 and 11 links stood in a row or behind a button, and on a
   phone nobody found them.
+- On a phone only the groups are there at first, each with the names of what is in it, because a list of 21 parts was too long to read. More
+  than one can be open. If opening one closed another above it, what a finger just touched would jump away.
+- The search of the settings also knows words that are not on the page, such as "Stripe" or "SMS". It looks at pages, not at each field.
 - The team and its roles are at `/team`, tags and levels at `/clients/tags`. They are about people, not about how the system is set up.
   The old addresses lead nowhere, because nothing was released with them.
 - Discount codes are made under "What is sold". Marketing shows only what they brought in.

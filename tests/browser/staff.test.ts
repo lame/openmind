@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   aFutureDay,
   book,
@@ -24,6 +24,21 @@ const inDialog = (page: Page, name: string | RegExp) =>
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
 const line = (page: Page, text: string | RegExp) =>
   page.getByRole('listitem').filter({ hasText: text });
+
+/** A photo, as a browser takes it in from a phone: of one colour, and not square. */
+const FACE = {
+  name: 'willa.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAPUlEQVR42u3PQQkAAAgEsItoFKMZ0Qw+hcEKLNP1WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELhYSWGDTQQpWBwAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+};
+/** The one photo in there came from the server, and is the square that the browser made. */
+const seesFace = (place: Locator) =>
+  expect
+    .poll(() => place.locator('img').evaluate((one: HTMLImageElement) => one.naturalWidth))
+    .toBe(480);
 
 /** Searches for someone. Only one may be found. */
 async function pick({ page, hands }: Desk, name: string): Promise<void> {
@@ -69,6 +84,11 @@ test('the desk takes in someone new, sells a pass and checks them in', async ({ 
   await hands.type(page.getByLabel('Email', { exact: true }), 'willa@example.com');
   await hands.press(inDialog(page, 'Save'));
   await expect(heading(page, 'Willa Walker')).toBeVisible();
+  await hands.press(button(page, 'Add a photo: Willa Walker'));
+  await check('a photo');
+  await page.getByLabel('Or choose a picture from this device').setInputFiles(FACE);
+  await expect(button(page, 'Change the photo: Willa Walker')).toBeVisible();
+  await seesFace(page.locator('main'));
   await check('a client');
 
   await goTo(desk, 'Desk', 'Sell');
@@ -88,6 +108,7 @@ test('the desk takes in someone new, sells a pass and checks them in', async ({ 
   await check('booking someone');
   await hands.press(inDialog(page, /^Book: Willa Walker/));
   await expect(line(page, 'Willa Walker')).toContainText('Booked · First visit');
+  await seesFace(line(page, 'Willa Walker'));
   await check('who comes');
   await hands.press(button(page, 'Check in: Willa Walker'));
   await expect(line(page, 'Willa Walker')).toContainText('Here');
@@ -109,10 +130,10 @@ test('the desk takes in a walk-in without leaving the page', async ({ desk }) =>
   await check('a new client at the desk');
   await hands.press(inDialog(page, 'Save'));
   await expect(heading(page, 'Wes Wood')).toBeVisible();
-  await expect(page.getByText('No pass.')).toBeVisible();
+  await expect(page.getByText('No pass to use today')).toBeVisible();
   await check('a person at the desk');
 
-  await hands.press(button(page, 'Sell: Wes Wood'));
+  await hands.press(button(page, 'Sell a pass or product: Wes Wood'));
   await hands.press(inDialog(page, '$150.00: Ten visits'));
   await expect(inDialog(page, 'Cash')).toBeVisible();
   await check('a quick sale');
@@ -126,11 +147,54 @@ test('the desk takes in a walk-in without leaving the page', async ({ desk }) =>
   }
   await hands.press(inDialog(page, /^Book: Wes Wood, .*Walk flow/));
   await expect(button(page, /^Cancel the booking: .*Walk flow/)).toBeVisible();
+  // Under an open dialog, what is typed is lost.
+  await expect(page.getByRole('dialog')).toBeHidden();
   await hands.type(search, 'wes');
   await expect(button(page, /^Check in: Wes Wood/)).toBeVisible();
   await check('who is found');
   await search.press('Enter');
   await expect(page.getByText(/^Wes Wood is here: .*Walk flow$/)).toBeVisible();
+});
+
+test('the desk answers a client from their own page', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Page flow' });
+  const starts = soon();
+  const when = { day: localDay(starts), time: localTime(starts), capacity: 5 };
+  const session_id = await classOn(owner, { studio_id, service_id, ...when });
+  const person_id = await makeClient(owner, 'Pia', 'pia@example.com');
+  await book(owner, { studio_id, session_id, person_id });
+
+  await sitsDown(await cast.hires('Dolly', 'front_desk'), '/clients');
+  await hands.type(page.getByLabel('Name, email or phone'), 'Pia');
+  await hands.press(page.getByRole('link', { name: /^Pia/ }));
+  // Also when they are faster than the search.
+  await expect(heading(page, /^Pia/)).toBeVisible();
+  await page.goBack();
+  const field = page.getByLabel('Name, email or phone');
+  await hands.type(field, 'Pia');
+  await expect(page.getByText('1 person found')).toBeVisible();
+  await hands.press(page.getByRole('link', { name: /^Pia/ }));
+  await expect(heading(page, /^Pia/)).toBeVisible();
+  // The list is as it was left, and one step further back is the list before the search.
+  await page.goBack();
+  await expect(field).toHaveValue('Pia');
+  await page.goBack();
+  await expect(field).toHaveValue('');
+  await page.goForward();
+  await expect(field).toHaveValue('Pia');
+  await hands.press(page.getByRole('link', { name: /^Pia/ }));
+  await expect(line(page, 'Page flow').first()).toContainText('Still to pay');
+  await check('a client with something to pay');
+  await hands.press(button(page, /^Check in: .*Page flow$/));
+  await expect(button(page, /^Not here after all: .*Page flow$/)).toBeVisible();
+  if (await button(page, /^Visits/).isVisible()) {
+    await hands.press(button(page, /^Visits/));
+  }
+  await hands.press(page.getByRole('link', { name: 'About', exact: true }));
+  await expect(heading(page, 'Details')).toBeVisible();
+  await expect(button(page, /^Not here after all: .*Page flow$/)).toBeVisible();
 });
 
 test('the desk leaves a sale, and finds it again to take the money', async ({ desk }) => {
@@ -229,12 +293,13 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   });
 
   await sitsDown(ivo, `/calendar?day=${day}`);
+  // On a phone it is away while something is open over the page.
+  await expectMenu(page, 'instructor');
   await hands.press(button(page, /Cover flow/));
   await hands.press(button(page, 'Find a substitute'));
   await hands.type(page.getByLabel('Note'), 'I have a cold');
   await check('asking for a substitute');
   await hands.press(button(page, 'Ask everyone who can'));
-  await expectMenu(page, 'instructor');
   await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
 
   await sitsDown(uma, '/today');
@@ -245,7 +310,7 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   await expect(page.getByText('A manager has yet to agree.')).toBeVisible();
 
   await sitsDown(mina, '/substitutes');
-  const give = button(page, /^Give it to Uma Staff: Cover flow/);
+  const give = button(page, /^Give it to Uma Reed: Cover flow/);
   await expect(give).toBeVisible();
   await check('a manager decides');
   await expectMenu(page, 'manager');
@@ -315,6 +380,39 @@ async function wantsNews({ cast }: Desk, email: string): Promise<void> {
 
 const POST = 'Our winter workshop is open.';
 
+/** On a phone the groups are folded. What is opened, and what is searched, is there again on the way back. */
+async function findsPart({ page, hands, check }: Desk): Promise<void> {
+  const hasGroups = (page.viewportSize()?.width ?? 0) < 768;
+  const main = page.getByRole('main');
+  const emails = main.getByRole('link', { name: 'Emails', exact: true });
+  const title = (name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+  await page.goto('/marketing');
+  const send = main.locator('summary', { hasText: 'Send' });
+  if (hasGroups) {
+    await expect(send).toBeVisible();
+    await expect(emails).toBeHidden();
+    await hands.press(send);
+    await expect(page).toHaveURL(/\/marketing#send$/);
+  }
+  await hands.press(emails);
+  await expect(title('Emails')).toBeVisible();
+  await page.goBack();
+  await expect(emails).toBeVisible();
+  await check('a group of marketing');
+  if (hasGroups) {
+    await hands.press(send);
+    await expect(page).toHaveURL(/\/marketing$/);
+    await expect(emails).toBeHidden();
+  }
+  await hands.type(main.getByRole('searchbox'), 'coupons');
+  await expect(main.getByText('1 page found')).toBeVisible();
+  await hands.press(main.getByRole('link', { name: 'What codes brought in' }));
+  await expect(title('What codes brought in')).toBeVisible();
+  await page.goBack();
+  await expect(main.getByRole('searchbox')).toHaveValue('coupons');
+  await expect(main.getByText('1 page found')).toBeVisible();
+}
+
 async function writesPost(desk: Desk, mara: Person): Promise<void> {
   const { page, hands, check, sitsDown } = desk;
   await sitsDown(mara, '/marketing/channels');
@@ -325,6 +423,9 @@ async function writesPost(desk: Desk, mara: Person): Promise<void> {
   await check('a new channel');
   await hands.press(inDialog(page, 'Save'));
   await expect(line(page, 'Harbour Facebook')).toBeVisible();
+
+  await findsPart(desk);
+  await page.goto('/marketing/channels');
 
   await toPart(desk, 'Marketing', 'Posts');
   await hands.press(button(page, 'Write a post'));
@@ -391,7 +492,7 @@ test('the desk stays ready: a name and a PIN, and everything else after a second
   await hands.press(button(page, 'Use this computer at the desk'));
   await check('a new desk computer');
   await hands.press(inDialog(page, 'Use this computer at the desk'));
-  await expect(page.getByText('Petra is at Front desk.')).toBeVisible();
+  await expect(button(page, 'Petra')).toBeVisible();
   await expect(line(page, 'Front desk')).toContainText('This computer');
   await check('the desk computers');
 
@@ -404,16 +505,20 @@ test('the desk stays ready: a name and a PIN, and everything else after a second
   await expect(page.getByRole('alert')).toBeVisible();
   await check('a wrong PIN');
   await hands.type(page.getByLabel('PIN of Wanda'), PIN);
-  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await expect(button(page, 'Lock or switch')).toBeVisible();
   await expect(heading(page, 'Today')).toBeVisible();
   await check('the desk with a PIN');
 
+  await hands.press(button(page, 'Wanda'));
+  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await check('the list of who is at the desk');
   await hands.press(button(page, 'Open everything'));
   await expect(page.getByRole('dialog')).toContainText('Code');
   await page.keyboard.press('Escape');
+  await expect(button(page, 'Wanda')).toBeFocused();
   // It is still the same after it was turned off for the night.
   await page.reload();
-  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await expect(button(page, 'Wanda')).toBeVisible();
   await hands.press(button(page, 'Lock or switch'));
   await expect(button(page, 'Wanda')).toBeVisible();
 });
@@ -478,7 +583,66 @@ async function hasBooked(desk: Desk, day: string): Promise<Person> {
   return mia;
 }
 
-// Last, because from then on the studio has private sessions, and the menu of the staff has one line more.
+test('the groups of the menu fold down to their pages, in one line', async ({ desk, hasTouch }) => {
+  const { page, cast, sitsDown, check } = desk;
+  await sitsDown(await cast.hires('Winnie', 'manager'), '/home');
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  const books = menu.getByRole('link', { name: 'Books', exact: true });
+  await expect(heading(page, 'Home')).toBeVisible();
+  if (hasTouch) {
+    await menu.getByRole('button', { name: 'More' }).tap();
+    await menu.getByRole('button', { name: 'Money: pages' }).tap();
+    await check('the menu with a group open');
+    await books.tap();
+  } else {
+    expect((await page.locator('header').boundingBox())?.height).toBeLessThan(90);
+    await menu.getByRole('link', { name: 'Money', exact: true }).hover();
+    await expect(books).toBeVisible();
+    await check('the menu with a group open');
+    await page.keyboard.press('Escape');
+    await expect(books).toBeHidden();
+    await menu.getByRole('link', { name: 'Schedule', exact: true }).hover();
+    await expect(menu.getByRole('link', { name: 'Substitutes', exact: true })).toBeVisible();
+    await menu.getByRole('link', { name: 'Money', exact: true }).hover();
+    await books.click();
+  }
+  await expect(heading(page, 'Books')).toBeVisible();
+  await expect(books).toBeHidden();
+});
+
+test('no group of the menu is out of reach, however long the names', async ({ desk, hasTouch }) => {
+  test.skip(hasTouch, 'A phone has the menu under the page.');
+  const { page, cast, sitsDown } = desk;
+  await sitsDown(await cast.hires('Maria-Fernanda-Guadalupe', 'manager'), '/home');
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  const more = menu.getByRole('button', { name: 'More' });
+  await expect(heading(page, 'Home')).toBeVisible();
+  for (const width of [1400, 1000, 1100, 1400]) {
+    await page.setViewportSize({ width, height: 700 });
+    // Between the two, the letters of the engine decide.
+    if (width !== 1100) {
+      await expect(more).toHaveCount(width === 1000 ? 1 : 0);
+    }
+    const [bar, end] = [menu.locator('> :last-child'), menu.locator('+ div')];
+    await expect
+      .poll(async () => {
+        const [last, name] = [await bar.boundingBox(), await end.boundingBox()];
+        return last !== null && name !== null && last.x + last.width <= name.x;
+      }, `${width}`)
+      .toBe(true);
+  }
+});
+
+test('the keyboard opens a group of the menu by its arrow', async ({ keys }) => {
+  const { page, hands, cast, sitsDown } = keys;
+  await sitsDown(await cast.hires('Wade', 'manager'), '/home');
+  await goTo(keys, 'Money', 'Books');
+  await goTo(keys, 'Schedule', 'Substitutes');
+  await hands.press(page.getByRole('link', { name: 'Home', exact: true }).first());
+  await expect(heading(page, 'Home')).toBeVisible();
+});
+
+// Last, because from then on the studio has private sessions.
 test('a client changes a class, moves a session, and sees what a late cancel costs', async ({
   keys,
 }) => {
@@ -522,7 +686,8 @@ test('a client changes a class, moves a session, and sees what a late cancel cos
   await check('the bookings, after a late cancel');
 
   await sitsDown(await cast.hires('Dick', 'front_desk'), `/clients/${mia.person_id}`);
-  await expect(line(page, 'Near flow')).toContainText(gone);
+  // It stands under today as well, without what it cost.
+  await expect(line(page, 'Near flow').filter({ hasText: gone })).toBeVisible();
   await page.goto(`/today?day=${day}`);
   await hands.press(button(page, /Late flow: Who comes$/));
   await hands.press(button(page, 'More: Mia Client'));

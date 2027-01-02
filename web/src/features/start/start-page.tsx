@@ -62,13 +62,29 @@ function useWaiting(studio: Studio | undefined): readonly (number | undefined)[]
     isOwnOpen ? count(proposals, ({ items }) => items.filter(({ state }) => state === 'open')) : 0,
     books ? count(requests, ({ items }) => items) : 0,
     plans ? count(substitutes, ({ items }) => items) : 0,
+    ...useToApprove(studio_id, studio !== undefined),
+  ];
+}
+
+/** The same for what the team has done and someone has to agree to: weeks of hours, and posts. */
+function useToApprove(studio_id: string, isHere: boolean): readonly (number | undefined)[] {
+  const me = useMe();
+  const isOwnOpen = !isDeskOnly(me);
+  const hours =
+    isOwnOpen && isHere && can(me, 'team.view', studio_id) && can(me, 'team.edit', studio_id);
+  const posts = isOwnOpen && can(me, 'marketing.edit') && can(me, 'marketing.approve');
+  const weeks = useAside(hours, '/api/v1/time-cards', { studio_id }).outcome;
+  const asked = useAside(posts, '/api/v1/marketing/posts', { state: 'waiting_approval' }).outcome;
+  return [
+    hours ? count(weeks, ({ waiting }) => waiting) : 0,
+    posts ? count(asked, ({ items }) => items) : 0,
   ];
 }
 
 function NeedsYou({ studio }: { studio?: Studio }) {
   const { staffMenu: texts, proposalsPage } = useMessages();
   const counts = useWaiting(studio);
-  const [proposals = 0, requests = 0, substitutes = 0] = counts;
+  const [proposals = 0, requests = 0, substitutes = 0, ...toApprove] = counts;
   const search = studio === undefined ? {} : { studio: studio.studio_id };
   return (
     <Section title={texts.needsYou}>
@@ -92,9 +108,36 @@ function NeedsYou({ studio }: { studio?: Studio }) {
             </Link>
           </Item>
         )}
+        <ToApprove counts={toApprove} search={search} />
       </List>
       {counts.every((one) => one === 0) && <Note>{texts.nothingNeeds}</Note>}
     </Section>
+  );
+}
+
+function ToApprove({
+  counts: [weeks = 0, posts = 0],
+  search,
+}: {
+  counts: readonly (number | undefined)[];
+  search: { studio?: string };
+}) {
+  const texts = useMessages().staffMenu;
+  return (
+    <>
+      {weeks > 0 && (
+        <Item>
+          <Link to="/hours" search={{ ...search, view: 'team' }}>
+            {texts.weeks(weeks)}
+          </Link>
+        </Item>
+      )}
+      {posts > 0 && (
+        <Item>
+          <Link to="/marketing/posts">{texts.posts(posts)}</Link>
+        </Item>
+      )}
+    </>
   );
 }
 

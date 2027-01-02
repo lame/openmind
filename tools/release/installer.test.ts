@@ -7,7 +7,6 @@ import { BrokenRelease } from '../../deploy/src/broken.ts';
 import { isFields, parseJson } from '../../deploy/src/json.ts';
 import { makeRelease } from '../../deploy/src/release-fixture.ts';
 import { publicKeyOf } from '../../deploy/src/signature.ts';
-import { TRUSTED_KEYS } from '../../deploy/src/trusted-keys.ts';
 import { WRANGLER_VERSION } from '../../deploy/src/wrangler-version.ts';
 import { refuseUnusableKeys } from './parts.ts';
 
@@ -99,15 +98,12 @@ describe('installer', () => {
     const missing = runInstaller([join(tempDir(), 'missing.tar.gz')]);
     expect(missing.status).toBe(1);
     expect(missing.stdout).toBe('');
-    if (TRUSTED_KEYS.length === 0) {
-      expect(missing.stderr).toContain('deploy/src/trusted-keys.ts');
-    }
+    // Before a commit, the look whether deploy/ is committed comes first.
+    expect(missing.stderr).toMatch(/does not exist|Commit deploy\/ first/);
     const wrong = runInstaller([madeUpPackage()]);
     expect(wrong.status).toBe(1);
     expect(wrong.stdout).toBe('');
-    if (TRUSTED_KEYS.length === 0) {
-      expect(wrong.stderr).toContain('deploy/src/trusted-keys.ts');
-    }
+    expect(wrong.stderr).toMatch(/No trusted key signed|Commit deploy\/ first/);
   });
 
   it('makes a trial package that runs through a link and imports only Node', () => {

@@ -70,6 +70,7 @@ async function withSigned(get: Getter, forms: Schemas['MyForms'] | undefined) {
 async function readMine(get: Getter) {
   const me = await get('/api/v1/me');
   const family = await get('/api/v1/me/family');
+  const photos = await get('/api/v1/me/photos');
   const bookings = await get('/api/v1/me/bookings');
   const passes = await get('/api/v1/me/passes');
   const memberships = await get('/api/v1/me/memberships');
@@ -88,6 +89,7 @@ async function readMine(get: Getter) {
   return {
     me,
     family,
+    photos,
     bookings,
     passes,
     memberships,

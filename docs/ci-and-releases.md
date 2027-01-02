@@ -225,9 +225,9 @@ It is 0.1.4. The numbers before it were trials in one studio, signed with a thro
 
 | | Step | Who |
 |---|---|---|
-| 1 | [Make the key](#the-key), and give its public half | Its owner |
+| 1 | [Make the key](#the-key), and give its public half. **Done on 2027-01-01** | Its owner |
 | 2 | Open an account at [npm](https://www.npmjs.com/signup) with two-factor sign-in | Its owner |
-| 3 | The public half into `deploy/src/trusted-keys.ts`, merged to `main` | Anyone |
+| 3 | The public half into `deploy/src/trusted-keys.ts`, merged to `main`. **Done** | Anyone |
 | 4 | On that `main`: `npm ci`, `rm -rf target/release-worker`, `release:steps` (it must change nothing), `release:build`, and `release:pack -- 0.1.4 docs/releases/0.1.4.md --upgrades-from 0.1.3` | Anyone |
 | 5 | `release:sign`. It refuses a key that is not in `trusted-keys.ts` | The key's owner |
 | 6 | `release:installer` with the signed release, and the look whether it starts | Anyone |
@@ -260,8 +260,15 @@ The private half is kept in 1Password. The tools hand it to 1Password's command 
 there, through pipes only. So it is never in a file, in the arguments of a command, in the history of the shell or in
 anything printed. While a tool runs, it is in the memory of that program.
 
-**There is no real key yet.** Until there is, no installer trusts any release by itself. Its owner makes it once, by hand,
-on a Mac. No agent and no CI job does this or reads the key:
+**The key in use is `openmind-2027`.** Its public half is in `deploy/src/trusted-keys.ts`. The SHA-256 of that text, without a
+line break, is `8f6ffb6c3d3604722ec6562256d08f98a5d1e7796dcb9479e384cdf507a774eb`, and a test checks it. The key's owner
+compares it with their own file:
+
+```bash
+tr -d '\n' < ~/openmind-public-half.txt | shasum -a 256
+```
+
+Its owner made it by hand, on a Mac. No agent and no CI job does this or reads the key. These were the steps. For a second key, read [what is different](#another-key-later) first:
 
 1. Install [`op`](https://www.1password.dev/cli/get-started/). In the 1Password app, under Settings, Developer, turn on
    "Integrate with 1Password CLI". [Linux](https://www.1password.dev/cli/app-integration/) needs a little more, and Windows does not work.
@@ -278,7 +285,7 @@ on a Mac. No agent and no CI job does this or reads the key:
    `op://<vault id>/<item id>/seed`. The reference is not secret, but it stays out of this repository.
 4. Lock 1Password. That ends the permission. Otherwise everything started from that terminal window may read what
    your account can, until 10 minutes pass without use, or 12 hours in all.
-5. The public half goes into `deploy/src/trusted-keys.ts`, with a pull request, and for the managed
+5. The public half goes into `deploy/src/trusted-keys.ts` and its SHA-256 into the test beside it, with a pull request, and for the managed
    service into [`RELEASE_KEY`](managed-service.md). The repository for the button, below, takes the same file with `--trust`.
 6. Keep 1Password's Emergency Kit in a safe place outside 1Password. Whoever loses the account loses the key, and
    installers then refuse new releases until people name a new key by hand.
@@ -288,6 +295,22 @@ you have just started one of these commands yourself: the request names the prog
 
 If `make-key` ends with an error after the item was made, delete that item and start again. Both tools also take the
 path of a file outside the repository in place of the reference. That is for trials with throwaway keys; `release:sign` then also takes `--trial`.
+
+#### Another key, later
+
+Not needed until the key is lost, its owner changes, or someone else may have seen it. Nothing of this was tried yet.
+
+1. Make it with the steps above, under another title in 1Password, and write its public half to **another file**. The
+   command would overwrite the first one.
+2. Put it into `deploy/src/trusted-keys.ts` **beside** the first, not in its place: an installer without the first key
+   refuses every release that was signed with it. In the managed service it goes into `RELEASE_KEY_NEXT`.
+3. Publish the installer with both keys at npm **before** the first release that is signed with the new one. An older installer
+   refuses that release.
+4. Take the old key out when no release that it signed is installed any more.
+
+If someone else may have the old key, take it out at once, and say so where people look for releases: an installer on
+somebody's computer trusts it until they use a newer one. Each copy made with the button keeps the key it was made with in
+`openmind/release-key.json` and goes on accepting it, so its owner has to exchange that file by hand.
 
 ### The repository for the button
 

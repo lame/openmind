@@ -46,7 +46,9 @@ export function Page({
   part,
   of,
   back,
+  head,
   wide = false,
+  beside,
   children,
 }: {
   title?: string;
@@ -56,8 +58,15 @@ export function Page({
   of?: string | undefined;
   /** The link to where one came from, above the title. */
   back?: ReactNode;
+  /**
+   * Stands for the title on the screen, such as links to the pages beside it. `null` where that is
+   * further down. Who listens still hears the title.
+   */
+  head?: ReactNode;
   /** For what has columns. Text is easier to read in a narrow page. */
   wide?: boolean;
+  /** In short, on the line of the title where there is room. */
+  beside?: ReactNode;
   children: ReactNode;
 }) {
   const { name, onPage } = useContext(AroundPages);
@@ -70,17 +79,41 @@ export function Page({
     }
   }, [said]);
   return (
-    <main id="page" ref={onPage} className={style[wide ? 'wide' : 'page']}>
+    <main id="page" ref={onPage} className={style[wide || head !== undefined ? 'wide' : 'page']}>
       {back !== undefined && <p className={style['back']}>{back}</p>}
-      {shown !== undefined && <h1 className={style['title']}>{shown}</h1>}
+      <TitleLine title={shown} isHeard={head !== undefined} beside={beside} />
+      {head}
       <SetPageTitle value={setOwn}>
-        <PageTitle value={shown}>{children}</PageTitle>
+        <PageTitle value={shown}>
+          {/* Always there: with another parent, all that is typed on the page would be gone. */}
+          <div className={head === undefined || wide ? undefined : style['narrow']}>{children}</div>
+        </PageTitle>
       </SetPageTitle>
     </main>
   );
 }
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+function TitleLine(line: { title: string | undefined; isHeard: boolean; beside: ReactNode }) {
+  return (
+    line.title !== undefined && (
+      <div className={line.isHeard ? undefined : style['head']}>
+        <h1 className={style[line.isHeard ? 'heard' : 'title']}>{line.title}</h1>
+        {line.beside}
+      </div>
+    )
+  );
+}
+
+export function Section({
+  title,
+  beside,
+  children,
+}: {
+  title: string;
+  /** What can be done with all of it, in the line of its title. */
+  beside?: ReactNode;
+  children: ReactNode;
+}) {
   const id = useId();
   // Under the same words as the title of the page, a second heading says nothing. The page may learn
   // its title later, so what is inside stays in the same place, with all that is typed there.
@@ -90,7 +123,14 @@ export function Section({ title, children }: { title: string; children: ReactNod
       className={style[isSaid ? 'first' : 'section']}
       aria-labelledby={isSaid ? undefined : id}
     >
-      {!isSaid && <h2 id={id}>{title}</h2>}
+      {beside === undefined ? (
+        !isSaid && <h2 id={id}>{title}</h2>
+      ) : (
+        <div className={style['heading']}>
+          {!isSaid && <h2 id={id}>{title}</h2>}
+          <Row>{beside}</Row>
+        </div>
+      )}
       {children}
     </section>
   );
@@ -158,6 +198,30 @@ export function Button({
   );
 }
 
+/** In the line of the title, with the page that is open as its title: the pages beside it. */
+export function TitleTabs({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <nav className={style['titleTabs']} aria-label={label}>
+      {children}
+    </nav>
+  );
+}
+
+/** To what comes before or after, such as another day. The arrow is enough for who sees it. */
+export function StepTo({
+  to,
+  said,
+  onPress,
+}: {
+  to: 'before' | 'after';
+  said: string;
+  onPress: () => void;
+}) {
+  return (
+    <button type="button" className={style[to]} aria-label={said} title={said} onClick={onPress} />
+  );
+}
+
 /** Links to the parts of one page. Where there are many, `open` says which one is shown. */
 export function Tabs({
   label,
@@ -182,6 +246,16 @@ export function Stack({ children }: { children: ReactNode }) {
 
 export function Row({ children }: { children: ReactNode }) {
   return <div className={style['row']}>{children}</div>;
+}
+
+/** A field to find something, and beside it what else one comes for. */
+export function FindRow({ children, more }: { children: ReactNode; more: ReactNode }) {
+  return (
+    <div className={style['find']}>
+      <div>{children}</div>
+      {more}
+    </div>
+  );
 }
 
 export function List({ children }: { children: ReactNode }) {
@@ -225,6 +299,11 @@ export function Prose({ children }: { children: string }) {
 /** `urgent` is for what should stand out. */
 export function Note({ urgent = false, children }: { urgent?: boolean; children: ReactNode }) {
   return <p className={style[urgent ? 'urgent' : 'note']}>{children}</p>;
+}
+
+/** Inside of a line, for what should stand out. */
+export function Urgent({ children }: { children: ReactNode }) {
+  return <strong className={style['urgent']}>{children}</strong>;
 }
 
 export function Alert({ children }: { children: ReactNode }) {

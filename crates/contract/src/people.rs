@@ -7,7 +7,21 @@ use openmind_core::locale::Locale;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::bookings::PassInfo;
 use crate::typed::{Line, Typed, or_blank};
+
+/// Whether a list of people has those who work here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StaffInList {
+    /// With everyone else.
+    #[default]
+    Too,
+    /// Only clients.
+    Without,
+    /// Nobody else.
+    Only,
+}
 
 /// Everyone who is not archived, by family name. With `search`, those who fit best, archived or not.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -19,6 +33,12 @@ pub struct ListPeople {
     /// Only those who have this tag. Not together with `search`.
     #[serde(default)]
     pub tag_id: Option<Id<Tag>>,
+    /// Only for the whole list: a search or a tag finds everyone.
+    #[serde(default)]
+    pub staff: StaffInList,
+    /// Each line also gets what they come with, and when they last came.
+    #[serde(default)]
+    pub at_a_glance: bool,
     /// The `next` of the page before.
     #[serde(default)]
     pub after: Option<Id<Person>>,
@@ -44,6 +64,22 @@ pub struct PersonLine {
     pub phone: Option<String>,
     pub tag_ids: Vec<Id<Tag>>,
     pub archived: bool,
+    /// Where the app loads their photo from, if there is one. No program can.
+    pub photo: Option<String>,
+    /// Only in a list that was asked for with `at_a_glance`.
+    pub glance: Option<Glance>,
+}
+
+/// What one wants to know of a client before opening their page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Glance {
+    /// Those they can come with today, the oldest first, and after them those on hold, whose `state`
+    /// says so. Not one that is used up or still to begin: all of them are in the passes of that
+    /// person.
+    pub passes: Vec<PassInfo>,
+    /// The day, at the studio. Also from the system before this one.
+    #[schemars(with = "Option<String>")]
+    pub last_visit: Option<Date>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -56,6 +92,8 @@ pub struct GetPerson {
 pub struct PersonRecord {
     pub person_id: Id<Person>,
     pub details: PersonDetails,
+    /// Where the app loads their photo from, if there is one. No program can.
+    pub photo: Option<String>,
     pub archived: bool,
     /// They work here, so only owners and admins change how to reach them.
     pub is_staff: bool,

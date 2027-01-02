@@ -74,7 +74,7 @@ const answers = {
 };
 
 it('joins with the record that someone picks, once nothing stands in the way', async () => {
-  const sent = open('/clients/per_5', answers);
+  const sent = open('/clients/per_5?part=account', answers);
   await press('Join with another record');
   await type('Name, email or phone of the other record', 'moss');
   await press('Search');

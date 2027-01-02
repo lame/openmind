@@ -31,10 +31,20 @@ it('lets only the pages where a card is filled in ask for a payment', () => {
   ]);
 });
 
-it('gives the camera and the microphone to the live page alone', () => {
+it('gives the camera to our own pages, but not where a card is filled in', () => {
+  const rules = read(readFileSync(FILE, 'utf8'));
+  const cameras = [...rules].flatMap(([address, own]) =>
+    policy(own).flatMap((one) =>
+      (one.match(/camera=\([^)]*\)/g) ?? []).map((who) => `${address} ${who}`),
+    ),
+  );
+  expect(cameras).toEqual(['/* camera=(self)', '/pay/* camera=()', '/live camera=(self)']);
+});
+
+it('gives the microphone to the live page alone', () => {
   const rules = read(readFileSync(FILE, 'utf8'));
   const open = [...rules].filter(([, own]) =>
-    policy(own).some((one) => /camera=\((?!\))|microphone=\((?!\))/.test(one)),
+    policy(own).some((one) => /microphone=\((?!\))/.test(one)),
   );
   expect(open.map(([address]) => address)).toEqual(['/live']);
   const own = rules.get('/live') ?? [];

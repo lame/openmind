@@ -12,6 +12,7 @@ use openmind_contract::homes::{AddMyPlace, ListMyPlaces, PlaceAdded, RemoveMyPla
 use openmind_contract::memberships::{
     EndMyMembership, FreezeMyMembership, KeepMyMembership, ListMyMemberships, UnfreezeMyMembership,
 };
+use openmind_contract::photos::RemoveMyPhoto;
 use openmind_contract::requests::{
     AcceptOffer, AppointmentRequested, ListMyRequests, RequestAppointment, WithdrawRequest,
 };
@@ -118,6 +119,9 @@ fn lists() -> Vec<Case> {
     let mut cases = Vec::new();
     for person_id in everyone() {
         cases.push(query(&ListMyPasses {
+            person_id: person_id.clone(),
+        }));
+        cases.push(command(&RemoveMyPhoto {
             person_id: person_id.clone(),
         }));
         cases.push(query(&ListMyRequests {

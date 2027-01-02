@@ -188,7 +188,7 @@ export const erasing = both<ErasingTexts>(
     ownTitle: 'Your data',
     download: 'Download my data',
     downloadNote:
-      'It has your last visits and your last 50 orders. For everything, ask the studio.',
+      'It has your last visits and your last 50 orders. For everything, ask the studio. You save your photo further up.',
     saved: 'Saved.',
     deleteMine: 'Delete my data',
   },
@@ -256,7 +256,7 @@ export const erasing = both<ErasingTexts>(
     ownTitle: 'Tus datos',
     download: 'Descargar mis datos',
     downloadNote:
-      'Tiene tus últimas visitas y tus últimos 50 pedidos. Para todo lo demás, pregúntale al estudio.',
+      'Tiene tus últimas visitas y tus últimos 50 pedidos. Para todo lo demás, pregúntale al estudio. Tu foto la guardas más arriba.',
     saved: 'Guardado.',
     deleteMine: 'Borrar mis datos',
   },

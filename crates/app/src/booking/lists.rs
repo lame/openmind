@@ -30,6 +30,7 @@ use crate::family::on_behalf_of;
 use crate::fees::{late_did_cost, waiting};
 use crate::instructors::shown_instructors;
 use crate::notes::{DAY, standing};
+use crate::photos::{for_staff, looks_up};
 use crate::plan::when;
 
 pub(super) const MOST_COMING: u32 = 200;
@@ -75,6 +76,8 @@ fn paid_from(
 struct Beside {
     unsigned: BTreeSet<Id<Person>>,
     notes: BTreeMap<Id<Person>, Vec<String>>,
+    /// The person who asks sees the photo of everyone, and not only of whom they teach.
+    all_photos: bool,
 }
 
 /// The pinned notes that the person who asks may read. Whoever leads the session reads them until
@@ -116,6 +119,12 @@ fn line(
         | BookingState::NoShow => false,
     };
     Ok(RosterLine {
+        photo: for_staff(
+            &row.booking.person,
+            row.photo
+                .as_ref()
+                .filter(|_| has_place || beside.all_photos),
+        ),
         fee: waiting(&row.booking, place, repos)?,
         form_missing: has_place && beside.unsigned.contains(&row.booking.person),
         notes: beside
@@ -173,6 +182,7 @@ impl Query for GetRoster {
         let mut beside = Beside {
             unsigned: repos.forms().unsigned(&place.session.id, ask.now)?,
             notes: pinned(&place, repos, ask)?,
+            all_photos: looks_up(ask),
         };
         let items = rows
             .into_iter()

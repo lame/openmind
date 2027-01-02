@@ -1,6 +1,15 @@
 .panes {
   container: panes / inline-size;
-  margin-top: var(--gap);
+  margin-top: 0.5rem;
+}
+
+/* The two columns are apart already, so their first parts need no line above them. */
+.list > section:first-child,
+.open > section:first-child,
+.back + section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .inside {

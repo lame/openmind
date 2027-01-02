@@ -6,6 +6,7 @@ import { typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { FormBody, Input } from '../ui/field.tsx';
 import { Button, Item, List, Note, Row } from '../ui/page.tsx';
+import { WithFace } from './face.tsx';
 import { Shown } from './shown.tsx';
 
 type Person = Schemas['PersonLine'];
@@ -93,8 +94,10 @@ function Found({
                   </Button>
                 }
               >
-                {fullName(person)}
-                {person.email != null && <Note>{person.email}</Note>}
+                <WithFace name={person} photo={person.photo}>
+                  {fullName(person)}
+                  {person.email != null && <Note>{person.email}</Note>}
+                </WithFace>
               </Item>
             ))}
           </List>

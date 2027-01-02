@@ -6,10 +6,12 @@ import { useApi } from '../api/context.ts';
 import { readEarly, useReadIf } from '../api/hooks.ts';
 import { fullName } from '../domain/names.ts';
 import { useMessages } from '../i18n/context.ts';
+import { Beside } from '../ui/beside.tsx';
 import { Input } from '../ui/field.tsx';
 import { Item, List, Note, Stack } from '../ui/page.tsx';
 import { NewClient } from './new-client.tsx';
 import { usePassText } from './passes.ts';
+import { WithFace } from './face.tsx';
 import { Shown } from './shown.tsx';
 
 export type AtDesk = Schemas['PersonAtDesk'];
@@ -18,10 +20,10 @@ const FIND = '/api/v1/desk/find';
 /** One letter finds nobody, also on the server. */
 const LEAST = 2;
 /** Short enough to feel like at once, and long enough not to ask with every letter. */
-const PAUSE = 150;
+export const PAUSE = 150;
 
 /** What was found last stays until the next is there, so that nothing jumps while one types. */
-function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
+export function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
   const [last, setLast] = useState(outcome);
   if (outcome !== undefined && outcome !== last) {
     setLast(outcome);
@@ -57,6 +59,8 @@ export interface Finding {
   readonly onAdded: (person: string) => void;
   /** Goes to the line when it comes on the screen, where there is a keyboard. */
   readonly isFirst?: boolean;
+  /** What stands before the line in the same row, where there is room. */
+  readonly lead?: ReactNode;
   /** Shown while nobody is looked for. */
   readonly children?: ReactNode;
 }
@@ -72,6 +76,7 @@ export function FindAtDesk({
   onOnly,
   onAdded,
   isFirst = false,
+  lead,
   children,
 }: Finding) {
   const api = useApi();
@@ -133,15 +138,20 @@ export function FindAtDesk({
   };
   return (
     <>
-      <div ref={place} role="search">
-        <Input
-          name="find"
-          type="search"
-          label={label}
-          autoComplete="off"
-          onType={setTyped}
-          onKey={onKey}
-        />
+      <div ref={place}>
+        <Beside lead={lead}>
+          <div role="search">
+            <Input
+              name="find"
+              type="search"
+              label={label}
+              inLine={lead !== undefined}
+              autoComplete="off"
+              onType={setTyped}
+              onKey={onKey}
+            />
+          </div>
+        </Beside>
         {isOn ? (
           <div data-found>
             <Found
@@ -166,7 +176,8 @@ export function FindAtDesk({
   );
 }
 
-const hasKeyboard = (): boolean =>
+/** Where there is none, the one on the screen would come up over the page. */
+export const hasKeyboard = (): boolean =>
   typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches;
 
 function Found({
@@ -181,7 +192,10 @@ function Found({
   more: ReactNode;
 }) {
   const { deskPage, settingsPage } = useMessages();
-  const reading = useReadIf(search.length >= LEAST, FIND, { studio_id: studio, search });
+  const reading = useReadIf(search.length >= LEAST, FIND, {
+    studio_id: studio,
+    search,
+  });
   const outcome = useLast(reading.outcome);
   const count = outcome?.type === 'ok' ? outcome.value.items.length : undefined;
   return (
@@ -218,15 +232,17 @@ export function FoundLine({ found, children }: { found: AtDesk; children: ReactN
   const [pass, ...others] = passes;
   const facts = [
     person.archived && messages.clientsPage.archived,
-    pass === undefined ? texts.noPasses : passText(pass),
+    pass === undefined ? messages.clientsPage.noPassNow : passText(pass),
     others.length > 0 && `+${others.length}`,
-    missing_forms.length > 0 && texts.formMissing,
   ];
   return (
     <Item actions={children}>
-      <strong>{fullName(person)}</strong>
-      <Note>{facts.filter(Boolean).join(' · ')}</Note>
-      <Note>{person.email ?? person.phone}</Note>
+      <WithFace name={person} photo={person.photo}>
+        <strong>{fullName(person)}</strong>
+        <Note>{facts.filter(Boolean).join(' · ')}</Note>
+        {missing_forms.length > 0 && <Note urgent>{texts.formMissing}</Note>}
+        <Note>{person.email ?? person.phone}</Note>
+      </WithFace>
     </Item>
   );
 }
@@ -241,7 +257,10 @@ export function FoundOne({
   person: string;
   children: (found: AtDesk) => ReactNode;
 }) {
-  const reading = useReadIf(true, FIND, { studio_id: studio, person_id: person });
+  const reading = useReadIf(true, FIND, {
+    studio_id: studio,
+    person_id: person,
+  });
   return (
     <Shown reading={reading}>
       {({ items: [found] }) => (found === undefined ? null : children(found))}

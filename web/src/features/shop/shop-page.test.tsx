@@ -302,3 +302,60 @@ it('fills in the code that a link brought, also after signing in and after leavi
   await type('Do you have a code?', '');
   expect(screen.queryByText(/^It came with the link/)).toBeNull();
 });
+
+const NOTHING_NAMED = {
+  service_id: null,
+  service_tag_id: null,
+  appointment_option_id: null,
+  studio_id: null,
+};
+const services = [
+  { service_id: 'svc_1', kind: 'class', copy: { en: { name: 'Slow Flow' } } },
+  { service_id: 'svc_2', kind: 'appointment', copy: { en: { name: 'Alone' } } },
+];
+const made = (id: string, ...lines: object[]) => ({
+  ...pack,
+  product_id: id,
+  copy: { en: { name: `Pack ${id}` } },
+  coverage: lines.map((line) => ({ ...NOTHING_NAMED, ...line })),
+});
+const withUses = {
+  ...shop,
+  '/api/v1/services': { items: services },
+  '/api/v1/products': {
+    items: [
+      made('a', {}),
+      made('b', { service_id: 'svc_1' }),
+      made('c', { service_id: 'svc_2' }),
+      made('d', { service_tag_id: 'tag_1' }),
+      made('e', { studio_id: 'stu_2' }),
+      made('f', {}, { service_id: 'svc_2' }),
+      made('g', { service_id: 'svc_1' }, { appointment_option_id: 'apo_1' }),
+      made('h', { appointment_option_id: 'apo_1' }),
+    ],
+    takes_cards: true,
+  },
+};
+
+it('says what each can be used for, as far as it is known', async () => {
+  open('/prices', withUses);
+  expect(await screen.findByText(/^Only for Slow Flow · 5 visits/)).toBeTruthy();
+  const rows = screen.getAllByRole('listitem').map(({ textContent }) => textContent);
+  expect(rows[0]).toContain('For classes, not for private sessions · 5 visits');
+  expect(rows[2]).toContain('Only for private sessions: Alone · 5 visits');
+  // For a tag, in another studio, and for more than a few words can say.
+  for (const row of rows.slice(3, 7)) {
+    expect(row).not.toMatch(/for (classes|private|slow)/i);
+  }
+  expect(rows[7]).toContain('Only for private sessions · 5 visits');
+});
+
+it('shows only what fits the class someone came from, and then all', async () => {
+  open('/prices?studio=stu_1&only=a%20b', withUses);
+  expect(await screen.findByText(/You can use these for what you want to book/)).toBeTruthy();
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  fireEvent.click(screen.getByRole('link', { name: 'Show all prices' }));
+  await waitFor(() => {
+    expect(screen.getAllByRole('listitem')).toHaveLength(8);
+  });
+});

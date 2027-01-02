@@ -42,9 +42,10 @@ it('names the window after the page, and after what it is a part of', async () =
 });
 
 it('goes to the title of the next page, and leaves the first one alone', async () => {
-  open('/clients', answers);
-  const first = await screen.findByRole('heading', { level: 1, name: 'Clients' });
+  open('/settings', answers);
+  const first = await screen.findByRole('heading', { level: 1, name: 'Settings' });
   expect(focused()).toBe(document.body);
+  await press('Ana');
   await follow('Your account');
   const second = await screen.findByRole('heading', { level: 1, name: 'Your account' });
   await waitFor(() => {
@@ -227,10 +228,13 @@ it('leaves someone alone who typed on while the answer was on its way', async ()
 it('goes to what was around a part that is hidden now', async () => {
   open('/clients', answers);
   const search = await screen.findByRole('search');
-  const button = within(search).getByRole('button');
-  button.focus();
-  const around = button.parentElement;
-  button.hidden = true;
+  const field = within(search).getByRole('searchbox');
+  // It has the focus already, as the first thing to do there.
+  expect(focused()).toBe(field);
+  field.blur();
+  field.focus();
+  const around = field.parentElement;
+  field.hidden = true;
   await waitFor(() => {
     expect(focused()).toBe(around);
   });

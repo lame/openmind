@@ -78,7 +78,7 @@ Each step is an effect, planned when the event is made or changed. A step looks 
 
 ## The live room
 
-`/live` is a page of its own (`web/live.html`, `web/src/live`), apart from the app: it is quick to load, and only it may use the camera and the microphone.
+`/live` is a page of its own (`web/live.html`, `web/src/live`), apart from the app: it is quick to load, and only it may use the microphone.
 
 - **The meeting itself** is Cloudflare's kit (`@cloudflare/realtimekit`, with its `-ui` and its `-virtual-background`). It comes from our own address, under a path with its version, and only when someone goes in. The page asks no other site for anything but Cloudflare Realtime.
 - **Around it is ours:** the screens before and after in React; the parts inside the room as small custom elements, because the kit draws in shadow roots. Raised hands, captions, inviting, backgrounds and what is on the stage are classes without React, tested against a stand-in kit (`web/src/testing/live-kit.ts`).

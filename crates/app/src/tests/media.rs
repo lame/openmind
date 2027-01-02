@@ -30,14 +30,15 @@ pub fn picture(shade: u8) -> Vec<u8> {
     sized(2, 2, shade)
 }
 
-pub fn sized(width: u8, height: u8, shade: u8) -> Vec<u8> {
+pub fn sized(width: u16, height: u16, shade: u8) -> Vec<u8> {
+    let ([w1, w2], [h1, h2]) = (width.to_be_bytes(), height.to_be_bytes());
     let chunk = |name: &[u8], body: &[u8]| {
         let length = u32::try_from(body.len()).unwrap().to_be_bytes();
         [&length[..], name, body, &[0; 4]].concat()
     };
     [
         b"\x89PNG\r\n\x1a\n".to_vec(),
-        chunk(b"IHDR", &[0, 0, 0, width, 0, 0, 0, height, 8, 0, 0, 0, 0]),
+        chunk(b"IHDR", &[0, 0, w1, w2, 0, 0, h1, h2, 8, 0, 0, 0, 0]),
         chunk(b"tEXt", b"Comment\0a secret"),
         chunk(b"IDAT", &[shade]),
         chunk(b"IEND", b""),

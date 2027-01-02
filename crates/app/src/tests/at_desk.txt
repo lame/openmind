@@ -64,6 +64,7 @@ list_course_people
 leave_course
 list_series
 get_late_cost
+remove_photo
 get_roster
 find_at_desk
 book_for_client

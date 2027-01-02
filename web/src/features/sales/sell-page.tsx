@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
-import { fullName } from '../../domain/names.ts';
+import { nameOfRecord } from '../../domain/names.ts';
 import { useMessages } from '../../i18n/context.ts';
+import { useDeskHead } from '../../parts/desk-tabs.tsx';
 import { Failed } from '../../parts/form.tsx';
 import { OrderLines } from '../../parts/order-lines.tsx';
 import { OpenStudio } from '../../parts/own-studios.tsx';
@@ -30,7 +31,7 @@ interface Going {
 export function SellPage({ place, onGo, onPaid }: Going) {
   const texts = useMessages().salesPage;
   return (
-    <Page title={texts.sell}>
+    <Page title={texts.sell} head={useDeskHead()}>
       <OpenStudio
         chosen={place.studio}
         may={['sales.create']}
@@ -180,7 +181,7 @@ function ForClient({
   return (
     <>
       <Section title={texts.who}>
-        <Shown reading={reading}>{({ details }) => <strong>{fullName(details)}</strong>}</Shown>
+        <Shown reading={reading}>{(client) => <strong>{nameOfRecord(client)}</strong>}</Shown>
         {other}
       </Section>
       {reading.outcome?.type === 'ok' && children(reading.outcome.value)}

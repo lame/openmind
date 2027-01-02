@@ -1,5 +1,6 @@
 //! The people a company knows, as its staff look them up and keep them.
 
+use std::collections::BTreeMap;
 use std::str::FromStr;
 
 use jiff::Timestamp;
@@ -10,12 +11,13 @@ use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::directory::{
     ContactRow, Details, DirectoryLine, DirectoryRepo, DirectoryRow, GuardianRow, Page, Presence,
-    Reach, Written,
+    Reach, Whom, Written,
 };
 use openmind_ports::repos::people::PersonName;
+use openmind_ports::two_texts;
 
 use super::SqlRepos;
-use crate::columns::{at, first, maybe_parsed, number, parsed, saved};
+use crate::columns::{as_json, at, first, maybe_parsed, number, parsed, saved};
 
 fn name(row: &dyn Row) -> Result<PersonName, DbFault> {
     Ok(PersonName {
@@ -43,6 +45,7 @@ fn line(row: &dyn Row) -> Result<DirectoryLine, DbFault> {
         phone: maybe_parsed(row, "phone")?,
         tags: tags.map_err(|_| DbFault::Corrupt { column: "tags" })?,
         presence: presence(row)?,
+        photo: maybe_parsed(row, "photo")?,
     })
 }
 
@@ -98,6 +101,58 @@ const CLIENT_OF: &str = "SELECT 1 AS n WHERE
   OR EXISTS (SELECT 1 FROM credit_moves WHERE person_id = ?1 AND merchant_id = ?2)
   OR EXISTS (SELECT 1 FROM payment_customers WHERE person_id = ?1 AND merchant_id = ?2)";
 
+/// A class that is over counts for whoever was booked, also if nobody checked them in.
+macro_rules! last_visits {
+    ($people:literal) => {
+        concat!(
+            "SELECT person_id, max(on_day) AS last_on FROM (
+               SELECT b.person_id, s.local_on AS on_day
+               FROM bookings AS b JOIN sessions AS s USING (session_id)
+               WHERE b.person_id IN (",
+            $people,
+            ") AND b.state IN ('attended', 'booked') AND s.ends_at <= ?2
+                 AND s.state NOT IN ('draft', 'cancelled')
+               UNION ALL SELECT person_id, on_day FROM past_visits
+               WHERE person_id IN (",
+            $people,
+            ") AND on_day <= ?3 AND outcome IN ('attended', 'unknown')) AS came GROUP BY person_id"
+        )
+    };
+}
+
+const LAST_VISITS: &str = two_texts!(
+    sqlite: last_visits!("SELECT value FROM json_each(?1)"),
+    postgres: last_visits!("SELECT json_array_elements_text(?1::json)"),
+);
+
+/// They are few among many, so this begins with them.
+macro_rules! staff {
+    ($tags:literal) => {
+        concat!(
+            "SELECT p.person_id, p.given_name, p.family_name, p.state,
+               (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'email'
+                  AND is_primary = 1) AS email,
+               (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
+                  AND is_primary = 1) AS phone,
+               (SELECT ",
+            $tags,
+            " FROM person_tags WHERE person_id = p.person_id)
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
+             FROM people AS p WHERE p.state = 'active'
+               AND p.person_id IN (SELECT person_id FROM role_grants WHERE revoked_at IS NULL)
+               AND (?1 = '' OR (lower(p.family_name), lower(p.given_name), p.person_id)
+                 > (SELECT lower(family_name), lower(given_name), person_id FROM people WHERE person_id = ?1))
+             ORDER BY lower(p.family_name), lower(p.given_name), p.person_id LIMIT ?2"
+        )
+    };
+}
+
+const STAFF: &str = two_texts!(
+    sqlite: staff!("group_concat(tag_id)"),
+    postgres: staff!("string_agg(tag_id, ',')"),
+);
+
 /// Where the words with this start begin and end. Nothing for a start that was not given.
 pub(super) fn range(start: Option<&String>) -> [SqlValue; 2] {
     let end = start.map(|start| format!("{start}{}", char::MAX));
@@ -114,19 +169,36 @@ impl<S: Sql> SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
              FROM people AS p WHERE p.person_id = ? AND p.state IN ('active', 'archived')",
             &[person.as_str().into()],
             line,
         )?;
         Ok(first(found))
     }
+
+    /// Whoever works here.
+    fn staff(&self, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault> {
+        self.0.rows(
+            STAFF,
+            &[
+                page.after.map_or("", |after| after.as_str()).into(),
+                i64::from(page.most).into(),
+            ],
+            line,
+        )
+    }
 }
 
 impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
-    fn list(&self, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault> {
+    fn list(&self, page: Page<'_>, whom: Whom) -> Result<Vec<DirectoryLine>, DbFault> {
+        if whom == Whom::Staff {
+            return self.staff(page);
+        }
         // Two statements, so each one can start at its place in the index.
         let most = i64::from(page.most).into();
+        let all = i64::from(whom == Whom::Everyone).into();
         match page.after {
             None => self.0.rows(
                 "SELECT p.person_id, p.given_name, p.family_name, p.state,
@@ -135,10 +207,12 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
-                 FROM people AS p WHERE p.state = 'active'
-                 ORDER BY p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id LIMIT ?",
-                &[most],
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
+                 FROM people AS p WHERE p.state = 'active' AND (?1 = 1 OR NOT EXISTS (
+                   SELECT 1 FROM role_grants WHERE person_id = p.person_id AND revoked_at IS NULL))
+                 ORDER BY p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id LIMIT ?2",
+                &[all, most],
                 line,
             ),
             Some(after) => self.0.rows(
@@ -148,12 +222,15 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
                  FROM people AS p WHERE p.state = 'active' AND
                 (p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id)
-                > (SELECT family_name, given_name, person_id FROM people WHERE person_id = ?)
-                 ORDER BY p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id LIMIT ?",
-                &[after.as_str().into(), most],
+                > (SELECT family_name, given_name, person_id FROM people WHERE person_id = ?1)
+                 AND (?2 = 1 OR NOT EXISTS (
+                   SELECT 1 FROM role_grants WHERE person_id = p.person_id AND revoked_at IS NULL))
+                 ORDER BY p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id LIMIT ?3",
+                &[after.as_str().into(), all, most],
                 line,
             ),
         }
@@ -167,7 +244,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
              FROM person_tags AS t JOIN people AS p USING (person_id)
              WHERE t.tag_id = ?1 AND p.state = 'active' AND (?2 IS NULL OR
                 (p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id)
@@ -192,7 +270,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
              FROM (
                SELECT DISTINCT person_id FROM person_words AS w
                WHERE word >= ?1 AND word < ?2
@@ -208,6 +287,20 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
             &values,
             line,
         )
+    }
+
+    fn last_visits(
+        &self,
+        people: &[Id<Person>],
+        now: Timestamp,
+        today: Date,
+    ) -> Result<BTreeMap<Id<Person>, Date>, DbFault> {
+        let found = self.0.rows(
+            LAST_VISITS,
+            &[as_json(people)?, at(now), today.to_string().as_str().into()],
+            |row| Ok((parsed(row, "person_id")?, parsed(row, "last_on")?)),
+        )?;
+        Ok(found.into_iter().collect())
     }
 
     fn get(&self, person: &Id<Person>) -> Result<Option<DirectoryRow>, DbFault> {

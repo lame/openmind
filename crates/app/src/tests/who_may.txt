@@ -231,6 +231,7 @@ agents: never
   get_account
   list_answers
   set_person_consents
+  remove_photo
   pay_sale *
   drop_sale *
   pay_at_reader *
@@ -879,6 +880,8 @@ agents: never
   set_my_consents
   set_we_miss_you
   note_arrival
+  list_my_photos *
+  remove_my_photo
   set_my_reminders
   list_my_orders
   list_my_credit

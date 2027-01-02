@@ -6842,6 +6842,46 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/me/photo/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove my photo
+         * @description Deletes the photo of the person who asks, or of someone they look after, for good. Also one that the studio took.
+         */
+        readonly post: operations["remove_my_photo"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/photos": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My photo
+         * @description The photo that the studio has of the person who asks, and of each person they look after.
+         */
+        readonly get: operations["list_my_photos"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/me/places": {
         readonly parameters: {
             readonly query?: never;
@@ -8711,7 +8751,7 @@ export interface paths {
         };
         /**
          * What a client bought
-         * @description The last 50 orders that a person paid for, or got something from.
+         * @description The last 50 orders that a person paid for, or got something from, or the bills for them that nobody has paid yet.
          */
         readonly get: operations["list_client_orders"];
         readonly put?: never;
@@ -8756,6 +8796,26 @@ export interface paths {
         readonly get: operations["list_past_visits"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/people/photo/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove the photo of a client
+         * @description Deletes the photo of a client for good.
+         */
+        readonly post: operations["remove_photo"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -16349,6 +16409,17 @@ export interface components {
              */
             readonly studio_id: string | null;
         };
+        /** @description What one wants to know of a client before opening their page. */
+        readonly Glance: {
+            /** @description The day, at the studio. Also from the system before this one. */
+            readonly last_visit?: string | null;
+            /**
+             * @description Those they can come with today, the oldest first, and after them those on hold, whose `state`
+             *     says so. Not one that is used up or still to begin: all of them are in the passes of that
+             *     person.
+             */
+            readonly passes: readonly components["schemas"]["PassInfo"][];
+        };
         /** @description From now on this merchant runs on Openmind: its clients can book. */
         readonly GoLive: {
             /**
@@ -17756,6 +17827,17 @@ export interface components {
             readonly total: Cents;
             readonly until: string;
         };
+        readonly MyPhoto: {
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
+            /** @description Where the app loads it from. */
+            readonly photo?: string | null;
+        };
+        readonly MyPhotos: {
+            /** @description You first, then those you look after and may book for. */
+            readonly items: readonly components["schemas"]["MyPhoto"][];
+        };
         readonly MyPlace: {
             readonly address: string;
             readonly client_place_id: string;
@@ -19141,8 +19223,12 @@ export interface components {
             readonly email?: string | null;
             readonly family_name: string;
             readonly given_name: string;
+            /** @description Only in a list that was asked for with `at_a_glance`. */
+            readonly glance?: components["schemas"]["Glance"] | null;
             readonly person_id: string;
             readonly phone?: string | null;
+            /** @description Where the app loads their photo from, if there is one. No program can. */
+            readonly photo?: string | null;
             readonly tag_ids: readonly string[];
         };
         readonly PersonPayTerms: {
@@ -19164,6 +19250,8 @@ export interface components {
             readonly is_staff: boolean;
             readonly levels: readonly components["schemas"]["HeldClientLevel"][];
             readonly person_id: string;
+            /** @description Where the app loads their photo from, if there is one. No program can. */
+            readonly photo?: string | null;
             readonly tag_ids: readonly string[];
             /**
              * Format: uint32
@@ -20135,6 +20223,13 @@ export interface components {
         readonly RemoveMyEmail: {
             readonly contact_point_id: string;
         };
+        readonly RemoveMyPhoto: {
+            /**
+             * @description Someone you look after. Without it, it is your own.
+             * @default null
+             */
+            readonly person_id: string | null;
+        };
         /** @description Forgets the address for good. */
         readonly RemoveMyPlace: {
             readonly client_place_id: string;
@@ -20154,6 +20249,9 @@ export interface components {
         readonly RemovePayExtra: {
             readonly pay_extra_id: string;
             readonly studio_id: string;
+        };
+        readonly RemovePhoto: {
+            readonly person_id: string;
         };
         readonly RemoveProgram: {
             readonly client_id: string;
@@ -20524,6 +20622,8 @@ export interface components {
             readonly paid_from?: string | null;
             readonly payment: components["schemas"]["Payment"];
             readonly person_id: string;
+            /** @description Where the app loads their photo from, if there is one. No program can. */
+            readonly photo?: string | null;
             readonly state: components["schemas"]["BookingState"];
         };
         readonly Rule: {
@@ -21818,6 +21918,8 @@ export interface components {
         readonly Staff: {
             readonly items: readonly components["schemas"]["StaffLine"][];
         };
+        /** @description Whether a list of people has those who work here. */
+        readonly StaffInList: "too" | "without" | "only";
         readonly StaffLine: {
             /** @description What clients see. Missing until someone writes it. */
             readonly copy?: {
@@ -36944,6 +37046,76 @@ export interface operations {
             };
         };
     };
+    readonly remove_my_photo: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemoveMyPhoto"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_my_photos: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyPhotos"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_places: {
         readonly parameters: {
             readonly query?: {
@@ -39346,8 +39518,10 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly after?: string | null;
+                readonly at_a_glance?: boolean;
                 readonly limit?: number | null;
                 readonly search?: string | null;
+                readonly staff?: components["schemas"]["StaffInList"];
                 readonly tag_id?: string | null;
             };
             readonly header?: never;
@@ -40533,6 +40707,7 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly person_id: string;
+                readonly unpaid?: boolean;
             };
             readonly header?: never;
             readonly path?: never;
@@ -40609,6 +40784,47 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["PastVisits"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_photo: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RemovePhoto"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */

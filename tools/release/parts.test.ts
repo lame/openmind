@@ -126,11 +126,13 @@ describe('release parts', () => {
 describe('refuseUnknownKey', () => {
   const trusted = [{ name: 'the first', public_key: 'made-up-key' }];
 
-  it('takes a key that installers trust, and any while they name none', () => {
+  it('takes a key that installers trust, and none while they name none', () => {
     expect(() => {
       refuseUnknownKey(trusted, 'made-up-key');
-      refuseUnknownKey([], 'another-key');
     }).not.toThrow();
+    expect(() => {
+      refuseUnknownKey([], 'made-up-key');
+    }).toThrow(BrokenRelease);
   });
 
   it('names the public half of any other', () => {

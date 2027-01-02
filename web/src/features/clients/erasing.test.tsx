@@ -42,7 +42,7 @@ const answers = {
 const look = { unsettled: [], mentions: [] };
 
 it('shows what has to be settled first, and no form', async () => {
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     ...answers,
     '/api/v1/people/erasure': { unsettled: ['membership'], mentions: [] },
   });
@@ -53,7 +53,7 @@ it('shows what has to be settled first, and no form', async () => {
 });
 
 it('sends the typed name and leaves the page', async () => {
-  const sent = open('/clients/per_5', {
+  const sent = open('/clients/per_5?part=account', {
     ...answers,
     '/api/v1/people/erasure': look,
     '/api/v1/people/erase': {},
@@ -71,7 +71,7 @@ it('sends the typed name and leaves the page', async () => {
 });
 
 it('says at the field when the name is not right', async () => {
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     ...answers,
     '/api/v1/people/erasure': look,
     '/api/v1/people/erase': refused('wrong_fields', [{ field: 'typed_name', code: 'wrong_form' }]),
@@ -84,7 +84,7 @@ it('says at the field when the name is not right', async () => {
 });
 
 it('shows where the name still stands, without blocking', async () => {
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     ...answers,
     '/api/v1/people/erasure': {
       unsettled: [],
@@ -102,7 +102,7 @@ it('shows where the name still stands, without blocking', async () => {
 });
 
 it('shows no section without company.edit', async () => {
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     ...answers,
     '/api/v1/me': {
       ...owner,

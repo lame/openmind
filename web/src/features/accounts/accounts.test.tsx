@@ -54,7 +54,7 @@ const person = {
 };
 
 const visit = (more: Record<string, unknown> = {}) =>
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     '/api/v1/me': me,
     '/api/v1/people/one': person,
     '/api/v1/accounts/one': account,
@@ -113,6 +113,7 @@ it('says what a lost phone means before it takes anything away', async () => {
 it('asks for the email of a colleague who lost their phone', async () => {
   const sent = visit({ '/api/v1/people/one': { ...person, is_staff: true } });
   await press('They lost their phone');
+  expect(await screen.findByText(/keep them out first/)).toBeTruthy();
   await type('The email they sign in with', 'bea@work.example');
   await press('Take them away');
   await screen.findByRole('button', { name: 'They lost their phone' });
@@ -139,7 +140,7 @@ it('offers nothing to who may not change it', async () => {
   expect(screen.queryByRole('button', { name: 'Keep them out' })).toBeNull();
   cleanup();
   visit({ '/api/v1/me': { ...ana, permissions: [{ permission: 'people.view' }] } });
-  expect(await screen.findByRole('heading', { name: 'How to reach them' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'What happened' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Sign-in' })).toBeNull();
 });
 

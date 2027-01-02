@@ -290,7 +290,7 @@ async function hire(
   const { given_name, role, studio_id } = asked;
   const email = `${given_name.toLowerCase()}@example.com`;
   const made = await owner.post('/api/v1/people/create', {
-    details: { given_name, family_name: 'Staff' },
+    details: { given_name, family_name: familyOf(given_name) },
     email,
   });
   const person_id = textAt(made, 'person_id');
@@ -421,8 +421,14 @@ export const weekdayOf = (day: string): string => WEEKDAY.format(dayMs(day)).toL
 
 export const aFutureDay = (): string => dayPlus(localDay(), 3);
 
+const FAMILIES = ['Brook', 'Cole', 'Hart', 'Lane', 'Reed', 'Stone', 'West'] as const;
+
+/** The same for the same first name, so that two records can be of one person. */
+const familyOf = (given: string): string =>
+  FAMILIES[((given.codePointAt(0) ?? 0) + given.length) % FAMILIES.length] ?? FAMILIES[0];
+
 export async function makeClient(caller: Caller, given_name: string, email?: string) {
-  const details = { given_name, family_name: 'Client' };
+  const details = { given_name, family_name: familyOf(given_name) };
   const body = email === undefined ? { details } : { details, email };
   return textAt(await caller.post('/api/v1/people/create', body), 'person_id');
 }

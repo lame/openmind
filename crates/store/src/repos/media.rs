@@ -3,7 +3,7 @@
 use std::num::NonZeroU32;
 
 use jiff::Timestamp;
-use openmind_core::id::{Id, MediaItem, StoredFile};
+use openmind_core::id::{Id, MediaItem, Person, StoredFile};
 use openmind_core::media::MediaKind;
 use openmind_ports::database::{DbFault, Row, Sql};
 use openmind_ports::repos::Saved;
@@ -100,17 +100,34 @@ fn kind(row: &dyn Row) -> Result<MediaKind, DbFault> {
     MediaKind::from_media_type(&row.text(column)?).ok_or(DbFault::Corrupt { column })
 }
 
+/// A file that is a picture.
+pub(super) fn plain_file(row: &dyn Row) -> Result<FileRow, DbFault> {
+    Ok(FileRow {
+        id: parsed(row, "file_id")?,
+        kind: kind(row)?,
+        bytes: number(row, "bytes")?,
+        mark: row.text("sha256")?,
+        clip: None,
+    })
+}
+
 fn part_bytes(row: &dyn Row) -> Result<NonZeroU32, DbFault> {
     let column = "part_bytes";
     NonZeroU32::new(number(row, column)?).ok_or(DbFault::Corrupt { column })
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
-    fn add_file(&self, file: &FileRow, now: Timestamp) -> Result<(), DbFault> {
+    pub(super) fn add_file(
+        &self,
+        file: &FileRow,
+        about: Option<&Id<Person>>,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
         self.0.run(
             "INSERT INTO files
-               (file_id, r2_key, purpose, media_type, bytes, sha256, visibility, created_at)
-             VALUES (?1, ?1, ?6, ?2, ?3, ?4, 'staff', ?5)",
+               (file_id, r2_key, purpose, media_type, bytes, sha256, visibility, created_at,
+                person_id)
+             VALUES (?1, ?1, ?6, ?2, ?3, ?4, 'staff', ?5, ?7)",
             &[
                 file.id.as_str().into(),
                 file.kind.media_type().into(),
@@ -118,6 +135,7 @@ impl<S: Sql> SqlRepos<'_, S> {
                 file.mark.as_str().into(),
                 at(now),
                 file.clip.map_or("image", |_| "video_master").into(),
+                about.map(Id::as_str).into(),
             ],
         )?;
         Ok(())
@@ -153,7 +171,7 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
 
     fn add(&self, media: &MediaRow, now: Timestamp) -> Result<(), DbFault> {
         let file = &media.file;
-        self.add_file(file, now)?;
+        self.add_file(file, None, now)?;
         if let Some(clip) = file.clip {
             self.0.run(
                 "INSERT INTO clips (file_id, seconds, part_bytes) VALUES (?, ?, ?)",
@@ -217,15 +235,7 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
             "SELECT files.* FROM small_pictures JOIN files ON files.file_id = small_file_id
              WHERE media_item_id = ?",
             &[media.as_str().into()],
-            |row| {
-                Ok(FileRow {
-                    id: parsed(row, "file_id")?,
-                    kind: kind(row)?,
-                    bytes: number(row, "bytes")?,
-                    mark: row.text("sha256")?,
-                    clip: None,
-                })
-            },
+            plain_file,
         )?;
         Ok(first(found))
     }
@@ -236,7 +246,7 @@ impl<S: Sql> MediaRepo for SqlRepos<'_, S> {
         file: &FileRow,
         now: Timestamp,
     ) -> Result<(), DbFault> {
-        self.add_file(file, now)?;
+        self.add_file(file, None, now)?;
         self.0.run(
             "INSERT INTO small_pictures (media_item_id, small_file_id) VALUES (?, ?)",
             &[media.as_str().into(), file.id.as_str().into()],

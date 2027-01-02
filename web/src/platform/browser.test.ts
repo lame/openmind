@@ -105,3 +105,13 @@ it('offers nothing in a browser that cannot, and tells it nothing', async () => 
     allAcceptedCredentialIds: ['AQ'],
   });
 });
+
+it('takes no photo where the code for it cannot be had', async () => {
+  vi.doMock('./portrait.ts', () => {
+    throw new Error('no connection');
+  });
+  const { browser } = await import('./browser.ts');
+  expect(await browser.camera(document.createElement('video'), 'user')).toBeNull();
+  expect(await browser.portrait(new Blob())).toBeNull();
+  vi.doUnmock('./portrait.ts');
+});

@@ -1,20 +1,25 @@
 //! The people a company knows, as its staff look them up and keep them.
 
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
+use openmind_contract::bookings::PassInfo;
 use openmind_contract::me::Done;
 use openmind_contract::people::{
-    ArchivePerson, ChangePerson, Contact, ContactAddress, CreatePerson, GetPerson, Guardianship,
-    HeldClientLevel, ListPeople, People, PersonCreated, PersonDetails, PersonLine, PersonRecord,
-    RestorePerson,
+    ArchivePerson, ChangePerson, Contact, ContactAddress, CreatePerson, GetPerson, Glance,
+    Guardianship, HeldClientLevel, ListPeople, People, PersonCreated, PersonDetails, PersonLine,
+    PersonRecord, RestorePerson, StaffInList,
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Need, Permission, Role, RoleAt, Scope};
 use openmind_core::id::{Id, Person};
+use openmind_core::pass::PassState;
 use openmind_core::search::starts;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::directory::{
-    ContactRow, Details, DirectoryLine, DirectoryRow, GuardianRow, Page, Presence, Reach, Written,
+    ContactRow, Details, DirectoryLine, DirectoryRow, GuardianRow, Page, Presence, Reach, Whom,
+    Written,
 };
 use openmind_ports::repos::people::PersonName;
 use openmind_ports::repos::schedule::UsedBy;
@@ -24,6 +29,9 @@ use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::memberships::is_member;
+use crate::passes::told;
+use crate::passes::worth::earliest_today;
+use crate::photos::for_staff;
 use crate::plan::check_unused;
 use crate::run::require;
 
@@ -80,6 +88,7 @@ pub fn reached(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<Abo
 }
 
 pub(crate) fn line(row: DirectoryLine) -> PersonLine {
+    let photo = for_staff(&row.id, row.photo.as_ref());
     PersonLine {
         person_id: row.id,
         given_name: row.name.given,
@@ -88,7 +97,40 @@ pub(crate) fn line(row: DirectoryLine) -> PersonLine {
         phone: row.phone.map(|phone| phone.as_str().to_owned()),
         tag_ids: row.tags,
         archived: row.presence == Presence::Archived,
+        photo,
+        glance: None,
     }
+}
+
+/// Adds to each line what they come with, and when they last came.
+fn glanced(mut people: People, repos: &dyn Repos, ask: &Ask<'_>) -> Result<People, DbFault> {
+    let whose: Vec<_> = people
+        .items
+        .iter()
+        .map(|one| one.person_id.clone())
+        .collect();
+    let today = earliest_today(repos, ask.now)?;
+    let last = repos.directory().last_visits(&whose, ask.now, today)?;
+    let mut passes: BTreeMap<Id<Person>, Vec<PassInfo>> = BTreeMap::new();
+    for pass in repos.passes().open_of(&whose)? {
+        let person = pass.person.clone();
+        let pass = told(pass, today);
+        // A member also has the pass of the next period ahead of it.
+        let is_open = matches!(pass.state, PassState::Active | PassState::Paused);
+        if is_open && pass.left != Some(0) && pass.from.is_none() {
+            passes.entry(person).or_default().push(pass);
+        }
+    }
+    for held in passes.values_mut() {
+        held.sort_by_key(|pass| pass.state == PassState::Paused);
+    }
+    for line in &mut people.items {
+        line.glance = Some(Glance {
+            passes: passes.remove(&line.person_id).unwrap_or_default(),
+            last_visit: last.get(&line.person_id).copied(),
+        });
+    }
+    Ok(people)
 }
 
 /// The same line for one person. For a record that was joined with another, it is the other one.
@@ -105,7 +147,9 @@ pub(crate) fn one(person: &Id<Person>, repos: &dyn Repos) -> Result<PersonLine, 
         Reach::Phone(phone) => Some(phone.as_str().to_owned()),
         Reach::Email(_) => None,
     });
+    let photo = repos.photos().photo(&id)?;
     Ok(PersonLine {
+        photo: for_staff(&id, photo.as_ref().map(|file| &file.id)),
         given_name: row.details.name.given,
         family_name: row.details.name.family,
         email,
@@ -113,6 +157,7 @@ pub(crate) fn one(person: &Id<Person>, repos: &dyn Repos) -> Result<PersonLine, 
         tag_ids: repos.tags().of(&id)?,
         archived: row.presence == Presence::Archived,
         person_id: id,
+        glance: None,
     })
 }
 
@@ -140,14 +185,17 @@ impl Query for ListPeople {
     };
 
     fn example() -> Self {
-        Self::default()
+        Self {
+            at_a_glance: true,
+            ..Self::default()
+        }
     }
 
     fn needs(&self) -> Need {
         Need::CanSomewhere(Permission::PeopleView)
     }
 
-    fn run(&self, repos: &dyn Repos, _ask: &Ask<'_>) -> Result<People, Stop> {
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<People, Stop> {
         let most = self.limit.unwrap_or(USUAL_PAGE);
         if !(1..=LONGEST_PAGE).contains(&most) {
             return Err(Refusal::fields(&[("limit", FieldCode::WrongForm)]).into());
@@ -157,12 +205,21 @@ impl Query for ListPeople {
             most: most.saturating_add(1),
         };
         let directory = repos.directory();
-        let rows = match (self.search.as_deref(), &self.tag_id) {
-            (Some(typed), _) => return Ok(found(typed, most, repos)?),
-            (None, Some(tag)) => directory.list_tagged(tag, page_asked)?,
-            (None, None) => directory.list(page_asked)?,
+        let whom = match self.staff {
+            StaffInList::Too => Whom::Everyone,
+            StaffInList::Without => Whom::Clients,
+            StaffInList::Only => Whom::Staff,
         };
-        Ok(page(rows, most))
+        let people = match (self.search.as_deref(), &self.tag_id) {
+            (Some(typed), _) => found(typed, most, repos)?,
+            (None, Some(tag)) => page(directory.list_tagged(tag, page_asked)?, most),
+            (None, None) => page(directory.list(page_asked, whom)?, most),
+        };
+        if self.at_a_glance {
+            Ok(glanced(people, repos, ask)?)
+        } else {
+            Ok(people)
+        }
     }
 }
 
@@ -269,9 +326,11 @@ impl Query for GetPerson {
         };
         let is_shut = repos.people().is_shut(id)?;
         let contacts = directory.contacts(id)?.into_iter();
+        let photo = repos.photos().photo(id)?;
         Ok(PersonRecord {
             person_id: id.clone(),
             details: details(row.details),
+            photo: for_staff(id, photo.as_ref().map(|file| &file.id)),
             archived: row.presence == Presence::Archived,
             is_staff: !repos.people().roles(id)?.is_empty(),
             contacts: contacts.map(|row| contact(row, is_shut)).collect(),

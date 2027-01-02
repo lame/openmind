@@ -1,3 +1,4 @@
+import { photos } from './texts/photos.ts';
 import { account } from './texts/account.ts';
 import { booking } from './texts/booking.ts';
 import { codesPage } from './texts/codes.ts';
@@ -31,6 +32,7 @@ export const client = (language: AppLanguage) => ({
   fitting: fitting[language],
   signInPage: signIn[language],
   accountPage: account[language],
+  photos: photos[language],
   erasingPage: erasing[language],
   programsPage: programs[language],
   websitesPage: websites[language],

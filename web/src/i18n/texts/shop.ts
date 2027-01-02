@@ -45,6 +45,11 @@ export const shop = both(
       months === 1 ? 'You stay for at least a month' : `You stay for at least ${months} months`,
     every: (every: Every, count: number) => `every ${oneOrMore(EVERY.en[every], count)}`,
     visits: visits.en,
+    forClasses: 'For classes, not for private sessions',
+    forPrivate: 'Only for private sessions',
+    onlyFor: (names: string) => `Only for ${names}`,
+    theseFit: 'You can use these for what you want to book.',
+    showAll: 'Show all prices',
     visitsEach: (count: number) => `${visits.en(count)} each time`,
     unlimited: 'As many visits as you like',
     goodFor: (count: number, unit: 'days' | 'months') =>
@@ -72,6 +77,11 @@ export const shop = both(
       months === 1 ? 'Te quedas al menos un mes' : `Te quedas al menos ${months} meses`,
     every: (every, count) => `cada ${oneOrMore(EVERY.es[every], count)}`,
     visits: visits.es,
+    forClasses: 'Para clases, no para sesiones privadas',
+    forPrivate: 'Solo para sesiones privadas',
+    onlyFor: (names) => `Solo para ${names}`,
+    theseFit: 'Puedes usar estos para lo que quieres reservar.',
+    showAll: 'Ver todos los precios',
     visitsEach: (count) => `${visits.es(count)} cada vez`,
     unlimited: 'Todas las visitas que quieras',
     goodFor: (count, unit) =>
