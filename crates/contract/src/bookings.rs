@@ -533,6 +533,8 @@ pub struct RosterLine {
     pub notes: Vec<String>,
     /// What they will be asked to pay for a late cancel or a missed visit, unless you let it pass.
     pub fee: Option<WaitingFee>,
+    /// Where the app loads their photo from, if there is one. No program can.
+    pub photo: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

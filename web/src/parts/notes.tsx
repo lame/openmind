@@ -42,7 +42,7 @@ export function NotesAt({ studio, person }: { studio: string; person: string }) 
       {({ items, some_hidden }) => (
         <>
           {items.length === 0 ? (
-            <p>{texts.none}</p>
+            !some_hidden && <p>{texts.none}</p>
           ) : (
             <List>
               {items.map((note) => (

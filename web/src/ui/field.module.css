@@ -31,6 +31,18 @@
   border: 0;
 }
 
+.inLine {
+  composes: field;
+}
+
+@media (width >= 62rem) {
+  .inLine {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 0.75rem;
+  }
+}
+
 .name {
   padding: 0;
   font-weight: 600;

@@ -14,6 +14,7 @@ use openmind_app::imports::files;
 use openmind_app::marketing::links::FOLDER as SHORT_LINKS;
 use openmind_app::marketing::sending::STOP_AT_ONCE;
 use openmind_app::marketing::{clips, email_pictures, feeds, media, small};
+use openmind_app::photos;
 use openmind_app::sign_in::openid::server;
 use openmind_app::watch::{Looked, gauges};
 use openmind_core::sign_in::after;
@@ -162,7 +163,7 @@ fn method(method: &Method) -> &'static str {
 /// The address as it stands in our code. What was asked for can hold a secret or anything that
 /// somebody typed, so it never goes out: what we do not know is `other`.
 fn route(method: &Method, path: &str) -> &'static str {
-    const WHOLE: [&str; 17] = [
+    const WHOLE: [&str; 19] = [
         "/api/health",
         "/api/v1/live-updates",
         "/api/v1/auth/outside/return",
@@ -176,6 +177,8 @@ fn route(method: &Method, path: &str) -> &'static str {
         "/oidc/keys",
         media::ADDRESS,
         small::ADDRESS,
+        photos::ADDRESS,
+        photos::MY_ADDRESS,
         feeds::PICTURE_ADDRESS,
         clips::PART_ADDRESS,
         clips::FINISH_ADDRESS,

@@ -119,14 +119,14 @@ it('names people with only a passkey and settings that stay behind, and hides bo
 });
 
 it('shows the link to an owner and not to a manager with company.edit', async () => {
-  open('/settings/moving', { '/api/v1/me': owner, '/api/v1/moves': refused('not_found') });
+  open('/settings', { '/api/v1/me': owner, '/api/v1/moves': refused('not_found') });
   expect(await screen.findByRole('link', { name: 'Move to another host' })).toBeTruthy();
   cleanup();
   const manager: Schemas['Me'] = {
     ...ana,
     permissions: [{ permission: 'company.edit', studio_id: null }],
   };
-  open('/settings/moving', { '/api/v1/me': manager, '/api/v1/moves': refused('not_found') });
-  expect(await screen.findByText(/opens everything/)).toBeTruthy();
+  open('/settings', { '/api/v1/me': manager, '/api/v1/moves': refused('not_found') });
+  expect(await screen.findByRole('link', { name: 'Business' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Move to another host' })).toBeNull();
 });

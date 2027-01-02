@@ -3,12 +3,13 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { clockText, dayText, isDay, momentOn, timeText } from '../../domain/days.ts';
+import { clockText, dayIn, dayText, isDay, momentOn, timeText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { BookAtDesk } from '../../parts/book-at-desk.tsx';
 import { useOffer } from '../../parts/company.ts';
+import { WithFace } from '../../parts/face.tsx';
 import { type AtDesk, FindAtDesk, FoundLine, FoundOne } from '../../parts/find-at-desk.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
@@ -48,38 +49,43 @@ export function OneSession(about: About) {
   const { session_id } = session;
   const isPrivate = session.appointment_option_id != null;
   const isOpen = session.state === 'open';
+  const reading = useRead('/api/v1/desk/roster', { studio_id, session_id });
   const counts = (items: readonly Line[]) => {
     const here = items.filter(({ state }) => state === 'attended').length;
     const { booked, kept, plan } = session;
-    return `${texts.booked(booked - kept, plan.capacity + plan.online_capacity)} · ${texts.here(here)}`;
+    return [texts.booked(booked - kept, plan.capacity + plan.online_capacity), texts.here(here)];
   };
+  const items = reading.outcome?.type === 'ok' ? reading.outcome.value.items : [];
+  const facts = [
+    `${dayText(day, language)}, ${timeText(time, language)}`,
+    ...(items.length === 0 ? [] : counts(items)),
+  ];
   return (
-    <Section title={nameOfOption(session.appointment_option_id) ?? nameOf(session.service_id)}>
-      <p>
-        {dayText(day, language)}, {timeText(time, language)}
-      </p>
-      <Row>
-        {worksDesk && looksUp && isOpen && !isPrivate && <BookSomeone {...about} />}
-        {session.client_place_id != null && <Address {...about} />}
-      </Row>
-      <Shown reading={useRead('/api/v1/desk/roster', { studio_id, session_id })}>
+    <Section
+      title={nameOfOption(session.appointment_option_id) ?? nameOf(session.service_id)}
+      beside={
+        <>
+          {session.client_place_id != null && <Address {...about} />}
+          {worksDesk && looksUp && isOpen && !isPrivate && <BookSomeone {...about} />}
+        </>
+      }
+    >
+      <Note>{facts.join(' · ')}</Note>
+      <Shown reading={reading}>
         {({ items, check_in_open }) =>
           items.length === 0 ? (
             <p>{texts.nobody}</p>
           ) : (
-            <>
-              <Note>{counts(items)}</Note>
-              <List>
-                {items.map((line) => (
-                  <OnePerson
-                    key={line.booking_id}
-                    {...about}
-                    line={line}
-                    canCheckIn={check_in_open}
-                  />
-                ))}
-              </List>
-            </>
+            <List>
+              {items.map((line) => (
+                <OnePerson
+                  key={line.booking_id}
+                  {...about}
+                  line={line}
+                  canCheckIn={check_in_open}
+                />
+              ))}
+            </List>
           )
         }
       </Shown>
@@ -100,7 +106,6 @@ function OnePerson(row: Row1) {
   const facts = [
     texts.states[line.state],
     line.first_visit && texts.firstVisit,
-    line.form_missing && texts.formMissing,
     line.payment === 'open' &&
       (line.paid_from == null
         ? texts.toPay
@@ -116,8 +121,11 @@ function OnePerson(row: Row1) {
   ];
   return (
     <Item actions={<Deeds {...row} />}>
-      <Name {...row} />
-      <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      <WithFace name={line} photo={line.photo}>
+        <Name {...row} />
+        <Note>{facts.filter(Boolean).join(' · ')}</Note>
+        {line.form_missing && <Note urgent>{texts.formMissing}</Note>}
+      </WithFace>
       {line.notes.map((note, place) => (
         <p key={place}>{note}</p>
       ))}
@@ -147,6 +155,7 @@ function Name({ studio, line, worksDesk, onPerson }: Row1) {
 
 function Deeds(row: Row1) {
   const { deskPage: texts, notesPage: notes } = useMessages();
+  const { now } = usePlatform();
   const { studio, session, line, canCheckIn, worksDesk } = row;
   const input = { studio_id: studio.studio_id, booking_id: line.booking_id };
   const name = fullName(line);
@@ -172,6 +181,7 @@ function Deeds(row: Row1) {
             booking_id: line.booking_id,
             service_id: session.service_id,
             appointment_option_id: session.appointment_option_id ?? null,
+            isOfEarlier: session.when.day < dayIn(studio.time_zone, now()),
           }}
         />
       )}
@@ -305,7 +315,10 @@ function Move({
   session,
   booking,
   onDone,
-}: Pick<About, 'studio' | 'session'> & { booking: string; onDone: () => void }) {
+}: Pick<About, 'studio' | 'session'> & {
+  booking: string;
+  onDone: () => void;
+}) {
   const texts = useMessages().deskPage;
   const { staff } = useStaff(studio.studio_id);
   const language = useLanguage();

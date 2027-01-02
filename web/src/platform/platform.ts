@@ -25,6 +25,13 @@ export interface Platform {
   readonly copy: (text: string) => Promise<boolean>;
   /** A small copy of a picture. `null` if this device can't make one. */
   readonly shrink: (picture: Blob) => Promise<Blob | null>;
+  /** The middle of a picture, or of what the camera shows, as a small square. `null` if it can't. */
+  readonly portrait: (from: Blob | HTMLVideoElement) => Promise<Blob | null>;
+  /** Shows what the camera sees. Answers how to turn it off. `null` if it may not be used. */
+  readonly camera: (
+    place: HTMLVideoElement,
+    facing: 'user' | 'environment',
+  ) => Promise<(() => void) | null>;
   /** Saves a QR code, given by its rows of dark dots, as a picture. Answers whether that worked. */
   readonly saveCode: (rows: readonly (readonly boolean[])[], name: string) => Promise<boolean>;
   /** Saves a file for the person, under a name. */

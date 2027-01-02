@@ -423,6 +423,9 @@ cancel_booking: by.about of.owner of.family hidden scope.book_for_me
 list_classes_to_change_to: by.about of.owner of.family hidden scope.my_schedule
 change_class: by.about of.owner of.family hidden scope.book_for_me
 get_my_family: open.signed_in scope.my_schedule
+list_my_photos: open.signed_in pages.ours people.only
+remove_my_photo: by.about of.owner of.family hidden pages.ours people.only
+remove_photo: any.people.edit pages.ours people.only
 get_my_reminders: by.about of.owner of.family hidden scope.my_schedule
 set_my_reminders: by.about of.owner of.family hidden people.only
 list_my_bookings: by.about of.owner of.family hidden scope.my_schedule
@@ -596,3 +599,7 @@ show_picture: any.marketing.edit pages.ours scope.read_studio
 upload_small_picture: any.marketing.edit pages.ours people.only
 send_clip_part: any.marketing.edit pages.ours scope.draft
 finish_clip: any.marketing.edit pages.ours scope.draft
+upload_photo: any.people.edit pages.ours people.only
+show_photo: any.people.view any.schedule.view pages.ours people.only
+upload_my_photo: open.signed_in pages.ours people.only
+show_my_photo: open.signed_in pages.ours people.only

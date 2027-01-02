@@ -30,45 +30,40 @@ const MENUS = {
   marketer: ['Home', 'My day', 'Schedule', 'Team', 'Marketing'],
 } as const;
 
-const menu = (page: Page, name = 'Main menu'): Locator =>
-  page.getByRole('navigation', { name, exact: true });
+/** The groups that the tests go to, and the page that each leads to at once. */
+const GROUPS = { Clients: 'Clients', Desk: 'Today', Money: 'Sales', Schedule: 'Calendar' };
+
+const menu = (page: Page): Locator =>
+  page.getByRole('navigation', { name: 'Main menu', exact: true });
 
 export async function expectMenu(page: Page, role: keyof typeof MENUS): Promise<void> {
-  await expect(menu(page).locator('a')).toHaveText([...MENUS[role]]);
+  const links = menu(page).locator(role === 'client' ? 'a' : 'a[data-group]');
+  // On a phone, some groups stand behind "More" too, with their pages.
+  await expect
+    .poll(async () => [...new Set(await links.allTextContents())])
+    .toEqual([...MENUS[role]]);
 }
 
-/** Lets the menu measure itself, which it does when the page is drawn. */
-const drawn = (page: Page): Promise<void> =>
-  page.evaluate(
-    () =>
-      new Promise((done) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            done();
-          });
-        });
-      }),
-  );
-
-/** Through a menu, in which some links are behind a button where there is no room for all. */
-async function follow({ page, hands }: Desk, around: Locator, name: string): Promise<void> {
-  // Folded, it is there and not seen.
-  await around.locator('a').getByText(name, { exact: true }).waitFor({ state: 'attached' });
-  await drawn(page);
-  const link = around.getByRole('link', { name, exact: true });
-  if (!(await link.isVisible())) {
-    await hands.press(around.getByRole('button'));
+/** To the first page of a group, or to one of those that fold down from it. */
+export async function goTo(
+  { page, hands }: Desk,
+  group: keyof typeof GROUPS,
+  name = GROUPS[group],
+): Promise<void> {
+  const around = menu(page);
+  const more = around.getByRole('button', { name: 'More', exact: true });
+  const arrow = around.getByRole('button', { name: `${group}: pages`, exact: true });
+  const to = around.getByRole('link', { name: name === GROUPS[group] ? group : name, exact: true });
+  await around.locator('a[data-group]').first().waitFor();
+  if (!(await to.isVisible()) && !(await arrow.isVisible())) {
+    await hands.press(more);
   }
-  await hands.press(link);
-  await expect(around.locator('[aria-current]')).toHaveText(name);
-}
-
-/** To a group of the menu, and then to one of its pages. */
-export async function goTo(desk: Desk, group: string, name?: string): Promise<void> {
-  await follow(desk, menu(desk.page), group);
-  if (name !== undefined) {
-    await follow(desk, menu(desk.page, group), name);
+  if (!(await to.isVisible())) {
+    await hands.press(arrow);
   }
+  await hands.press(to);
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+  await expect(around.locator('a[data-group][aria-current]').first()).toHaveText(group);
 }
 
 /** From one part of the settings or of marketing to another, by the list of all. */
@@ -77,6 +72,8 @@ export async function toPart({ page, hands }: Desk, hub: string, name: string): 
   await hands.press(main.getByRole('link', { name: hub, exact: true }));
   // Beside a part are some of the others too, so first it has to be the list.
   await expect(page.getByRole('heading', { level: 1, name: hub, exact: true })).toBeVisible();
+  // On a phone the groups are folded, and the search looks into all of them.
+  await hands.type(main.getByRole('searchbox'), name);
   await hands.press(main.getByRole('link', { name, exact: true }));
   await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }

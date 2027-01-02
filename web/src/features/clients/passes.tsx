@@ -9,16 +9,16 @@ import { useOwnLanguage } from '../../parts/company.ts';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { OpenStudio } from '../../parts/own-studios.tsx';
-import { usePassText } from '../../parts/passes.ts';
+import { usePassText, useWhyNot } from '../../parts/passes.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
 
 type Pass = Schemas['PassInfo'];
 
 export function PassesOf({ person, isHere }: { person: string; isHere: boolean }) {
-  const messages = useMessages();
-  const texts = messages.deskPage;
+  const texts = useMessages().deskPage;
   const passText = usePassText();
+  const whyNot = useWhyNot();
   const me = useMe();
   const mayChange = can(me, 'passes.adjust');
   return (
@@ -32,13 +32,7 @@ export function PassesOf({ person, isHere }: { person: string; isHere: boolean }
               {items.map((pass) => (
                 <Item key={pass.pass_id} actions={mayChange && <Changes pass={pass} />}>
                   {passText(pass)}
-                  {pass.state !== 'active' && (
-                    <Note>
-                      {pass.stopped
-                        ? messages.bookingPage.stopped
-                        : messages.bookingPage.passStates[pass.state]}
-                    </Note>
-                  )}
+                  {pass.state !== 'active' && <Note>{whyNot(pass)}</Note>}
                 </Item>
               ))}
             </List>

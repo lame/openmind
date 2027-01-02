@@ -68,6 +68,7 @@ pub mod passes;
 pub mod pay;
 pub mod payouts;
 pub mod people;
+pub mod photos;
 pub mod pieces;
 pub mod places;
 mod plan;

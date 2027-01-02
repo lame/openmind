@@ -101,6 +101,8 @@ pub trait PassRepo {
     ) -> Result<Vec<Id<Pass>>, DbFault>;
     /// All but those that were taken back.
     fn of(&self, person: &Id<Person>) -> Result<Vec<NamedPass>, DbFault>;
+    /// Those of all of these people that are active or on hold, without what each is good for.
+    fn open_of(&self, people: &[Id<Person>]) -> Result<Vec<NamedPass>, DbFault>;
     fn get(&self, pass: &Id<Pass>) -> Result<Option<NamedPass>, DbFault>;
     fn used_by(&self, booking: &Id<Booking>) -> Result<Option<HeldUse>, DbFault>;
     /// Whether the pass was split off a membership whose visits have no limit.

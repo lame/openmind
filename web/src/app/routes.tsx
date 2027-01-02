@@ -23,6 +23,7 @@ import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { AccountsShown } from '../features/accounts/accounts-page.tsx';
+import { readClientPlace } from '../features/clients/part.ts';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import type { Asked as AskedForSite } from '../features/for-site/for-site-page.tsx';
@@ -266,7 +267,12 @@ const calendar = createRoute({
 
 const readFilter = (asked: Record<string, unknown>): Filter => {
   const [search, tag] = [text(asked['search']), text(asked['tag'])];
-  return { ...(search !== '' && { search }), ...(tag !== '' && { tag }) };
+  const team = text(asked['team']) === 'only' ? 'only' : undefined;
+  // One at a time, so that exactly one of the choices is open. The others are said too, because the
+  // router keeps what is not named here.
+  return search === ''
+    ? { search: undefined, tag: tag === '' ? undefined : tag, team: tag === '' ? team : undefined }
+    : { search, tag: undefined, team: undefined };
 };
 const Clients = lazyRouteComponent(
   () => import('../features/clients/clients-page.tsx'),
@@ -278,10 +284,19 @@ const clients = createRoute({
   validateSearch: readFilter,
   component: function ClientsRoute() {
     const navigate = useNavigate();
+    const router = useRouter();
+    const filter = clients.useSearch();
     return (
       <Clients
-        filter={clients.useSearch()}
-        onFilter={(filter) => void navigate({ to: '/clients', search: filter })}
+        filter={filter}
+        onSearch={(search) => {
+          // Whoever opened a client in the meantime is on the way there.
+          if (router.latestLocation.pathname === clients.fullPath) {
+            // A step back leaves the search, and does not go through it letter by letter.
+            const replace = filter.search !== undefined;
+            void navigate({ to: '/clients', search: { search }, replace });
+          }
+        }}
         onOpen={(person) => void navigate({ to: '/clients/$person', params: { person } })}
       />
     );
@@ -294,6 +309,7 @@ const Client = lazyRouteComponent(
 const client = createRoute({
   getParentRoute: () => root,
   path: '/clients/$person',
+  validateSearch: readClientPlace,
   component: function ClientRoute() {
     const { person } = client.useParams();
     const navigate = useNavigate();
@@ -301,6 +317,7 @@ const client = createRoute({
       <Client
         key={person}
         personId={person}
+        part={client.useSearch().part}
         onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
         onErased={() => void navigate({ to: '/clients' })}
       />
@@ -436,15 +453,17 @@ const Shop = lazyRouteComponent(() => import('../features/shop/shop-page.tsx'), 
 const prices = createRoute({
   getParentRoute: () => root,
   path: '/prices',
-  validateSearch: (search: Record<string, unknown>): { studio?: string } => {
-    const studio = text(search['studio']);
-    return studio === '' ? {} : { studio };
+  validateSearch: (search: Record<string, unknown>): { studio?: string; only?: string } => {
+    const [studio, only] = [text(search['studio']), text(search['only'])];
+    return { ...(studio !== '' && { studio }), ...(only !== '' && { only }) };
   },
   component: function PricesRoute() {
     const navigate = useNavigate();
+    const { studio: chosen, only } = prices.useSearch();
     return (
       <Shop
-        studio={prices.useSearch().studio}
+        studio={chosen}
+        only={only}
         onStudio={(studio) => void navigate({ to: '/prices', search: { studio } })}
       />
     );
@@ -618,6 +637,9 @@ const accounts = createRoute({
 
 const Hub = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubPage');
 const HubParts = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubParts');
+/** What someone looks for in the list of all parts. */
+const readFind = ({ find }: Record<string, unknown>): { find?: string | undefined } =>
+  typeof find === 'string' ? { find } : {};
 const settings = createRoute({
   getParentRoute: () => root,
   path: '/settings',
@@ -704,6 +726,7 @@ const settingsParts = [
   createRoute({
     getParentRoute: () => settings,
     path: '/',
+    validateSearch: readFind,
     component: () => <HubParts hub="settings" />,
   }),
   createRoute({
@@ -998,6 +1021,7 @@ const marketingParts = [
   createRoute({
     getParentRoute: () => marketing,
     path: '/',
+    validateSearch: readFind,
     component: () => <HubParts hub="marketing" />,
   }),
   posts,

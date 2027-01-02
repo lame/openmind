@@ -109,6 +109,44 @@ function usePrivateService(): (offer: Offer, name: string) => string {
   };
 }
 
+const ENTERS: readonly Terms['type'][] = ['drop_in', 'pack', 'membership'];
+
+type Line = Offer['coverage'][number];
+
+const isForAnyClass = (line: Line) =>
+  line.service_id === null && line.appointment_option_id === null;
+
+/**
+ * What it can be used for. Nothing where a few words would not be the whole truth: what is for a tag,
+ * for one studio of several, or for a service that is not known here.
+ */
+export function useUse(): (offer: Offer) => string {
+  const texts = useMessages().shopPage;
+  const { services, nameOf } = useOffer();
+  const serviceOf = (line: Line) => services.find((one) => one.service_id === line.service_id);
+  const isPrivate = (line: Line) =>
+    line.appointment_option_id !== null || serviceOf(line)?.kind === 'appointment';
+  return ({ terms, coverage }) => {
+    const isPlain = coverage.every(
+      (line) => line.service_tag_id === null && line.studio_id === null,
+    );
+    if (!ENTERS.includes(terms.type) || coverage.length === 0 || !isPlain) {
+      return '';
+    }
+    // A private session is only ever covered by a line that names it.
+    if (coverage.every(isForAnyClass)) {
+      return texts.forClasses;
+    }
+    const areNamed = coverage.every((line) => serviceOf(line) !== undefined);
+    const names = [...new Set(coverage.map((line) => nameOf(line.service_id ?? '')))].join(', ');
+    if (coverage.every(isPrivate)) {
+      return areNamed ? `${texts.forPrivate}: ${names}` : texts.forPrivate;
+    }
+    const isWhole = coverage.every((line) => line.appointment_option_id === null);
+    return areNamed && isWhole ? texts.onlyFor(names) : '';
+  };
+}
+
 /** What the studio calls it, in the reader's language, such as "Massage, one hour". */
 export const useOfferName = () => {
   const copyOf = useCopy();
@@ -126,7 +164,8 @@ export function AboutOffer({ offer }: { offer: Offer }) {
   const copy = useCopy()(offer);
   const name = useOfferName()(offer);
   const { money, price, more } = usePrice(offer);
-  const facts = [...factsOf(offer.terms, money, texts), ...more].filter((fact) => fact !== '');
+  const use = useUse()(offer);
+  const facts = [use, ...factsOf(offer.terms, money, texts), ...more].filter((fact) => fact !== '');
   return (
     <>
       <strong>{name}</strong>

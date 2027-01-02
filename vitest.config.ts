@@ -26,7 +26,11 @@ export default defineConfig({
         test: {
           name: 'web',
           include: ['web/src/**/*.test.{ts,tsx}', 'packages/sdk/src/**/*.test.ts'],
-          setupFiles: ['web/src/testing/texts.ts', 'web/src/testing/names.ts'],
+          setupFiles: [
+            'web/src/testing/texts.ts',
+            'web/src/testing/names.ts',
+            'web/src/testing/popover.ts',
+          ],
           testTimeout: 30_000,
         },
       },

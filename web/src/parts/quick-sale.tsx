@@ -9,7 +9,7 @@ import { Button, List, Item, Note, Row, Stack } from '../ui/page.tsx';
 import { ActButton, OpenForm } from './act.tsx';
 import { Failed } from './form.tsx';
 import { can, useMe } from './me.ts';
-import { useOfferName } from './offers.tsx';
+import { useOfferName, useUse } from './offers.tsx';
 import { OrderLines } from './order-lines.tsx';
 import { Shown } from './shown.tsx';
 import { TakePayment } from './take-payment.tsx';
@@ -22,6 +22,8 @@ interface ToPay {
   readonly booking_id: string;
   readonly service_id: string;
   readonly appointment_option_id?: string | null;
+  /** It was on a day before today, which a membership that begins today does not pay for. */
+  readonly isOfEarlier?: boolean;
 }
 
 interface For {
@@ -43,6 +45,7 @@ const LETS_IN: readonly Offer['terms']['type'][] = ['drop_in', 'pack', 'membersh
  */
 const maySuit = ({ terms, coverage }: Offer, visit: ToPay, studio: string): boolean =>
   LETS_IN.includes(terms.type) &&
+  !(terms.type === 'membership' && visit.isOfEarlier === true) &&
   coverage.some((line) => {
     const { service_id, service_tag_id, appointment_option_id: option, studio_id } = line;
     const isPrivate = visit.appointment_option_id != null;
@@ -70,7 +73,7 @@ export function QuickSale(facts: For) {
   if (!maySell && !(visit !== undefined && hasPass)) {
     return null;
   }
-  const label = visit === undefined ? texts.sell : texts.pay;
+  const label = visit === undefined ? texts.sellThem : texts.pay;
   return (
     <OpenForm label={label} said={`${label}: ${name}`} isShow isHeld={isHeld}>
       {(close, cancel) => (
@@ -139,6 +142,9 @@ function Choosing({
   const { salesPage } = useMessages();
   const language = useLanguage();
   const nameOf = useOfferName();
+  const textOf = useUse();
+  // Everything that is offered for a visit fits it.
+  const purposeOf = (offer: Offer) => (visit === undefined ? textOf(offer) : '');
   const fits = (offer: Offer) =>
     visit === undefined ? !NOT_HERE.includes(offer.terms.type) : maySuit(offer, visit, studio);
   const priceOf = ({ price, new_client_price, currency }: Offer): string =>
@@ -186,6 +192,7 @@ function Choosing({
                 }
               >
                 {nameOf(offer)}
+                {purposeOf(offer) !== '' && <Note>{purposeOf(offer)}</Note>}
               </Item>
             ))}
           </List>

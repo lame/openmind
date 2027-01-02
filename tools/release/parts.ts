@@ -137,11 +137,11 @@ export function checkSigningKey(
   }
 }
 
-/** An installer refuses a release that a key it doesn't know has signed. Until it names one, any does. */
+/** An installer refuses a release that a key it doesn't know has signed. */
 export function refuseUnknownKey(trusted: readonly TrustedKey[], publicKey: string): void {
-  if (trusted.length > 0 && !trusted.some((key) => key.public_key === publicKey)) {
+  if (!trusted.some((key) => key.public_key === publicKey)) {
     throw new BrokenRelease(
-      `No installer trusts this key, whose public half is ${publicKey}. Use the one that deploy/src/trusted-keys.ts names.`,
+      `No installer trusts this key, whose public half is ${publicKey}. Use the one that deploy/src/trusted-keys.ts names, or --trial for a rehearsal.`,
     );
   }
 }

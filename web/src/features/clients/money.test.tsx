@@ -65,7 +65,7 @@ const answers = {
   [PASSES]: { items: [pass] },
   [MEMBERSHIPS]: { items: [membership] },
 };
-const AT = '/clients/per_5';
+const AT = '/clients/per_5?part=purchases';
 const isClosed = () =>
   waitFor(() => {
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();

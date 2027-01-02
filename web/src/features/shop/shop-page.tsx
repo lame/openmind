@@ -34,9 +34,12 @@ const BOUGHT_HERE: readonly Terms['type'][] = [
 
 export function ShopPage({
   studio,
+  only,
   onStudio,
 }: {
   studio: string | undefined;
+  /** The products that fit what they want to book. Nothing means all. */
+  only?: string | undefined;
   onStudio: (studio: string) => void;
 }) {
   const { shopPage: texts, outages } = useMessages();
@@ -60,7 +63,7 @@ export function ShopPage({
                   onPick={onStudio}
                 />
               )}
-              <Offers studioId={here.studio_id} />
+              <Offers studioId={here.studio_id} only={only?.split(' ')} />
             </>
           );
         }}
@@ -69,7 +72,7 @@ export function ShopPage({
   );
 }
 
-function Offers({ studioId }: { studioId: string }) {
+function Offers({ studioId, only }: { studioId: string; only: readonly string[] | undefined }) {
   const texts = useMessages().shopPage;
   const { kept } = usePlatform();
   const me = useMe();
@@ -92,7 +95,10 @@ function Offers({ studioId }: { studioId: string }) {
           credit: creditUsed,
           takesCards: takes_cards,
         };
-        const offers = items.filter(({ terms }) => BOUGHT_HERE.includes(terms.type));
+        const all = items.filter(({ terms }) => BOUGHT_HERE.includes(terms.type));
+        const fitting = all.filter(({ product_id }) => only?.includes(product_id) === true);
+        // An old link may name what is not sold any more.
+        const offers = fitting.length > 0 ? fitting : all;
         return offers.length === 0 ? (
           <Note>{texts.nothing}</Note>
         ) : (
@@ -100,6 +106,14 @@ function Offers({ studioId }: { studioId: string }) {
             {!takes_cards && <NoCards studioId={studioId} />}
             <MyCode code={code} brought={brought} onType={typeCode} />
             {credit !== undefined && <MyCredit credit={credit} onTick={setUsesCredit} />}
+            {fitting.length > 0 && (
+              <p>
+                {texts.theseFit}{' '}
+                <Link to="/prices" search={{ studio: studioId }}>
+                  {texts.showAll}
+                </Link>
+              </p>
+            )}
             <List>
               {offers.map((offer) => (
                 <OneOffer key={offer.product_id} offer={offer} place={place} />

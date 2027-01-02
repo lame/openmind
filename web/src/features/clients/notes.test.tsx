@@ -48,15 +48,15 @@ const answers = {
 };
 
 it('shows what is written about a client, and that there is more', async () => {
-  open('/clients/per_5', answers);
+  open('/clients/per_5?part=notes', answers);
   expect(await screen.findByText('Likes mint tea')).toBeTruthy();
   expect(screen.getByText('and a quiet place')).toBeTruthy();
-  expect(screen.getByText('There are more notes that are not for your role.')).toBeTruthy();
+  expect(screen.getByText('Some notes are not for your role.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Remove the note: From/ })).toBeNull();
 });
 
 it('says why a studio that they never came to has no notes of them', async () => {
-  open('/clients/per_5', { ...answers, [NOTES]: refused('not_found') });
+  open('/clients/per_5?part=notes', { ...answers, [NOTES]: refused('not_found') });
   expect(await screen.findByText(/its notes begin with a booking/)).toBeTruthy();
 });
 
@@ -77,7 +77,7 @@ it('shows what happened page by page', async () => {
         : null,
   });
   const next = '2027-01-05T14:00:00Z';
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     ...answers,
     [HISTORY]: { items: [line('booked', 'Dee Moss'), line('sent_reminder', null)], next },
     [`${HISTORY}&before=${encodeURIComponent(next)}`]: {
@@ -94,7 +94,7 @@ it('shows what happened page by page', async () => {
 });
 
 it('writes, changes and removes a note', async () => {
-  const sent = open('/clients/per_5', {
+  const sent = open('/clients/per_5?part=notes', {
     ...answers,
     '/api/v1/people/notes/write': { note_id: 'nte_3' },
     '/api/v1/people/notes/change': {},

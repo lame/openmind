@@ -19,6 +19,7 @@ import { Memberships, Passes } from './owned.tsx';
 import { Authenticator, Recovery } from './authenticator.tsx';
 import { OwnEmails } from './emails.tsx';
 import { News } from './news.tsx';
+import { OwnPhotos } from './photos.tsx';
 import { OwnTexts } from './texts.tsx';
 import { OwnData } from './own-data.tsx';
 import { Passkeys } from './passkeys.tsx';
@@ -45,6 +46,7 @@ export function AccountPage({ onSignedOut }: { onSignedOut: () => void }) {
             <Friends />
             <Cards />
             <Name me={me} />
+            <OwnPhotos />
             <OwnEmails />
             <News />
             <OwnTexts />

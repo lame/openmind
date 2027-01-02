@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
+use std::slice;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -15,7 +16,7 @@ use openmind_ports::repos::passes::{HeldUse, NamedPass, NewPass, PassRepo, UseRo
 use serde::Deserialize;
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, json, maybe_parsed, number, parsed, time, word};
+use crate::columns::{as_json, at, chosen, first, json, maybe_parsed, number, parsed, time, word};
 
 /// A pass is only held by bookings that did not give it back, so only their days count.
 macro_rules! passes {
@@ -50,6 +51,14 @@ macro_rules! passes {
             $rest
         )
     };
+}
+
+/// Of the passes that were not taken back.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Which {
+    All,
+    /// Active or on hold.
+    Open,
 }
 
 fn maybe_day(day: Option<Date>) -> SqlValue {
@@ -145,6 +154,19 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
+    /// All but those that were taken back, or only those in one state.
+    fn passes_of(&self, people: &[Id<Person>], which: Which) -> Result<Vec<NamedPass>, DbFault> {
+        self.0.rows(
+            passes!(
+                "WHERE e.person_id IN (SELECT value FROM json_each(?1))
+                   AND e.state <> 'void' AND (?2 = 0 OR e.state IN ('active', 'paused'))
+                 ORDER BY e.created_at, e.entitlement_id"
+            ),
+            &[as_json(people)?, i64::from(which == Which::Open).into()],
+            pass,
+        )
+    }
+
     fn with_coverage(&self, mut pass: NamedPass) -> Result<NamedPass, DbFault> {
         pass.facts.covers = self.0.rows(
             "SELECT service_id, service_tag_id, appointment_option_id, studio_id
@@ -167,17 +189,15 @@ impl<S: Sql> SqlRepos<'_, S> {
 
 impl<S: Sql> PassRepo for SqlRepos<'_, S> {
     fn of(&self, person: &Id<Person>) -> Result<Vec<NamedPass>, DbFault> {
-        let found = self.0.rows(
-            passes!(
-                "WHERE e.person_id = ? AND e.state <> 'void' ORDER BY e.created_at, e.entitlement_id"
-            ),
-            &[person.as_str().into()],
-            pass,
-        )?;
+        let found = self.passes_of(slice::from_ref(person), Which::All)?;
         found
             .into_iter()
             .map(|pass| self.with_coverage(pass))
             .collect()
+    }
+
+    fn open_of(&self, people: &[Id<Person>]) -> Result<Vec<NamedPass>, DbFault> {
+        self.passes_of(people, Which::Open)
     }
 
     fn get(&self, id: &Id<Pass>) -> Result<Option<NamedPass>, DbFault> {
