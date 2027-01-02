@@ -86,10 +86,8 @@ it('finds a part by its name, by what it is for and by other words, in all group
   ]);
   expect(screen.queryByRole('region', { name: 'Plan' })).toBeNull();
   expect(screen.getByText('1 page found')).toBeTruthy();
-  const line = await search('newsletter');
+  await search('newsletter');
   expect(linksIn(screen.getByRole('region', { name: 'Send' }))).toEqual(['Emails']);
-  fireEvent.keyDown(line, { key: 'Enter' });
-  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Emails' }));
   await search('zzz');
   expect(screen.getByText('Nothing found for "zzz". Try another word.')).toBeTruthy();
   await search(' ');
@@ -138,6 +136,10 @@ it.each([
   ['en', 'AI', 'settings-programs'],
   ['en', 'newsletters', 'marketing-emails'],
   ['en', 'referrals', 'marketing-friends'],
+  ['en', 'price', 'settings-products'],
+  ['en', 'reminder', 'settings-rules'],
+  ['en', 'trial', 'settings-products'],
+  ['es', 'recordatorio', 'settings-texts'],
   ['es', 'tarjeta de regalo', 'settings-products'],
   ['es', 'cargos', 'settings-rules'],
   ['es', 'IA', 'settings-programs'],
@@ -151,4 +153,32 @@ it.each([
   expect(found.map(([key]) => key)).toContain(part);
   // So few that one sees at once which it is.
   expect(found.length).toBeLessThan(4);
+});
+
+it('opens the only one with Enter, and goes to the first of several', async () => {
+  open('/marketing', flagHub([]));
+  const line = await search('flag');
+  fireEvent.keyDown(line, { key: 'Enter' });
+  expect(document.activeElement).toBe(screen.getAllByRole('link', { name: 'Flags' })[0]);
+  await search('newsletter');
+  fireEvent.keyDown(line, { key: 'Enter' });
+  expect(await screen.findByRole('heading', { level: 1, name: 'Emails' })).toBeTruthy();
+});
+
+it('finds all of a group by its name only where nothing else fits', async () => {
+  open('/marketing', flagHub([]));
+  await search('offer');
+  expect(linksIn(screen.getByRole('region', { name: 'Offers' }))).toHaveLength(2);
+});
+
+it('says where else something is, if this person may go there', async () => {
+  open('/marketing', flagHub([]));
+  await search('password');
+  expect(linksIn(await screen.findByRole('region', { name: 'Elsewhere' }))).toEqual([
+    'Your account',
+  ]);
+  expect(screen.getByText('1 page found')).toBeTruthy();
+  // Who may not hire does not hear of the page for it.
+  await search('permission');
+  expect(screen.queryByRole('region', { name: 'Elsewhere' })).toBeNull();
 });

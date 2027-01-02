@@ -16,6 +16,10 @@
   gap: var(--gap);
 }
 
+.buckets:not(:empty) + .bucket {
+  margin-top: var(--gap);
+}
+
 .bucket {
   display: grid;
   overflow: clip;

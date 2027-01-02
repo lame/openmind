@@ -8,6 +8,8 @@ import {
   allPartsOf,
   type Bucket,
   BUCKETS,
+  type Destination,
+  destinationsFor,
   type Hub,
   type PartOfHub,
   partsOf,
@@ -15,6 +17,7 @@ import {
 import style from './hub.module.css';
 import { useMe } from './me.ts';
 import { useIsNarrow } from './narrow.ts';
+import { ToDestination } from './to-destination.tsx';
 
 const useTitle = (hub: Hub): string => {
   const { settingsPage, marketingPage } = useMessages();
@@ -113,6 +116,7 @@ interface Parts {
 
 function Searched({ hub, parts }: Parts) {
   const messages = useMessages();
+  const me = useMe();
   const { find, found, notFound, buckets, about, also } = messages.partsPage;
   const isNarrow = useIsNarrow();
   const results = useRef<HTMLDivElement>(null);
@@ -121,10 +125,27 @@ function Searched({ hub, parts }: Parts) {
   const before = typeof asked === 'string' ? asked : '';
   const [typed, setTyped] = useState(before);
   const sought = typed.trim();
-  const fitting = parts.filter(({ key, name, bucket }) =>
-    isMeant(sought, [name(messages), about[key], also[key] ?? '', buckets[bucket]]),
-  );
-  const said = fitting.length === 0 ? notFound(sought) : found(fitting.length);
+  const texts = ({ key, name }: Destination) => [
+    name(messages),
+    textOf(about, key),
+    also[key] ?? '',
+  ];
+  const named = parts.filter((one) => isMeant(sought, texts(one)));
+  // The name of a group only where nothing else fits, or "price" would find all of "Classes and prices".
+  const fitting =
+    named.length > 0 ? named : parts.filter(({ bucket }) => isMeant(sought, [buckets[bucket]]));
+  const beyond =
+    sought === ''
+      ? []
+      : destinationsFor(me, undefined).filter(
+          (one) =>
+            one.kind === 'page' &&
+            one.key !== hub &&
+            one.under !== hub &&
+            isMeant(sought, texts(one)),
+        );
+  const count = fitting.length + beyond.length;
+  const said = count === 0 ? notFound(sought) : found(count);
   return (
     <>
       <div role="search" className={style['search']}>
@@ -148,7 +169,12 @@ function Searched({ hub, parts }: Parts) {
           }}
           onKey={(key) => {
             if (key === 'Enter' && sought !== '') {
-              results.current?.querySelector('a')?.focus();
+              const [first, ...others] = results.current?.querySelectorAll('a') ?? [];
+              if (others.length === 0) {
+                first?.click();
+              } else {
+                first?.focus();
+              }
             }
           }}
         />
@@ -156,6 +182,7 @@ function Searched({ hub, parts }: Parts) {
       </div>
       <div ref={results}>
         <All hub={hub} parts={fitting} isFolded={isNarrow && sought === ''} />
+        {beyond.length > 0 && <Elsewhere pages={beyond} />}
       </div>
     </>
   );
@@ -191,6 +218,27 @@ function All({ hub, parts, isFolded = false }: Parts & { isFolded?: boolean }) {
           ),
         )}
     </div>
+  );
+}
+
+const textOf = (texts: Readonly<Record<string, string>>, key: string): string => texts[key] ?? '';
+
+/** What someone looked for here and is on another page, each with the group of the menu that it is in. */
+function Elsewhere({ pages }: { pages: readonly Destination[] }) {
+  const { partsPage, staffMenu } = useMessages();
+  const id = useId();
+  return (
+    <section className={style['bucket']} aria-labelledby={id}>
+      <h2 id={id}>{partsPage.elsewhere}</h2>
+      <ul role="list">
+        {pages.map((one) => (
+          <li key={one.key}>
+            <ToDestination one={one} />
+            <small>{textOf(staffMenu.groups, one.group)}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
