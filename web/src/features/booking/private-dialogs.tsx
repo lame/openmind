@@ -15,7 +15,7 @@ import { useInstructors } from '../../parts/instructors.ts';
 import { type Entry, Known } from '../../parts/known.tsx';
 import { Button, Dialog, Note, Onward, Row, Stack } from '../../ui/page.tsx';
 import type { FreeTime } from './free-times.tsx';
-import { type Option, useOptionNames } from './options.ts';
+import { type Option, useOptionNames } from '../../parts/option-names.ts';
 
 interface About {
   readonly option: Option;

@@ -4,7 +4,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useClock } from '../../parts/clock.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
-import { useOptionNames } from './options.ts';
+import { useOptionNames } from '../../parts/option-names.ts';
 
 /** Private sessions at the same time each week. Not shown to those who have none. */
 export function StandingOf({ person }: { person: string }) {

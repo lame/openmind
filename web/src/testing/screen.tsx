@@ -87,6 +87,7 @@ export const device: Platform = {
   cardForm: () => Promise.resolve(null),
   shrink: () => Promise.resolve(null),
   saveCode: () => Promise.resolve(false),
+  print: () => undefined,
   saveFile: () => undefined,
   saveText: () => undefined,
   timeZone: 'America/New_York',

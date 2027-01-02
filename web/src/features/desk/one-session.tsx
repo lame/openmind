@@ -99,6 +99,7 @@ function OnePerson(row: Row1) {
   const { line, studio } = row;
   const facts = [
     texts.states[line.state],
+    line.by_themselves && texts.bySelf,
     line.first_visit && texts.firstVisit,
     line.form_missing && texts.formMissing,
     line.payment === 'open' &&

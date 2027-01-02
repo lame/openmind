@@ -426,6 +426,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
 | `list_classes_to_change_to` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `change_class` | Change | `SignedIn` | BookForMe | StudioSites |
+| `get_my_arrival` | Reads | `SignedIn` | only a person | OwnPages |
+| `check_myself_in` | Change | `SignedIn` | only a person | OwnPages |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `get_my_reminders` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `set_my_reminders` | Change | `SignedIn` | only a person | StudioSites |

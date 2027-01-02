@@ -306,6 +306,7 @@ const rules: Schemas['RuleSet'] = {
   without_pass: 'refuse',
   unpaid_class: 'email_bill',
   remind_hours: 24,
+  own_check_in: 'off',
 };
 
 it('changes the booking rules of a studio, and leaves the rest as it was', async () => {

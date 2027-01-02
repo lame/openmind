@@ -879,6 +879,8 @@ agents: never
   set_my_consents
   set_we_miss_you
   note_arrival
+  get_my_arrival
+  check_myself_in *
   set_my_reminders
   list_my_orders
   list_my_credit

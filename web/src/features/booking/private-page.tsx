@@ -14,7 +14,7 @@ import { Select } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Page, Row, Section, Stack } from '../../ui/page.tsx';
 import { ForAnyone, ForWhom } from '../../parts/for-whom.tsx';
 import { type FreeTime, FreeTimes } from './free-times.tsx';
-import { type Option, useOptionNames } from './options.ts';
+import { type Option, useOptionNames } from '../../parts/option-names.ts';
 import { AskDialog, TimeDialog } from './private-dialogs.tsx';
 import { WhichPlace } from './which-place.tsx';
 

@@ -24,6 +24,7 @@ const eve: Schemas['RosterLine'] = {
   family_name: 'Hill',
   attendance: 'in_person',
   state: 'booked',
+  by_themselves: false,
   payment: 'open',
   paid_from: null,
   notes: ['Likes a place near the door'],

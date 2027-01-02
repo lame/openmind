@@ -5,7 +5,8 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::policy::{
-    self, BookingPolicy, FeeFor, LateRule, MissedRule, UnpaidClass, WaitlistRule, WithoutPass,
+    self, BookingPolicy, FeeFor, LateRule, MissedRule, OwnCheckIn, UnpaidClass, WaitlistRule,
+    WithoutPass,
 };
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{
@@ -521,6 +522,8 @@ pub struct RosterLine {
     pub family_name: String,
     pub attendance: Attendance,
     pub state: BookingState,
+    /// They are here, and said so by themselves.
+    pub by_themselves: bool,
     pub payment: Payment,
     /// Set while a visit of a standing time is not due yet: from then on it is taken from a pass.
     #[schemars(with = "Option<String>")]
@@ -549,6 +552,64 @@ pub struct WaitingFee {
 #[serde(deny_unknown_fields)]
 pub struct CheckIn {
     pub studio_id: Id<Studio>,
+    pub booking_id: Id<Booking>,
+}
+
+/// What the caller, and those they may book for, have booked today in a studio where they stand.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetMyArrival {
+    pub studio_id: Id<Studio>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct MyArrival {
+    pub studio_name: String,
+    /// The studio lets people check themselves in. Otherwise `items` is empty.
+    pub is_on: bool,
+    /// The soonest first. Only what is held in the studio and is not over.
+    pub items: Vec<ArrivingFor>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ArrivingFor {
+    pub booking_id: Id<Booking>,
+    pub person_id: Id<Person>,
+    pub given_name: String,
+    pub service_id: Id<Service>,
+    /// Set for a private session.
+    pub appointment_option_id: Option<Id<AppointmentOption>>,
+    pub when: When,
+    /// The studio's clock, which `when` is of.
+    pub time_zone: String,
+    pub step: ArrivalStep,
+    /// From when they can check themselves in.
+    #[schemars(with = "String")]
+    pub opens_at: Timestamp,
+    /// It is still to be paid, at the desk or with a bill.
+    pub to_pay: bool,
+    /// They have yet to fill in a form, such as the waiver.
+    pub form_missing: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ArrivalStep {
+    /// It is too early.
+    Early,
+    /// They can check in now.
+    Open,
+    /// It is too late to do it by themselves. The desk still can.
+    Late,
+    /// They are checked in.
+    Here,
+}
+
+/// The caller came, or someone they may book for. Only for a booking of today, shortly before or
+/// after the start.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CheckMyselfIn {
     pub booking_id: Id<Booking>,
 }
 
@@ -648,6 +709,9 @@ pub struct RuleSet {
     /// themselves. 0 is never.
     #[serde(default = "usual_reminder")]
     pub remind_hours: Within<u16, 0, { EARLIEST_REMINDER_HOURS }>,
+    /// Whether clients can check themselves in with their phone, from a tag or a code at the desk.
+    #[serde(default = "usual_own_check_in")]
+    pub own_check_in: OwnCheckIn,
 }
 
 fn usual_fee_for() -> FeeFor {
@@ -660,6 +724,10 @@ fn usual_unpaid_class() -> UnpaidClass {
 
 fn usual_reminder() -> Within<u16, 0, { EARLIEST_REMINDER_HOURS }> {
     BookingPolicy::default().remind_hours.into()
+}
+
+fn usual_own_check_in() -> OwnCheckIn {
+    BookingPolicy::default().own_check_in
 }
 
 macro_rules! same_rules {
@@ -707,6 +775,7 @@ macro_rules! same_rules {
                         let $number = rules.remind_hours;
                         $read
                     },
+                    own_check_in: rules.own_check_in,
                 }
             }
         }

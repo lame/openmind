@@ -1662,6 +1662,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/bookings/check-in": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Check myself in
+         * @description Notes that the person who asks, or someone they may book for, is in the studio. Only where the studio allows it, from half an hour before the start to a quarter of an hour after it.
+         */
+        readonly post: operations["check_myself_in"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/bookings/create": {
         readonly parameters: {
             readonly query?: never;
@@ -6314,6 +6334,26 @@ export interface paths {
          * @description The name and roles of the person who asks.
          */
         readonly get: operations["get_me"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/arrival": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What I am here for
+         * @description What the person who asks, and those they may book for, have booked today in the studio where they stand, and whether they can check themselves in now.
+         */
+        readonly get: operations["get_my_arrival"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -12313,6 +12353,25 @@ export interface components {
         readonly ArchiveTag: {
             readonly tag_id: string;
         };
+        readonly ArrivalStep: "early" | "open" | "late" | "here";
+        readonly ArrivingFor: {
+            /** @description Set for a private session. */
+            readonly appointment_option_id?: string | null;
+            readonly booking_id: string;
+            /** @description They have yet to fill in a form, such as the waiver. */
+            readonly form_missing: boolean;
+            readonly given_name: string;
+            /** @description From when they can check themselves in. */
+            readonly opens_at: string;
+            readonly person_id: string;
+            readonly service_id: string;
+            readonly step: components["schemas"]["ArrivalStep"];
+            /** @description The studio's clock, which `when` is of. */
+            readonly time_zone: string;
+            /** @description It is still to be paid, at the desk or with a bill. */
+            readonly to_pay: boolean;
+            readonly when: components["schemas"]["When"];
+        };
         readonly AskApproval: {
             readonly post_id: string;
             /** Format: uint32 */
@@ -13953,6 +14012,13 @@ export interface components {
         /** @description Asks which cards of the caller Stripe keeps. A page sends it when the form says that it is done. */
         readonly CheckMyCards: {
             readonly studio_id: string;
+        };
+        /**
+         * @description The caller came, or someone they may book for. Only for a booking of today, shortly before or
+         *     after the start.
+         */
+        readonly CheckMyselfIn: {
+            readonly booking_id: string;
         };
         readonly Checkout: {
             /** @description From a website, while something is left to pay by card. No payment has begun yet. */
@@ -17699,6 +17765,13 @@ export interface components {
             /** @description The text to copy to the new instance. */
             readonly ticket: string;
         };
+        readonly MyArrival: {
+            /** @description The studio lets people check themselves in. Otherwise `items` is empty. */
+            readonly is_on: boolean;
+            /** @description The soonest first. Only what is held in the studio and is not over. */
+            readonly items: readonly components["schemas"]["ArrivingFor"][];
+            readonly studio_name: string;
+        };
         readonly MyCalendar: {
             /** @description Missing if it is not connected. */
             readonly connection?: components["schemas"]["ConnectionInfo"] | null;
@@ -18521,6 +18594,11 @@ export interface components {
              */
             readonly total: Cents;
         };
+        /**
+         * @description Whether clients say by themselves that they are there, from a tag or a code at the desk.
+         * @enum {string}
+         */
+        readonly OwnCheckIn: "off" | "on";
         /** @description The person who may do everything. More owners can be added later. */
         readonly Owner: {
             readonly email: string;
@@ -20510,6 +20588,8 @@ export interface components {
         readonly RosterLine: {
             readonly attendance: components["schemas"]["Attendance"];
             readonly booking_id: string;
+            /** @description They are here, and said so by themselves. */
+            readonly by_themselves: boolean;
             readonly family_name: string;
             /** @description What they will be asked to pay for a late cancel or a missed visit, unless you let it pass. */
             readonly fee?: components["schemas"]["WaitingFee"] | null;
@@ -20566,6 +20646,11 @@ export interface components {
             readonly offer_minutes: number;
             /** @description How many days before the start booking opens. */
             readonly opens_days: number;
+            /**
+             * @description Whether clients can check themselves in with their phone, from a tag or a code at the desk.
+             * @default off
+             */
+            readonly own_check_in: components["schemas"]["OwnCheckIn"];
             /** @description In these last minutes nobody is moved up from the waitlist. */
             readonly quiet_minutes: number;
             /**
@@ -26539,6 +26624,47 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ClassesToChangeTo"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly check_myself_in: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "booking_id": "bkg_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CheckMyselfIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description A problem */
@@ -36032,6 +36158,37 @@ export interface operations {
             };
         };
     };
+    readonly get_my_arrival: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyArrival"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly note_arrival: {
         readonly parameters: {
             readonly query?: never;
@@ -43842,6 +43999,7 @@ export interface operations {
                  *         "no_show_fee": 0,
                  *         "offer_minutes": 60,
                  *         "opens_days": 60,
+                 *         "own_check_in": "off",
                  *         "quiet_minutes": 120,
                  *         "remind_hours": 24,
                  *         "unpaid_class": "email_bill",

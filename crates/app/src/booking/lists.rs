@@ -35,7 +35,7 @@ use crate::plan::when;
 pub(super) const MOST_COMING: u32 = 200;
 const MOST_PAST: u32 = 50;
 
-fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
+pub(super) fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
     match (paid, row.state) {
         (PaidWith::Pass, _) => Payment::Pass,
         (PaidWith::Bill, _) => Payment::Bill,
@@ -58,7 +58,7 @@ fn payment(row: &BookingRow, paid: PaidWith) -> Payment {
 }
 
 /// From when a visit of a standing time is taken from a pass, while it is not due yet.
-fn paid_from(
+pub(super) fn paid_from(
     session: &SessionRow,
     payment: Payment,
     limit: Timestamp,
@@ -131,6 +131,7 @@ fn line(
         family_name: row.name.family,
         attendance: row.booking.mode,
         state: row.booking.state,
+        by_themselves: row.is_own_check_in,
         first_visit: row.is_first_visit,
     })
 }

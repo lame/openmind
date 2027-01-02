@@ -1708,6 +1708,92 @@
         ],
         "type": "object"
       },
+      "ArrivalStep": {
+        "oneOf": [
+          {
+            "const": "early",
+            "description": "It is too early.",
+            "type": "string"
+          },
+          {
+            "const": "open",
+            "description": "They can check in now.",
+            "type": "string"
+          },
+          {
+            "const": "late",
+            "description": "It is too late to do it by themselves. The desk still can.",
+            "type": "string"
+          },
+          {
+            "const": "here",
+            "description": "They are checked in.",
+            "type": "string"
+          }
+        ]
+      },
+      "ArrivingFor": {
+        "properties": {
+          "appointment_option_id": {
+            "description": "Set for a private session.",
+            "pattern": "^opt_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "form_missing": {
+            "description": "They have yet to fill in a form, such as the waiver.",
+            "type": "boolean"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "opens_at": {
+            "description": "From when they can check themselves in.",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "service_id": {
+            "pattern": "^svc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "step": {
+            "$ref": "#/components/schemas/ArrivalStep"
+          },
+          "time_zone": {
+            "description": "The studio's clock, which `when` is of.",
+            "type": "string"
+          },
+          "to_pay": {
+            "description": "It is still to be paid, at the desk or with a bill.",
+            "type": "boolean"
+          },
+          "when": {
+            "$ref": "#/components/schemas/When"
+          }
+        },
+        "required": [
+          "booking_id",
+          "person_id",
+          "given_name",
+          "service_id",
+          "when",
+          "time_zone",
+          "step",
+          "opens_at",
+          "to_pay",
+          "form_missing"
+        ],
+        "type": "object"
+      },
       "AskApproval": {
         "additionalProperties": false,
         "properties": {
@@ -6694,6 +6780,20 @@
         },
         "required": [
           "studio_id"
+        ],
+        "type": "object"
+      },
+      "CheckMyselfIn": {
+        "additionalProperties": false,
+        "description": "The caller came, or someone they may book for. Only for a booking of today, shortly before or\nafter the start.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id"
         ],
         "type": "object"
       },
@@ -19810,6 +19910,30 @@
         ],
         "type": "object"
       },
+      "MyArrival": {
+        "properties": {
+          "is_on": {
+            "description": "The studio lets people check themselves in. Otherwise `items` is empty.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "The soonest first. Only what is held in the studio and is not over.",
+            "items": {
+              "$ref": "#/components/schemas/ArrivingFor"
+            },
+            "type": "array"
+          },
+          "studio_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_name",
+          "is_on",
+          "items"
+        ],
+        "type": "object"
+      },
       "MyCalendar": {
         "properties": {
           "connection": {
@@ -22481,6 +22605,14 @@
           "currency"
         ],
         "type": "object"
+      },
+      "OwnCheckIn": {
+        "description": "Whether clients say by themselves that they are there, from a tag or a code at the desk.",
+        "enum": [
+          "off",
+          "on"
+        ],
+        "type": "string"
       },
       "Owner": {
         "additionalProperties": false,
@@ -29648,6 +29780,10 @@
             "pattern": "^bkg_[0-9a-z]{26}$",
             "type": "string"
           },
+          "by_themselves": {
+            "description": "They are here, and said so by themselves.",
+            "type": "boolean"
+          },
           "family_name": {
             "type": "string"
           },
@@ -29705,6 +29841,7 @@
           "family_name",
           "attendance",
           "state",
+          "by_themselves",
           "payment",
           "first_visit",
           "form_missing",
@@ -29807,6 +29944,11 @@
             "minimum": 1,
             "type": "integer",
             "x-typed": "whole"
+          },
+          "own_check_in": {
+            "$ref": "#/components/schemas/OwnCheckIn",
+            "default": "off",
+            "description": "Whether clients can check themselves in with their phone, from a tag or a code at the desk."
           },
           "quiet_minutes": {
             "description": "In these last minutes nobody is moved up from the waitlist.",
@@ -43136,6 +43278,62 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/bookings/check-in": {
+      "post": {
+        "description": "Notes that the person who asks, or someone they may book for, is in the studio. Only where the studio allows it, from half an hour before the start to a quarter of an hour after it.",
+        "operationId": "check_myself_in",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "booking_id": "bkg_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/CheckMyselfIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Check myself in",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/bookings/create": {
       "post": {
         "description": "Books a place for the person who asks, or for someone they look after, and takes the visit from a pass. Also takes a place that was offered from the waitlist. When it is full it is refused, unless `wait` asks for a place in line.",
@@ -55972,6 +56170,47 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/me/arrival": {
+      "get": {
+        "description": "What the person who asks, and those they may book for, have booked today in the studio where they stand, and whether they can check themselves in now.",
+        "operationId": "get_my_arrival",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyArrival"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What I am here for",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/arrivals/note": {
       "post": {
         "description": "Remembers the marketing plan whose link brought the person who asks, so that the studio sees what the plan brought in.",
@@ -66918,6 +67157,7 @@
                   "no_show_fee": 0,
                   "offer_minutes": 60,
                   "opens_days": 60,
+                  "own_check_in": "off",
                   "quiet_minutes": 120,
                   "remind_hours": 24,
                   "unpaid_class": "email_bill",

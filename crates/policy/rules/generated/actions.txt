@@ -422,6 +422,8 @@ book_session: by.about of.owner of.family hidden scope.book_for_me
 cancel_booking: by.about of.owner of.family hidden scope.book_for_me
 list_classes_to_change_to: by.about of.owner of.family hidden scope.my_schedule
 change_class: by.about of.owner of.family hidden scope.book_for_me
+get_my_arrival: open.signed_in pages.ours people.only
+check_myself_in: by.about of.owner of.family hidden pages.ours people.only
 get_my_family: open.signed_in scope.my_schedule
 get_my_reminders: by.about of.owner of.family hidden scope.my_schedule
 set_my_reminders: by.about of.owner of.family hidden people.only

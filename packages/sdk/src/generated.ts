@@ -2463,6 +2463,11 @@ export interface components {
             readonly total: Cents;
         };
         /**
+         * @description Whether clients say by themselves that they are there, from a tag or a code at the desk.
+         * @enum {string}
+         */
+        readonly OwnCheckIn: "off" | "on";
+        /**
          * @description A place in a class that an order is for, as it is now. An order can be paid and the place be
          *     gone: then they have the pass, and the page must say so.
          */
@@ -2874,6 +2879,11 @@ export interface components {
             readonly offer_minutes: number;
             /** @description How many days before the start booking opens. */
             readonly opens_days: number;
+            /**
+             * @description Whether clients can check themselves in with their phone, from a tag or a code at the desk.
+             * @default off
+             */
+            readonly own_check_in?: components["schemas"]["OwnCheckIn"];
             /** @description In these last minutes nobody is moved up from the waitlist. */
             readonly quiet_minutes: number;
             /**

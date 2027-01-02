@@ -120,6 +120,14 @@ const bookings = createRoute({
   path: '/bookings',
   component: () => <Visits entry={entry} />,
 });
+const Here = lazyRouteComponent(() => import('../features/here/here-page.tsx'), 'HerePage');
+/** The tag and the code at the desk lead here. They are printed, so the address never changes. */
+const here = createRoute({
+  getParentRoute: () => root,
+  path: '/here',
+  validateSearch: readPlace,
+  component: () => <Here studio={here.useSearch().studio} entry={entry} />,
+});
 const readWish = (search: Record<string, unknown>): Wish => {
   const option = text(search['option']);
   return { ...readPlace(search), ...(option !== '' && { option }) };
@@ -796,6 +804,14 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
+    path: '/check-in',
+    component: lazyRouteComponent(
+      () => import('../features/settings/own-check-in.tsx'),
+      'OwnCheckIn',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
     path: '/forms',
     component: lazyRouteComponent(
       () => import('../features/settings/forms-settings.tsx'),
@@ -1277,6 +1293,7 @@ const routeTree = root.addChildren([
   home,
   ownHome,
   bookings,
+  here,
   book,
   today,
   privateDesk,

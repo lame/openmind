@@ -22,6 +22,7 @@ import { notes } from './texts/notes.ts';
 import { options } from './texts/options.ts';
 import { products } from './texts/products.ts';
 import { proposals } from './texts/proposals.ts';
+import { ownCheckIn } from './texts/own-check-in.ts';
 import { rules } from './texts/rules.ts';
 import { sales } from './texts/sales.ts';
 import { setUp } from './texts/set-up.ts';
@@ -57,6 +58,7 @@ export const staff = (language: AppLanguage) => ({
   deskPage: desk[language],
   deskComputersPage: deskComputers[language],
   optionsPage: options[language],
+  ownCheckInPage: ownCheckIn[language],
   rulesPage: rules[language],
   formsPage: forms[language],
   marketingPage: marketing[language],

@@ -26,9 +26,10 @@ use openmind_contract::board::{
 };
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, ChangeClass, ChangeClassForClient,
-    CheckIn, FindAtDesk, ForgiveBooking, GetBookingOptions, GetBookingRules, GetFeeTerms,
-    GetLateCost, GetRoster, GoLive, ListClassesToChangeTo, ListClientBookings, ListClientPasses,
-    ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
+    CheckIn, CheckMyselfIn, FindAtDesk, ForgiveBooking, GetBookingOptions, GetBookingRules,
+    GetFeeTerms, GetLateCost, GetMyArrival, GetRoster, GoLive, ListClassesToChangeTo,
+    ListClientBookings, ListClientPasses, ListMyBookings, ListMyPasses, MarkNoShow,
+    SetBookingRules, UndoCheckIn, UsePass,
 };
 use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
@@ -397,6 +398,8 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.command::<CancelBooking>();
     visitor.query::<ListClassesToChangeTo>();
     visitor.command::<ChangeClass>();
+    visitor.query::<GetMyArrival>();
+    visitor.command::<CheckMyselfIn>();
     visitor.query::<GetMyFamily>();
     visitor.query::<GetMyReminders>();
     visitor.command::<SetMyReminders>();

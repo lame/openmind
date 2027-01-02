@@ -368,6 +368,8 @@ it("runs every action's example on the platform's database", async () => {
     'cancel_booking failed: NotFound',
     'list_classes_to_change_to failed: NotFound',
     'change_class failed: NotFound',
+    'get_my_arrival failed: NotFound',
+    'check_myself_in failed: NotFound',
     'get_roster failed: NotFound',
     'find_at_desk failed: NotFound',
     'book_for_client failed: NotFound',

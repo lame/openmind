@@ -248,6 +248,9 @@ export const browser: Platform = {
   chance,
   shrink,
   saveCode,
+  print: () => {
+    window.print();
+  },
   saveFile,
   saveText,
   // eslint-disable-next-line no-restricted-syntax -- the one place where the time comes in
