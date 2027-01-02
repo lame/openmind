@@ -16,6 +16,11 @@ pub enum HistoryKind {
     TagsChanged,
     LevelsChanged,
     FormSigned,
+    /// The paper of a signed form was scanned.
+    FormScanned,
+    FormScanRemoved,
+    /// Staff took back that a form was signed on paper.
+    FormNotSigned,
     Archived,
     Restored,
     Erased,

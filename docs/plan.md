@@ -187,6 +187,7 @@ What came up when a day was played at phone size: links in emails ([#260](https:
 ([#262](https://github.com/lame/openmind/issues/262)), and five small things ([#263](https://github.com/lame/openmind/issues/263)),
 and long procedures in steps that are kept ([#281](https://github.com/lame/openmind/issues/281)).
 Photos of clients, so that the desk knows who is there ([#291](https://github.com/lame/openmind/issues/291)).
+The pages of forms signed on paper are kept, and what was signed stays as long as the client ([#309](https://github.com/lame/openmind/issues/309), its server; the screens are open).
 
 **For v0.1:**
 

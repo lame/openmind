@@ -18,7 +18,7 @@ use openmind_core::telling::EARLIEST_REMINDER_HOURS;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::forms::MissingForm;
+use crate::forms::{FormToScan, MissingForm};
 use crate::people::PersonLine;
 use crate::problem::ProblemCode;
 use crate::saved_cards::SavedCard;
@@ -413,6 +413,8 @@ pub struct PersonAtDesk {
     pub bookings: Vec<BookingAtDesk>,
     /// What they still have to sign before what they have booked.
     pub missing_forms: Vec<MissingForm>,
+    /// What they signed on paper and nobody has scanned yet.
+    pub to_scan: Vec<FormToScan>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

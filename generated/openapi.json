@@ -7963,7 +7963,7 @@
             "type": "string"
           },
           "kept_closed": {
-            "description": "It was written down later, and does not open an account that keeps a card or answers to forms.\nThey sign in as before and prove it, or a manager lets them in with it.",
+            "description": "It was written down later, and does not open an account that keeps a card, answers to forms or\ntheir scans.\nThey sign in as before and prove it, or a manager lets them in with it.",
             "type": "boolean"
           },
           "main": {
@@ -12101,6 +12101,17 @@
           "on_paper": {
             "type": "boolean"
           },
+          "pages": {
+            "description": "The paper as it was scanned.",
+            "items": {
+              "$ref": "#/components/schemas/FormPage"
+            },
+            "type": "array"
+          },
+          "pages_hidden": {
+            "description": "There are pages, but whoever asks may not see them: a health question is on them.",
+            "type": "boolean"
+          },
           "signed_at": {
             "type": "string"
           },
@@ -12117,6 +12128,8 @@
           "hidden",
           "by_guardian",
           "on_paper",
+          "pages",
+          "pages_hidden",
           "signed_at"
         ],
         "type": "object"
@@ -13986,6 +13999,23 @@
           }
         ]
       },
+      "FormPage": {
+        "description": "A page of a scanned form, or a PDF with all of them.",
+        "properties": {
+          "address": {
+            "description": "Where the app loads it from. No program can.",
+            "type": "string"
+          },
+          "is_pdf": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "is_pdf"
+        ],
+        "type": "object"
+      },
       "FormSigned": {
         "properties": {
           "form_answer_id": {
@@ -13995,6 +14025,32 @@
         },
         "required": [
           "form_answer_id"
+        ],
+        "type": "object"
+      },
+      "FormToScan": {
+        "description": "A form on paper whose scan is missing.",
+        "properties": {
+          "form_answer_id": {
+            "pattern": "^fan_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "signed_at": {
+            "description": "When the desk saw it.",
+            "type": "string"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By language.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "form_answer_id",
+          "title",
+          "signed_at"
         ],
         "type": "object"
       },
@@ -15298,6 +15354,7 @@
               "tags_changed",
               "levels_changed",
               "form_signed",
+              "form_scan_removed",
               "archived",
               "restored",
               "erased",
@@ -15332,6 +15389,16 @@
           {
             "const": "consent_changed",
             "description": "What they said about news and offers.",
+            "type": "string"
+          },
+          {
+            "const": "form_scanned",
+            "description": "The paper of a signed form was scanned.",
+            "type": "string"
+          },
+          {
+            "const": "form_not_signed",
+            "description": "Staff took back that a form was signed on paper.",
             "type": "string"
           },
           {
@@ -24738,13 +24805,21 @@
           },
           "person": {
             "$ref": "#/components/schemas/PersonLine"
+          },
+          "to_scan": {
+            "description": "What they signed on paper and nobody has scanned yet.",
+            "items": {
+              "$ref": "#/components/schemas/FormToScan"
+            },
+            "type": "array"
           }
         },
         "required": [
           "person",
           "passes",
           "bookings",
-          "missing_forms"
+          "missing_forms",
+          "to_scan"
         ],
         "type": "object"
       },
@@ -28536,6 +28611,30 @@
         },
         "required": [
           "flag_trigger_id"
+        ],
+        "type": "object"
+      },
+      "RemoveFormScan": {
+        "additionalProperties": false,
+        "description": "Deletes all pages of a form, such as when they can't be read. Its scan is missing then.",
+        "properties": {
+          "form_answer_id": {
+            "pattern": "^fan_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "never_signed": {
+            "default": false,
+            "description": "The client never signed it: it was the paper of someone else. They are asked for it again.",
+            "type": "boolean"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "form_answer_id"
         ],
         "type": "object"
       },
@@ -33123,6 +33222,12 @@
             "description": "On paper, which staff saw.",
             "type": "boolean"
           },
+          "pages": {
+            "description": "How many pages of the paper are kept. On paper and with none, the scan is missing.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "signed_at": {
             "type": "string"
           },
@@ -33141,6 +33246,7 @@
           "title",
           "signed_at",
           "on_paper",
+          "pages",
           "counts"
         ],
         "type": "object"
@@ -56736,7 +56842,7 @@
     },
     "/api/v1/me/forms/one": {
       "get": {
-        "description": "A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them.",
+        "description": "A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them, and no scan with a health question.",
         "operationId": "get_my_form",
         "parameters": [
           {
@@ -61754,7 +61860,7 @@
     },
     "/api/v1/people/forms/on-paper": {
       "post": {
-        "description": "Notes that the desk saw this form signed on paper, so the client is not asked for it again.",
+        "description": "Notes that the desk saw this form signed on paper, so the client is not asked for it again. Its scan is missing until someone adds it.",
         "operationId": "note_paper_form",
         "parameters": [
           {
@@ -61858,6 +61964,64 @@
           }
         },
         "summary": "A form a client signed",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/forms/scan/remove": {
+      "post": {
+        "description": "Deletes the pages of a form that was signed on paper. The form stays noted, and its scan is missing, or it was never signed, and the client is asked for it again. Only for managers.",
+        "operationId": "remove_form_scan",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "form_answer_id": "fan_00000000010000000000000000",
+                "never_signed": false,
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveFormScan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove the scan of a form",
         "x-studio-sites": false
       }
     },

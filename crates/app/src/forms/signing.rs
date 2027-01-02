@@ -21,6 +21,7 @@ use openmind_ports::repos::forms::{AnswerRow, EditionRow, SignedHow, SignedRow};
 use openmind_ports::repos::{DomainEvent, Repos};
 
 use super::form;
+use super::scans::{Side, listed};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::booking::{sees_who_comes, works_the_desk};
@@ -31,19 +32,17 @@ use crate::people::known;
 use crate::plan::setting;
 
 /// What a list of signed forms shows.
-const MOST_SIGNED: u32 = 100;
+pub(crate) const MOST_SIGNED: u32 = 100;
 const MOST_A_DAY: usize = 20;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
-/// Without a visit, 730 days. Then the answers are deleted.
-pub const ANSWERS_KEPT: SignedDuration = SignedDuration::from_hours(730 * 24);
 
-fn titles(body: &FormBody) -> BTreeMap<String, String> {
+pub(crate) fn titles(body: &FormBody) -> BTreeMap<String, String> {
     let copy = body.copy.iter();
     copy.map(|(language, copy)| (language.clone(), copy.title.clone()))
         .collect()
 }
 
-fn is_on_paper(row: &AnswerRow) -> bool {
+pub(crate) fn is_on_paper(row: &AnswerRow) -> bool {
     match row.how {
         SignedHow::Here(_) => false,
         SignedHow::OnPaper(_) => true,
@@ -61,6 +60,7 @@ fn signed_forms(
         kind: row.kind,
         on_paper: is_on_paper(&row.answer),
         counts: row.is_current && row.answer.expires_at.is_none_or(|end| end > ask.now),
+        pages: row.pages,
         form_answer_id: row.answer.id,
         form_id: row.answer.form,
         signed_at: row.answer.signed_at,
@@ -129,7 +129,7 @@ impl Query for ListMyForms {
 }
 
 /// The edition that is asked for now, if it is the one that was read.
-fn current(
+pub(crate) fn current(
     id: &Id<ClientForm>,
     read: u32,
     repos: &dyn Repos,
@@ -143,7 +143,7 @@ fn current(
     Ok((row.kind, edition.ok_or(ProblemCode::NotFound)?))
 }
 
-fn check_active(person: &Id<Person>, repos: &dyn Repos) -> Result<(), Stop> {
+pub(crate) fn check_active(person: &Id<Person>, repos: &dyn Repos) -> Result<(), Stop> {
     if known(person, repos)?.presence == Presence::Active {
         Ok(())
     } else {
@@ -214,13 +214,17 @@ fn opened(row: &AnswerRow, ask: &Ask<'_>) -> Result<Option<Answers>, DbFault> {
     read.map(Some).map_err(|_| DbFault::Corrupt { column })
 }
 
-fn keep(row: AnswerRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FormSigned, Stop> {
-    repos.forms().add_answer(&row)?;
+pub(crate) fn add(row: &AnswerRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
+    repos.forms().add_answer(row)?;
     let event = DomainEvent::FormSigned {
-        person: row.person,
-        form: row.form,
+        person: row.person.clone(),
+        form: row.form.clone(),
     };
-    repos.events().add(&event, ask.actor, ask.now)?;
+    repos.events().add(&event, ask.actor, ask.now)
+}
+
+fn keep(row: AnswerRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FormSigned, Stop> {
+    add(&row, repos, ask)?;
     Ok(FormSigned {
         form_answer_id: row.id,
     })
@@ -287,7 +291,13 @@ impl Command for SignForm {
     }
 }
 
-fn filled(row: SignedRow, sees: Sees, ask: &Ask<'_>) -> Result<FilledForm, Stop> {
+fn filled(
+    row: SignedRow,
+    (side, sees): (Side<'_>, Sees),
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<FilledForm, Stop> {
+    let (pages, pages_hidden) = listed(&row, sees, side, repos)?;
     let answers = opened(&row.answer, ask)?;
     let (answers, hidden) = match (answers, sees) {
         (Some(answers), Sees::NotSensitive) => {
@@ -308,11 +318,13 @@ fn filled(row: SignedRow, sees: Sees, ask: &Ask<'_>) -> Result<FilledForm, Stop>
         hidden,
         signed_name: row.answer.signed_name,
         by_guardian,
+        pages,
+        pages_hidden,
         signed_at: row.answer.signed_at,
     })
 }
 
-fn signed(id: &Id<FormAnswer>, repos: &dyn Repos) -> Result<SignedRow, Stop> {
+pub(crate) fn signed(id: &Id<FormAnswer>, repos: &dyn Repos) -> Result<SignedRow, Stop> {
     Ok(repos.forms().signed(id)?.ok_or(ProblemCode::NotFound)?)
 }
 
@@ -322,7 +334,7 @@ impl Query for GetMyForm {
         name: "get_my_form",
         path: "/api/v1/me/forms/one",
         title: "A form I signed",
-        description: "A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them.",
+        description: "A form as the person who asks, or someone they look after, filled it in. A guardian sees sensitive answers only if they gave them, and no scan with a health question.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -346,29 +358,33 @@ impl Query for GetMyForm {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<FilledForm, Stop> {
         let row = signed(&self.form_answer_id, repos)?;
-        on_behalf_of(Some(&row.answer.person), repos, ask)?;
-        // Staff can make anyone a guardian, so that alone opens nothing sensitive.
-        let caller = ask.person()?;
-        let is_theirs =
-            row.answer.person == *caller || row.answer.how == SignedHow::Here(caller.clone());
-        let sees = if is_theirs {
-            Sees::Everything
-        } else {
-            Sees::NotSensitive
-        };
-        filled(row, sees, ask)
+        let sees = sees_own(&row.answer, repos, ask)?;
+        filled(row, (Side::Themselves, sees), repos, ask)
     }
+}
+
+/// What someone reads of a form of their own, or of someone they look after.
+pub(crate) fn sees_own(row: &AnswerRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Sees, Stop> {
+    on_behalf_of(Some(&row.person), repos, ask)?;
+    // Staff can make anyone a guardian, so that alone opens nothing sensitive.
+    let caller = ask.person()?;
+    let is_theirs = row.person == *caller || row.how == SignedHow::Here(caller.clone());
+    Ok(if is_theirs {
+        Sees::Everything
+    } else {
+        Sees::NotSensitive
+    })
 }
 
 /// What of the answers someone who works here may read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Sees {
+pub(crate) enum Sees {
     Everything,
     NotSensitive,
 }
 
 /// Instructors read what their own clients said, from the booking until a day after the visit.
-fn sees(
+pub(crate) fn sees(
     client: &Id<Person>,
     studio: &Id<Studio>,
     repos: &dyn Repos,
@@ -455,7 +471,7 @@ impl Query for GetClientForm {
         setting(&self.studio_id, repos, ask)?;
         let row = signed(&self.form_answer_id, repos)?;
         let sees = sees(&row.answer.person, &self.studio_id, repos, ask)?;
-        filled(row, sees, ask)
+        filled(row, (Side::Staff(&self.studio_id), sees), repos, ask)
     }
 }
 
@@ -465,7 +481,7 @@ impl Command for NotePaperForm {
         name: "note_paper_form",
         path: "/api/v1/people/forms/on-paper",
         title: "Note a form signed on paper",
-        description: "Notes that the desk saw this form signed on paper, so the client is not asked for it again.",
+        description: "Notes that the desk saw this form signed on paper, so the client is not asked for it again. Its scan is missing until someone adds it.",
         from: CalledFrom::OwnPages,
         scope: None,
     };
@@ -488,17 +504,25 @@ impl Command for NotePaperForm {
         setting(&self.studio_id, repos, ask)?;
         check_active(&self.person_id, repos)?;
         let (_, edition) = current(&self.form_id, self.edition, repos)?;
-        let row = AnswerRow {
-            id: ask.new_id()?,
-            form: edition.form,
-            edition: edition.edition,
-            person: self.person_id.clone(),
-            how: SignedHow::OnPaper(ask.person()?.clone()),
-            answers: None,
-            signed_name: None,
-            signed_at: ask.now,
-            expires_at: expires_at(ask.now, edition.valid_days),
-        };
-        keep(row, repos, ask)
+        keep(paper(edition, self.person_id.clone(), ask)?, repos, ask)
     }
+}
+
+/// A form that whoever asks saw signed on paper.
+pub(crate) fn paper(
+    edition: EditionRow,
+    person: Id<Person>,
+    ask: &Ask<'_>,
+) -> Result<AnswerRow, Stop> {
+    Ok(AnswerRow {
+        id: ask.new_id()?,
+        form: edition.form,
+        edition: edition.edition,
+        person,
+        how: SignedHow::OnPaper(ask.person()?.clone()),
+        answers: None,
+        signed_name: None,
+        signed_at: ask.now,
+        expires_at: expires_at(ask.now, edition.valid_days),
+    })
 }

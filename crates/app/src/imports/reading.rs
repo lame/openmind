@@ -20,8 +20,8 @@ use super::erased;
 use super::files::parts;
 use super::job::{PAST_AT_ONCE as SWEPT_AT_ONCE, Went, change, in_step};
 use super::round::Round;
-use super::sealed::Sealed;
 use crate::action::Ask;
+use crate::sealed::Sealed;
 
 /// More than the longest rows of a step, and no more than two parts of a file in memory.
 const PIECE: u64 = 256 * 1024;
@@ -103,7 +103,7 @@ pub(super) async fn read(
     let row = row.ok_or(DbFault::Corrupt {
         column: "step_json",
     })?;
-    let piece = piece((row, at), &Sealed::new(files, ask)).await?;
+    let piece = piece((row, at), &Sealed::new(files, ask, Purpose::ImportFile)).await?;
     in_step((store, import), ask, |repos| match &piece {
         Some(piece) => keep(piece, import, repos, ask),
         None => stop(import, repos),

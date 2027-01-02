@@ -486,6 +486,13 @@ CREATE TABLE service_tags (
   PRIMARY KEY (service_id, tag_id)
 ) STRICT, WITHOUT ROWID;
 
+-- The pages of a form signed on paper, as the desk scanned them. Their bytes are sealed in the bucket.
+CREATE TABLE form_pages (
+  form_answer_id TEXT NOT NULL REFERENCES form_answers ON DELETE CASCADE,
+  place INTEGER NOT NULL CHECK (place > 0),
+  page_file_id TEXT NOT NULL UNIQUE REFERENCES files ON DELETE CASCADE,
+  PRIMARY KEY (form_answer_id, place)
+) STRICT, WITHOUT ROWID;
 CREATE TABLE service_forms (
   service_id TEXT NOT NULL REFERENCES services,
   form_id TEXT NOT NULL REFERENCES forms,

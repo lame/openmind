@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use openmind_contract::bookings::{BookSession, BookingMade, CheckIn, GetRoster, Roster};
+use openmind_contract::bookings::{BookSession, GetRoster, Roster};
 use openmind_contract::forms::{
     ArchiveForm, AskedFor, ChangeForm, ClientForms, CreateForm, FilledForm, FormCreated, FormInfo,
     FormSigned, Forms, GetClientForm, GetMyForm, ListClientForms, ListMyForms, MyForms,
@@ -443,40 +443,19 @@ fn wrong_forms_and_answers_are_refused() {
 }
 
 #[test]
-fn answers_are_forgotten_two_years_after_the_last_visit() {
+fn what_was_signed_stays_for_as_long_as_the_client() {
     let mut asking = Asking::open();
-    let booked: BookingMade = read(asking.desk.book(EVE, &asking.class));
-    asking.sign(EVE, 1);
     let flo = asking.sign(FLO, 1);
-    let kept = "SELECT count(*) AS n FROM form_answers WHERE answers_sealed IS NOT NULL";
-    let run = |asking: &Asking| {
-        let office = &asking.desk.classes.office;
-        let actor = office.person(ANA);
-        let ask = Ask {
-            now: office.now,
-            ..office.studio.ask(&actor)
-        };
-        run_at_once(&office.studio.store, &ask).unwrap();
-        office.studio.count(kept)
+    asking.desk.at("2037-01-05T15:00:00Z");
+    let office = &asking.desk.classes.office;
+    let actor = office.person(ANA);
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(&actor)
     };
-    let came = CheckIn {
-        studio_id: id(1),
-        booking_id: booked.booking_id,
-    };
-    asking.desk.at("2027-01-08T23:00:00Z");
-    assert!(asking.desk.act(CY, &came).is_ok());
-    asking.desk.at("2029-01-04T13:00:00Z");
-    assert_eq!(run(&asking), 2);
-    // Eve came three days later than Flo signed, and Flo never did.
-    asking.desk.at("2029-01-05T15:00:00Z");
-    assert_eq!(run(&asking), 1);
+    run_at_once(&office.studio.store, &ask).unwrap();
     let form: FilledForm = read(asking.opens(ANA, &flo));
-    assert_eq!(form.answers, None);
-    assert!(!form.on_paper);
-    // If she comes back she is asked again.
-    assert!(!asking.mine(FLO).signed[0].counts);
-    asking.desk.at("2029-01-09T00:00:00Z");
-    assert_eq!(run(&asking), 0);
+    assert_eq!(form.answers, Some(answers()));
 }
 
 #[test]

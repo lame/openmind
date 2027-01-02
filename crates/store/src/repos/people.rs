@@ -118,7 +118,7 @@ impl<S: Sql> PeopleRepo for SqlRepos<'_, S> {
         // A child has a guardian and never signs in, unless they work here. An address that staff
         // wrote down counts only until the person has one that is proven, or staff could sign in as
         // anyone. One that was written down later counts only while there is neither a card, nor an
-        // answer to a form, nor a role.
+        // answer to a form, nor the scan of one, nor a role.
         let sql = concat!(
             "SELECT person_id FROM contact_points JOIN people USING (person_id)
              WHERE kind = 'email' AND value = ? AND state = 'active' AND (sign_in = 1

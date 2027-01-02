@@ -151,6 +151,8 @@ pub struct SignedForm {
     pub expires_at: Option<Timestamp>,
     /// On paper, which staff saw.
     pub on_paper: bool,
+    /// How many pages of the paper are kept. On paper and with none, the scan is missing.
+    pub pages: u32,
     /// If not, it is over, or there is a newer edition that everyone signs again.
     pub counts: bool,
 }
@@ -202,8 +204,20 @@ pub struct FilledForm {
     /// Someone who looks after them signed.
     pub by_guardian: bool,
     pub on_paper: bool,
+    /// The paper as it was scanned.
+    pub pages: Vec<FormPage>,
+    /// There are pages, but whoever asks may not see them: a health question is on them.
+    pub pages_hidden: bool,
     #[schemars(with = "String")]
     pub signed_at: Timestamp,
+}
+
+/// A page of a scanned form, or a PDF with all of them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FormPage {
+    /// Where the app loads it from. No program can.
+    pub address: String,
+    pub is_pdf: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -247,4 +261,34 @@ pub struct NotePaperForm {
     pub form_id: Id<ClientForm>,
     /// The one on the paper.
     pub edition: u32,
+}
+
+/// A form on paper whose scan is missing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FormToScan {
+    pub form_answer_id: Id<FormAnswer>,
+    /// By language.
+    pub title: BTreeMap<String, String>,
+    /// When the desk saw it.
+    #[schemars(with = "String")]
+    pub signed_at: Timestamp,
+}
+
+/// The pages are kept.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FormScanned {
+    pub form_answer_id: Id<FormAnswer>,
+    /// How many there are now.
+    pub pages: u32,
+}
+
+/// Deletes all pages of a form, such as when they can't be read. Its scan is missing then.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RemoveFormScan {
+    pub studio_id: Id<Studio>,
+    pub form_answer_id: Id<FormAnswer>,
+    /// The client never signed it: it was the paper of someone else. They are asked for it again.
+    #[serde(default)]
+    pub never_signed: bool,
 }

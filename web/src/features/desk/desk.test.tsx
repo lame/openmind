@@ -112,6 +112,7 @@ const eveHere: Schemas['PersonAtDesk'] = {
   passes: [ten],
   bookings: [{ visit, check_in_open: true }],
   missing_forms: [],
+  to_scan: [],
 };
 const answers = {
   ...office,

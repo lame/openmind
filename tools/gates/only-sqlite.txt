@@ -221,10 +221,9 @@ repos::flags::list_key | e67cbc3efd7f | ON CONFLICT DO UPDATE requires inference
 repos::flags::note_shown | 3519cb268a09 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::flags::variations | 1bf3721ffa49 | json_each takes no list there
 repos::forms::asked_of | c10fc1a4ccca | column "e.form_id" must appear in the GROUP BY clause or be used in an aggregate function
-repos::forms::forget_answers | e08ca2575fe7 | function min(bigint, bigint) does not exist
 repos::forms::forms | 0945fa5470d7 | collation "nocase" for encoding "UTF8" does not exist
 repos::forms::keep_draft | 01798fa6b54c | column reference "published_at" is ambiguous
-repos::history::HISTORY | 360f7c3aa442 | syntax error at or near "ON"
+repos::history::HISTORY | 7b33f5d231d2 | syntax error at or near "ON"
 repos::imports::COMPARED | 0141526593dc | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
 repos::imports::COMPARED | 7ba41c8b0ece | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too
 repos::imports::COMPARED | 99aed2c773a4 | INTEGER has only 32 bits there: write BIGINT, which SQLite takes too

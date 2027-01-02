@@ -526,6 +526,7 @@ agents: never
   set_hour_limits
   set_pay_period
   set_desk_rules
+  remove_form_scan *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual

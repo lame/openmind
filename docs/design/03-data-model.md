@@ -8,7 +8,7 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 |---|---|
 | Company and places | company, merchants, merchant_lines, studios, locations, rooms, tax_rates |
 | People and access | people, person_photos, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, sign_in_blocks, passwords, passkeys, authenticators, recovery_codes, favorites, desk_computers, desk_pins, desk_turns, sign_in_providers, outside_identities, auth_sessions, devices |
-| Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
+| Client record | tags, person_tags, notes, forms, form_editions, form_answers, form_pages, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests, substitution_noes, service_teachers |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, fee_agreements, fees_due, fee_products, standing_appointments, appointment_requests, client_places |
 | Bookings | bookings, course_enrolments, room_rentals |
@@ -81,7 +81,7 @@ Besides that:
 | Message text | 180 days, then only that it was sent | Company |
 | Web visits | 400 days | Company |
 | Which plan brought a client in | 400 days | Fixed |
-| Health answers in forms | 730 days after the last visit, or after signing if they never came. That a form was signed stays | Later: company, shorter or longer |
+| Forms that were signed, with their answers and the scans of paper | Until the client is erased. Ryan decided that on 2027-01-01 | Nobody |
 | Guests of webinars and meetings, and when they were in the room | 90 days, then only counts. Cloudflare's own record of a past session keeps the first name and the times ([section 26](26-video-live.md)) | Fixed |
 | Events | 400 days in the database, then R2 archive for 7 years | Company |
 | Command receipts | 30 days, because an answer can name a person | Fixed |

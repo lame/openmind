@@ -83,7 +83,7 @@ use openmind_contract::flags::{
 };
 use openmind_contract::forms::{
     ArchiveForm, ChangeForm, CreateForm, GetClientForm, GetMyForm, ListClientForms, ListMyForms,
-    NotePaperForm, PublishForm, SetFormServices, SignForm,
+    NotePaperForm, PublishForm, RemoveFormScan, SetFormServices, SignForm,
 };
 use openmind_contract::gift_cards::{GetGiftCardCode, UseGiftCard, UseGiftCardForClient};
 use openmind_contract::history::GetClientHistory;
@@ -237,7 +237,7 @@ use crate::flags::segments::ListFlagSegments;
 use crate::flags::triggers::ListFlagTriggers;
 use crate::flags::using::GetFlagUse;
 use crate::flags::visitors::ListFlagTestVisitors;
-use crate::forms::ListForms;
+use crate::forms::{ListForms, scans};
 use crate::imports::files;
 use crate::instructors::ListInstructors;
 use crate::journal::ListJournal;
@@ -529,6 +529,7 @@ fn appointments(visitor: &mut impl Visit) {
     visitor.query::<ListClientForms>();
     visitor.query::<GetClientForm>();
     visitor.command::<NotePaperForm>();
+    visitor.command::<RemoveFormScan>();
 }
 
 fn change_sets(visitor: &mut impl Visit) {
@@ -1107,7 +1108,7 @@ pub fn all() -> Vec<Action> {
 }
 
 /// What takes in or gives out a file, so it is no command and no query, with what it asks for.
-pub fn with_files() -> [(Facts, Need); 10] {
+pub fn with_files() -> [(Facts, Need); 13] {
     [
         (files::PART_FACTS, crate::imports::runs_it()),
         (media::UPLOAD, crate::marketing::makes()),
@@ -1119,5 +1120,8 @@ pub fn with_files() -> [(Facts, Need); 10] {
         (photos::SHOW, photos::sees()),
         (photos::UPLOAD_MINE, Need::SignedIn),
         (photos::SHOW_MINE, Need::SignedIn),
+        (scans::UPLOAD, scans::scans()),
+        (scans::SHOW, scans::shows()),
+        (scans::SHOW_MINE, Need::SignedIn),
     ]
 }

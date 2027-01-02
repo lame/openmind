@@ -65,6 +65,9 @@ to change **before** the first studio.
   In an A/B test the new class counts as a class that they booked.
 - What was cancelled late stays in the lists of the client and of staff with what it cost. Before it is done, the page says exactly what it will cost.
 - A form that is missing never stops a booking. Sensitive answers are deleted 730 days after the last visit.
+- A form signed on paper is scanned at the desk. Whoever has no time for that goes on, and the form shows that its scan is missing. Of
+  a form with a health question the scan is for the same few people as the answers, because nobody can take a line out of a picture.
+  So the desk that scans it can't open it again. The desk adds pages, and only a manager removes them, or takes back that the form was signed.
 - A course is joined as a whole. Cancelling one pays nothing back by itself.
 - Reminders go 24 hours before, and each person can change it.
 - For one company, 1,000 people who come within a minute must be served quickly. More may wait ([30](design/30-busiest-day.md)).

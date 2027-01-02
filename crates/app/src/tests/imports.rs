@@ -22,7 +22,7 @@ use openmind_core::import::record::Record;
 use openmind_core::import::{
     ImportPart, ImportSource, NameDecision, NameKind, PastOutcome, TroubleKind,
 };
-use openmind_core::keys::token_hash;
+use openmind_core::keys::{Purpose, token_hash};
 use openmind_ports::backups::Copier as _;
 use openmind_ports::files::{FilePart, Files};
 use openmind_ports::repos::Store;
@@ -38,7 +38,7 @@ use super::second_factor::read;
 use super::*;
 use crate::imports::files::take_part;
 use crate::imports::job;
-use crate::imports::sealed::Sealed;
+use crate::sealed::Sealed;
 
 /// The clock of the office says 2027-01-05, 09:00 in New York.
 const PEOPLE: &str = "Client ID,First Name,Last Name,Email,Mobile Phone,Birth Date,Tags\n\
@@ -650,7 +650,7 @@ fn a_part_opens_only_as_it_was_kept_and_in_its_place() {
     let actor = moving.office.person(ANA);
     let ask = &moving.office.studio.ask(&actor);
     let files = &moving.files;
-    let sealed = Sealed::new(files, ask);
+    let sealed = Sealed::new(files, ask, Purpose::ImportFile);
     assert_eq!(faults_in(&sealed).now_or_never(), Some(String::new()));
 
     let part = |file, number| FilePart {

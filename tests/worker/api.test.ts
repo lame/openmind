@@ -455,6 +455,7 @@ it("runs every action's example on the platform's database", async () => {
     'list_client_forms failed: NotFound',
     'get_client_form failed: NotFound',
     'note_paper_form failed: NotFound',
+    'remove_form_scan failed: NotFound',
     'get_change_set failed: NotFound',
     'apply_changes failed: NotFound',
     'refuse_changes failed: NotFound',

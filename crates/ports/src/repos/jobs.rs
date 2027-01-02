@@ -43,7 +43,7 @@ pub enum JobName {
     BillMemberships,
     /// Writes what memberships earned until today.
     EarnMemberships,
-    /// Deletes what clients answered in forms, long after their last visit.
+    /// Deletes what people began to fill in and left. Its name is from when it deleted old answers too.
     ForgetAnswers,
     /// Plans the emails that remind clients of their visits.
     PlanReminders,

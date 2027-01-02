@@ -102,6 +102,7 @@ mod restore;
 mod roles;
 mod rules;
 mod sales;
+mod scans;
 mod schedule;
 mod second_factor;
 mod series;
@@ -824,6 +825,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("join_records", ProblemCode::NotFound),
     ("keep_apart", ProblemCode::NotFound),
     ("note_paper_form", ProblemCode::NotFound),
+    ("remove_form_scan", ProblemCode::NotFound),
     ("get_access_asked", ProblemCode::UnknownProgram),
     ("allow_agent", ProblemCode::UnknownProgram),
     ("end_grant", ProblemCode::NotFound),
