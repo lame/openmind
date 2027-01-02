@@ -54,6 +54,12 @@
   white-space: nowrap;
 }
 
+/* The dot is only drawn: the words stay the ones that are spoken, also where it is left out. */
+.sep::before {
+  content: "·";
+  content: "·" / "";
+}
+
 /* Where two stand side by side in a narrow day, the number goes under the name instead of over it. */
 @container (width < 5.5rem) {
   .first,

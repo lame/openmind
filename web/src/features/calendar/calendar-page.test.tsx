@@ -298,7 +298,7 @@ it('says first what one sees, and then the whole day and the time', async () => 
   open('/calendar', office);
   expect(
     await screen.findByRole('button', {
-      name: /^9:30 Slow Flow, Bo · 0\/10, Tuesday, January 5, .*0 of 10 booked$/,
+      name: /^9:30 Slow Flow, Bo 0\/10, Tuesday, January 5, .*0 of 10 booked$/,
     }),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Tue 5, Tuesday, January 5' })).toBeTruthy();

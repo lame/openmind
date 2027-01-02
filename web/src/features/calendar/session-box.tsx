@@ -79,7 +79,7 @@ function wordsOf(facts: BoxFacts, layout: BoxLayout): Words {
 /** What one sees comes first, as it stands there: whoever speaks to their device says that. */
 function labelOf(facts: BoxFacts, words: Words, layout: BoxLayout, messages: Messages): string {
   const mark = words.mark === undefined ? '' : ` ${markText(words.mark, messages)}`;
-  const second = `${[words.who, ...words.extra].filter((one) => one !== '').join(' · ')}${mark}`;
+  const second = `${[words.who, ...words.extra].filter((one) => one !== '').join(' ')}${mark}`;
   const seen = layout === 'line' ? [words.line1] : [words.line1, second.trim()];
   return [...seen, facts.said].filter((one) => one !== '').join(', ');
 }
@@ -105,12 +105,8 @@ function SecondLine({
       {who !== '' && <span className={`${style['who']} ${secondClass(facts) ?? ''}`}>{who}</span>}
       {extra.map((word, place) => (
         <Fragment key={word}>
-          {(who !== '' || place > 0) && (
-            <span className={style['sep']} aria-hidden="true">
-              ·
-            </span>
-          )}
-          <span className={extraClass(facts, place === extra.length - 1)}>{word}</span>
+          {(who !== '' || place > 0) && <span className={style['sep']} />}
+          <span className={extraClass(facts, place === extra.length - 1)}> {word}</span>
         </Fragment>
       ))}
       {mark !== undefined && hasWords && ' '}
