@@ -129,7 +129,7 @@ repos::auto_emails::settings | 292b08d3aa47 | function json_group_array(text) do
 repos::board::change_task | 9364dfbde276 | syntax error at or near "$10"
 repos::board::closed_tasks | d60cb76e8703 | could not determine data type of parameter $2
 repos::bookings::late | e5c4952e99d4 | could not determine data type of parameter $2
-repos::bookings::roster | b91b2edc9830 | collation "nocase" for encoding "UTF8" does not exist
+repos::bookings::roster | 72e54eb71ee2 | collation "nocase" for encoding "UTF8" does not exist
 repos::bookings::run_out | 678a1a5edd14 | could not determine data type of parameter $2
 repos::bookings::set_wish | 919ddb101e0a | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::books::COUNTED | 3a53725d9733 | function iif(boolean, integer, bigint) does not exist
@@ -174,11 +174,11 @@ repos::credit::moves | 30967c9aa79e | column "rowid" does not exist
 repos::credit::stopped | 0f50a238ed82 | function max(integer, numeric) does not exist
 repos::directory::add_contact | d5720ef2b610 | column "is_primary" is of type bigint but expression is of type boolean
 repos::directory::close_emails | 84bc2d8dd421 | syntax error at or near "$2"
-repos::directory::find | efc4a531dde5 | function group_concat(text) does not exist
-repos::directory::line_of | 1fe2ee41f8e0 | function group_concat(text) does not exist
-repos::directory::list | d27312b1b63e | function group_concat(text) does not exist
-repos::directory::list | fbfc3e220065 | function group_concat(text) does not exist
-repos::directory::list_tagged | 338991bf21ef | function group_concat(text) does not exist
+repos::directory::find | 14e245dcc8cb | function group_concat(text) does not exist
+repos::directory::line_of | 8c34b9289bf8 | function group_concat(text) does not exist
+repos::directory::list | 1dca5cd3528f | function group_concat(text) does not exist
+repos::directory::list | c9ac90febbab | function group_concat(text) does not exist
+repos::directory::list_tagged | 9e43356185ab | function group_concat(text) does not exist
 repos::directory::set_guardian | b3387ee813f2 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::erasing::ERASES | 1fc693f3f194 | function instr(text, text) does not exist
 repos::erasing::ERASES | 311c864a85b4 | function randomblob(integer) does not exist

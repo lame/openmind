@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::contact::{Email, Phone};
-use openmind_core::id::{ContactPoint, Id, Merchant, Person, Tag};
+use openmind_core::id::{ContactPoint, Id, Merchant, Person, StoredFile, Tag};
 use openmind_core::locale::Locale;
 
 use super::Saved;
@@ -43,6 +43,7 @@ pub struct DirectoryLine {
     pub phone: Option<Phone>,
     pub tags: Vec<Id<Tag>>,
     pub presence: Presence,
+    pub photo: Option<Id<StoredFile>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

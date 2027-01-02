@@ -43,6 +43,8 @@ export interface BytePaths {
   '/api/v1/marketing/media/clips/part': Schemas['Done'];
   '/api/v1/marketing/media/clips/finish': Schemas['MediaInfo'];
   '/api/v1/imports/files/part': Schemas['Done'];
+  '/api/v1/people/photo': { readonly photo: string };
+  '/api/v1/me/photo': { readonly photo: string };
 }
 
 export interface Api {

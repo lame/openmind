@@ -90,6 +90,16 @@ to change **before** the first studio.
 ### Clients, imports and data
 
 - Two records are joined by people, never by themselves, and it can't be undone.
+- A photo of a client helps a person at the desk to know who is there, and that person checks them in. Openmind recognizes no face and
+  computes nothing from one: that would need a written yes from each client in many places, and would be wrong at the worst moment.
+- Staff who may see clients see the photos, and an instructor those of whom they teach, until a day after the class. Programs, assistants
+  and websites get none. The client, or whoever may book for them, can add, change and remove it, also one that the studio took.
+- A photo that is replaced or removed is deleted at once. Two records that are joined keep the one of the record that stays. A backup that
+  is put back can show a removed one again ([what is open](design/13-open-points.md)).
+- The desk can also change the photo of a colleague, as it can change their name. An archived client keeps theirs, because archiving is
+  undone with one press; staff can remove it, and it goes when the client is erased.
+- The camera opens in our own pages, because a desk has no time to look for a file. One press takes the photo and keeps it. The
+  microphone stays closed there.
 - The rehearsal gets an installation of its own, in a Cloudflare account used only for Openmind, without email or payments. It is
   deleted afterwards as a whole. So it need not wait for #116, #117 and #118; the week of practice does.
 - The files of an import are sealed with a key of the instance. Pictures and clips are not, because they are made to be shown.

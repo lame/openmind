@@ -55,6 +55,7 @@ pub mod passes;
 pub mod pay;
 pub mod payment_box;
 pub mod people;
+pub mod photos;
 pub mod places;
 pub mod problem;
 pub mod products;

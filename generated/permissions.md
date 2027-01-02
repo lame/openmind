@@ -410,6 +410,9 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_classes_to_change_to` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `change_class` | Change | `SignedIn` | BookForMe | StudioSites |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
+| `list_my_photos` | Reads | `SignedIn` | only a person | OwnPages |
+| `remove_my_photo` | Change | `SignedIn` | only a person | OwnPages |
+| `remove_photo` | Change | `CanSomewhere(PeopleEdit)` | only a person | OwnPages |
 | `get_my_reminders` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `set_my_reminders` | Change | `SignedIn` | only a person | StudioSites |
 | `list_my_bookings` | Reads | `SignedIn` | MySchedule | StudioSites |

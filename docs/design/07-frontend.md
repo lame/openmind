@@ -28,7 +28,7 @@ Booking is not built twice. Its steps and states are a part of the SDK without a
 
 A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The payment box, `/pay/box`, is a small page of its own (`web/pay-box.html`, `web/src/box`), which the Worker sends with the list of the websites that may show it. The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
 
-The live room, `/live`, is a small page of its own too (`web/live.html`, `web/src/live`). It is the only one that may use the camera and the microphone. The meeting itself is Cloudflare's kit, which `web/live-kit.ts` puts under a path with its version, and which loads only when someone goes in ([section 26](26-video-live.md)).
+The live room, `/live`, is a small page of its own too (`web/live.html`, `web/src/live`). It is the only one that may use the microphone. The camera is also for the app itself, for [the photo of a client](10-security-privacy.md#personal-and-health-data). The meeting itself is Cloudflare's kit, which `web/live-kit.ts` puts under a path with its version, and which loads only when someone goes in ([section 26](26-video-live.md)).
 
 `features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing, and `api` only `domain`, for the type of an amount. `dependency-cruiser` checks this in the hooks.
 

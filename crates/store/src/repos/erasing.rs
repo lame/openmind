@@ -317,6 +317,7 @@ pub(super) const ERASES: &[&str] = &[
     "DELETE FROM notes WHERE person_id = ?1",
     "DELETE FROM form_answers WHERE person_id = ?1",
     "UPDATE form_answers SET signed_name = NULL WHERE signed_by = ?1",
+    "DELETE FROM person_photos WHERE person_id = ?1",
     "DELETE FROM files WHERE person_id = ?1",
     "DELETE FROM passwords WHERE person_id = ?1",
     "DELETE FROM passkeys WHERE person_id = ?1",

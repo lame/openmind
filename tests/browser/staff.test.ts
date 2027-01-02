@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   aFutureDay,
   book,
@@ -23,6 +23,21 @@ const inDialog = (page: Page, name: string | RegExp) =>
 const heading = (page: Page, name: string | RegExp) => page.getByRole('heading', { name });
 const line = (page: Page, text: string | RegExp) =>
   page.getByRole('listitem').filter({ hasText: text });
+
+/** A photo, as a browser takes it in from a phone: of one colour, and not square. */
+const FACE = {
+  name: 'willa.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAoCAIAAADBrGu+AAAAPUlEQVR42u3PQQkAAAgEsItoFKMZ0Qw+hcEKLNP1WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELhYSWGDTQQpWBwAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+};
+/** The one photo in there came from the server, and is the square that the browser made. */
+const seesFace = (place: Locator) =>
+  expect
+    .poll(() => place.locator('img').evaluate((one: HTMLImageElement) => one.naturalWidth))
+    .toBe(480);
 
 /** Searches for someone. Only one may be found. */
 async function pick({ page, hands }: Desk, name: string): Promise<void> {
@@ -68,6 +83,11 @@ test('the desk takes in someone new, sells a pass and checks them in', async ({ 
   await hands.type(page.getByLabel('Email', { exact: true }), 'willa@example.com');
   await hands.press(inDialog(page, 'Save'));
   await expect(heading(page, 'Willa Walker')).toBeVisible();
+  await hands.press(button(page, 'Add a photo: Willa Walker'));
+  await check('a photo');
+  await page.getByLabel('Or choose a picture from this device').setInputFiles(FACE);
+  await expect(button(page, 'Change the photo: Willa Walker')).toBeVisible();
+  await seesFace(page.locator('main'));
   await check('a client');
 
   await goTo(desk, 'Sell');
@@ -86,6 +106,7 @@ test('the desk takes in someone new, sells a pass and checks them in', async ({ 
   await check('booking someone');
   await hands.press(inDialog(page, 'Book someone'));
   await expect(line(page, 'Willa Walker')).toContainText('Booked · First visit');
+  await seesFace(line(page, 'Willa Walker'));
   await check('who comes');
   await hands.press(button(page, 'Check in: Willa Walker'));
   await expect(line(page, 'Willa Walker')).toContainText('Here');

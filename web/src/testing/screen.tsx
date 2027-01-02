@@ -76,6 +76,8 @@ export const device: Platform = {
   copy: () => Promise.resolve(true),
   cardForm: () => Promise.resolve(null),
   shrink: () => Promise.resolve(null),
+  portrait: () => Promise.resolve(null),
+  camera: () => Promise.resolve(null),
   saveCode: () => Promise.resolve(false),
   saveFile: () => undefined,
   saveText: () => undefined,
@@ -169,6 +171,7 @@ export function open(
     '/api/v1/change-sets': { items: [] },
     '/api/v1/outages': { items: [] },
     '/api/v1/me/bills': { items: [] },
+    '/api/v1/me/photos': { items: [] },
     '/api/v1/me/memberships': { items: [] },
     '/api/v1/me/consents': {
       marketing_email: 'unknown',

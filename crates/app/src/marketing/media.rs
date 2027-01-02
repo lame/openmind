@@ -4,12 +4,12 @@
 use openmind_contract::typed::Line;
 use std::ops::RangeInclusive;
 
-use jiff::SignedDuration;
+use jiff::{SignedDuration, Timestamp};
 use openmind_contract::me::Done;
 use openmind_contract::media::{ChangeMedia, MediaInfo, MediaList, RemoveMedia};
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, Need, Permission};
-use openmind_core::id::{Id, MediaItem};
+use openmind_core::id::{Id, MediaItem, StoredFile};
 use openmind_core::media::{MediaKind, mark, tags};
 use openmind_core::picture::Picture;
 use openmind_core::sign_in::after;
@@ -412,18 +412,36 @@ impl Command for RemoveMedia {
     }
 }
 
-fn delete(file: FileRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+pub(crate) fn delete(file: FileRow, repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), Stop> {
+    delete_at(file, ask.now, repos, ask)
+}
+
+fn deletes(file: &Id<StoredFile>) -> String {
+    format!("delete_file:{file}")
+}
+
+/// Keeps a file that was to be deleted later. Whether that was still possible.
+pub(crate) fn keep_after_all(file: &Id<StoredFile>, repos: &dyn Repos) -> Result<bool, DbFault> {
+    repos.effects().take_back(&deletes(file))
+}
+
+pub(crate) fn delete_at(
+    file: FileRow,
+    when: Timestamp,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<(), Stop> {
     let effect = NewEffect {
         id: ask.new_id()?,
-        once_key: format!("delete_file:{}", file.id),
+        once_key: deletes(&file.id),
         lane: format!("file:{}", file.id),
         effect: Effect::DeleteFile {
             parts: file.parts(),
             file: file.id,
         },
         merchant: None,
-        run_after: ask.now,
-        give_up_at: after(ask.now, KEEP_TRYING),
+        run_after: when,
+        give_up_at: after(when, KEEP_TRYING),
     };
     Ok(repos.effects().add(&effect, ask.now)?)
 }

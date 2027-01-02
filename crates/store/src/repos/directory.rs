@@ -43,6 +43,7 @@ fn line(row: &dyn Row) -> Result<DirectoryLine, DbFault> {
         phone: maybe_parsed(row, "phone")?,
         tags: tags.map_err(|_| DbFault::Corrupt { column: "tags" })?,
         presence: presence(row)?,
+        photo: maybe_parsed(row, "photo")?,
     })
 }
 
@@ -114,7 +115,8 @@ impl<S: Sql> SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
              FROM people AS p WHERE p.person_id = ? AND p.state IN ('active', 'archived')",
             &[person.as_str().into()],
             line,
@@ -135,7 +137,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
                  FROM people AS p WHERE p.state = 'active'
                  ORDER BY p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id LIMIT ?",
                 &[most],
@@ -148,7 +151,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
                  FROM people AS p WHERE p.state = 'active' AND
                 (p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id)
                 > (SELECT family_name, given_name, person_id FROM people WHERE person_id = ?)
@@ -167,7 +171,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
              FROM person_tags AS t JOIN people AS p USING (person_id)
              WHERE t.tag_id = ?1 AND p.state = 'active' AND (?2 IS NULL OR
                 (p.family_name COLLATE NOCASE, p.given_name COLLATE NOCASE, p.person_id)
@@ -192,7 +197,8 @@ impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
                (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
                   AND is_primary = 1) AS phone,
                (SELECT group_concat(tag_id) FROM person_tags WHERE person_id = p.person_id)
-                  AS tags
+                  AS tags,
+               (SELECT photo_file_id FROM person_photos WHERE person_id = p.person_id) AS photo
              FROM (
                SELECT DISTINCT person_id FROM person_words AS w
                WHERE word >= ?1 AND word < ?2

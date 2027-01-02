@@ -8,6 +8,8 @@ import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { NotesOf } from '../../parts/notes.tsx';
+import { PhotoOf } from '../../parts/photo.tsx';
+import { Face } from '../../parts/face.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useTags } from '../../parts/tags.ts';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
@@ -90,6 +92,11 @@ function Details({ person, canEdit }: About) {
   ].filter((fact) => fact !== '');
   return (
     <>
+      {canEdit ? (
+        <PhotoOf personId={person_id} name={details} photo={person.photo} by="desk" />
+      ) : (
+        person.photo != null && <Face name={details} photo={person.photo} size="large" />
+      )}
       {facts.length > 0 && <p>{facts.join(' · ')}</p>}
       {canEdit && (
         <OpenForm label={messages.settingsPage.change} title={texts.details}>

@@ -19579,6 +19579,48 @@
         ],
         "type": "object"
       },
+      "MyPhoto": {
+        "properties": {
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "photo": {
+            "description": "Where the app loads it from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "person_id",
+          "given_name",
+          "family_name"
+        ],
+        "type": "object"
+      },
+      "MyPhotos": {
+        "properties": {
+          "items": {
+            "description": "You first, then those you look after and may book for.",
+            "items": {
+              "$ref": "#/components/schemas/MyPhoto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "MyPlace": {
         "properties": {
           "address": {
@@ -24203,6 +24245,13 @@
               "null"
             ]
           },
+          "photo": {
+            "description": "Where the app loads their photo from, if there is one. No program can.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tag_ids": {
             "items": {
               "pattern": "^tag_[0-9a-z]{26}$",
@@ -24289,6 +24338,13 @@
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "photo": {
+            "description": "Where the app loads their photo from, if there is one. No program can.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tag_ids": {
             "items": {
@@ -27877,6 +27933,21 @@
         ],
         "type": "object"
       },
+      "RemoveMyPhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "default": null,
+            "description": "Someone you look after. Without it, it is your own.",
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "RemoveMyPlace": {
         "additionalProperties": false,
         "description": "Forgets the address for good.",
@@ -27950,6 +28021,19 @@
         "required": [
           "studio_id",
           "pay_extra_id"
+        ],
+        "type": "object"
+      },
+      "RemovePhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id"
         ],
         "type": "object"
       },
@@ -29051,6 +29135,13 @@
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "photo": {
+            "description": "Where the app loads their photo from, if there is one. No program can.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/BookingState"
@@ -55377,6 +55468,92 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/me/photo/remove": {
+      "post": {
+        "description": "Deletes the photo of the person who asks, or of someone they look after, for good. Also one that the studio took.",
+        "operationId": "remove_my_photo",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": null
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemoveMyPhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove my photo",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/photos": {
+      "get": {
+        "description": "The photo that the studio has of the person who asks, and of each person they look after.",
+        "operationId": "list_my_photos",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPhotos"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My photo",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/places": {
       "get": {
         "description": "The addresses that the person who asks, or someone they look after, keeps for private sessions at their place.",
@@ -60498,6 +60675,62 @@
           }
         },
         "summary": "The visits from before the move",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/people/photo/remove": {
+      "post": {
+        "description": "Deletes the photo of a client for good.",
+        "operationId": "remove_photo",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RemovePhoto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove the photo of a client",
         "x-studio-sites": false
       }
     },

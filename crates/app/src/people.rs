@@ -24,6 +24,7 @@ use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::form::Form;
 use crate::memberships::is_member;
+use crate::photos::for_staff;
 use crate::plan::check_unused;
 use crate::run::require;
 
@@ -80,6 +81,7 @@ pub fn reached(person: &Id<Person>, repos: &dyn Repos, risk: Risk) -> Result<Abo
 }
 
 pub(crate) fn line(row: DirectoryLine) -> PersonLine {
+    let photo = for_staff(&row.id, row.photo.as_ref());
     PersonLine {
         person_id: row.id,
         given_name: row.name.given,
@@ -88,6 +90,7 @@ pub(crate) fn line(row: DirectoryLine) -> PersonLine {
         phone: row.phone.map(|phone| phone.as_str().to_owned()),
         tag_ids: row.tags,
         archived: row.presence == Presence::Archived,
+        photo,
     }
 }
 
@@ -244,9 +247,11 @@ impl Query for GetPerson {
         };
         let is_shut = repos.people().is_shut(id)?;
         let contacts = directory.contacts(id)?.into_iter();
+        let photo = repos.photos().photo(id)?;
         Ok(PersonRecord {
             person_id: id.clone(),
             details: details(row.details),
+            photo: for_staff(id, photo.as_ref().map(|file| &file.id)),
             archived: row.presence == Presence::Archived,
             is_staff: !repos.people().roles(id)?.is_empty(),
             contacts: contacts.map(|row| contact(row, is_shut)).collect(),

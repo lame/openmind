@@ -213,6 +213,12 @@ export const useSendVideo = (way: Omit<VideoWay, 'onProgress' | 'pause'>) =>
 export const useSendTable = (importId: string) =>
   useSending((api, file: File, onProgress) => sendTable(api, importId, file, { onProgress }));
 
+const PHOTOS = { desk: '/api/v1/people/photo', self: '/api/v1/me/photo' } as const;
+
+/** Sends the photo of a client, or of oneself and those one looks after. */
+export const useSendPhoto = (by: keyof typeof PHOTOS, personId: string) =>
+  useSending((api, photo: Blob) => api.send(PHOTOS[by], { person_id: personId }, photo));
+
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>
   failure.type === 'offline' ||

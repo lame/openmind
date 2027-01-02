@@ -173,6 +173,14 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
         Ok(first(found).unwrap_or_default())
     }
 
+    fn take_back(&self, once_key: &str) -> Result<bool, DbFault> {
+        let taken = self.0.run(
+            "DELETE FROM effects WHERE once_key = ? AND state = 'waiting' AND attempt = 0",
+            &[once_key.into()],
+        )?;
+        Ok(taken > 0)
+    }
+
     fn is_done(&self, once_key: &str) -> Result<bool, DbFault> {
         let found = self.0.rows(
             "SELECT EXISTS (SELECT 1 FROM effects

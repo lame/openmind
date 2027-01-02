@@ -65,6 +65,7 @@ use openmind_ports::repos::passes::PassRepo;
 use openmind_ports::repos::pay::PayRepo;
 use openmind_ports::repos::payment_box::PaymentBoxRepo;
 use openmind_ports::repos::people::PeopleRepo;
+use openmind_ports::repos::photos::PhotoRepo;
 use openmind_ports::repos::places::PlaceRepo;
 use openmind_ports::repos::practice::PracticeRepo;
 use openmind_ports::repos::products::ProductRepo;
@@ -162,6 +163,7 @@ mod passes_left;
 mod pay;
 mod payment_box;
 mod people;
+mod photos;
 mod places;
 mod posts;
 mod practice;
@@ -438,6 +440,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
         self
     }
     fn media(&self) -> &dyn MediaRepo {
+        self
+    }
+    fn photos(&self) -> &dyn PhotoRepo {
         self
     }
     fn outside(&self) -> &dyn OutsideRepo {

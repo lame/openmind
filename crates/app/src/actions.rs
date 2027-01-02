@@ -135,6 +135,7 @@ use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, CreatePerson, GetMyFamily, GetPerson, LetClientIn,
     ListPeople, MakeMainContact, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
+use openmind_contract::photos::{ListMyPhotos, RemoveMyPhoto, RemovePhoto};
 use openmind_contract::places::{
     ArchiveLocation, ArchiveRoom, ChangeLocation, ChangeRoom, ChangeStudio, CloseStudio,
     CreateLocation, CreateRoom, CreateStudio, OpenStudio,
@@ -255,6 +256,7 @@ use crate::online::guests::ListWebinars;
 use crate::online::office::{GetLiveGuests, ListOfficeLive};
 use crate::outages::GetOutages;
 use crate::payouts::ListPayouts;
+use crate::photos;
 use crate::places::{ListPlaces, ListStudios};
 use crate::prices::ListTaxRates;
 use crate::products::{ListAtDesk, ListForSale, ListProducts};
@@ -385,6 +387,9 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<ListClassesToChangeTo>();
     visitor.command::<ChangeClass>();
     visitor.query::<GetMyFamily>();
+    visitor.query::<ListMyPhotos>();
+    visitor.command::<RemoveMyPhoto>();
+    visitor.command::<RemovePhoto>();
     visitor.query::<GetMyReminders>();
     visitor.command::<SetMyReminders>();
     visitor.query::<ListMyBookings>();
@@ -1062,7 +1067,7 @@ pub fn all() -> Vec<Action> {
 }
 
 /// What takes in or gives out a file, so it is no command and no query, with what it asks for.
-pub fn with_files() -> [(Facts, Need); 6] {
+pub fn with_files() -> [(Facts, Need); 10] {
     [
         (files::PART_FACTS, crate::imports::runs_it()),
         (media::UPLOAD, crate::marketing::makes()),
@@ -1070,5 +1075,9 @@ pub fn with_files() -> [(Facts, Need); 6] {
         (small::UPLOAD, crate::marketing::makes()),
         (clips::PART_FACTS, crate::marketing::makes()),
         (clips::FINISH_FACTS, crate::marketing::makes()),
+        (photos::UPLOAD, photos::keeps()),
+        (photos::SHOW, photos::sees()),
+        (photos::UPLOAD_MINE, Need::SignedIn),
+        (photos::SHOW_MINE, Need::SignedIn),
     ]
 }

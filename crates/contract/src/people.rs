@@ -44,6 +44,8 @@ pub struct PersonLine {
     pub phone: Option<String>,
     pub tag_ids: Vec<Id<Tag>>,
     pub archived: bool,
+    /// Where the app loads their photo from, if there is one. No program can.
+    pub photo: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -56,6 +58,8 @@ pub struct GetPerson {
 pub struct PersonRecord {
     pub person_id: Id<Person>,
     pub details: PersonDetails,
+    /// Where the app loads their photo from, if there is one. No program can.
+    pub photo: Option<String>,
     pub archived: bool,
     /// They work here, so only owners and admins change how to reach them.
     pub is_staff: bool,

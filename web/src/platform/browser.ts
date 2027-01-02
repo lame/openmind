@@ -5,6 +5,7 @@ import { listen } from './listen.ts';
 import type { Kept, NewPasskey, Platform } from './platform.ts';
 import { saveCode } from './save-code.ts';
 import { saveFile, saveText } from './save-file.ts';
+import { camera, portrait } from './portrait.ts';
 import { shrink } from './shrink.ts';
 
 /** Its length only helps, so a file that says nothing holds nobody up. */
@@ -247,6 +248,8 @@ export const browser: Platform = {
   listen: (onChange) => listen(onChange, chance),
   chance,
   shrink,
+  portrait,
+  camera,
   saveCode,
   saveFile,
   saveText,

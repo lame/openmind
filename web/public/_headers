@@ -2,12 +2,14 @@
 # it that are not ours. No text may become a part of the page or a script, not even by our own mistake.
 # There is no Cross-Origin-Opener-Policy: a program may open our page of consent in a window of its
 # own, and would lose hold of it.
+# The camera is for the photo of a client, which our own pages alone may take, and only once the
+# person says yes to the browser. Nothing listens here.
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=2592000
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
 
 # Where a card is filled in, in a form that comes from Stripe. These pages are loaded anew, because
 # this counts from when a page is loaded.
@@ -26,7 +28,7 @@
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self'; frame-src https://*.cloudflarestream.com https://*.videodelivery.net; style-src 'self'; img-src 'self'; media-src 'self' blob:; font-src 'self'; connect-src 'self' https://*.cloudflarestream.com https://*.videodelivery.net; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'
 
-# The room of a webinar or a meeting, and nothing else, may use the camera and the microphone. The
+# The room of a webinar or a meeting, and nothing else, may use the microphone. The
 # meeting kit comes from here. It writes its styles into the page, runs a program for the background,
 # and speaks to Cloudflare Realtime alone. The address has someone's own link, so no other site hears it.
 /live

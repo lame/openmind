@@ -214,6 +214,8 @@ pub(super) const MOVES: &[&str] = &[
     "UPDATE referrals SET referrer_id = ?1 WHERE referrer_id = ?2",
     "UPDATE referrals SET friend_id = ?1 WHERE friend_id = ?2",
     "UPDATE client_places SET person_id = ?1 WHERE person_id = ?2",
+    // Whoever joins them has removed this one, if the other has a photo too.
+    "UPDATE person_photos SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE files SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE notes SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE form_answers SET person_id = ?1 WHERE person_id = ?2",

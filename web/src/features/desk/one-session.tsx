@@ -8,6 +8,7 @@ import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { useOffer } from '../../parts/company.ts';
+import { WithFace } from '../../parts/face.tsx';
 import { LateAtDesk } from '../../parts/fees.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { NotesAt } from '../../parts/notes.tsx';
@@ -106,8 +107,10 @@ function OnePerson(row: Row1) {
   ];
   return (
     <Item actions={<Deeds {...row} />}>
-      <strong>{fullName(line)}</strong>
-      <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      <WithFace name={line} photo={line.photo}>
+        <strong>{fullName(line)}</strong>
+        <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      </WithFace>
       {line.notes.map((note, place) => (
         <p key={place}>{note}</p>
       ))}
