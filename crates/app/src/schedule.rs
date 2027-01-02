@@ -6,10 +6,10 @@ use jiff::civil::Date;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::schedule::{
     GetOfficeSchedule, GetSchedule, ListSeries, OfficeSchedule, OfficeSession, PublicSession,
-    Repeats, Schedule, SeriesInfo, SeriesList,
+    Repeats, Schedule, SeriesInfo, SeriesList, SessionClient,
 };
 use openmind_contract::typed::Typed;
-use openmind_core::access::{ApiScope, Need, Permission, Scope};
+use openmind_core::access::{Actor, ApiScope, Need, Permission, Scope};
 use openmind_core::booking::Places;
 use openmind_core::id::{Id, Room, Service};
 use openmind_core::schedule::{Changed, SessionState};
@@ -20,6 +20,7 @@ use openmind_ports::repos::bookings::Filled;
 use openmind_ports::repos::schedule::{SeriesRow, SessionRow};
 
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use crate::booking::leads_it;
 use crate::form::Form;
 use crate::plan::{setting, told, when};
 use crate::telling::Tells;
@@ -159,7 +160,12 @@ impl Query for GetSchedule {
     }
 }
 
-fn office(row: SessionRow, filled: Filled, is_told: bool) -> OfficeSession {
+fn office(
+    row: SessionRow,
+    filled: Filled,
+    is_told: bool,
+    client: Option<SessionClient>,
+) -> OfficeSession {
     let long = row.slot.ends_at.duration_since(row.slot.starts_at);
     let minutes = u32::try_from(long.as_mins()).unwrap_or(u32::MAX);
     OfficeSession {
@@ -182,7 +188,18 @@ fn office(row: SessionRow, filled: Filled, is_told: bool) -> OfficeSession {
         series_id: row.in_series.map(|place| place.series),
         changed: row.changed != Changed::default(),
         version: row.version,
+        client,
     }
+}
+
+/// Whether whoever asks may see who has a private session. An agent also has to be allowed to read
+/// about people.
+fn sees_client(session: &SessionRow, ask: &Ask<'_>) -> bool {
+    let reads_people = match ask.actor {
+        Actor::Agent { scopes, .. } => scopes.contains(&ApiScope::ReadPeople),
+        Actor::Person { .. } | Actor::OnSite { .. } | Actor::Visitor | Actor::Job(_) => true,
+    };
+    reads_people && leads_it(session, ask).is_ok()
 }
 
 impl Query for GetOfficeSchedule {
@@ -214,20 +231,30 @@ impl Query for GetOfficeSchedule {
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<OfficeSchedule, Stop> {
         let (from, to) = days(&self.from, &self.to, MOST_DAYS)?;
         let studio = setting(&self.studio_id, repos, ask)?.studio;
-        let rows = repos.schedule().sessions(&studio.id, from, to)?.into_iter();
+        let rows = repos.schedule().sessions(&studio.id, from, to)?;
         let filled = repos
             .bookings()
             .filled_between(&studio.id, (from, to), ask.now)?;
         let tells = Tells::of(&studio.id, repos)?;
+        let sees_clients = rows
+            .iter()
+            .any(|row| row.private.is_some() && sees_client(row, ask));
+        let mut clients = if sees_clients {
+            repos
+                .bookings()
+                .private_clients(&studio.id, (from, to), ask.now)?
+        } else {
+            BTreeMap::new()
+        };
+        let items = rows.into_iter().map(|row| {
+            let filled = filled.get(&row.id).copied().unwrap_or_default();
+            let is_told = tells.clients_of(&row, ask.now);
+            let client = clients.remove(&row.id).filter(|_| sees_client(&row, ask));
+            office(row, filled, is_told, client)
+        });
         Ok(OfficeSchedule {
             time_zone: studio.time_zone.name().to_owned(),
-            items: rows
-                .map(|row| {
-                    let filled = filled.get(&row.id).copied().unwrap_or_default();
-                    let is_told = tells.clients_of(&row, ask.now);
-                    office(row, filled, is_told)
-                })
-                .collect(),
+            items: items.collect(),
         })
     }
 }

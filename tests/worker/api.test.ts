@@ -358,6 +358,7 @@ it("runs every action's example on the platform's database", async () => {
     'cancel_course_run failed: NotFound',
     'leave_course failed: NotFound',
     'list_series failed: NotFound',
+    'get_series_reach failed: NotFound',
     'create_series failed: NotFound',
     'change_series failed: NotFound',
     'end_series failed: NotFound',

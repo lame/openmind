@@ -169,7 +169,7 @@ use openmind_contract::saved_cards::{
 };
 use openmind_contract::schedule::{
     CancelSession, ChangeSeries, ChangeSession, CreateSeries, CreateSession, EndSeries,
-    GetOfficeSchedule, GetSchedule, ListSeries, OpenSession,
+    GetOfficeSchedule, GetSchedule, GetSeriesReach, ListSeries, OpenSession,
 };
 use openmind_contract::services::{ArchiveService, ChangeService, CreateService};
 use openmind_contract::sign_in::{
@@ -1011,6 +1011,7 @@ fn schedule(visitor: &mut impl Visit) {
     visitor.command::<CancelCourseRun>();
     visitor.command::<LeaveCourse>();
     visitor.query::<ListSeries>();
+    visitor.query::<GetSeriesReach>();
     visitor.command::<CreateSeries>();
     visitor.command::<ChangeSeries>();
     visitor.command::<EndSeries>();

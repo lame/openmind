@@ -1,0 +1,71 @@
+.content,
+.content > div,
+.office {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.work {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.grid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.grid > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The lower edge of the grid holds the line of what was done and the bar of what is held. */
+.lower {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  transform: translateX(-50%);
+}
+
+.zone {
+  flex: none;
+  margin: 0 0 0.25rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.heard {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Room below the grid, so that the bar over its lower edge hides nothing. */
+[data-moving-area]:has([data-moving-bar]) [data-grid-box]::after {
+  display: block;
+  height: calc(var(--moving-bar, 7rem) + 0.5rem);
+  content: "";
+}

@@ -312,12 +312,27 @@ to change **before** the first studio.
   otherwise bring up everyone who lives there.
 - A sale that someone began at the desk and left is listed for the half hour that its prices hold, and then it is gone,
   because nobody owes it. Only while a card payment is on its way does it stay, for a month at most.
-- On a phone the calendar is a list that begins with today and goes on for a week. Side by side, it stays the week from Monday.
 - At the front desk, a press on a way to pay takes the whole amount at once. A sale that was noted wrongly is paid back from its page.
 - A booking at the desk uses a pass that fits, and without one they pay there. Nobody is asked first, so whoever has a pass that fits cannot keep it and pay for this class instead.
 
 ### Screens
 
+- The calendar of the staff opens on the week, and on a phone on the day. What it shows is in the address, so a colleague can be sent a link to it.
+- A class that is over is pale, and its fields are behind "Change this one". It can still be put right, such as who taught it, but not by accident.
+- A short class is drawn at least 44 pixels high where a finger presses, also when that is longer than it lasts. What would be under it then stands beside it.
+- A day by teacher has a column for everyone who teaches there, also for who is free that day, because that is what one looks for.
+- A private session in the calendar shows its client to whoever may see who comes to it: the desk, and the instructor who leads it. To everyone else it says "Private", and the server does not send the name. An agent also needs the right to read about people ([#318](https://github.com/lame/openmind/issues/318)).
+- A series can move to other days of the week with `shift_days`, and then nobody loses a booking. Such a move cancels nothing: where a booked time would find no day in the new series, such as after a last day that did not move along, or every second week across a Sunday, the server refuses it and names the field. Without `shift_days`, a day that is left out is cancelled, as before ([#318](https://github.com/lame/openmind/issues/318)).
+- A session that was moved can be put back for as long as its emails wait. Then nobody gets one. Calling off cannot be undone on the server, so it asks first and has no "Undo" ([#318](https://github.com/lame/openmind/issues/318)).
+- The line after a move says how many emails go out only for one session. Of a series it says just that they go out, because whoever booked it several times gets one email. Whoever only waits gets none.
+- A session that is held is not put where its teacher or room is taken. The screen says so from what it has read, and the server has the last word.
+- A whole series moves by at most six days, from tomorrow on, and not from a session that was changed by itself. One that was moved alone and put back counts as changed.
+- A session that is held leaves a pale one with a dashed edge in its old place. It is pale by its colors and not see-through, so that its words can still be read.
+- A press in an empty place plans once, and the button "Plan a class" every week as before. The usual teacher and room are filled in only if they are free then.
+- Free hours that are pulled in the calendar change every week where they count every week, without a question, because nobody is booked by them and "Undo" puts them back. For one day only, one chooses so in the panel. What is booked stays in every case ([#318](https://github.com/lame/openmind/issues/318)).
+- "Only January 5" changes that day alone. It is kept as a difference from the usual week, as the server does, so a later change of the usual week is seen on that day too, where the day says nothing else.
+- A press in the free hours opens the panel and writes nothing until one saves, as for a class. New hours begin with two hours every week.
+- Putting a private session outside of its teacher's hours is allowed. The time is hatched and said in words, as the studio may have agreed it with them.
 - On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
 - The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
   of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.

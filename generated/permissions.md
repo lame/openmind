@@ -416,6 +416,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `cancel_course_run` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `leave_course` | ReachesPeople | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | BookForPeople | OwnPages |
 | `list_series` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
+| `get_series_reach` | Reads | `Can(ScheduleView, Studio(stu_00000000010000000000000000))` | ReadStudio | OwnPages |
 | `create_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `change_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |
 | `end_series` | ReachesPeople | `Can(ScheduleEdit, Studio(stu_00000000010000000000000000))` | EditSchedule | OwnPages |

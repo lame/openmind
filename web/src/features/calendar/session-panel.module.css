@@ -1,0 +1,31 @@
+.form form > div:first-child {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 0.5rem;
+}
+
+.form form > div:first-child > * {
+  min-width: 0;
+}
+
+.form form > div:first-child > p {
+  grid-column: 1 / -1;
+}
+
+.form input,
+.form select {
+  min-width: 0;
+  width: 100%;
+}
+
+.whoLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+}
+
+@media (pointer: coarse) {
+  .whoLink {
+    min-height: 2.75rem;
+  }
+}

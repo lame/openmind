@@ -1,7 +1,7 @@
 /** Days without a time, as the API writes them: `2027-01-05`. */
 
 /** What is no day stays as it is. */
-function dayAs(day: string, language: string, look: Intl.DateTimeFormatOptions): string {
+export function dayAs(day: string, language: string, look: Intl.DateTimeFormatOptions): string {
   const at = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(at.getTime())
     ? day
@@ -22,7 +22,7 @@ export const weekdayText = (day: number, language: string): string =>
   dayAs(`2024-01-0${String(day)}`, language, { weekday: 'long' });
 
 const DAY = 24 * 60 * 60 * 1000;
-const inUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
+export const inUtc = (day: string): Date => new Date(`${day}T00:00:00Z`);
 const written = (at: Date): string => at.toISOString().slice(0, 10);
 
 /** The day that a clock in this time zone shows. */

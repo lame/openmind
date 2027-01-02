@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_contract::schedule::{SeriesReach, SessionClient};
 use openmind_core::booking::{Attendance, BookingState, PayWish, Places};
 use openmind_core::id::{
-    AppointmentOption, Booking, Id, Order, Person, Session, StoredFile, Studio,
+    AppointmentOption, Booking, Id, Order, Person, Series, Session, StoredFile, Studio,
 };
 use openmind_core::schedule::Slot;
 use serde::{Deserialize, Serialize};
@@ -161,6 +162,20 @@ pub trait BookingRepo {
         days: (Date, Date),
         now: Timestamp,
     ) -> Result<BTreeMap<Id<Session>, Filled>, DbFault>;
+    /// What a change of a series from a day on reaches.
+    fn series_reach(
+        &self,
+        series: &Id<Series>,
+        from: Date,
+        now: Timestamp,
+    ) -> Result<SeriesReach, DbFault>;
+    /// Who has each private session of a studio between two days, both included.
+    fn private_clients(
+        &self,
+        studio: &Id<Studio>,
+        days: (Date, Date),
+        now: Timestamp,
+    ) -> Result<BTreeMap<Id<Session>, SessionClient>, DbFault>;
     /// Another session at that time in which this person has a place.
     fn clash(
         &self,

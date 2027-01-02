@@ -1,0 +1,36 @@
+.box {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: var(--gap);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+}
+
+.day {
+  max-width: 60rem;
+}
+
+.day + .day {
+  margin-top: var(--gap);
+}
+
+.day h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.day ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin: 0;
+  color: var(--quiet);
+}

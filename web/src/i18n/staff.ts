@@ -1,4 +1,5 @@
 import { autoEmailsPage } from './texts/auto-emails.ts';
+import { calendar } from './texts/calendar.ts';
 import { health } from './texts/health.ts';
 import { backups } from './texts/backups.ts';
 import { board } from './texts/board.ts';
@@ -64,6 +65,7 @@ export const staff = (language: AppLanguage) => ({
   formsPage: forms[language],
   marketingPage: marketing[language],
   autoEmailsPage: autoEmailsPage[language],
+  calendarPage: calendar[language],
   feedsPage: feedsPage[language],
   flagsPage: flagsPage[language],
   testsPage: testsPage[language],

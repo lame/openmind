@@ -9,6 +9,55 @@
   max-width: 90rem;
 }
 
+/*
+ * A page that takes the height of the window: every ancestor of it is a column that may shrink, so
+ * that what is long inside the page scrolls by itself.
+ */
+:global(body:has(main[data-fills])) {
+  box-sizing: border-box;
+  height: 100dvh;
+}
+
+:global(body:has(main[data-fills])),
+:global(body :has(main[data-fills])) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+:global(main[data-fills]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 120rem;
+  min-height: 24rem;
+  margin-inline: auto;
+  padding: 0.5rem var(--gap);
+}
+
+@media (max-width: 47.99rem) {
+  :global(main[data-fills]) {
+    padding: 0.5rem;
+  }
+}
+
+.fills {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fills > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .title {
   margin: 0 0 var(--gap);
   font-size: clamp(1.75rem, 1.2rem + 2.5vw, 2.5rem);
@@ -17,7 +66,7 @@
 }
 
 /* Whoever works here has much to see, and a wide screen has the least room in its height. */
-:global(:root:has(header[data-work])) .page {
+:global(:root:has(header[data-work])) .page:not([data-fills]) {
   padding-top: calc(var(--gap) * 0.75);
 }
 

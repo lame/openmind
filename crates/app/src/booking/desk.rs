@@ -211,7 +211,7 @@ impl Command for CheckIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
-        leads_it(&place, ask)?;
+        leads_it(&place.session, ask)?;
         if !can_check_in(&place.facts(), ask.now) {
             return Err(ProblemCode::NotOpen.into());
         }
@@ -257,7 +257,7 @@ impl Command for UndoCheckIn {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
         let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
-        leads_it(&place, ask)?;
+        leads_it(&place.session, ask)?;
         if is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
@@ -298,7 +298,7 @@ impl Command for MarkNoShow {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<BookingCancelled, Stop> {
         let (row, place) = here(&self.booking_id, &self.studio_id, repos)?;
-        leads_it(&place, ask)?;
+        leads_it(&place.session, ask)?;
         if ask.now < place.session.slot.starts_at || is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }

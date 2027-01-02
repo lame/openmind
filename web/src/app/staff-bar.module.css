@@ -86,6 +86,13 @@
   visibility: hidden;
 }
 
+/* A panel that comes from below covers it just the same. */
+@media (max-width: 47.99rem) {
+  :global(:root):has(aside[data-panel]) .groups[data-under] {
+    visibility: hidden;
+  }
+}
+
 .groups[data-under] > div {
   display: grid;
 }

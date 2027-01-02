@@ -175,7 +175,7 @@ impl Query for GetRoster {
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Roster, Stop> {
         let place = Place::in_studio(&self.session_id, &self.studio_id, repos)?;
-        leads_it(&place, ask)?;
+        leads_it(&place.session, ask)?;
         let mut rows = repos.bookings().roster(&place.session.id)?;
         rows.retain(|row| !is_over(&row.booking, ask.now));
         // The order of the names stays, but for those who wait.

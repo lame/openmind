@@ -126,7 +126,7 @@ pub fn mail_at(office: &Office, now: &str) -> Vec<OutgoingMessage> {
     mail.sent.into_inner()
 }
 
-fn to(mail: &[OutgoingMessage]) -> Vec<&str> {
+pub fn to(mail: &[OutgoingMessage]) -> Vec<&str> {
     let mut to: Vec<_> = mail.iter().map(|one| one.to.as_str()).collect();
     to.sort_unstable();
     to

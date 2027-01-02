@@ -20,9 +20,8 @@ import type {
 } from './client.ts';
 import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
-import { type FileToSend, pauseFor, sendFile } from './send-file.ts';
+import type { FileToSend } from './send-file.ts';
 import type { VideoToSend, VideoWay } from './send-video.ts';
-import { sendTable } from './send-table.ts';
 
 export interface Reading<T> {
   /** Missing until the first answer. */
@@ -255,19 +254,30 @@ function useSending<What>(
 
 /** Sends a picture or video. */
 export const useSendFile = (shrink: (picture: Blob) => Promise<Blob | null>) =>
-  useSending((api, what: FileToSend, onProgress) => sendFile(api, what, { onProgress, shrink }));
+  useSending(async (api, what: FileToSend, onProgress) => {
+    // Most people never send a file, so how it is done comes with the first one.
+    const { sendFile } = await import('./send-file.ts');
+    return sendFile(api, what, { onProgress, shrink });
+  });
 
 /** Sends a video of the studio to the service that keeps it. */
 export const useSendVideo = (way: Omit<VideoWay, 'onProgress' | 'pause'>) =>
   useSending(async (api, what: VideoToSend, onProgress) => {
     // Few send videos, so nobody else loads how it is done.
-    const { sendVideo } = await import('./send-video.ts');
+    const [{ sendVideo }, { pauseFor }] = await Promise.all([
+      import('./send-video.ts'),
+      import('./send-file.ts'),
+    ]);
     return sendVideo(api, what, { ...way, onProgress, pause: pauseFor });
   });
 
 /** Sends a file of the system that a studio leaves. */
 export const useSendTable = (importId: string) =>
-  useSending((api, file: File, onProgress) => sendTable(api, importId, file, { onProgress }));
+  useSending(async (api, file: File, onProgress) => {
+    // A studio does this once, when it comes, so nobody else loads how it is done.
+    const { sendTable } = await import('./send-table.ts');
+    return sendTable(api, importId, file, { onProgress });
+  });
 
 const PHOTOS = { desk: '/api/v1/people/photo', self: '/api/v1/me/photo' } as const;
 

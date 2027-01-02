@@ -468,7 +468,7 @@ impl Query for GetVisitAddress {
         let session = repos.schedule().session(&self.session_id)?;
         let session = session.filter(|session| session.studio == self.studio_id);
         let place = Place::of(session.ok_or(ProblemCode::NotFound)?, repos)?;
-        leads_it(&place, ask)?;
+        leads_it(&place.session, ask)?;
         let session = &place.session;
         let is_past = ask.now.duration_since(session.slot.ends_at) > STAYS_VISIBLE;
         if session.state == SessionState::Cancelled || is_past {

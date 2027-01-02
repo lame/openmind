@@ -4,7 +4,8 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff::civil::Time;
 use openmind_core::id::{
-    AppointmentOption, ClientPlace, CourseRun, Id, Person, Room, Series, Service, Session, Studio,
+    AppointmentOption, Booking, ClientPlace, CourseRun, Id, Person, Room, Series, Service, Session,
+    Studio,
 };
 use openmind_core::schedule::{Day, SessionState};
 use schemars::JsonSchema;
@@ -107,6 +108,17 @@ pub struct OfficeSession {
     pub version: u32,
     /// Set when it is at the client's place.
     pub client_place_id: Option<Id<ClientPlace>>,
+    /// Who has a private session. Only for whoever may see who comes to it: everyone else, and an agent that may not read about people, gets nothing here.
+    pub client: Option<SessionClient>,
+}
+
+/// Who has a private session.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SessionClient {
+    pub booking_id: Id<Booking>,
+    pub person_id: Id<Person>,
+    pub given_name: String,
+    pub family_name: String,
 }
 
 /// How something is held. A session has it, and so does a series.
@@ -211,10 +223,14 @@ pub struct SeriesCreated {
 pub struct ChangeSeries {
     pub studio_id: Id<Studio>,
     pub series_id: Id<Series>,
-    /// A day after today.
+    /// A day after today. In the days of the series as it is now: what is planned on it or later changes.
     pub from: Typed<Date>,
     pub repeats: Repeats,
     pub plan: Plan,
+    /// Moves every time by so many days, from -6 to 6, so that Fridays become Thursdays and everyone keeps their booking. `repeats` is then as it is after the move, also its last day.
+    #[serde(default)]
+    #[schemars(range(min = -6, max = 6))]
+    pub shift_days: i32,
     pub version: u32,
 }
 
@@ -251,4 +267,24 @@ pub struct SeriesInfo {
     pub plan: Plan,
     /// To send with the next change.
     pub version: u32,
+}
+
+/// How much a change of a series from a day on reaches.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetSeriesReach {
+    pub studio_id: Id<Studio>,
+    pub series_id: Id<Series>,
+    /// A day after today.
+    pub from: Typed<Date>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SeriesReach {
+    /// Times that are planned and not cancelled.
+    pub sessions: u32,
+    /// Places that are taken in them, counted like `booked` of a session.
+    pub bookings: u32,
+    /// People who wait for a place in them, each counted once.
+    pub waiting: u32,
 }

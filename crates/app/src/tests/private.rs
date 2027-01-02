@@ -12,16 +12,19 @@ use openmind_contract::bookings::{
 };
 use openmind_contract::instructors::SetInstructor;
 use openmind_contract::problem::Param;
-use openmind_contract::schedule::{CreateSeries, Repeats};
+use openmind_contract::schedule::{
+    CreateSeries, GetOfficeSchedule, OfficeSchedule, OfficeSession, Repeats, SessionClient,
+};
 use openmind_contract::services::{ArchiveService, CreateService, ServiceCreated};
+use openmind_core::access::{Actor, ApiScope};
 use openmind_core::appointment::{HeldAt, NewClients, PaidWhen, TimeRules, Way};
 use openmind_core::booking::BookingState;
-use openmind_core::id::{AppointmentOption, Booking, Person, Studio as StudioKind};
+use openmind_core::id::{AppointmentOption, Booking, Person, Session, Studio as StudioKind};
 use openmind_core::schedule::Day;
 use openmind_core::service::ServiceKind;
 
 use super::booking::{Desk, EVE, FLO, GUS};
-use super::office::{ANA, BO, CY, wrong};
+use super::office::{ANA, BO, CY, Office, wrong};
 use super::schedule::{cancel, pairs};
 use super::second_factor::read;
 use super::*;
@@ -767,4 +770,138 @@ fn nobody_undoes_a_change_that_they_have_not_seen() {
     let refused = private.desk.act(ANA, &rules);
     assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
     assert_eq!(private.told(BO).rules.days_ahead, 10);
+}
+
+fn items_as(office: &Office, asked: &str, person: u8) -> Vec<OfficeSession> {
+    let schedule: OfficeSchedule = read(office.ask::<GetOfficeSchedule>(person, pairs(asked)));
+    schedule.items
+}
+
+fn session_client(
+    items: &[OfficeSession],
+    option: &Id<AppointmentOption>,
+) -> Option<SessionClient> {
+    let found = items
+        .iter()
+        .find(|one| one.appointment_option_id.as_ref() == Some(option));
+    found.expect("the private session is there").client.clone()
+}
+
+fn class_client(items: &[OfficeSession], id: &Id<Session>) -> Option<SessionClient> {
+    let found = items.iter().find(|one| one.session_id == *id);
+    found.expect("the class is there").client.clone()
+}
+
+fn office_seen(office: &Office, asked: &str, actor: &Actor) -> OfficeSchedule {
+    let ask = Ask {
+        now: office.now,
+        ..office.studio.ask(actor)
+    };
+    read(answer::<GetOfficeSchedule>(
+        &office.studio.store,
+        &ask,
+        pairs(asked),
+    ))
+}
+
+fn agent_of(office: &Office, scopes: Vec<ApiScope>) -> Actor {
+    let Actor::Person { roles, .. } = office.person(ANA) else {
+        panic!("a person")
+    };
+    Actor::Agent {
+        person: id(ANA),
+        roles,
+        held_back: Vec::new(),
+        grant: id(1),
+        scopes,
+    }
+}
+
+fn assert_client_shown(
+    items: &[OfficeSession],
+    option: &Id<AppointmentOption>,
+    class_id: &Id<Session>,
+    made: &BookingMade,
+) {
+    let client = session_client(items, option).expect("the client is shown");
+    assert_eq!(client.booking_id, made.booking_id);
+    assert_eq!(client.person_id, id::<Person>(EVE));
+    let names = (client.given_name.as_str(), client.family_name.as_str());
+    assert_eq!(names, ("Eve", "Hill"));
+    assert_eq!(class_client(items, class_id), None);
+}
+
+#[test]
+fn a_private_sessions_client_is_shown_only_to_who_may_see_them() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    let made: BookingMade = read(private.book(EVE, NINE));
+    let class_id = private.desk.class(FRIDAY, 5);
+    let office = &private.desk.classes.office;
+    office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000080000000000000000', 'Ed', 'Jo', 'active', 0, 0);",
+    );
+    assert!(office.give(ANA, 8, Role::Instructor, Some(1)).is_ok());
+    let asked = format!(
+        "studio_id={}&from={FRIDAY}&to={FRIDAY}",
+        id::<StudioKind>(1)
+    );
+    for person in [ANA, CY, BO] {
+        let items = items_as(office, &asked, person);
+        assert_client_shown(&items, &private.option, &class_id, &made);
+    }
+    let items = items_as(office, &asked, 8);
+    assert_eq!(session_client(&items, &private.option), None);
+    let actor = agent_of(office, vec![ApiScope::ReadStudio]);
+    let schedule = office_seen(office, &asked, &actor);
+    assert_eq!(session_client(&schedule.items, &private.option), None);
+    let actor = agent_of(office, vec![ApiScope::ReadStudio, ApiScope::ReadPeople]);
+    let schedule = office_seen(office, &asked, &actor);
+    assert!(session_client(&schedule.items, &private.option).is_some());
+    private.desk.cancel(EVE, &made.booking_id);
+    let schedule = office_seen(office, &asked, &office.person(ANA));
+    assert_eq!(session_client(&schedule.items, &private.option), None);
+}
+
+#[test]
+fn who_leads_one_private_session_is_not_told_who_has_the_others() {
+    let private = Private::open();
+    for person in [EVE, FLO] {
+        private.desk.give_pass(person, 5);
+    }
+    let office = &private.desk.classes.office;
+    office.studio.script(
+        "INSERT INTO people (person_id, given_name, family_name, state, created_at, updated_at)
+         VALUES ('per_00000000080000000000000000', 'Ed', 'Jo', 'active', 0, 0);",
+    );
+    assert!(office.give(ANA, 8, Role::Instructor, Some(1)).is_ok());
+    let mut plan = private.plan.clone();
+    plan.staff.push(OptionStaff {
+        person_id: id(8),
+        own_product_id: None,
+    });
+    assert!(private.change(plan).is_ok());
+    let eves: BookingMade = read(private.book(EVE, NINE));
+    let flos: BookingMade = read(private.book(FLO, ELEVEN));
+    let to_ed = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: flos.booking_id.clone(),
+        starts_at: ELEVEN.parse().unwrap(),
+        instructor_id: Some(id(8)),
+    };
+    assert!(private.desk.act(ANA, &to_ed).is_ok());
+    let asked = format!(
+        "studio_id={}&from={FRIDAY}&to={FRIDAY}",
+        id::<StudioKind>(1)
+    );
+    let seen = |person| -> Vec<_> {
+        let items = items_as(office, &asked, person).into_iter();
+        let clients = items.map(|one| one.client.map(|client| client.booking_id));
+        clients.collect()
+    };
+    let (eves, flos) = (Some(eves.booking_id), Some(flos.booking_id));
+    assert_eq!(seen(ANA), [eves.clone(), flos.clone()]);
+    assert_eq!(seen(BO), [eves, None]);
+    assert_eq!(seen(8), [None, flos]);
 }

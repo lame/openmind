@@ -146,15 +146,22 @@ function reply(answer: unknown): Promise<Response> {
 const answerAt = (all: Answers, at: string): unknown =>
   all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found');
 
-/** A made-up server, and what it is sent. */
-export function server(all: Answers): { readonly send: typeof fetch; readonly sent: Sent[] } {
+/** A made-up server, and what it is sent. `onRead` is told each path that is read. */
+export function server(
+  all: Answers,
+  onRead?: (path: string) => void,
+): { readonly send: typeof fetch; readonly sent: Sent[] } {
   const sent: Sent[] = [];
   const send = (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
     const at = typeof path === 'string' ? path : '';
     const isQuiet = BY_THEMSELVES.some((one) => one === at) && !(at in all);
-    if (request?.method === 'POST' && !isQuiet) {
+    const isPost = request?.method === 'POST';
+    if (isPost && !isQuiet) {
       const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
       sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
+    }
+    if (!isPost) {
+      onRead?.(at);
     }
     return reply(isQuiet ? { version: 1 } : next(answerAt(all, at)));
   };
@@ -165,7 +172,11 @@ export function server(all: Answers): { readonly send: typeof fetch; readonly se
 export function open(
   address: string,
   answers: Answers,
-  { language = 'en', ...platform }: { language?: AppLanguage } & Partial<Platform> = {},
+  {
+    language = 'en',
+    onRead,
+    ...platform
+  }: { language?: AppLanguage; onRead?: (path: string) => void } & Partial<Platform> = {},
 ): Sent[] {
   const all: Answers = {
     '/api/instance': harbour,
@@ -225,7 +236,7 @@ export function open(
     },
     ...answers,
   };
-  const { send, sent } = server(all);
+  const { send, sent } = server(all, onRead);
   const history = createMemoryHistory({ initialEntries: [address] });
   render(
     <App send={send} language={language} platform={{ ...device, ...platform }} history={history} />,

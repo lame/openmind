@@ -6106,7 +6106,7 @@
         "description": "Changes a series from a day on. What was before keeps its shape.",
         "properties": {
           "from": {
-            "description": "A day after today.",
+            "description": "A day after today. In the days of the series as it is now: what is planned on it or later changes.",
             "maxLength": 10,
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "type": "string",
@@ -6121,6 +6121,14 @@
           "series_id": {
             "pattern": "^ser_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "shift_days": {
+            "default": 0,
+            "description": "Moves every time by so many days, from -6 to 6, so that Fridays become Thursdays and everyone keeps their booking. `repeats` is then as it is after the move, also its last day.",
+            "format": "int32",
+            "maximum": 6,
+            "minimum": -6,
+            "type": "integer"
           },
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
@@ -21386,6 +21394,17 @@
             "description": "Someone changed it apart from its series.",
             "type": "boolean"
           },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionClient"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who has a private session. Only for whoever may see who comes to it: everyone else, and an agent that may not read about people, gets nothing here."
+          },
           "client_place_id": {
             "description": "Set when it is at the client's place.",
             "pattern": "^plc_[0-9a-z]{26}$",
@@ -31572,6 +31591,34 @@
         ],
         "type": "object"
       },
+      "SeriesReach": {
+        "properties": {
+          "bookings": {
+            "description": "Places that are taken in them, counted like `booked` of a session.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sessions": {
+            "description": "Times that are planned and not cancelled.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "People who wait for a place in them, each counted once.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sessions",
+          "bookings",
+          "waiting"
+        ],
+        "type": "object"
+      },
       "Serve": {
         "description": "What those get whom a rule fits.",
         "oneOf": [
@@ -31873,6 +31920,32 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "SessionClient": {
+        "description": "Who has a private session.",
+        "properties": {
+          "booking_id": {
+            "pattern": "^bkg_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "family_name": {
+            "type": "string"
+          },
+          "given_name": {
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "person_id",
+          "given_name",
+          "family_name"
         ],
         "type": "object"
       },
@@ -65326,7 +65399,7 @@
     },
     "/api/v1/series/change": {
       "post": {
-        "description": "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
+        "description": "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays. With `shift_days`, booked times move along.",
         "operationId": "change_series",
         "parameters": [
           {
@@ -65363,6 +65436,7 @@
                   "until": null
                 },
                 "series_id": "ser_00000000010000000000000000",
+                "shift_days": 0,
                 "studio_id": "stu_00000000010000000000000000",
                 "version": 1
               },
@@ -65529,6 +65603,68 @@
           }
         },
         "summary": "End what repeats",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/series/reach": {
+      "get": {
+        "description": "How many times that are planned and not cancelled, places taken in them and people who wait, a change of a series from a day on reaches.",
+        "operationId": "get_series_reach",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "A day after today.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ser_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesReach"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What a change reaches",
         "x-studio-sites": false
       }
     },

@@ -11,7 +11,7 @@ import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
-import { PrivateFor } from './private-fields.tsx';
+import { PrivateFor } from '../../parts/private-fields.tsx';
 
 type Standing = Schemas['StandingTimeInfo'];
 type Started = Schemas['StandingTimeStarted'];

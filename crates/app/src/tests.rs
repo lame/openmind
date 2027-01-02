@@ -736,6 +736,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cancel_course_run", ProblemCode::NotFound),
     ("leave_course", ProblemCode::NotFound),
     ("list_series", ProblemCode::NotFound),
+    ("get_series_reach", ProblemCode::NotFound),
     ("create_series", ProblemCode::NotFound),
     ("change_series", ProblemCode::NotFound),
     ("end_series", ProblemCode::NotFound),

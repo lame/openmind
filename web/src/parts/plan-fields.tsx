@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { fullName } from '../domain/names.ts';
@@ -45,34 +46,62 @@ export const usualPlan = (service: Service): Plan => ({
   instructor_id: null,
 });
 
-const isInRoom = ({ delivery }: Service): boolean =>
+export const isInRoom = ({ delivery }: Service): boolean =>
   delivery === 'in_person' || delivery === 'hybrid';
+
+const numberOrZero = (text: string): number => {
+  const number = Number(text.trim());
+  return Number.isSafeInteger(number) ? number : 0;
+};
 
 /** How something is held: the same questions for one time and for a series. */
 export function PlanFields({
   studio,
   service,
   plan,
+  onChange,
 }: {
   studio: Studio;
   service: Service | undefined;
   plan: Plan;
+  /** Told of each change while the fields are in a form that watches them. */
+  onChange?: ((plan: Plan) => void) | undefined;
 }) {
   const texts = useMessages().schedulePage;
   const { outcome } = useRead('/api/v1/instructors/staff', { studio_id: studio.studio_id });
   const staff = outcome?.type === 'ok' ? outcome.value.items : [];
+  const [initial] = useState(plan);
   const inRoom = service === undefined || isInRoom(service);
   const online = service?.delivery !== 'in_person';
+  const change = (part: Partial<Plan>) => {
+    onChange?.({ ...plan, ...part });
+  };
   return (
     <>
-      <TextField name="plan.time" type="time" label={texts.time} value={plan.time} />
-      <TextField name="plan.minutes" type="number" label={texts.length} value={plan.minutes} />
+      <TextField
+        name="plan.time"
+        type="time"
+        label={texts.time}
+        value={initial.time}
+        onType={(text) => {
+          change({ time: text });
+        }}
+      />
+      <TextField
+        name="plan.minutes"
+        type="number"
+        label={texts.length}
+        value={initial.minutes}
+        onType={(text) => {
+          change({ minutes: numberOrZero(text) });
+        }}
+      />
       {inRoom && (
         <TextField
           name="plan.capacity"
           type="number"
           label={texts.capacity}
-          value={plan.capacity}
+          value={initial.capacity}
         />
       )}
       {online && (
@@ -80,18 +109,21 @@ export function PlanFields({
           name="plan.online_capacity"
           type="number"
           label={texts.onlineCapacity}
-          value={plan.online_capacity}
+          value={initial.online_capacity}
         />
       )}
       {inRoom && (
         <SelectField
           name="plan.room_id"
           label={texts.room}
-          value={plan.room_id ?? ''}
+          value={initial.room_id ?? ''}
           choices={[
             ['', texts.noRoom],
             ...studio.rooms.map(({ room_id, name }) => [room_id, name] as const),
           ]}
+          onPick={(value) => {
+            change({ room_id: value === '' ? null : value });
+          }}
         />
       )}
       <SelectField
@@ -99,11 +131,14 @@ export function PlanFields({
         key={staff.length}
         name="plan.instructor_id"
         label={texts.instructor}
-        value={plan.instructor_id ?? ''}
+        value={initial.instructor_id ?? ''}
         choices={[
           ['', texts.noInstructor],
           ...staff.map((one) => [one.person_id, fullName(one)] as const),
         ]}
+        onPick={(value) => {
+          change({ instructor_id: value === '' ? null : value });
+        }}
       />
     </>
   );

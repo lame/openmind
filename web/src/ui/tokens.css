@@ -8,6 +8,18 @@
   --on-accent: light-dark(#ffffff, #10201e);
   --warn: light-dark(#a3401f, #f0a184);
   --warn-paper: light-dark(#fbeee8, #33221c);
+  /*
+   * Colours for teachers. Green, amber, red and blue-violet are left out because they have a
+   * meaning already.
+   */
+  --teacher-1: light-dark(#0b7f8c, #4cc3cf);
+  --teacher-2: light-dark(#b02a86, #f08bd0);
+  --teacher-3: light-dark(#80552f, #d3a67c);
+  --teacher-4: light-dark(#7a3fb0, #c79bf0);
+  --teacher-5: light-dark(#54666e, #a5b7bf);
+  --teacher-6: light-dark(#1a6fb5, #79b8ee);
+  --teacher-7: light-dark(#7a2f55, #dba0bf);
+  --teacher-8: light-dark(#6d6552, #c4bb9f);
   --gap: 1rem;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
