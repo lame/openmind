@@ -14485,6 +14485,29 @@
         },
         "type": "object"
       },
+      "Glance": {
+        "description": "What one wants to know of a client before opening their page.",
+        "properties": {
+          "last_visit": {
+            "description": "The day, at the studio. Also from the system before this one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passes": {
+            "description": "Those they can come with today, the oldest first. Not one that is used up, paused or still to\nbegin: all of them are in the passes of that person.",
+            "items": {
+              "$ref": "#/components/schemas/PassInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "passes"
+        ],
+        "type": "object"
+      },
       "GoLive": {
         "additionalProperties": false,
         "description": "From now on this merchant runs on Openmind: its clients can book.",
@@ -24192,6 +24215,17 @@
           },
           "given_name": {
             "type": "string"
+          },
+          "glance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Glance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only in a list that was asked for with `at_a_glance`."
           },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
@@ -58732,6 +58766,16 @@
           },
           {
             "in": "query",
+            "name": "at_a_glance",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Each line also gets what they come with, and when they last came.",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -58770,6 +58814,16 @@
                 "string",
                 "null"
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "without_staff",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leaves out whoever works here. Only for the whole list: a search or a tag finds everyone.",
+              "type": "boolean"
             }
           }
         ],

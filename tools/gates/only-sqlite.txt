@@ -176,8 +176,8 @@ repos::directory::add_contact | d5720ef2b610 | column "is_primary" is of type bi
 repos::directory::close_emails | 84bc2d8dd421 | syntax error at or near "$2"
 repos::directory::find | efc4a531dde5 | function group_concat(text) does not exist
 repos::directory::line_of | 1fe2ee41f8e0 | function group_concat(text) does not exist
-repos::directory::list | d27312b1b63e | function group_concat(text) does not exist
-repos::directory::list | fbfc3e220065 | function group_concat(text) does not exist
+repos::directory::list | 5c806d2d6c4a | function group_concat(text) does not exist
+repos::directory::list | a42f1e1bd493 | function group_concat(text) does not exist
 repos::directory::list_tagged | 338991bf21ef | function group_concat(text) does not exist
 repos::directory::set_guardian | b3387ee813f2 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::erasing::ERASES | 1fc693f3f194 | function instr(text, text) does not exist
@@ -340,7 +340,7 @@ repos::orders::settle_dispute | 6b34e6c41d9e | function min(bigint, integer) doe
 repos::passes::freeze | 1a7f09cba666 | ON CONFLICT DO UPDATE requires inference specification or constraint name
 repos::passes::get | d33abe1c2d3d | function instr(text, unknown) does not exist
 repos::passes::may_be_over | fca1351ca660 | function instr(text, unknown) does not exist
-repos::passes::of | 9223f2820d5a | function instr(text, unknown) does not exist
+repos::passes::passes_of | dd55f060fd0e | json_each takes no list there
 repos::passes::used_by | b003941d3c40 | column "e.merchant_id" must appear in the GROUP BY clause or be used in an aggregate function
 repos::pay::TAUGHT | 4c01c99d4617 | json_each takes no list there
 repos::pay::agreed | 0aacec6dc45c | could not determine data type of parameter $2

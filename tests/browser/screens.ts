@@ -30,6 +30,12 @@ const hours = (view: string, tab: string): Screen => ({
   title: 'Hours',
   tab,
 });
+const client = (part: string, tab: string): Screen => ({
+  path: '/clients/$person',
+  search: `?part=${part}`,
+  title: `${tab} · Nell Client`,
+  tab,
+});
 const reports = (view: string, part: string): Screen => ({
   path: '/reports',
   search: `?view=${view}`,
@@ -51,7 +57,12 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   ],
   'of clients and money': [
     { path: '/clients', title: 'Clients' },
-    { path: '/clients/$person', title: 'Nell Client' },
+    { path: '/clients', search: '?team=too', title: 'Clients', tab: 'The team too' },
+    { path: '/clients/$person', title: 'Visits · Nell Client', tab: 'Visits' },
+    client('purchases', 'Purchases'),
+    client('notes', 'Notes'),
+    client('about', 'About'),
+    client('account', 'Account'),
     { path: '/clients/doubles', title: 'Possible doubles' },
     { path: '/accounts', title: 'Accounts' },
     { path: '/accounts', search: '?show=blocked', title: 'Accounts' },

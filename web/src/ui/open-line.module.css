@@ -1,0 +1,57 @@
+/* The link of a line reaches over all of it, so a finger finds it anywhere. */
+.line {
+  position: relative;
+  display: grid;
+  gap: 0 1.5rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.line p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.line a {
+  font-weight: 600;
+}
+
+.line a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.line:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+/* With a mouse, an address can be marked and copied. */
+@media (pointer: fine) {
+  .quiet {
+    position: relative;
+    z-index: 1;
+    width: fit-content;
+  }
+}
+
+@media (width >= 40rem) {
+  .line {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+
+@media (pointer: coarse) {
+  .line a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

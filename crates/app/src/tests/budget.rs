@@ -23,7 +23,7 @@ use super::*;
 /// For an owner or an admin, one is for where the instance is: the links in emails need it.
 ///
 /// Fewer is always welcome: then the number here goes down with it. One more needs a good reason.
-const BUDGET: [(&str, usize); 12] = [
+const BUDGET: [(&str, usize); 13] = [
     ("get_schedule", 6),
     ("get_booking_options", 20),
     ("book_session", 44),
@@ -38,6 +38,7 @@ const BUDGET: [(&str, usize); 12] = [
     ("get_roster", 9),
     ("check_in", 17),
     ("list_people", 1),
+    ("list_people", 4),
     ("pay_sale", 47),
 ];
 
@@ -105,7 +106,8 @@ fn at_the_desk(desk: &mut Desk, class: &Id<Session>) -> Vec<Counted> {
     };
     let (checks, _) = office.counts_act(CY, &check_in);
     let people = office.counts_ask::<ListPeople>(ANA, "");
-    vec![books, roster, checks, people]
+    let glanced = office.counts_ask::<ListPeople>(ANA, "at_a_glance=true");
+    vec![books, roster, checks, people, glanced]
 }
 
 fn by_a_client(desk: &Desk, class: &Id<Session>) -> Vec<Counted> {

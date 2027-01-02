@@ -23,6 +23,7 @@ import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { AccountsShown } from '../features/accounts/accounts-page.tsx';
+import { readClientPlace } from '../features/clients/part.ts';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import type { Asked as AskedForSite } from '../features/for-site/for-site-page.tsx';
@@ -249,7 +250,12 @@ const calendar = createRoute({
 
 const readFilter = (asked: Record<string, unknown>): Filter => {
   const [search, tag] = [text(asked['search']), text(asked['tag'])];
-  return { ...(search !== '' && { search }), ...(tag !== '' && { tag }) };
+  const team = text(asked['team']) === 'too' ? 'too' : undefined;
+  // One at a time, so that exactly one of the choices is open. The others are said too, because the
+  // router keeps what is not named here.
+  return search === ''
+    ? { search: undefined, tag: tag === '' ? undefined : tag, team: tag === '' ? team : undefined }
+    : { search, tag: undefined, team: undefined };
 };
 const Clients = lazyRouteComponent(
   () => import('../features/clients/clients-page.tsx'),
@@ -277,6 +283,7 @@ const Client = lazyRouteComponent(
 const client = createRoute({
   getParentRoute: () => root,
   path: '/clients/$person',
+  validateSearch: readClientPlace,
   component: function ClientRoute() {
     const { person } = client.useParams();
     const navigate = useNavigate();
@@ -284,6 +291,7 @@ const client = createRoute({
       <Client
         key={person}
         personId={person}
+        part={client.useSearch().part}
         onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
         onErased={() => void navigate({ to: '/clients' })}
       />

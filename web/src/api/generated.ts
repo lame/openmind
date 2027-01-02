@@ -15861,6 +15861,16 @@ export interface components {
              */
             readonly studio_id: string | null;
         };
+        /** @description What one wants to know of a client before opening their page. */
+        readonly Glance: {
+            /** @description The day, at the studio. Also from the system before this one. */
+            readonly last_visit?: string | null;
+            /**
+             * @description Those they can come with today, the oldest first. Not one that is used up, paused or still to
+             *     begin: all of them are in the passes of that person.
+             */
+            readonly passes: readonly components["schemas"]["PassInfo"][];
+        };
         /** @description From now on this merchant runs on Openmind: its clients can book. */
         readonly GoLive: {
             /**
@@ -18593,6 +18603,8 @@ export interface components {
             readonly email?: string | null;
             readonly family_name: string;
             readonly given_name: string;
+            /** @description Only in a list that was asked for with `at_a_glance`. */
+            readonly glance?: components["schemas"]["Glance"] | null;
             readonly person_id: string;
             readonly phone?: string | null;
             readonly tag_ids: readonly string[];
@@ -38067,9 +38079,11 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly after?: string | null;
+                readonly at_a_glance?: boolean;
                 readonly limit?: number | null;
                 readonly search?: string | null;
                 readonly tag_id?: string | null;
+                readonly without_staff?: boolean;
             };
             readonly header?: never;
             readonly path?: never;

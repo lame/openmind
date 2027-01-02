@@ -116,6 +116,10 @@ to change **before** the first studio.
 - Changing to another authenticator app signs out everything else. Programs go on.
 - When a colleague's second factor is taken away, only a code to their main email is left to sign in with. A client keeps the other ways.
 - Whoever works here adds or removes no address, and links no other service, before they have a second factor.
+- The list of clients leaves out whoever works here, until someone asks for the team too. A search or a tag finds everyone.
+- The last visit in that list is the last class that is over and that they had a place in, also if nobody checked them in.
+- The page of a client has parts, and the address says which is open: Visits, Purchases, Notes, About and Account. What is rarely
+  done and hard to undo (keep out, join, archive, delete) is together under Account.
 
 ### Signing in
 

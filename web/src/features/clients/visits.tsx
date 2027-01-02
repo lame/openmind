@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
@@ -6,32 +7,41 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton } from '../../parts/act.tsx';
 import { useLateTexts } from '../../parts/late.ts';
 import { useOffer, useOwnLanguage } from '../../parts/company.ts';
+import { can, useMe } from '../../parts/me.ts';
 import { OwnStudio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions } from '../../parts/staff.ts';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
 import { useState } from 'react';
 
-/** What a client has booked, for staff. The latest ten of what is over are enough here. */
+/** What a client has booked, for staff. */
 export function BookingsOf({ person }: { person: string }) {
-  const texts = useMessages().deskPage;
+  const { bookingPage, deskPage } = useMessages();
   return (
-    <Section title={texts.bookings}>
-      <Shown reading={useRead('/api/v1/people/bookings', { person_id: person })}>
-        {({ coming, past }) => {
-          const all = [...coming, ...past.slice(0, 10)];
-          return all.length === 0 ? (
-            <p>{texts.noBookings}</p>
-          ) : (
-            <List>
-              {all.map((visit) => (
-                <OneVisit key={visit.booking_id} visit={visit} />
-              ))}
-            </List>
-          );
-        }}
-      </Shown>
-    </Section>
+    <Shown reading={useRead('/api/v1/people/bookings', { person_id: person })}>
+      {({ coming, past }) => (
+        <>
+          <Section title={bookingPage.coming}>
+            {coming.length === 0 ? <p>{deskPage.noBookings}</p> : <Visits visits={coming} />}
+          </Section>
+          {past.length > 0 && (
+            <Section title={bookingPage.past}>
+              <Visits visits={past} />
+            </Section>
+          )}
+        </>
+      )}
+    </Shown>
+  );
+}
+
+function Visits({ visits }: { visits: readonly Schemas['Visit'][] }) {
+  return (
+    <List>
+      {visits.map((visit) => (
+        <OneVisit key={visit.booking_id} visit={visit} />
+      ))}
+    </List>
   );
 }
 
@@ -39,9 +49,7 @@ export function BookingsOf({ person }: { person: string }) {
 export function PastVisitsOf({ person }: { person: string }) {
   const texts = useMessages().importPage;
   const language = useLanguage();
-  const { outcome } = useRead('/api/v1/people/past-visits', {
-    person_id: person,
-  });
+  const { outcome } = useRead('/api/v1/people/past-visits', { person_id: person });
   const items = outcome?.type === 'ok' ? outcome.value.items : [];
   return (
     items.length > 0 && (
@@ -64,13 +72,27 @@ export function PastVisitsOf({ person }: { person: string }) {
 }
 
 function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
+  const language = useLanguage();
+  const facts = useFacts(visit);
+  return (
+    <Item>
+      <ToClass visit={visit} />
+      <Note>
+        {[clockText(visit.time_zone, visit.when.starts_at, language), ...facts]
+          .filter(Boolean)
+          .join(' · ')}
+      </Note>
+    </Item>
+  );
+}
+
+/** How it stands, and what is still to be paid. */
+function useFacts(visit: Schemas['Visit']): readonly (string | false)[] {
   const messages = useMessages();
   const texts = messages.deskPage;
   const language = useLanguage();
-  const { nameOf } = useOffer();
-  const { nameOf: nameOfOption } = useOfficeOptions();
   const { cost } = useLateTexts();
-  const facts = [
+  return [
     visit.session_cancelled ? messages.bookingPage.offByStudio : texts.states[visit.state],
     visit.payment === 'open' &&
       (visit.paid_from == null
@@ -80,15 +102,27 @@ function OneVisit({ visit }: { visit: Schemas['Visit'] }) {
     visit.payment === 'deposit' && texts.hasDeposit,
     visit.late != null && cost(visit.late, visit.time_zone),
   ];
-  return (
-    <Item>
-      {nameOfOption(visit.appointment_option_id) ?? nameOf(visit.service_id)}
-      <Note>
-        {[clockText(visit.time_zone, visit.when.starts_at, language), ...facts]
-          .filter(Boolean)
-          .join(' · ')}
-      </Note>
-    </Item>
+}
+
+/** The name of the class, and for whoever works the desk there, the way to who comes. */
+function ToClass({ visit }: { visit: Schemas['Visit'] }) {
+  const { nameOf } = useOffer();
+  const { nameOf: nameOfOption } = useOfficeOptions();
+  const worksDesk = can(useMe(), 'bookings.edit', visit.studio_id);
+  const places = useRead('/api/v1/places').outcome;
+  const all = places?.type === 'ok' ? places.value.items : [];
+  // The desk shows no day of a studio that has closed.
+  const isOpen = all.some(
+    ({ studio, state }) => studio.studio_id === visit.studio_id && state !== 'closed',
+  );
+  const name = nameOfOption(visit.appointment_option_id) ?? nameOf(visit.service_id);
+  const { studio_id: studio, session_id: session } = visit;
+  return worksDesk && isOpen ? (
+    <Link to="/today" search={{ studio, day: visit.when.day, session }}>
+      {name}
+    </Link>
+  ) : (
+    name
   );
 }
 

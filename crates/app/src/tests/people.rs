@@ -2,8 +2,8 @@
 
 use openmind_contract::people::{
     AddContact, ArchivePerson, ChangePerson, ContactAdded, ContactAddress, CreatePerson, GetPerson,
-    LetClientIn, ListPeople, MakeMainContact, People, PersonCreated, PersonDetails, PersonRecord,
-    RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
+    Glance, LetClientIn, ListPeople, MakeMainContact, People, PersonCreated, PersonDetails,
+    PersonRecord, RemoveContact, RemoveGuardian, RestorePerson, SetGuardian,
 };
 use openmind_contract::tags::{ArchiveTag, CreateTag, TagCreated, TagPerson, Tags, UntagPerson};
 use openmind_contract::team::{TakeRole, Team};
@@ -12,7 +12,9 @@ use openmind_core::contact::Email;
 use openmind_core::id::{ContactPoint, Person};
 use openmind_ports::repos::Store;
 
+use super::booking::{Desk, EVE, FLO, GUS};
 use super::office::{ANA, BO, CY, Office, wrong};
+use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
 use crate::team::ListTeam;
@@ -499,4 +501,100 @@ fn what_someone_was_let_do_as_staff_ends_with_their_last_role() {
         assert_eq!(guarded(), left.next().unwrap());
     }
     assert_eq!(told(&office, "looks_after_no_more"), 1);
+}
+
+#[test]
+fn whoever_works_here_can_be_left_out_of_the_list() {
+    let office = Office::desk();
+    office.joins(&called("Bea", "Adams"));
+    assert_eq!(office.found(""), ["Bea", "Ana", "Bo", "Cy"]);
+    assert_eq!(office.found("without_staff=true"), ["Bea", "Cy"]);
+    let found = office.people("at_a_glance=true&search=bea").items.remove(0);
+    assert_eq!(found.glance, Some(Glance::default()));
+    let first = office.people("without_staff=true&limit=1");
+    let next = first.next.unwrap();
+    let then = format!("without_staff=true&limit=1&after={next}");
+    assert_eq!(office.found(&then), ["Cy"]);
+}
+
+/// The visits left on each pass of someone in this list, and the day they last came.
+fn glance(desk: &Desk, person: u8, asked: &str) -> (Vec<Option<u32>>, Option<String>) {
+    let people: People = read(desk.classes.office.ask::<ListPeople>(ANA, pairs(asked)));
+    let mut lines = people.items.into_iter();
+    let line = lines.find(|one| one.person_id == id(person)).unwrap();
+    let glance = line.glance.unwrap();
+    let left = glance.passes.into_iter().map(|pass| pass.left).collect();
+    (left, glance.last_visit.map(|day| day.to_string()))
+}
+
+#[test]
+fn a_line_says_at_a_glance_what_they_come_with_and_when_they_last_came() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 1);
+    desk.give_pass(FLO, 10);
+    let [first, second] = ["2027-01-05", "2027-01-06"].map(|day| desk.class(day, 5));
+    for (person, class) in [(EVE, &first), (FLO, &first), (FLO, &second)] {
+        assert!(desk.book(person, class).is_ok());
+    }
+    let glance = |desk: &Desk, person| glance(desk, person, "at_a_glance=true");
+    assert_eq!(glance(&desk, FLO), (vec![Some(8)], None), "not yet");
+    desk.at("2027-01-06T12:00:00Z");
+    let on_tuesday = Some("2027-01-05".to_owned());
+    assert_eq!(glance(&desk, FLO), (vec![Some(8)], on_tuesday.clone()));
+    assert_eq!(glance(&desk, EVE), (vec![], on_tuesday), "it is used up");
+    assert_eq!(glance(&desk, GUS), (vec![], None));
+    desk.at("2027-02-01T12:00:00Z");
+    assert_eq!(glance(&desk, FLO).0, [], "it is over");
+
+    let plain: People = read(desk.classes.office.ask::<ListPeople>(ANA, pairs("")));
+    assert!(plain.items.iter().all(|line| line.glance.is_none()));
+}
+
+#[test]
+fn only_a_visit_that_took_place_is_the_last_one() {
+    let mut desk = Desk::open();
+    desk.give_pass(FLO, 10);
+    let days = ["2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"];
+    for class in days.map(|day| desk.class(day, 5)) {
+        assert!(desk.book(FLO, &class).is_ok());
+    }
+    desk.at("2027-01-20T12:00:00Z");
+    let last = |desk: &Desk, person| glance(desk, person, "at_a_glance=true").1;
+    assert_eq!(last(&desk, FLO).as_deref(), Some("2027-01-08"));
+    let studio = &desk.classes.office.studio;
+    studio.script(
+        "UPDATE bookings SET state = 'no_show' WHERE session_id IN
+           (SELECT session_id FROM sessions WHERE local_on = '2027-01-08');
+         UPDATE bookings SET state = 'late_cancelled' WHERE session_id IN
+           (SELECT session_id FROM sessions WHERE local_on = '2027-01-07');
+         UPDATE sessions SET state = 'cancelled' WHERE local_on = '2027-01-06';",
+    );
+    assert_eq!(last(&desk, FLO).as_deref(), Some("2027-01-05"));
+    studio.script(
+        "INSERT INTO imports (import_id, merchant_id, studio_id, source, future_uses, state, round,
+           started_by, started_at) VALUES ('imp_00000000010000000000000000',
+           'mer_00000000010000000000000000', 'stu_00000000010000000000000000', 'csv',
+           'already_taken', 'applied', 1, 'per_00000000010000000000000000', 0);
+         INSERT INTO past_visits (import_id, outside_id, person_id, service_name, on_day, outcome)
+         SELECT 'imp_00000000010000000000000000', who || on_day, who, 'Flow', on_day, outcome FROM (
+           SELECT 'per_00000000060000000000000000' AS who, '2026-12-01' AS on_day,
+             'attended' AS outcome
+           UNION ALL SELECT 'per_00000000070000000000000000', '2026-12-02', 'unknown'
+           UNION ALL SELECT 'per_00000000070000000000000000', '2026-12-03', 'no_show'
+           UNION ALL SELECT 'per_00000000070000000000000000', '2026-12-04', 'cancelled'
+           UNION ALL SELECT 'per_00000000070000000000000000', '2031-01-01', 'unknown');",
+    );
+    assert_eq!(last(&desk, FLO).as_deref(), Some("2027-01-05"), "the later");
+    assert_eq!(last(&desk, GUS).as_deref(), Some("2026-12-02"));
+}
+
+#[test]
+fn a_pass_that_is_still_to_begin_is_not_one_to_come_with_today() {
+    let desk = Desk::open();
+    desk.give_pass(FLO, 10);
+    let list = "at_a_glance=true";
+    assert_eq!(glance(&desk, FLO, list).0, [Some(10)]);
+    let studio = &desk.classes.office.studio;
+    studio.script("UPDATE entitlements SET starts_on = '2027-01-20';");
+    assert_eq!(glance(&desk, FLO, list).0, []);
 }

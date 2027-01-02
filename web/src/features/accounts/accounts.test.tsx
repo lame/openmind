@@ -54,7 +54,7 @@ const person = {
 };
 
 const visit = (more: Record<string, unknown> = {}) =>
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     '/api/v1/me': me,
     '/api/v1/people/one': person,
     '/api/v1/accounts/one': account,
@@ -125,7 +125,7 @@ it('offers nothing to who may not change it', async () => {
   expect(screen.queryByRole('button', { name: 'Keep them out' })).toBeNull();
   cleanup();
   visit({ '/api/v1/me': { ...ana, permissions: [{ permission: 'people.view' }] } });
-  expect(await screen.findByRole('heading', { name: 'How to reach them' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'What happened' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Sign-in' })).toBeNull();
 });
 

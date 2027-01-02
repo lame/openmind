@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
-import { ana, open, press, type } from '../../testing/screen.tsx';
+import { office } from '../../testing/harbour-week.ts';
+import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -77,7 +78,10 @@ it('lists clients page by page', async () => {
   open('/clients', {
     ...answers,
     '/api/v1/people': { items: [line('per_5', 'Dee')], next: 'per_5' },
-    '/api/v1/people?after=per_5': { items: [line('per_7', 'Flo')], next: null },
+    '/api/v1/people?without_staff=true&at_a_glance=true&after=per_5': {
+      items: [line('per_7', 'Flo')],
+      next: null,
+    },
   });
   expect(await screen.findByRole('link', { name: 'Dee Moss' })).toBeTruthy();
   await press('Show more');
@@ -86,19 +90,77 @@ it('lists clients page by page', async () => {
   expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
 });
 
-it('searches, filters by tag and shows everyone again', async () => {
+it('searches, and shows those with a tag, the team too, and all clients again', async () => {
+  const LIST = '/api/v1/people?';
+  const ALL = `${LIST}without_staff=true&at_a_glance=true`;
   open('/clients', {
     ...answers,
-    '/api/v1/people?search=zed': { items: [], next: null },
-    '/api/v1/people?tag_id=tag_2': { items: [line('per_7', 'Flo')], next: null },
+    '/api/v1/people': refused('not_found'),
+    [ALL]: { items: [line('per_5', 'Dee')], next: null },
+    [`${LIST}search=zed&without_staff=false&at_a_glance=true`]: { items: [], next: null },
+    [`${LIST}tag_id=tag_2&without_staff=false&at_a_glance=true`]: {
+      items: [line('per_7', 'Flo')],
+      next: null,
+    },
+    [`${LIST}without_staff=false&at_a_glance=true`]: {
+      items: [line('per_5', 'Dee'), line('per_1', 'Ana')],
+      next: null,
+    },
   });
   await type('Name, email or the end of a phone number', 'zed');
   await press('Search');
   expect(await screen.findByText('Nobody was found.')).toBeTruthy();
-  await type('With the tag', 'tag_2');
+  const openOnes = () =>
+    within(screen.getByRole('navigation', { name: 'Which clients' }))
+      .queryAllByRole('link', { current: 'page' })
+      .map((one) => one.textContent);
+  expect(openOnes()).toEqual([]);
+  const choose = async (name: string) => {
+    const choices = await screen.findByRole('navigation', { name: 'Which clients' });
+    fireEvent.click(await within(choices).findByRole('link', { name }));
+  };
+  await choose('New');
   expect(await screen.findByRole('link', { name: 'Flo Moss' })).toBeTruthy();
-  await press('Show everyone');
+  await choose('The team too');
+  expect(await screen.findByRole('link', { name: 'Ana Moss' })).toBeTruthy();
+  expect(openOnes()).toEqual(['The team too']);
+  await choose('All clients');
+  await waitFor(() => {
+    expect(screen.queryByRole('link', { name: 'Ana Moss' })).toBeNull();
+  });
   expect(await screen.findByRole('link', { name: 'Dee Moss' })).toBeTruthy();
+  expect(openOnes()).toEqual(['All clients']);
+});
+
+it('says in each line what they come with, and when they last came', async () => {
+  const pass = (left: number | null): Schemas['PassInfo'] => ({
+    pass_id: 'pas_1',
+    name: { en: 'Ten visits' },
+    state: 'active',
+    left,
+    granted: 10,
+    of_membership: false,
+    followed: false,
+    stopped: false,
+  });
+  const glanced = (id: string, name: string, glance: Schemas['Glance']) => ({
+    ...line(id, name),
+    glance,
+  });
+  open('/clients', {
+    ...answers,
+    '/api/v1/people': {
+      items: [
+        glanced('per_5', 'Dee', { passes: [pass(8), pass(null)], last_visit: '2027-01-04' }),
+        glanced('per_7', 'Flo', { passes: [] }),
+      ],
+      next: null,
+    },
+  });
+  expect(await screen.findByText('Ten visits · 8 visits left · and 1 more')).toBeTruthy();
+  expect(screen.getByText('Last visit January 4, 2027')).toBeTruthy();
+  expect(screen.getByText('No pass to use today')).toBeTruthy();
+  expect(screen.getByText('No visit yet')).toBeTruthy();
 });
 
 it('adds a client and opens their page', async () => {
@@ -114,7 +176,7 @@ it('adds a client and opens their page', async () => {
 });
 
 it('shows a client, and changes their details and contacts', async () => {
-  const sent = open('/clients/per_5', {
+  const sent = open('/clients/per_5?part=about', {
     ...answers,
     '/api/v1/people/change': {},
     '/api/v1/people/contacts/add': {},
@@ -141,7 +203,7 @@ it('shows a client, and changes their details and contacts', async () => {
 });
 
 it('knows that nobody is born tomorrow, before anything is sent', async () => {
-  const sent = open('/clients/per_5', { ...answers, '/api/v1/people/change': {} });
+  const sent = open('/clients/per_5?part=about', { ...answers, '/api/v1/people/change': {} });
   fireEvent.click((await screen.findAllByRole('button', { name: 'Change' }))[0] ?? document.body);
   await type('Day of birth', '2990-06-30');
   await press('Save');
@@ -153,7 +215,7 @@ it('knows that nobody is born tomorrow, before anything is sent', async () => {
 });
 
 it('adds someone who looks after them, and changes what a guardian may do', async () => {
-  const sent = open('/clients/per_5', {
+  const sent = open('/clients/per_5?part=about', {
     ...answers,
     '/api/v1/people': { items: [line('per_7', 'Flo')], next: null },
     '/api/v1/people/guardians/set': {},
@@ -178,7 +240,7 @@ it('adds someone who looks after them, and changes what a guardian may do', asyn
 });
 
 it('tags a client, gives a level and archives them', async () => {
-  const sent = open('/clients/per_5', {
+  const sent = open('/clients/per_5?part=about', {
     ...answers,
     '/api/v1/people/tags/add': {},
     '/api/v1/people/tags/remove': {},
@@ -193,6 +255,7 @@ it('tags a client, gives a level and archives them', async () => {
   await type('Last day it counts', '2027-06-30');
   await press('Save');
   await isClosed();
+  fireEvent.click(await screen.findByRole('link', { name: 'Account' }));
   await press('Archive this client');
   await waitFor(() => {
     expect(inputs(sent)).toEqual([
@@ -206,10 +269,14 @@ it('tags a client, gives a level and archives them', async () => {
 
 it('lets someone who may only look change nothing', async () => {
   const me = { ...ana, permissions: [{ permission: 'people.view', studio_id: 'stu_1' }] };
-  open('/clients/per_5', { ...answers, '/api/v1/me': me });
-  expect(await screen.findByText('dee@example.com')).toBeTruthy();
-  const buttons = screen.queryAllByRole('button').map((one) => one.textContent);
-  expect(buttons).toEqual(['Show what happened']);
+  open('/clients/per_5?part=about', { ...answers, '/api/v1/me': me });
+  const buttons = () => screen.queryAllByRole('button').map((one) => one.textContent);
+  // Without the button that the folded tabs would be.
+  expect((await screen.findAllByText('dee@example.com')).length).toBe(2);
+  expect(buttons()).toEqual([]);
+  fireEvent.click(screen.getByRole('link', { name: 'Account' }));
+  expect(await screen.findByRole('button', { name: 'Show what happened' })).toBeTruthy();
+  expect(buttons()).toEqual(['Show what happened']);
 });
 
 it('makes tags and puts levels in order', async () => {
@@ -246,7 +313,7 @@ it('writes down what a client said about news by email, but not over their own n
     at: evidence === null ? null : '2027-01-04T15:00:00Z',
     comes_back_since: evidence === 'staff' ? '2027-01-04T16:00:00Z' : null,
   });
-  const sent = open(`/clients/${dee.person_id}`, {
+  const sent = open(`/clients/${dee.person_id}?part=about`, {
     ...answers,
     [consents]: [
       said('unknown', null),
@@ -276,18 +343,22 @@ it('says which email does not open the account, and lets a manager let them in w
   const letIn = 'Let them sign in with it';
 
   // With one that works, they confirm the other themselves.
-  open('/clients/per_5', { ...answers, ...record([first, late]), '/api/v1/me': manager });
+  open('/clients/per_5?part=about', {
+    ...answers,
+    ...record([first, late]),
+    '/api/v1/me': manager,
+  });
   expect(await screen.findAllByText(/until they confirm it/)).toHaveLength(1);
   expect(screen.getByText(/remove it first/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: letIn })).toBeNull();
   cleanup();
 
-  open('/clients/per_5', { ...answers, ...record([late]) });
+  open('/clients/per_5?part=about', { ...answers, ...record([late]) });
   expect(await screen.findByText(/until they confirm it/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: letIn })).toBeNull();
   cleanup();
 
-  const sent = open('/clients/per_5', {
+  const sent = open('/clients/per_5?part=about', {
     ...answers,
     ...record([late]),
     '/api/v1/me': manager,
@@ -298,4 +369,50 @@ it('says which email does not open the account, and lets a manager let them in w
   await press('Let them in');
   await isClosed();
   expect(inputs(sent)).toEqual([{ person_id: 'per_5', contact_point_id: 'con_2' }]);
+});
+
+it('opens on their visits, each with a way to its class for whoever works the desk there', async () => {
+  const visit = (id: string, day: string, studio: string): Schemas['Visit'] => ({
+    booking_id: id,
+    session_id: `ses_${id}`,
+    service_id: 'svc_1',
+    studio_id: studio,
+    when: {
+      day,
+      time: '09:30',
+      starts_at: `${day}T14:30:00Z`,
+      ends_at: `${day}T15:30:00Z`,
+    },
+    time_zone: 'America/New_York',
+    attendance: 'in_person',
+    state: 'booked',
+    payment: 'open',
+    session_cancelled: false,
+    cancel_until: `${day}T10:30:00Z`,
+    can_move: false,
+    can_change: false,
+  });
+  open('/clients/per_5?part=about&part=nothing', {
+    ...office,
+    ...answers,
+    '/api/v1/me': {
+      ...desk,
+      permissions: [...desk.permissions, { permission: 'bookings.edit', studio_id: 'stu_1' }],
+    },
+    '/api/v1/people/bookings': {
+      coming: [visit('1', '2027-01-06', 'stu_1')],
+      past: [visit('2', '2027-01-04', 'stu_2')],
+    },
+  });
+  const coming = await screen.findByRole('region', { name: 'Coming up' });
+  const link = await within(coming).findByRole('link', { name: 'Slow Flow' });
+  expect(link.getAttribute('href')).toBe('/today?studio=stu_1&day=2027-01-06&session=ses_1');
+  const past = screen.getByRole('region', { name: 'Earlier' });
+  expect(within(past).getByText(/still to pay/i)).toBeTruthy();
+  expect(within(past).queryByRole('link')).toBeNull();
+  expect(screen.getByRole('link', { name: 'Visits' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('link', { name: 'dee@example.com' }).getAttribute('href')).toBe(
+    'mailto:dee@example.com',
+  );
+  expect(document.title).toMatch(/^Visits · Dee Moss/);
 });
