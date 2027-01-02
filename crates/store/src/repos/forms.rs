@@ -3,14 +3,17 @@
 use std::collections::BTreeSet;
 
 use jiff::Timestamp;
-use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Service, Session};
+use openmind_core::id::{ClientForm, FormAnswer, Id, Person, Service, Session, StoredFile};
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::forms::{
     AnswerRow, AskedRow, EditionRow, FormRepo, FormRow, Published, SignedHow, SignedRow,
 };
 
+use openmind_ports::repos::media::FileRow;
+
 use super::SqlRepos;
+use super::media::plain_file;
 use crate::columns::{
     as_json, at, chosen, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed, saved,
     time, word,
@@ -37,7 +40,8 @@ macro_rules! asked {
 macro_rules! signed {
     () => {
         "SELECT a.*, f.kind, e.body_json, a.edition >= f.counts_from AND f.archived_at IS NULL
-           AS is_current
+           AS is_current,
+           (SELECT count(*) FROM form_pages WHERE form_answer_id = a.form_answer_id) AS pages
          FROM form_answers AS a JOIN forms AS f USING (form_id)
          JOIN form_editions AS e ON e.form_id = a.form_id AND e.edition = a.edition "
     };
@@ -97,6 +101,7 @@ fn signed(row: &dyn Row) -> Result<SignedRow, DbFault> {
         kind: chosen(row, "kind")?,
         body: json(row, "body_json")?,
         is_current: row.maybe_int("is_current")? == Some(1),
+        pages: number(row, "pages")?,
     })
 }
 
@@ -325,6 +330,81 @@ impl<S: Sql> FormRepo for SqlRepos<'_, S> {
         Ok(())
     }
 
+    fn unscanned(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<SignedRow>, DbFault> {
+        self.0.rows(
+            concat!(
+                signed!(),
+                "WHERE a.person_id = ? AND a.noted_by IS NOT NULL AND a.edition >= f.counts_from
+                   AND f.archived_at IS NULL AND (a.expires_at IS NULL OR a.expires_at > ?)
+                   AND NOT EXISTS (SELECT 1 FROM form_pages
+                     WHERE form_answer_id = a.form_answer_id)
+                 ORDER BY a.signed_at DESC, a.form_answer_id DESC"
+            ),
+            &[person.as_str().into(), at(now)],
+            signed,
+        )
+    }
+
+    fn pages(&self, id: &Id<FormAnswer>) -> Result<Vec<FileRow>, DbFault> {
+        self.0.rows(
+            "SELECT files.* FROM form_pages JOIN files ON files.file_id = page_file_id
+             WHERE form_answer_id = ? ORDER BY place",
+            &[id.as_str().into()],
+            plain_file,
+        )
+    }
+
+    fn add_page(&self, answer: &AnswerRow, file: &FileRow, now: Timestamp) -> Result<(), DbFault> {
+        self.add_file(file, Some(&answer.person), now)?;
+        self.0.run(
+            "INSERT INTO form_pages (form_answer_id, place, page_file_id)
+             SELECT ?1, coalesce(max(place), 0) + 1, ?2 FROM form_pages WHERE form_answer_id = ?1",
+            &[answer.id.as_str().into(), file.id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn replace_page(
+        &self,
+        before: &Id<StoredFile>,
+        answer: &AnswerRow,
+        file: &FileRow,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
+        self.add_file(file, Some(&answer.person), now)?;
+        let before = before.as_str();
+        self.0.run(
+            "UPDATE form_pages SET page_file_id = ? WHERE page_file_id = ? AND form_answer_id = ?",
+            &[
+                file.id.as_str().into(),
+                before.into(),
+                answer.id.as_str().into(),
+            ],
+        )?;
+        self.0
+            .run("DELETE FROM files WHERE file_id = ?", &[before.into()])?;
+        Ok(())
+    }
+
+    fn remove_answer(&self, id: &Id<FormAnswer>) -> Result<(), DbFault> {
+        self.remove_pages(id)?;
+        self.0.run(
+            "DELETE FROM form_answers WHERE form_answer_id = ?",
+            &[id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
+    fn remove_pages(&self, id: &Id<FormAnswer>) -> Result<(), DbFault> {
+        // The pages themselves go along.
+        self.0.run(
+            "DELETE FROM files WHERE file_id IN (
+               SELECT page_file_id FROM form_pages WHERE form_answer_id = ?)",
+            &[id.as_str().into()],
+        )?;
+        Ok(())
+    }
+
     fn teaches(
         &self,
         instructor: &Id<Person>,
@@ -345,20 +425,5 @@ impl<S: Sql> FormRepo for SqlRepos<'_, S> {
             |row| row.int("n"),
         )?;
         Ok(!found.is_empty())
-    }
-
-    fn forget_answers(&self, before: Timestamp, now: Timestamp, most: u32) -> Result<u64, DbFault> {
-        self.0.run(
-            "UPDATE form_answers SET answers_sealed = NULL,
-               expires_at = min(coalesce(expires_at, ?1), ?1)
-             WHERE form_answer_id IN (
-               SELECT a.form_answer_id FROM form_answers AS a
-               WHERE a.answers_sealed IS NOT NULL AND a.signed_at < ?2 AND NOT EXISTS (
-                 SELECT 1 FROM bookings AS b JOIN sessions AS s USING (session_id)
-                 WHERE b.person_id = a.person_id AND s.ends_at >= ?2
-                   AND b.state IN ('held', 'offered', 'booked', 'attended'))
-               LIMIT ?3)",
-            &[at(now), at(before), i64::from(most).into()],
-        )
     }
 }

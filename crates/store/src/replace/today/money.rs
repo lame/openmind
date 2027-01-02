@@ -337,6 +337,17 @@ const PLACES: Carry = Carry {
     ],
 };
 
+/// Who checked in by themselves since. It says something only of a check-in that came over too.
+const OWN_CHECK_INS: Carry = Carry {
+    read: "SELECT c.booking_id, c.at FROM own_check_ins AS c JOIN bookings AS b USING (booking_id)
+           JOIN sessions AS s USING (session_id)
+         WHERE s.ends_at >= ?1 AND c.at >= ?2",
+    columns: &[Text("booking_id"), Int("at")],
+    write: &["INSERT INTO own_check_ins (booking_id, at)
+         SELECT booking_id, checked_in_at FROM bookings WHERE booking_id = ?1 AND checked_in_at = ?2
+         ON CONFLICT (booking_id) DO UPDATE SET at = excluded.at"],
+};
+
 /// Before the statements that paid them.
 const PAY_EXTRAS: Carry = Carry {
     read: "SELECT * FROM pay_extras WHERE added_at >= ?1 OR removed_at >= ?1",
@@ -538,6 +549,7 @@ pub(super) const CARRIES: &[&Carry] = &[
     &ENROLMENTS,
     &VISITS,
     &PLACES,
+    &OWN_CHECK_INS,
     &PAY_EXTRAS,
     &STATEMENTS,
     &PAY_LINES,

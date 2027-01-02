@@ -246,7 +246,7 @@ Whoever may edit the company takes everything along at `/settings/export`, at an
 
 - **Lists**, one CSV file for each thing an import reads, with our own names for the columns. The reader named `openmind` takes them back in. A test does so and compares every list. What was brought here before goes along too.
 - **Every table**, one JSON object in each line with the name of the table and the row. It has what no list holds: settings, rules, forms, messages, the books. No reader takes it in; it is there so that nothing is lost. Passwords, keys, sessions and all else that only opens doors stay out, and so does every new column whose name ends like a secret. Answers to forms and sensitive notes come only in a second file that is asked for by name.
-- **Pictures and videos**, each as its own file.
+- **Pictures and videos**, each as its own file. Scans of forms signed on paper are not among them yet, only which ones there are ([#320](https://github.com/lame/openmind/issues/320)). Each can be opened and saved on the page of its client.
 
 It asks for the second step of the sign-in again, stays open for a day and only for the one who asked, and is written in the log. Every owner sees on the page who took everything along and when. An email that tells them is not built yet. Nothing is prepared on the server: the page asks for 500 rows at a time and makes a new file after 50,000.
 

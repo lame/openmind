@@ -124,7 +124,9 @@ fn sort(happened: &Happened, news: &mut News) {
         "person" => {
             news.tell.insert(of_person(id));
             // Who leads a class sees whose form is missing, and who is in a course.
-            if happened.kind == "FormSigned" || happened.kind.starts_with("Course") {
+            if ["FormSigned", "FormNotSigned"].contains(&&*happened.kind)
+                || happened.kind.starts_with("Course")
+            {
                 news.tell.insert(SCHEDULE.to_owned());
             }
             PEOPLE

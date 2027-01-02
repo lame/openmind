@@ -16,7 +16,7 @@ import { ForWhom } from '../../parts/for-whom.tsx';
 import { FormsOf } from './forms.tsx';
 import { ChangeIt } from './change-it.tsx';
 import { MoveIt } from './move-it.tsx';
-import { useOptionNames } from './options.ts';
+import { useOptionNames } from '../../parts/option-names.ts';
 import { usePassText } from '../../parts/passes.ts';
 import { RemindersOf } from './reminders.tsx';
 import { RequestsOf } from './requests.tsx';

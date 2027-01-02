@@ -8,7 +8,7 @@ import { useClock } from '../../parts/clock.ts';
 import { OldAndNew, TwoSteps } from '../../parts/two-steps.tsx';
 import { Row } from '../../ui/page.tsx';
 import { FreeTimes } from './free-times.tsx';
-import { useOptionNames } from './options.ts';
+import { useOptionNames } from '../../parts/option-names.ts';
 
 type Visit = Schemas['Visit'];
 

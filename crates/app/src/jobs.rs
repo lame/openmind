@@ -27,7 +27,6 @@ use crate::checkout::balance::read_all;
 use crate::checkout::in_box;
 use crate::fees::make_due;
 use crate::flags::{plans, watching};
-use crate::forms::signing::ANSWERS_KEPT;
 use crate::gift_cards;
 use crate::linked::catch_up::compare;
 use crate::marketing::{auto_sending, moving, referrals, results};
@@ -52,7 +51,6 @@ const BILLED_AT_ONCE: u32 = 20;
 const EARNED_AT_ONCE: u32 = 200;
 /// Each takes long: its use, its day and its books.
 const PASSES_AT_ONCE: u32 = 50;
-const ANSWERS_AT_ONCE: u32 = 200;
 const REWARDED_AT_ONCE: u32 = 50;
 const REMINDED_AT_ONCE: u32 = 200;
 /// All that decides about one client is read as fast as so many sessions.
@@ -154,7 +152,7 @@ fn run(job: JobRow, store: &dyn Store, ask: &Ask<'_>) -> Result<(), DbFault> {
                     after(ask.now, DAY)
                 }
                 JobName::SeekSubstitutes => substitutes::seek(repos, ask).map_err(fault)?,
-                JobName::ForgetAnswers => forget_answers(repos, ask)?,
+                JobName::ForgetAnswers => forget_started(repos, ask)?,
                 JobName::PlanReminders => again(plan_reminders(REMINDED_AT_ONCE, repos, ask)?, ask),
                 JobName::PlanNumbers => plan_numbers(repos, ask)?,
                 JobName::PlanBoardEmails => board::emails::plan(repos, ask)?,
@@ -388,15 +386,10 @@ fn tonight(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     Ok(night.unwrap_or_else(|| after(ask.now, DAY)))
 }
 
-/// Nobody's health is kept on file for longer than it is of use to them.
-fn forget_answers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+/// What clients signed stays until they are erased. Only what people began and left is forgotten.
+fn forget_started(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
     crate::started::forget_old(repos, ask)?;
-    let before = ask.now.checked_sub(ANSWERS_KEPT).unwrap_or(ask.now);
-    let forgotten = repos
-        .forms()
-        .forget_answers(before, ask.now, ANSWERS_AT_ONCE)?;
-    let more = forgotten >= u64::from(ANSWERS_AT_ONCE);
-    Ok(after(ask.now, if more { PAUSE } else { DAY }))
+    Ok(after(ask.now, DAY))
 }
 
 /// One minute, two, four and so on.

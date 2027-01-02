@@ -4,13 +4,16 @@ import { useRead } from '../../api/hooks.ts';
 import { inLanguage } from '../../domain/copy.ts';
 import { clockText, dateText, momentText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
-import { ActButton } from '../../parts/act.tsx';
+import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { useLateTexts } from '../../parts/late.ts';
 import { useOffer, useOwnLanguage } from '../../parts/company.ts';
+import { OpenFilled } from '../../parts/filled-form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { OwnStudio } from '../../parts/own-studios.tsx';
+import { ScanPaper } from '../../parts/scan-paper.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions } from '../../parts/staff.ts';
+import { Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
 import { useState } from 'react';
 
@@ -127,19 +130,22 @@ function ToClass({ visit }: { visit: Schemas['Visit'] }) {
 }
 
 /** Which forms are there, and which are missing. What was answered is not shown in passing. */
-export function FormsOf({ person }: { person: string }) {
+export function FormsOf({ person, name }: { person: string; name: string }) {
   const [studio, setStudio] = useState<string>();
   return (
     <OwnStudio chosen={studio} onPick={setStudio}>
-      {({ studio_id }) => <FormsAt key={studio_id} studio={studio_id} person={person} />}
+      {({ studio_id }) => (
+        <FormsAt key={studio_id} studio={studio_id} person={person} name={name} />
+      )}
     </OwnStudio>
   );
 }
 
-function FormsAt({ studio, person }: { studio: string; person: string }) {
+function FormsAt({ studio, person, name }: { studio: string; person: string; name: string }) {
   const texts = useMessages().deskPage;
-  const language = useLanguage();
-  const own = useOwnLanguage();
+  const me = useMe();
+  const may = can(me, 'bookings.edit', studio);
+  const mayRemove = can(me, 'people.sensitive', studio);
   const about = { studio_id: studio, person_id: person };
   return (
     <Shown isQuiet missing={null} reading={useRead('/api/v1/people/forms', about)}>
@@ -147,40 +153,171 @@ function FormsAt({ studio, person }: { studio: string; person: string }) {
         forms.missing.length + forms.signed.length > 0 && (
           <Section title={texts.forms}>
             <List>
-              {forms.missing.map(({ form_id, edition, title }) => (
-                <Item
-                  key={form_id}
-                  actions={
-                    <ActButton
-                      path="/api/v1/people/forms/on-paper"
-                      input={{ ...about, form_id, edition }}
-                    >
-                      {texts.onPaper}
-                    </ActButton>
-                  }
-                >
-                  {inLanguage(title, language, own)}
-                  <Note>{texts.missing}</Note>
-                </Item>
+              {forms.missing.map((form) => (
+                <MissingAt
+                  key={form.form_id}
+                  studio={studio}
+                  person={person}
+                  who={name}
+                  form={form}
+                  may={may}
+                />
               ))}
               {forms.signed.map((form) => (
-                <Item key={form.form_answer_id}>
-                  {inLanguage(form.title, language, own)}
-                  <Note>
-                    {[
-                      texts.signedOn(momentText(form.signed_at, language)),
-                      form.on_paper && texts.paper,
-                      !form.counts && texts.over,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </Note>
-                </Item>
+                <SignedAt
+                  key={form.form_answer_id}
+                  studio={studio}
+                  who={name}
+                  form={form}
+                  may={may}
+                  mayRemove={mayRemove}
+                />
               ))}
             </List>
           </Section>
         )
       }
     </Shown>
+  );
+}
+
+function MissingAt({
+  studio,
+  person,
+  who,
+  form,
+  may,
+}: {
+  studio: string;
+  person: string;
+  who: string;
+  form: Schemas['MissingForm'];
+  may: boolean;
+}) {
+  const texts = useMessages().deskPage;
+  const language = useLanguage();
+  const own = useOwnLanguage();
+  const title = inLanguage(form.title, language, own) ?? '';
+  const paper = { person_id: person, form_id: form.form_id, edition: form.edition };
+  return (
+    <Item
+      actions={
+        may ? <ScanPaper studio={studio} title={title} who={who} paper={paper} /> : undefined
+      }
+    >
+      {title}
+      <Note>{texts.missing}</Note>
+    </Item>
+  );
+}
+
+const noteOf = (
+  form: Schemas['SignedForm'],
+  messages: ReturnType<typeof useMessages>,
+  language: string,
+): string => {
+  const { deskPage: texts, scanPage: scan } = messages;
+  const paper = form.on_paper && (form.pages === 0 ? scan.missing : scan.pages(form.pages));
+  return [
+    texts.signedOn(momentText(form.signed_at, language)),
+    form.on_paper && texts.paper,
+    paper,
+    !form.counts && texts.over,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+};
+
+function SignedAt({
+  studio,
+  who,
+  form,
+  may,
+  mayRemove,
+}: {
+  studio: string;
+  who: string;
+  form: Schemas['SignedForm'];
+  may: boolean;
+  mayRemove: boolean;
+}) {
+  const messages = useMessages();
+  const language = useLanguage();
+  const own = useOwnLanguage();
+  const title = inLanguage(form.title, language, own) ?? '';
+  const undone = { studio, title, answer: form.form_answer_id };
+  return (
+    <Item
+      actions={
+        <>
+          <OpenFilled studio={studio} title={title} answer={form.form_answer_id} />
+          {may && form.on_paper && (
+            <ScanPaper
+              studio={studio}
+              title={title}
+              who={who}
+              paper={{ form_answer_id: form.form_answer_id }}
+              has={form.pages}
+            />
+          )}
+          {mayRemove &&
+            form.on_paper &&
+            (form.pages > 0 ? <RemoveScan {...undone} /> : <TakeBack {...undone} />)}
+        </>
+      }
+    >
+      {title}
+      <Note>{noteOf(form, messages, language)}</Note>
+    </Item>
+  );
+}
+
+interface Undone {
+  readonly studio: string;
+  readonly title: string;
+  readonly answer: string;
+}
+
+/** Someone noted it for the wrong client, and there is no scan to remove. */
+function TakeBack({ studio, title, answer }: Undone) {
+  const texts = useMessages().scanPage;
+  return (
+    <OpenForm label={texts.takeBack} said={`${texts.takeBack}: ${title}`}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/people/forms/scan/remove"
+          submit={texts.takeBack}
+          read={() => ({ studio_id: studio, form_answer_id: answer, never_signed: true })}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{texts.askAgain}</Note>
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
+function RemoveScan({ studio, title, answer }: Undone) {
+  const texts = useMessages().scanPage;
+  return (
+    <OpenForm label={texts.remove} said={`${texts.remove}: ${title}`}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/people/forms/scan/remove"
+          submit={texts.remove}
+          read={(typed) => ({
+            studio_id: studio,
+            form_answer_id: answer,
+            never_signed: typed.isOn('never_signed'),
+          })}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{texts.forGood}</Note>
+          <Tick name="never_signed" label={texts.neverSigned} on={false} />
+        </ActForm>
+      )}
+    </OpenForm>
   );
 }

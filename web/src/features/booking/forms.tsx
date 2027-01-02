@@ -7,6 +7,7 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
 import { ChoicesField, LongTextField, TextField } from '../../parts/form.tsx';
+import { OpenFilled } from '../../parts/filled-form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Prose, Section } from '../../ui/page.tsx';
 
@@ -17,8 +18,6 @@ type Answer = Schemas['Answer'];
 /** Waivers and questions before a visit. Not shown to those who are asked nothing. */
 export function FormsOf({ person }: { person: string }) {
   const texts = useMessages().bookingPage;
-  const language = useLanguage();
-  const own = useOwnLanguage();
   return (
     <Shown isQuiet reading={useRead('/api/v1/me/forms', { person_id: person })}>
       {(forms) =>
@@ -29,19 +28,28 @@ export function FormsOf({ person }: { person: string }) {
                 <Missing key={`${form.form_id} ${form.edition}`} form={form} person={person} />
               ))}
               {forms.signed.map((form) => (
-                <Item key={form.form_answer_id}>
-                  {inLanguage(form.title, language, own)}
-                  <Note>
-                    {texts.signedOn(momentText(form.signed_at, language))}{' '}
-                    {!form.counts && texts.signAgain}
-                  </Note>
-                </Item>
+                <Signed key={form.form_answer_id} form={form} />
               ))}
             </List>
           </Section>
         )
       }
     </Shown>
+  );
+}
+
+function Signed({ form }: { form: Schemas['SignedForm'] }) {
+  const texts = useMessages().bookingPage;
+  const language = useLanguage();
+  const own = useOwnLanguage();
+  const title = inLanguage(form.title, language, own) ?? '';
+  return (
+    <Item actions={<OpenFilled title={title} answer={form.form_answer_id} />}>
+      {title}
+      <Note>
+        {texts.signedOn(momentText(form.signed_at, language))} {!form.counts && texts.signAgain}
+      </Note>
+    </Item>
   );
 }
 

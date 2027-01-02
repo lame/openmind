@@ -184,7 +184,7 @@ fn read(bytes: &[u8], ask: &Ask<'_>) -> Result<(FileRow, Vec<u8>), Stop> {
 }
 
 /// All of it, or nothing.
-fn change<T>(
+pub(crate) fn change<T>(
     store: &dyn Store,
     mut body: impl FnMut(&dyn Repos) -> Result<T, Stop>,
 ) -> Result<T, Stop> {

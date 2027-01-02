@@ -182,10 +182,13 @@ export function TextArea({
 export function FileInput({
   accept,
   onPick,
+  onPickAll,
   ...facts
 }: FieldFacts & {
   readonly accept: string;
   readonly onPick?: (file: File | undefined) => void;
+  /** All files of one pick, in order. The field is then empty again, for the same file or another. */
+  readonly onPickAll?: (files: readonly File[]) => void;
 }) {
   return (
     <Field facts={facts}>
@@ -196,7 +199,18 @@ export function FileInput({
           name={facts.name}
           type="file"
           accept={accept}
-          onChange={(event) => onPick?.(event.target.files?.[0])}
+          multiple={onPickAll !== undefined}
+          onChange={(event) => {
+            if (onPickAll === undefined) {
+              onPick?.(event.target.files?.[0]);
+              return;
+            }
+            const files = [...(event.target.files ?? [])];
+            event.target.value = '';
+            if (files.length > 0) {
+              onPickAll(files);
+            }
+          }}
         />
       )}
     </Field>

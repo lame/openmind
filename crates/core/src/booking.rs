@@ -24,6 +24,10 @@ pub const TO_SET_RIGHT: SignedDuration = SignedDuration::from_hours(24);
 const SHORTEST_OFFER: SignedDuration = SignedDuration::from_mins(5);
 /// How long before the start people can be checked in.
 const EARLY: SignedDuration = SignedDuration::from_hours(12);
+/// The same by themselves, and how long after the start. Shorter, because nobody looks: whoever kept
+/// the address of the page could use it from home.
+const OWN_EARLY: SignedDuration = SignedDuration::from_mins(30);
+const OWN_LATE: SignedDuration = SignedDuration::from_mins(15);
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
@@ -531,6 +535,28 @@ pub fn can_check_in(session: &SessionFacts, now: Timestamp) -> bool {
 pub fn check_in_open(state: SessionState, starts_at: Timestamp, now: Timestamp) -> bool {
     let took_place = matches!(state, SessionState::Open | SessionState::Finished);
     took_place && now >= earlier(starts_at, EARLY)
+}
+
+/// From when until when people can check themselves in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OwnCheckInTime {
+    pub opens_at: Timestamp,
+    /// Not included.
+    pub closes_at: Timestamp,
+}
+
+impl OwnCheckInTime {
+    /// A short session may be over before the time for latecomers is.
+    pub fn of(starts_at: Timestamp, ends_at: Timestamp) -> Self {
+        Self {
+            opens_at: earlier(starts_at, OWN_EARLY),
+            closes_at: later(starts_at, OWN_LATE).min(ends_at),
+        }
+    }
+
+    pub fn is_now(self, now: Timestamp) -> bool {
+        self.opens_at <= now && now < self.closes_at
+    }
 }
 
 /// Whether the outcome of a session can still change without touching the books.

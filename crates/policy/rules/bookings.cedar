@@ -54,6 +54,16 @@ when {
   && principal.holds["schedule.view"].containsAny(resource.places)
 };
 
+// The scan of a signed form goes only by someone who may read about health.
+@id("bookings.form-scans")
+permit (principal is Person, action == Action::"remove_form_scan", resource)
+when {
+  principal.holds["people.sensitive"].containsAny(resource.places)
+  && (principal.holds["bookings.edit"].containsAny(resource.places)
+    || resource.leads.contains(principal)
+    && principal.holds["schedule.view"].containsAny(resource.places))
+};
+
 // An instructor gives away only their own time.
 @id("bookings.own-calendar")
 permit (

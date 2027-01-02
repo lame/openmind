@@ -45,6 +45,7 @@ export interface BytePaths {
   '/api/v1/imports/files/part': Schemas['Done'];
   '/api/v1/people/photo': { readonly photo: string };
   '/api/v1/me/photo': { readonly photo: string };
+  '/api/v1/people/forms/scan': { readonly form_answer_id: string; readonly pages: number };
 }
 
 export interface Api {

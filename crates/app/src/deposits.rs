@@ -99,6 +99,21 @@ fn once_settled(place: &Place, ask: &Ask<'_>) -> Timestamp {
     after(place.session.slot.ends_at, TO_SET_RIGHT).max(ask.now)
 }
 
+/// What is still to pay for a visit after what its deposit paid.
+pub fn rest_after_deposit(
+    row: &BookingRow,
+    place: &Place,
+    deposit: &OrderRow,
+    repos: &dyn Repos,
+    now: Timestamp,
+) -> Result<Cents, DbFault> {
+    let price = price_of(row, place, repos, now)?.unwrap_or(Cents::ZERO);
+    let lines = repos.orders().lines(&deposit.id)?;
+    let paid = Cents::sum(lines.iter().map(|line| line.line.unit));
+    let paid = paid.map_err(|_| DbFault::TooLarge)?;
+    price.minus(paid).map_err(|_| DbFault::TooLarge)
+}
+
 /// They came, so the rest is owed. The desk can take it at once. The email waits until the day after
 /// the session, as for any bill. If the deposit was never paid, one bill is about all of it.
 pub fn ask_for_the_rest(
@@ -113,7 +128,6 @@ pub fn ask_for_the_rest(
     if !parts(&row.id, BookingPart::Rest, repos)?.is_empty() {
         return Ok(());
     }
-    let price = price_of(row, place, repos, ask.now)?.unwrap_or(Cents::ZERO);
     let due = |part, price, gives| Due {
         part,
         price,
@@ -122,14 +136,12 @@ pub fn ask_for_the_rest(
         days: 0,
     };
     if is_open_bill(&deposit) {
+        let price = price_of(row, place, repos, ask.now)?.unwrap_or(Cents::ZERO);
         let_go(deposit, repos, ask)?;
         let whole = due(BookingPart::Whole, price, Fulfilment::Pass);
         return make(row, place, &whole, repos, ask);
     }
-    let lines = repos.orders().lines(&deposit.id)?;
-    let before = Cents::sum(lines.iter().map(|line| line.line.unit));
-    let before = before.map_err(|_| DbFault::TooLarge)?;
-    let rest = price.minus(before).map_err(|_| DbFault::TooLarge)?;
+    let rest = rest_after_deposit(row, place, &deposit, repos, ask.now)?;
     let rest = due(BookingPart::Rest, rest, Fulfilment::Nothing);
     make(row, place, &rest, repos, ask)
 }

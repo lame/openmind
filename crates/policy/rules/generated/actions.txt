@@ -422,6 +422,8 @@ book_session: by.about of.owner of.family hidden scope.book_for_me
 cancel_booking: by.about of.owner of.family hidden scope.book_for_me
 list_classes_to_change_to: by.about of.owner of.family hidden scope.my_schedule
 change_class: by.about of.owner of.family hidden scope.book_for_me
+get_my_arrival: open.signed_in pages.ours people.only
+check_myself_in: by.about of.owner of.family hidden pages.ours people.only
 get_my_family: open.signed_in scope.my_schedule
 list_my_photos: open.signed_in pages.ours people.only
 remove_my_photo: by.about of.owner of.family hidden pages.ours people.only
@@ -543,6 +545,7 @@ sign_form: by.about of.owner of.family hidden pages.ours people.only
 list_client_forms: by.about hidden pages.ours people.only
 get_client_form: by.about hidden pages.ours people.only
 note_paper_form: at.bookings.edit pages.ours people.only
+remove_form_scan: by.about hidden pages.ours people.only
 propose_changes: open.signed_in pages.ours scope.draft
 preview_changes: open.signed_in pages.ours scope.draft
 list_change_sets: open.signed_in pages.ours scope.draft
@@ -603,3 +606,6 @@ upload_photo: any.people.edit pages.ours people.only
 show_photo: any.people.view any.schedule.view pages.ours people.only
 upload_my_photo: open.signed_in pages.ours people.only
 show_my_photo: open.signed_in pages.ours people.only
+scan_form: any.bookings.edit pages.ours people.only
+show_form_page: any.bookings.edit any.schedule.view pages.ours people.only
+show_my_form_page: open.signed_in pages.ours people.only

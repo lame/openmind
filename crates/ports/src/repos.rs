@@ -496,6 +496,20 @@ pub enum DomainEvent {
         person: Id<Person>,
         form: Id<ClientForm>,
     },
+    /// Pages of a form on paper were kept.
+    FormScanned {
+        person: Id<Person>,
+        form: Id<ClientForm>,
+    },
+    /// It was noted as signed on paper, and was not.
+    FormNotSigned {
+        person: Id<Person>,
+        form: Id<ClientForm>,
+    },
+    FormScanRemoved {
+        person: Id<Person>,
+        form: Id<ClientForm>,
+    },
     ServiceChanged {
         service: Id<Service>,
     },
@@ -1016,7 +1030,7 @@ impl DomainEvent {
             person person: PersonJoined | PersonChanged | CreditChanged | StartedReferring | PersonArchived | PersonRestored
                 | PersonErased
                 | PersonTagged | NotesChanged | RecordsJoined | PersonUntagged | ConsentChanged | TextConsentChanged | ContactsChanged | GuardiansChanged
-                | FormSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
+                | FormSigned | FormScanned | FormScanRemoved | FormNotSigned | CourseJoined | CourseLeft | InstructorChanged | BookableTimesChanged
                 | TimeCardChanged | HourLimitsSet | PayTermsChanged | PayExtraChanged | PayHeld | PayReleased | PayPaid
                 | RoleGiven | RoleTaken | ClientLevelGiven | ClientLevelEnded
                 | AgentAllowed | AgentStopped | SignedIn | SessionEnded | SignInWaysChanged | SignInBlocked | SignInAllowed

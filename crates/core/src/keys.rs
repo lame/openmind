@@ -68,6 +68,8 @@ pub enum Purpose {
     HomeAddress,
     /// What a client answered in a form.
     FormAnswers,
+    /// The pages of a form that was signed on paper.
+    FormPage,
     /// An address that was removed, for one last notice.
     OldAddress,
     /// Shows that a link to the page behind an email is ours.
@@ -146,6 +148,7 @@ impl Purpose {
             Self::FlagUnit => "flag unit",
             Self::HomeAddress => "home address",
             Self::FormAnswers => "form answers",
+            Self::FormPage => "form page",
             Self::OldAddress => "old address",
             Self::AutoEmailPage => "auto email page",
             Self::EmailPicture => "email picture",

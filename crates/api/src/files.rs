@@ -4,11 +4,12 @@ use std::rc::Rc;
 
 use futures_util::stream;
 use openmind_app::action::Ask;
+use openmind_app::forms::scans;
 use openmind_app::imports::files as imports;
 use openmind_app::marketing::{clips, email_pictures, feeds, media, small};
 use openmind_app::photos;
 use openmind_contract::problem::ProblemCode;
-use openmind_core::media::asked_bytes;
+use openmind_core::media::{MediaKind, asked_bytes};
 use openmind_platform::files::BucketFiles;
 use openmind_ports::files::Files;
 use openmind_ports::repos::Store;
@@ -32,6 +33,8 @@ pub fn is_about_bytes(path: &str) -> bool {
             small::ADDRESS,
             photos::ADDRESS,
             photos::MY_ADDRESS,
+            scans::ADDRESS,
+            scans::MY_ADDRESS,
             feeds::PICTURE_ADDRESS,
             clips::PART_ADDRESS,
             imports::PART_ADDRESS,
@@ -79,6 +82,17 @@ pub async fn answer(
             let whose = (photos::Side::at(&path), &*said("person_id"));
             photos::upload(kept, ask, whose, &bytes).await
         }
+        scans::ADDRESS => {
+            let about = scans::Said {
+                studio: &said("studio_id"),
+                answer: &said("form_answer_id"),
+                person: &said("person_id"),
+                form: &said("form_id"),
+                edition: &said("edition"),
+                sizes: &said("sizes"),
+            };
+            scans::upload(kept, ask, about, &bytes).await
+        }
         media::ADDRESS => media::upload(kept, ask, &said("title"), &bytes).await,
         _ => return problem(ProblemCode::NotFound),
     })
@@ -97,6 +111,14 @@ async fn get(
         found.unwrap_or_default()
     };
     let path = request.path();
+    if [scans::ADDRESS, scans::MY_ADDRESS].contains(&&*path) {
+        let (studio, answer) = (said("studio_id"), said("form_answer_id"));
+        let which = (&*path, &*studio, &*answer, &*said("page_id"));
+        return match scans::show((store, &**files), ask, which).await {
+            Ok((kind, bytes)) => scan(kind, bytes),
+            Err(failed) => respond(Err(failed)),
+        };
+    }
     let found = if let Some(token) = path.strip_prefix(email_pictures::ADDRESS) {
         email_pictures::find(store, ask, token)
     } else {
@@ -175,12 +197,33 @@ fn whole(files: &Rc<BucketFiles>, file: FileRow, headers: Headers) -> Result<Res
     Ok(Response::from_stream(pieces)?.with_headers(headers))
 }
 
+/// A page of a form that was signed on paper. It can be about someone's health, so no browser keeps it.
+fn scan(kind: MediaKind, bytes: Vec<u8>) -> Result<Response> {
+    let headers = safe_headers(kind)?;
+    headers.set("Cache-Control", "private, no-store")?;
+    if kind == MediaKind::Pdf {
+        // Not every browser shows a PDF in a sandbox: Chromium 1243 does, others were not tried. Each
+        // has a viewer that keeps it apart from our pages.
+        headers.set(
+            "Content-Security-Policy",
+            "default-src 'none'; style-src 'unsafe-inline'",
+        )?;
+        headers.set("Content-Disposition", "inline; filename=\"form.pdf\"")?;
+    }
+    Ok(Response::from_bytes(bytes)?.with_headers(headers))
+}
+
 /// What people brought in is only ever shown as a picture or clip, never run as a page.
-fn headers_of(file: &FileRow) -> Result<Headers> {
+fn safe_headers(kind: MediaKind) -> Result<Headers> {
     let headers = Headers::new();
-    headers.set("Content-Type", file.kind.media_type())?;
+    headers.set("Content-Type", kind.media_type())?;
     headers.set("X-Content-Type-Options", "nosniff")?;
     headers.set("Content-Security-Policy", "default-src 'none'; sandbox")?;
+    Ok(headers)
+}
+
+fn headers_of(file: &FileRow) -> Result<Headers> {
+    let headers = safe_headers(file.kind)?;
     headers.set("Accept-Ranges", "bytes")?;
     Ok(headers)
 }

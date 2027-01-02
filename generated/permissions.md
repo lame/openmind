@@ -426,6 +426,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `cancel_booking` | Change | `SignedIn` | BookForMe | StudioSites |
 | `list_classes_to_change_to` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `change_class` | Change | `SignedIn` | BookForMe | StudioSites |
+| `get_my_arrival` | Reads | `SignedIn` | only a person | OwnPages |
+| `check_myself_in` | Change | `SignedIn` | only a person | OwnPages |
 | `get_my_family` | Reads | `SignedIn` | MySchedule | StudioSites |
 | `list_my_photos` | Reads | `SignedIn` | only a person | OwnPages |
 | `remove_my_photo` | Change | `SignedIn` | only a person | OwnPages |
@@ -547,6 +549,7 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `list_client_forms` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `get_client_form` | Reads | `AnyOf([Can(BookingsEdit, Studio(stu_00000000010000000000000000)), Can(ScheduleView, Studio(stu_00000000010000000000000000))])` | only a person | OwnPages |
 | `note_paper_form` | Change | `Can(BookingsEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `remove_form_scan` | Change | `Can(PeopleSensitive, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `propose_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `preview_changes` | Draft | `SignedIn` | Draft | OwnPages |
 | `list_change_sets` | Reads | `SignedIn` | Draft | OwnPages |
