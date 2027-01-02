@@ -86,7 +86,7 @@ The first studio is chosen.
 
 1. Before real client data goes in: an account at Cloudflare that is used for nothing else ([#125](https://github.com/lame/openmind/issues/125)). The trial with a made-up studio runs already ([#131](https://github.com/lame/openmind/issues/131)).
 2. Open a Stripe sandbox and make a restricted key ([#110](https://github.com/lame/openmind/issues/110)).
-3. [Make the key](ci-and-releases.md#the-key) that signs releases ([#130](https://github.com/lame/openmind/issues/130)).
+3. The key that signs releases is made. Left: an account at npm, and on the day of the release [signing and publishing](ci-and-releases.md#the-first-release-in-order) ([#130](https://github.com/lame/openmind/issues/130)).
 4. Have two phones and four email addresses at hand for the day that is played through ([#109](https://github.com/lame/openmind/issues/109)).
 5. Get the yes of the first studio's owner to the rehearsal in writing, and the studio's export ([#125](https://github.com/lame/openmind/issues/125)). The owner and Ryan have agreed to it.
 
