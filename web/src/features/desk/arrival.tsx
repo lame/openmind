@@ -50,6 +50,13 @@ function surelyFor(found: AtDesk, studio: Studio, now: Date): Booking | undefine
   return others.length === 0 && !isHere ? one : undefined;
 }
 
+/** What is said once someone is here. */
+export interface Arrived {
+  readonly said: string;
+  /** Who it is, when a form of theirs is missing. It stops nobody, but the desk has to ask for it. */
+  readonly unsigned?: AtDesk['person'] | undefined;
+}
+
 /** Checks someone in to what they came for, and says so in words. */
 export function useArriving(studio: Studio) {
   const texts = useMessages().deskPage;
@@ -67,12 +74,14 @@ export function useArriving(studio: Studio) {
     cameFor: (found: AtDesk) => cameFor(found, studio, now()),
     /** Clear enough to check someone in without a look at what it is for. */
     surelyFor: (found: AtDesk) => surelyFor(found, studio, now()),
-    checkIn: async (found: AtDesk, booking: Booking): Promise<string | undefined> => {
+    checkIn: async (found: AtDesk, booking: Booking): Promise<Arrived | undefined> => {
       const { booking_id } = booking.visit;
       const outcome = await act({ studio_id, booking_id });
-      return outcome.type === 'ok'
-        ? texts.isHere(fullName(found.person), textOf(booking))
-        : undefined;
+      if (outcome.type !== 'ok') {
+        return undefined;
+      }
+      const said = texts.isHere(fullName(found.person), textOf(booking));
+      return { said, unsigned: found.missing_forms.length > 0 ? found.person : undefined };
     },
   };
 }
@@ -87,7 +96,7 @@ export function Arrival({
 }: {
   studio: Studio;
   found: AtDesk;
-  onDone: (said: string) => void;
+  onDone: (arrived: Arrived) => void;
   onOpen: (person: string) => void;
   clear: (then: 'next' | 'opened') => void;
 }) {
@@ -97,9 +106,9 @@ export function Arrival({
   const name = fullName(found.person);
   const isHere = found.bookings.find(({ visit }) => visit.state === 'attended');
   const checkIn = async (one: Booking) => {
-    const said = await arriving.checkIn(found, one);
-    if (said !== undefined) {
-      onDone(said);
+    const arrived = await arriving.checkIn(found, one);
+    if (arrived !== undefined) {
+      onDone(arrived);
       clear('next');
     }
   };

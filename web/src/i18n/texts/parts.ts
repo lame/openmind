@@ -4,7 +4,6 @@ import { both } from '../both.ts';
 export const parts = both(
   {
     nothing: 'There is nothing here that you may change.',
-    others: (group: string) => `More under "${group}"`,
     buckets: {
       business: 'Your business',
       offer: 'Classes and prices',
@@ -56,7 +55,6 @@ export const parts = both(
   },
   {
     nothing: 'Aquí no hay nada que puedas cambiar.',
-    others: (group) => `Más en "${group}"`,
     buckets: {
       business: 'Tu negocio',
       offer: 'Clases y precios',

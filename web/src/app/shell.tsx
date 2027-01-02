@@ -29,7 +29,9 @@ import { NeedsSecond, useStaffSide } from './staff-side.tsx';
 import style from './shell.module.css';
 
 /** Clients never load it. */
-const StaffBar = lazy(async () => ({ default: (await import('./staff-bar.tsx')).StaffBar }));
+const StaffBar = lazy(async () => ({
+  default: (await import('./staff-bar.tsx')).StaffBar,
+}));
 
 /** Where a visitor or a client may go. */
 function Menu() {
@@ -115,7 +117,7 @@ function Bar({ instance }: { instance: Instance }) {
     </Links>
   );
   return (
-    <header>
+    <header data-work={(me?.permissions.length ?? 0) > 0 || undefined}>
       <SkipMenu />
       {instance.features.includes('try_out') && <TryOut />}
       {me != null && me.permissions.length > 0 ? (

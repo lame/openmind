@@ -20,13 +20,9 @@ it('lists the parts of marketing in their groups, each with what it is for', asy
   expect(group.getByText('What a test counts')).toBeTruthy();
 });
 
-it('leads to what belongs together, and back', async () => {
+it('leads back to the list', async () => {
   open('/marketing/segments', flagHub([]));
   await screen.findByRole('heading', { level: 1, name: 'Segments' });
-  const beside = within(await screen.findByRole('navigation', { name: 'More under "Try out"' }));
-  expect(beside.getByRole('link', { name: 'Segments' }).getAttribute('aria-current')).toBe('page');
-  fireEvent.click(beside.getByRole('link', { name: 'Metrics' }));
-  await screen.findByRole('heading', { level: 1, name: 'Metrics' });
   fireEvent.click(onPage().getByRole('link', { name: 'Marketing' }));
   expect(await screen.findByRole('region', { name: 'Plan' })).toBeTruthy();
 });

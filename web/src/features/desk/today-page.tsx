@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dayIn, dayText, later, timeText } from '../../domain/days.ts';
+import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
+import { DeskTabs, useDeskPages } from '../../parts/desk-tabs.tsx';
 import { FindAtDesk } from '../../parts/find-at-desk.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Failed } from '../../parts/form.tsx';
@@ -12,9 +14,20 @@ import { Shown } from '../../parts/shown.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import type { Place } from '../../parts/week-of-studio.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Button, isDialogOpen, Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
+import {
+  Button,
+  isDialogOpen,
+  Item,
+  List,
+  Note,
+  Page,
+  Row,
+  Section,
+  StepTo,
+  Urgent,
+} from '../../ui/page.tsx';
 import { Panes } from '../../ui/panes.tsx';
-import { Arrival, useArriving } from './arrival.tsx';
+import { Arrival, type Arrived, useArriving } from './arrival.tsx';
 import { OneSession } from './one-session.tsx';
 import { PersonHere } from './person-here.tsx';
 
@@ -40,8 +53,10 @@ const onDay = ({ day }: DeskPlace): Pick<DeskPlace, 'day'> => (day === undefined
 /** The day in order, for the front desk and for whoever teaches. */
 export function TodayPage({ place, onGo }: Going) {
   const texts = useMessages().deskPage;
+  // Here they stand beside the line that finds people, which is what the day begins with.
+  const head = useDeskPages().length === 0 ? undefined : null;
   return (
-    <Page title={texts.title} wide>
+    <Page title={texts.title} head={head} wide>
       <OwnStudio
         chosen={place.studio}
         onPick={(studio) => {
@@ -55,11 +70,16 @@ export function TodayPage({ place, onGo }: Going) {
 }
 
 /** Whoever works the desk finds people first. Whoever only teaches sees their own day. */
-function Desk({ studio, place, onGo }: Going & { studio: Studio }) {
+function Desk({ studio, place, onGo: onLeave }: Going & { studio: Studio }) {
   const { deskPage: texts } = useMessages();
   const me = useMe();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState<Arrived>();
   const arriving = useArriving(studio);
+  // What was said is about the one before.
+  const onGo = (to: DeskPlace) => {
+    setSaid(undefined);
+    onLeave(to);
+  };
   const { studio_id } = studio;
   // Here, because the day leaves the screen while someone is looked for.
   const holding = useState<string>();
@@ -73,11 +93,12 @@ function Desk({ studio, place, onGo }: Going & { studio: Studio }) {
       studio={studio_id}
       label={texts.find}
       isFirst
+      lead={<DeskTabs />}
       onOnly={async (found) => {
         // Enter alone checks nobody in for the evening, or for one of two classes.
         const booking = arriving.surelyFor(found);
         const done = booking && (await arriving.checkIn(found, booking));
-        setSaid(done ?? '');
+        setSaid(done);
         return done !== undefined;
       }}
       deeds={(found, clear) => (
@@ -85,12 +106,51 @@ function Desk({ studio, place, onGo }: Going & { studio: Studio }) {
       )}
       onAdded={open}
     >
-      <p role="status">{said}</p>
+      <Said arrived={said} onOpen={open} />
       <Failed failure={arriving.failure} />
       {day}
     </FindAtDesk>
   ) : (
-    day
+    <>
+      <DeskTabs />
+      {day}
+    </>
+  );
+}
+
+/** Who is here now. That a form is missing too: whoever pressed Enter may not have read it before. */
+function Said({
+  arrived,
+  onOpen,
+}: {
+  arrived: Arrived | undefined;
+  onOpen: (person: string) => void;
+}) {
+  const texts = useMessages().deskPage;
+  const person = arrived?.unsigned;
+  return (
+    <Row>
+      <div role="status">
+        {arrived?.said}
+        {person !== undefined && (
+          <>
+            {' '}
+            <Urgent>{texts.formMissing}</Urgent>
+          </>
+        )}
+      </div>
+      {person !== undefined && (
+        <Button
+          quiet
+          said={`${texts.openThem}: ${fullName(person)}`}
+          onPress={() => {
+            onOpen(person.person_id);
+          }}
+        >
+          {texts.openThem}
+        </Button>
+      )}
+    </Row>
   );
 }
 
@@ -103,7 +163,11 @@ function Day({ studio, place, onGo, holding }: Going & { studio: Studio; holding
   const today = dayIn(studio.time_zone, now());
   const day = place.day ?? today;
   const worksDesk = can(me, 'bookings.edit', studio_id);
-  const reading = useRead('/api/v1/schedule/office', { studio_id, from: day, to: day });
+  const reading = useRead('/api/v1/schedule/office', {
+    studio_id,
+    from: day,
+    to: day,
+  });
   // An instructor sees who comes to their own sessions, and nobody else's.
   const shown = (reading.outcome?.type === 'ok' ? reading.outcome.value.items : []).filter(
     ({ state, plan }) => state !== 'draft' && (worksDesk || plan.instructor_id === me?.person_id),
@@ -133,13 +197,17 @@ function Day({ studio, place, onGo, holding }: Going & { studio: Studio; holding
           open={place.person ?? chosen?.session_id}
           back={back}
           list={
-            <Section title={dayText(day, language)}>
-              <DaySteps
-                day={day}
-                onDay={(to) => {
-                  go({ day: to });
-                }}
-              />
+            <Section
+              title={dayText(day, language)}
+              beside={
+                <DaySteps
+                  day={day}
+                  onDay={(to) => {
+                    go({ day: to });
+                  }}
+                />
+              }
+            >
               {shown.length === 0 && <p>{worksDesk ? texts.nothing : texts.nothingYours}</p>}
               <List>
                 {shown.map((session) => (
@@ -222,17 +290,13 @@ function DaySteps({ day, onDay }: { day: string; onDay: (day: string | undefined
     onDay(to);
   };
   return (
-    <Row>
-      <Button quiet onPress={go(later(day, -1))}>
-        {texts.dayBefore}
-      </Button>
+    <>
+      <StepTo to="before" said={texts.dayBefore} onPress={go(later(day, -1))} />
       <Button quiet onPress={go(undefined)}>
         {texts.now}
       </Button>
-      <Button quiet onPress={go(later(day, 1))}>
-        {texts.dayAfter}
-      </Button>
-    </Row>
+      <StepTo to="after" said={texts.dayAfter} onPress={go(later(day, 1))} />
+    </>
   );
 }
 

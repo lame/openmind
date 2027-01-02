@@ -226,7 +226,7 @@ to change **before** the first studio.
 
 ### Tools
 
-- The staff have a menu of at most eight groups, and the pages of a group only once it is open. A role begins where its work is: the desk at the day, whoever leads at Home. We did not fold everything behind one button: what is used all day has to be one tap away.
+- The staff have a menu of at most eight groups, in one line, and the pages of a group fold down from its name. A second row with the pages of the open group took height from every page, which wide screens have least of, so it is gone. A role begins where its work is: the desk at the day, whoever leads at Home. We did not fold everything behind one button: what is used all day has to be one tap away.
 - Every page that someone goes to by itself stands once in `web/src/parts/destinations.ts`. Its key is kept for favorites, so it never changes. After an action, a button waits for what the page shows, not for the menu around it.
 - Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
   value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to

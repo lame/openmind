@@ -191,9 +191,8 @@ it('shows the day in order, and who comes', async () => {
   expect(await screen.findByRole('heading', { name: 'Tuesday, January 5' })).toBeTruthy();
   expect(await screen.findByText('Bo Lee · Blue room · 2 of 10 booked · 1 waiting')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: /^9:30.*: Who comes$/ }));
-  expect(
-    await screen.findByText('Booked · First visit · A form is missing · Still to pay'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Booked · First visit · Still to pay')).toBeTruthy();
+  expect(screen.getByText('A form is missing')).toBeTruthy();
   expect(screen.getByText('Likes a place near the door')).toBeTruthy();
   await press('Back to the day');
   await press('Day after');
@@ -950,4 +949,63 @@ it('gives an instructor the notes about the people in their class', async () => 
   });
   await press('Notes about Eve Hill');
   expect(await screen.findByText('Nothing is written down yet.')).toBeTruthy();
+});
+
+it('says after the check-in too that a form is missing, and leads to it', async () => {
+  const waiver = {
+    form_id: 'frm_1',
+    edition: 2,
+    kind: 'waiver',
+    title: { en: 'Waiver' },
+    before: '2027-01-05T14:30:00Z',
+  } as const;
+  open('/today', {
+    ...answers,
+    [FIND]: { items: [{ ...eveHere, missing_forms: [waiver] }] },
+    '/api/v1/desk/check-in': {},
+  });
+  await type(WHO, 'eve');
+  expect(await screen.findByText('A form is missing')).toBeTruthy();
+  fireEvent.keyDown(screen.getByLabelText(WHO), { key: 'Enter' });
+  expect(await screen.findByText(/^Eve Hill is here: 9:30/)).toBeTruthy();
+  expect(screen.getAllByText('A form is missing').length).toBeGreaterThan(0);
+  await press(/^Open: Eve Hill$/);
+  expect(await screen.findByRole('button', { name: /signed on paper: Waiver/ })).toBeTruthy();
+  expect(screen.queryByText(/^Eve Hill is here/)).toBeNull();
+});
+
+it('offers no membership for a visit of an earlier day', async () => {
+  const month: Schemas['Offer'] = {
+    ...single,
+    product_id: 'prd_3',
+    copy: { en: { name: 'Every day', summary: '' } },
+    terms: {
+      type: 'membership',
+      every: { type: 'months', count: 1 },
+      uses: { type: 'unlimited' },
+      sign_up_fee: cents(0),
+      commitment: null,
+      freeze: { type: 'never' },
+      rollover: null,
+    },
+  };
+  const sells = [...desk.permissions, { permission: 'sales.create' as const }];
+  const show = async (day: string) => {
+    open(`/today?day=${day}&session=ses_1`, {
+      ...answers,
+      '/api/v1/me': { ...desk, permissions: sells },
+      '/api/v1/schedule/office': {
+        items: [{ ...tuesday, when: { ...tuesday.when, day } }],
+        time_zone: 'America/New_York',
+      },
+      '/api/v1/desk/products': { items: [single, month] },
+    });
+    await press('Take payment: Eve Hill');
+    await screen.findByRole('button', { name: /: One class$/ });
+  };
+  await show('2027-01-04');
+  expect(screen.queryByRole('button', { name: /: Every day$/ })).toBeNull();
+  cleanup();
+  await show('2027-01-05');
+  expect(screen.getByRole('button', { name: /: Every day$/ })).toBeTruthy();
 });

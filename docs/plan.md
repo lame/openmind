@@ -156,7 +156,7 @@ jobs pause, reports and the check of the books are answered by a copy of their o
 the page that shows how an installation does ([#220](https://github.com/lame/openmind/issues/220), [33](design/33-monitoring.md)): tried on one computer, not at Cloudflare.
 Its receiver can share a server with other work ([#248](https://github.com/lame/openmind/issues/248)).
 Where nothing else watches an installation, it emails its owners what needs a person ([#227](https://github.com/lame/openmind/issues/227)), by name and with the page to open ([#279](https://github.com/lame/openmind/issues/279)).
-The screens are arranged by what each role wants to do: a menu of few groups, and the front desk on one page (most of [#280](https://github.com/lame/openmind/issues/280)). Everyone who works
+The screens are arranged by what each role wants to do: a menu of few groups in one line, from which their pages fold down, and the front desk on one page (most of [#280](https://github.com/lame/openmind/issues/280)). Everyone who works
 here has a home page of their own, with the actions and pages that they use most ([#282](https://github.com/lame/openmind/issues/282)). The settings and marketing open with a list of all their
 parts in groups, on a phone too ([#255](https://github.com/lame/openmind/issues/255)). The code of the web interface is reviewed ([#283](https://github.com/lame/openmind/issues/283)).
 

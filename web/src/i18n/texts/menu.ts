@@ -27,6 +27,8 @@ export const menu = both(
     groups,
     myDay: 'My day',
     more: 'More',
+    /** What opens the pages of a group, for who listens. */
+    pagesOf: (group: string) => `${group}: pages`,
     publicPage: 'What everyone sees',
     needsYou: 'Needs you',
     nothingNeeds: 'Nothing waits for you.',
@@ -43,6 +45,7 @@ export const menu = both(
     groups: grupos,
     myDay: 'Mi día',
     more: 'Más',
+    pagesOf: (group) => `${group}: páginas`,
     publicPage: 'Lo que ven todos',
     needsYou: 'Te esperan',
     nothingNeeds: 'No hay nada pendiente.',

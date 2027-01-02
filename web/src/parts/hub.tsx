@@ -1,7 +1,7 @@
 import { Link, useMatches } from '@tanstack/react-router';
 import { type ReactNode, useId } from 'react';
 import { useMessages } from '../i18n/context.ts';
-import { Page, Tabs } from '../ui/page.tsx';
+import { Page } from '../ui/page.tsx';
 import {
   allPartsOf,
   type Bucket,
@@ -21,7 +21,6 @@ const useTitle = (hub: Hub): string => {
 /** What the parts of the settings and of marketing have around them: a way back, and a title. */
 export function HubPage({ hub, children }: { hub: Hub; children: ReactNode }) {
   const messages = useMessages();
-  const me = useMe();
   const title = useTitle(hub);
   // Of what is shown, not of where one is on the way to.
   const shown = useMatches({ select: (all) => all.at(-1)?.pathname ?? '' });
@@ -46,31 +45,8 @@ export function HubPage({ hub, children }: { hub: Hub; children: ReactNode }) {
         )
       }
     >
-      {part?.to === pathname && (
-        <Others
-          open={part}
-          parts={partsOf(hub, me).filter(({ bucket }) => bucket === part.bucket)}
-        />
-      )}
       {children}
     </Page>
-  );
-}
-
-/** What belongs together is one step away, where there is room for it. */
-function Others({ open, parts }: { open: PartOfHub; parts: readonly PartOfHub[] }) {
-  const messages = useMessages();
-  const { others, buckets } = messages.partsPage;
-  return parts.length < 2 ? null : (
-    <div className={style['others']}>
-      <Tabs label={others(buckets[open.bucket])} open={open.name(messages)}>
-        {parts.map(({ key, to, name }) => (
-          <Link key={key} to={to}>
-            {name(messages)}
-          </Link>
-        ))}
-      </Tabs>
-    </div>
   );
 }
 

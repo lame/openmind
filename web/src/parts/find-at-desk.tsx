@@ -6,6 +6,7 @@ import { useApi } from '../api/context.ts';
 import { readEarly, useReadIf } from '../api/hooks.ts';
 import { fullName } from '../domain/names.ts';
 import { useMessages } from '../i18n/context.ts';
+import { Beside } from '../ui/beside.tsx';
 import { Input } from '../ui/field.tsx';
 import { Item, List, Note, Stack } from '../ui/page.tsx';
 import { NewClient } from './new-client.tsx';
@@ -57,6 +58,8 @@ export interface Finding {
   readonly onAdded: (person: string) => void;
   /** Goes to the line when it comes on the screen, where there is a keyboard. */
   readonly isFirst?: boolean;
+  /** What stands before the line in the same row, where there is room. */
+  readonly lead?: ReactNode;
   /** Shown while nobody is looked for. */
   readonly children?: ReactNode;
 }
@@ -72,6 +75,7 @@ export function FindAtDesk({
   onOnly,
   onAdded,
   isFirst = false,
+  lead,
   children,
 }: Finding) {
   const api = useApi();
@@ -133,15 +137,20 @@ export function FindAtDesk({
   };
   return (
     <>
-      <div ref={place} role="search">
-        <Input
-          name="find"
-          type="search"
-          label={label}
-          autoComplete="off"
-          onType={setTyped}
-          onKey={onKey}
-        />
+      <div ref={place}>
+        <Beside lead={lead}>
+          <div role="search">
+            <Input
+              name="find"
+              type="search"
+              label={label}
+              inLine={lead !== undefined}
+              autoComplete="off"
+              onType={setTyped}
+              onKey={onKey}
+            />
+          </div>
+        </Beside>
         {isOn ? (
           <div data-found>
             <Found
@@ -181,7 +190,10 @@ function Found({
   more: ReactNode;
 }) {
   const { deskPage, settingsPage } = useMessages();
-  const reading = useReadIf(search.length >= LEAST, FIND, { studio_id: studio, search });
+  const reading = useReadIf(search.length >= LEAST, FIND, {
+    studio_id: studio,
+    search,
+  });
   const outcome = useLast(reading.outcome);
   const count = outcome?.type === 'ok' ? outcome.value.items.length : undefined;
   return (
@@ -220,12 +232,12 @@ export function FoundLine({ found, children }: { found: AtDesk; children: ReactN
     person.archived && messages.clientsPage.archived,
     pass === undefined ? texts.noPasses : passText(pass),
     others.length > 0 && `+${others.length}`,
-    missing_forms.length > 0 && texts.formMissing,
   ];
   return (
     <Item actions={children}>
       <strong>{fullName(person)}</strong>
       <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      {missing_forms.length > 0 && <Note urgent>{texts.formMissing}</Note>}
       <Note>{person.email ?? person.phone}</Note>
     </Item>
   );
@@ -241,7 +253,10 @@ export function FoundOne({
   person: string;
   children: (found: AtDesk) => ReactNode;
 }) {
-  const reading = useReadIf(true, FIND, { studio_id: studio, person_id: person });
+  const reading = useReadIf(true, FIND, {
+    studio_id: studio,
+    person_id: person,
+  });
   return (
     <Shown reading={reading}>
       {({ items: [found] }) => (found === undefined ? null : children(found))}

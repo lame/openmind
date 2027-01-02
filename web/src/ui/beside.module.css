@@ -1,0 +1,11 @@
+.beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+}
+
+.beside > :last-child {
+  flex: 1 1 22rem;
+  min-width: 0;
+}

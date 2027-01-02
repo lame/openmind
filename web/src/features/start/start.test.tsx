@@ -3,7 +3,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Permission } from '../../parts/me.ts';
 import { office, tuesday } from '../../testing/harbour-week.ts';
-import { ana, LOST, open } from '../../testing/screen.tsx';
+import { ana, LOST, open, press } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -87,4 +87,13 @@ it('names to an instructor only the classes they teach', async () => {
   expect(classes.map((one) => one.getAttribute('href'))).toEqual([
     '/today?studio=stu_1&session=ses_2',
   ]);
+});
+
+it('signs out from the button with the name', async () => {
+  const sent = open('/home', { ...answers(), '/api/v1/auth/sign-out': {} });
+  await press('Ana');
+  await press('Sign out');
+  await waitFor(() => {
+    expect(sent.map(({ path }) => path)).toEqual(['/api/v1/auth/sign-out']);
+  });
 });

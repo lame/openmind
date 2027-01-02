@@ -22,7 +22,7 @@ One product, not a set of tools. Each person sees one home, in their words, with
 
 **One calendar** with layers: classes, shifts, rentals, posts, emails, tasks.
 
-**Main menu:** a few groups, Home · Desk · Schedule · Clients · Money · Team · Marketing · Settings, and the pages of a group only once it is open. A role sees only the groups in which it has something. What is about the person (bookings, prices, account) is behind a button with their name. On a phone and a small tablet the first four groups are under the page, in reach of the thumb, and the others behind "More". A client keeps a short menu without groups.
+**Main menu:** a few groups, Home · Desk · Schedule · Clients · Money · Team · Marketing · Settings, in one line, and the pages of each fold down from its name. There is no second row of navigation. A role sees only the groups in which it has something. What is about the person (bookings, prices, account) is behind a button with their name. On a phone and a small tablet the first four groups are under the page, in reach of the thumb, and the others behind "More". A client keeps a short menu without groups.
 
 **Where each role begins:** whoever works at the desk or teaches begins at the day, and whoever leads the studio at Home: what waits for them, then what comes next today.
 

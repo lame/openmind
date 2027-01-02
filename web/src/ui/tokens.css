@@ -35,3 +35,8 @@ a {
 body {
   margin: 0;
 }
+
+/* It waits for something to say, and takes no room until then. */
+[role="status"]:empty {
+  margin: 0;
+}

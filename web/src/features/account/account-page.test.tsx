@@ -221,6 +221,7 @@ it('forgets what someone read once they sign out', async () => {
     '/api/v1/auth/sign-out': {},
   });
   expect(await screen.findByText('Dee')).toBeTruthy();
+  await press('Ana');
   fireEvent.click(await screen.findByRole('link', { name: 'Your account' }));
   await press('Sign out');
   await waitFor(() => {

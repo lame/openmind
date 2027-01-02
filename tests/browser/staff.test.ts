@@ -229,12 +229,12 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   });
 
   await sitsDown(ivo, `/calendar?day=${day}`);
+  await expectMenu(page, 'instructor');
   await hands.press(button(page, /Cover flow/));
   await hands.press(button(page, 'Find a substitute'));
   await hands.type(page.getByLabel('Note'), 'I have a cold');
   await check('asking for a substitute');
   await hands.press(button(page, 'Ask everyone who can'));
-  await expectMenu(page, 'instructor');
   await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
 
   await sitsDown(uma, '/today');
@@ -478,7 +478,63 @@ async function hasBooked(desk: Desk, day: string): Promise<Person> {
   return mia;
 }
 
-// Last, because from then on the studio has private sessions, and the menu of the staff has one line more.
+test('the groups of the menu fold down to their pages, in one line', async ({ desk, hasTouch }) => {
+  const { page, cast, sitsDown, check } = desk;
+  await sitsDown(await cast.hires('Winnie', 'manager'), '/home');
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  const books = menu.getByRole('link', { name: 'Books', exact: true });
+  await expect(heading(page, 'Home')).toBeVisible();
+  if (hasTouch) {
+    await menu.getByRole('button', { name: 'More' }).tap();
+    await menu.getByRole('button', { name: 'Money: pages' }).tap();
+    await check('the menu with a group open');
+    await books.tap();
+  } else {
+    expect((await page.locator('header').boundingBox())?.height).toBeLessThan(90);
+    await menu.getByRole('link', { name: 'Money', exact: true }).hover();
+    await expect(books).toBeVisible();
+    await check('the menu with a group open');
+    await page.keyboard.press('Escape');
+    await expect(books).toBeHidden();
+    await menu.getByRole('link', { name: 'Schedule', exact: true }).hover();
+    await expect(menu.getByRole('link', { name: 'Substitutes', exact: true })).toBeVisible();
+    await menu.getByRole('link', { name: 'Money', exact: true }).hover();
+    await books.click();
+  }
+  await expect(heading(page, 'Books')).toBeVisible();
+  await expect(books).toBeHidden();
+});
+
+test('no group of the menu is out of reach, however long the names', async ({ desk, hasTouch }) => {
+  test.skip(hasTouch, 'A phone has the menu under the page.');
+  const { page, cast, sitsDown } = desk;
+  await sitsDown(await cast.hires('Maria-Fernanda-Guadalupe', 'manager'), '/home');
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  const more = menu.getByRole('button', { name: 'More' });
+  await expect(heading(page, 'Home')).toBeVisible();
+  for (const width of [1400, 1000, 1100, 1400]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect(more).toHaveCount(width === 1400 ? 0 : 1);
+    const [bar, end] = [menu.locator('> :last-child'), menu.locator('+ div')];
+    await expect
+      .poll(async () => {
+        const [last, name] = [await bar.boundingBox(), await end.boundingBox()];
+        return last !== null && name !== null && last.x + last.width <= name.x;
+      }, `${width}`)
+      .toBe(true);
+  }
+});
+
+test('the keyboard opens a group of the menu by its arrow', async ({ keys }) => {
+  const { page, hands, cast, sitsDown } = keys;
+  await sitsDown(await cast.hires('Wade', 'manager'), '/home');
+  await goTo(keys, 'Money', 'Books');
+  await goTo(keys, 'Schedule', 'Substitutes');
+  await hands.press(page.getByRole('link', { name: 'Home', exact: true }).first());
+  await expect(heading(page, 'Home')).toBeVisible();
+});
+
+// Last, because from then on the studio has private sessions.
 test('a client changes a class, moves a session, and sees what a late cancel costs', async ({
   keys,
 }) => {

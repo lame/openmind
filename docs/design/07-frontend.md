@@ -87,9 +87,16 @@ After each action everything on the screen is read again, and its button is busy
 
 `parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the lists of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
 
-**The settings and marketing** each open with a list of all their parts (`parts/hub.tsx`), in a few groups (`bucket`), and each part says in one line what it is for (`i18n/texts/parts.ts`). It is the same list on a phone and on a computer, so nothing is behind a button. A part has its own name as its title and a link back to the list; where there is room, the others of its group stand beside it. What is about clients or the team stands with them and not in the settings, and nothing stands in two places.
+**The settings and marketing** each open with a list of all their parts (`parts/hub.tsx`), in a few groups (`bucket`), and each part says in one line what it is for (`i18n/texts/parts.ts`). It is the same list on a phone and on a computer, so nothing is behind a button. A part has its own name as its title and a link back to the list. From one part to another leads the menu. What is about clients or the team stands with them and not in the settings, and nothing stands in two places.
 
 `menuFor` makes the menu of the staff from the same list: a page stands in its group, and a page with `under` only on the page above it. Before a new page gets a place of its own there, ask whether it belongs under another one: a group with more than about six pages is a list nobody reads. `startOf` says where each role begins, after signing in and behind the name of the studio. The menu of the staff is `app/staff-bar.tsx`, that of clients is in `app/shell.tsx`.
+
+**The menu takes one line, and no page has a second row of navigation.** Wide screens have the least room in their height, so a page of the staff begins right under the menu, with a short title, and uses the width.
+
+- The name of a group leads to its first page at once. Its pages fold down from it (`FoldDown` in `ui/fold-down.tsx`): for a mouse that stands on it, and for a finger and the keyboard by the arrow beside it. They are links in the order of the keyboard, not the choices of a menu, and Escape closes them.
+- Under the settings and marketing stand the groups of their first page, and each opens its parts in place (`Fold`). Both come from the same list, so a new part is in both.
+- `app/menu-room.ts` measures how many groups fit into the line. The others go behind "More". On a small screen the first four are under the page, and "More" has the pages of every group.
+- The pages of the desk, between which one goes back and forth, stand in the line of the title (`parts/desk-tabs.tsx`, `head` of `Page`), so that each is one press away. What can be done with a whole section stands in the line of its title (`beside` of `Section`).
 
 ## The front desk is one page
 

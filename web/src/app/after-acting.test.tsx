@@ -62,5 +62,6 @@ it('leads to the videos before the rest of the menu is known', async () => {
     '/api/instance': { ...harbour, features: ['videos'] },
     '/api/v1/appointments/options/office': NEVER,
   });
+  await press('Ana');
   expect(await screen.findByRole('link', { name: 'Videos' })).toBeTruthy();
 });

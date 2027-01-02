@@ -22,6 +22,8 @@ interface ToPay {
   readonly booking_id: string;
   readonly service_id: string;
   readonly appointment_option_id?: string | null;
+  /** It was on a day before today, which a membership that begins today does not pay for. */
+  readonly isOfEarlier?: boolean;
 }
 
 interface For {
@@ -43,6 +45,7 @@ const LETS_IN: readonly Offer['terms']['type'][] = ['drop_in', 'pack', 'membersh
  */
 const maySuit = ({ terms, coverage }: Offer, visit: ToPay, studio: string): boolean =>
   LETS_IN.includes(terms.type) &&
+  !(terms.type === 'membership' && visit.isOfEarlier === true) &&
   coverage.some((line) => {
     const { service_id, service_tag_id, appointment_option_id: option, studio_id } = line;
     const isPrivate = visit.appointment_option_id != null;

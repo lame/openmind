@@ -69,21 +69,3 @@
     line-height: 1.3;
   }
 }
-
-/* On a phone one goes back to the list, and has the screen for what one came for. */
-.others {
-  display: none;
-}
-
-@media (width >= 48rem) {
-  .others {
-    display: block;
-  }
-}
-
-/* The links above have a line already. */
-.others + section {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
-}

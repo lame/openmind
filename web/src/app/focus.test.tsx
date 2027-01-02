@@ -45,6 +45,7 @@ it('goes to the title of the next page, and leaves the first one alone', async (
   open('/clients', answers);
   const first = await screen.findByRole('heading', { level: 1, name: 'Clients' });
   expect(focused()).toBe(document.body);
+  await press('Ana');
   await follow('Your account');
   const second = await screen.findByRole('heading', { level: 1, name: 'Your account' });
   await waitFor(() => {

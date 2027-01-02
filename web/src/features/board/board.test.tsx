@@ -196,6 +196,7 @@ it('begins with the tasks of the reader, and shows those of others when asked', 
   expect(await card(/^Photos/)).toBeTruthy();
   expect(screen.getByText('Your tasks')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /^Clean the mats/ })).toBeNull();
+  await press(/^Filters/);
   await tick('Nobody yet');
   expect(await card(/^Clean the mats/)).toBeTruthy();
   await tick('Ana Diaz');
@@ -250,6 +251,7 @@ it('leads to what is late, due today, or waits for a look', async () => {
   await press('1 due today');
   await isGone(/^Photos/);
   expect(await card(/^Clean the mats/)).toBeTruthy();
+  await press(/^Filters/);
   fireEvent.click(screen.getByRole('radio', { name: 'Waiting for a look' }));
   expect(await card(/^Song list/)).toBeTruthy();
   await isGone(/^Clean the mats/);
