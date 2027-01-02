@@ -47,7 +47,8 @@ export interface Planning {
   readonly openCopy: (session: Session) => void;
   readonly close: () => void;
   readonly closeQuietly: () => void;
-  readonly finish: (result: PlanResult) => void;
+  /** What was planned went through. The form may have given way to another one meanwhile. */
+  readonly finish: (id: number, result: PlanResult) => void;
   readonly preview: (mark: PlanMark | undefined) => void;
 }
 
@@ -118,11 +119,14 @@ function scheduleFocus(control: Control, id: string | undefined): void {
   }, 0);
 }
 
-function finishNow(control: Control, result: PlanResult): void {
+function finishNow(control: Control, id: number, result: PlanResult): void {
+  control.latest.current.said.set(result.words);
+  if (control.openRef.current?.id !== id) {
+    return;
+  }
   control.returnTo.current = undefined;
   control.latest.current.askedOnClosed();
   putOpen(control, undefined);
-  control.latest.current.said.set(result.words);
   scheduleFocus(control, result.sessionId);
 }
 
@@ -255,8 +259,8 @@ function makePlanning(
     closeQuietly: () => {
       closeQuietlyNow(control);
     },
-    finish: (result) => {
-      finishNow(control, result);
+    finish: (id, result) => {
+      finishNow(control, id, result);
     },
     preview: (mark) => {
       control.pull.set(mark);

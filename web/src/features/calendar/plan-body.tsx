@@ -484,7 +484,9 @@ function PlanFieldsFor({ state, props, cancel }: PlanFieldsProps) {
         onOften={state.setOften}
         repeatDays={state.repeatDays}
         cancel={cancel}
-        onFinish={props.planning.finish}
+        onFinish={(result) => {
+          props.planning.finish(props.open.id, result);
+        }}
       />
     );
   }
@@ -506,7 +508,9 @@ function PlanFieldsFor({ state, props, cancel }: PlanFieldsProps) {
       knownPerson={privateInfo.copy?.client ?? undefined}
       placeId={privateInfo.copy?.client_place_id ?? null}
       cancel={cancel}
-      onFinish={props.planning.finish}
+      onFinish={(result) => {
+        props.planning.finish(props.open.id, result);
+      }}
     />
   );
 }

@@ -314,6 +314,29 @@ it('copies a class at the next free time with the same plan, and sends sessions/
   );
 });
 
+it('leaves the next form open when the one before it is only now saved', async () => {
+  let saved: (answer: unknown) => void = () => undefined;
+  const sent = open('/calendar?view=week&day=2027-01-04&session=ses_1', {
+    ...office,
+    '/api/v1/sessions/create': new Promise((resolve) => {
+      saved = resolve;
+    }),
+  });
+  await press('Copy');
+  await press('Save');
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  await press(/^9:30 Slow Flow/);
+  await press('Copy');
+  expect(await screen.findByRole('complementary', { name: 'Plan a class' })).toBeTruthy();
+  saved({ session_id: 'ses_2' });
+  await waitFor(() => {
+    expect(screen.getByText(/Slow Flow.*10:30.*11:30/, { selector: '[role=status]' })).toBeTruthy();
+  });
+  expect(screen.getByRole('complementary', { name: 'Plan a class' })).toBeTruthy();
+});
+
 it('copies a private session with its client already known', async () => {
   const priv = {
     ...tuesday,
