@@ -26,11 +26,13 @@ One product, not a set of tools. Each person sees one home, in their words, with
 
 **Where each role begins:** whoever works at the desk or teaches begins at the day, and whoever leads the studio at Home: what waits for them, then what comes next today.
 
+**Favorites:** the home page of everyone who works here begins with the actions and pages that they use most. Each role starts with six, and each person changes them.
+
 ## Owner
 
 | Moment | What happens |
 |---|---|
-| First hour | A guided set-up, or the prompt "Set up my studio" in an assistant: studio, hours, rooms, first classes, prices, Stripe, look. Everything can be skipped and is remembered. A list shows what is left before going live |
+| First hour | A guided set-up, or the prompt "Set up my studio" in an assistant: studio, hours, rooms, first classes, prices, Stripe, look. Everything can be skipped and is remembered. A list shows what is left before going live (`/settings/start`, one part at a time: [7](07-frontend.md), _Long procedures_) |
 | Moving in | The import path of section 8, as a page with a clear next step each day |
 | Each morning | Today: how full the day is, what needs an answer, approvals, anything broken. Three things to do, not thirty numbers |
 | Each month | Plan the next month: copy the schedule, see which classes to change and why, plan the posts, review it as one change set |

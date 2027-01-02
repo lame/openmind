@@ -11,12 +11,21 @@ const isClosed = () =>
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
 
-it('opens the first part that someone may change', async () => {
+it('lists the parts that someone may change, in their groups', async () => {
   const me = { ...ana, permissions: [{ permission: 'offer.edit', studio_id: 'stu_1' }] };
   open('/settings', { ...office, '/api/v1/me': me });
+  const group = await screen.findByRole('region', { name: 'Classes and prices' });
+  expect(within(group).getByText('Passes, memberships, taxes and discount codes')).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Technical' })).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Studios and rooms' }));
   expect(await screen.findByRole('heading', { name: 'Bay' })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Team' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Close the studio' })).toBeNull();
+});
+
+it('says the name of a part once', async () => {
+  open('/settings/offer', office);
+  await screen.findByRole('heading', { level: 1, name: 'What you offer' });
+  expect(screen.queryByRole('heading', { level: 2, name: 'What you offer' })).toBeNull();
 });
 
 it('changes the company, and shows its colour', async () => {
@@ -57,7 +66,7 @@ it('does not choose a colour that nobody chose', async () => {
 
 it('sets up a sign-in service with its key', async () => {
   const apple = { provider: 'apple', name: 'Apple', return_address: 'https://x.example/back' };
-  const sent = open('/settings/company', {
+  const sent = open('/settings/sign-in', {
     ...office,
     '/api/v1/me': {
       ...manager,
@@ -168,7 +177,7 @@ const forTeam = { ...office, '/api/v1/roles': roles, '/api/v1/team': team };
 
 it('finds someone and gives them a role in one studio', async () => {
   const cy = { person_id: 'per_3', given_name: 'Cy', family_name: '', email: 'cy@example.com' };
-  const sent = open('/settings/team', {
+  const sent = open('/team', {
     ...forTeam,
     '/api/v1/people': { items: [cy] },
     '/api/v1/team/give-role': {},
@@ -192,7 +201,7 @@ it('finds someone and gives them a role in one studio', async () => {
 });
 
 it('says how to go on with someone who is new', async () => {
-  open('/settings/team', { ...forTeam, '/api/v1/people': { items: [] } });
+  open('/team', { ...forTeam, '/api/v1/people': { items: [] } });
   await press('Give someone a role');
   await type('Name or email', 'dee@example.com');
   await press('Search');
@@ -203,7 +212,7 @@ it('says how to go on with someone who is new', async () => {
 
 it('asks nobody who works here already for their email', async () => {
   const bo = { person_id: 'per_2', given_name: 'Bo', family_name: 'Lee', email: 'bo@example.com' };
-  open('/settings/team', { ...forTeam, '/api/v1/people': { items: [bo] } });
+  open('/team', { ...forTeam, '/api/v1/people': { items: [bo] } });
   await press('Give someone a role');
   await type('Name or email', 'bo');
   await press('Search');
@@ -216,7 +225,7 @@ it('asks nobody who works here already for their email', async () => {
 });
 
 it('makes a role, takes one away and says what clients read', async () => {
-  const sent = open('/settings/team', {
+  const sent = open('/team', {
     ...forTeam,
     '/api/v1/roles/create': {},
     '/api/v1/team/take-role': {},
@@ -270,7 +279,7 @@ it('starts to take bookings, once it has said what that means', async () => {
 
 it('shows the share of old browsers, and refuses clients only after a second press', async () => {
   const day = { on: '2027-01-05', of: 'client', post_quantum: 60, older: 20, unknown: 3 };
-  const sent = open('/settings/company', {
+  const sent = open('/settings/sign-in', {
     ...office,
     '/api/v1/browsers': [
       { clients: 'warn', items: [day, { ...day, on: '2027-01-04', older: 0 }] },

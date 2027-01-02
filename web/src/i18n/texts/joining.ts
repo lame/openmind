@@ -71,7 +71,7 @@ export const joining = both(
     inTheWay: 'They cannot be joined yet',
     forGood: 'This cannot be undone. The name of the one that stays is kept.',
     join: 'Join them for good',
-    doubles: 'Possible doubles',
+    doubles: 'Possible duplicates',
     doublesWhy:
       'These records share an email or phone number and a first name, or have the same full name.',
     noDoubles: 'No two records look like the same person.',

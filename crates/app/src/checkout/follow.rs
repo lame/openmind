@@ -612,6 +612,7 @@ pub fn own_ask(outside: Outside<'_>) -> Ask<'_> {
         network: "",
         at_box: None,
         session: None,
+        desk: None,
         now: outside.clock.now(),
         origin: "",
         ids: outside.ids,

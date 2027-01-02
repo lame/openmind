@@ -4,7 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { client } from '../../testing/harbour-visits.ts';
 import { manager, office } from '../../testing/harbour-week.ts';
-import { open, press, pressLast, refused, type } from '../../testing/screen.tsx';
+import { goOn, open, press, pressLast, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -53,11 +53,12 @@ it('plans a course on the days that are left', async () => {
   const sent = open('/courses', { ...answers, '/api/v1/courses/create': {} });
   await press('Plan a course');
   await type('Last day', '2027-01-27');
-  await press('Next');
+  await goOn(2);
   // It began with a Wednesday, tomorrow.
   expect(await screen.findByLabelText('Wednesday, January 6')).toBeTruthy();
   fireEvent.click(await screen.findByLabelText('Wednesday, January 13'));
   await type('Time', '18:30');
+  await goOn(3);
   await type('Last day to join', '2027-01-05');
   await pressLast('Plan a course');
   expect(await screen.findByText('This is missing.')).toBeTruthy();

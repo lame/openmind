@@ -10,6 +10,19 @@ use serde::{Deserialize, Serialize};
 use crate::bookings::PassInfo;
 use crate::typed::{Line, Typed, or_blank};
 
+/// Whether a list of people has those who work here.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum StaffInList {
+    /// With everyone else.
+    #[default]
+    Too,
+    /// Only clients.
+    Without,
+    /// Nobody else.
+    Only,
+}
+
 /// Everyone who is not archived, by family name. With `search`, those who fit best, archived or not.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -20,9 +33,9 @@ pub struct ListPeople {
     /// Only those who have this tag. Not together with `search`.
     #[serde(default)]
     pub tag_id: Option<Id<Tag>>,
-    /// Leaves out whoever works here. Only for the whole list: a search or a tag finds everyone.
+    /// Only for the whole list: a search or a tag finds everyone.
     #[serde(default)]
-    pub without_staff: bool,
+    pub staff: StaffInList,
     /// Each line also gets what they come with, and when they last came.
     #[serde(default)]
     pub at_a_glance: bool,

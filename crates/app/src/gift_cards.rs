@@ -313,7 +313,8 @@ impl Query for GetGiftCardCode {
         let hidden = || Stop::from(ProblemCode::NotFound);
         let sale = repos.gift_cards().sale_of(&self.gift_card_id)?;
         let sale = sale.ok_or_else(hidden)?;
-        let is_buyer = sale.buyer.as_ref() == Some(ask.person()?);
+        // With a PIN alone it is the desk that asks, also about a card of their own.
+        let is_buyer = !ask.actor.is_at_desk() && sale.buyer.as_ref() == Some(ask.person()?);
         if !is_buyer {
             // Of one bought on the web, only the buyer needs the code.
             if sale.through != SoldThrough::Desk {

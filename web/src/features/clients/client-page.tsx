@@ -42,13 +42,16 @@ export function ClientPage({
   const texts = useMessages().clientsPage;
   const reading = useRead('/api/v1/people/one', { person_id: personId });
   const { outcome } = reading;
-  const title = outcome?.type === 'ok' ? fullName(outcome.value.details) : '';
+  const known = outcome?.type === 'ok' ? outcome.value : undefined;
   return (
-    <Page title={title} part={texts.parts[part]}>
+    <Page
+      title={known === undefined ? '' : fullName(known.details)}
+      part={texts.parts[part]}
+      beside={known !== undefined && <Reached person={known} canEdit={canEdit} />}
+    >
       <Shown reading={reading}>
         {(person) => (
           <>
-            <Reached person={person} canEdit={canEdit} />
             <NowOf person={personId} isHere={!person.archived} />
             <Parts person={personId} open={part} />
             <OnePart part={part} person={person} canEdit={canEdit} {...leaving} />
@@ -175,7 +178,7 @@ function Account({ person, canEdit, onJoined, onErased }: About & Leaving) {
   const { person_id } = person;
   return (
     <>
-      {canEdit && <SignInOf person={person_id} />}
+      {canEdit && <SignInOf person={person_id} worksHere={person.is_staff} />}
       <HistoryOf person={person_id} />
       {canEdit && <JoinWith person={person_id} onJoined={onJoined} />}
       {canEdit && !person.archived && <PutAway person={person} />}

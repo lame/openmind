@@ -1807,6 +1807,41 @@
         ]
       },
       "AtDesk": {
+        "description": "The computer of the desk at which someone is now.",
+        "properties": {
+          "computer": {
+            "type": "string"
+          },
+          "full": {
+            "description": "Whether all that their role allows is open, and not only the work at the desk.",
+            "type": "boolean"
+          },
+          "full_until": {
+            "description": "Until when, if they came in with a PIN and showed a second factor since.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lock_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "computer",
+          "studio_id",
+          "lock_minutes",
+          "full"
+        ],
+        "type": "object"
+      },
+      "AtDesk2": {
         "properties": {
           "items": {
             "description": "Those who fit best, at most six.",
@@ -5142,6 +5177,38 @@
           "person_id",
           "amount",
           "note"
+        ],
+        "type": "object"
+      },
+      "ChangeDeskComputer": {
+        "additionalProperties": false,
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "lock_minutes": {
+            "maximum": 60,
+            "minimum": 5,
+            "type": "integer",
+            "x-typed": "whole"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "desk_computer_id",
+          "name",
+          "lock_minutes"
         ],
         "type": "object"
       },
@@ -9970,6 +10037,97 @@
           }
         ]
       },
+      "Desk": {
+        "description": "What a computer of the desk shows while nobody is at it.",
+        "properties": {
+          "computer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeskShown"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nothing in any other browser."
+          }
+        },
+        "type": "object"
+      },
+      "DeskComputerInfo": {
+        "properties": {
+          "added_at": {
+            "type": "string"
+          },
+          "at_it": {
+            "description": "The first name of whoever is at it now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "The one that asks.",
+            "type": "boolean"
+          },
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "lock_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "shut": {
+            "description": "There were too many wrong PINs, so it takes none until someone opens it.",
+            "type": "boolean"
+          },
+          "used_at": {
+            "description": "When someone last came in there.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk_computer_id",
+          "name",
+          "lock_minutes",
+          "added_at",
+          "used_at",
+          "shut",
+          "current"
+        ],
+        "type": "object"
+      },
+      "DeskComputerRegistered": {
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "desk_computer_id"
+        ],
+        "type": "object"
+      },
+      "DeskComputers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeskComputerInfo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "DeskPayment": {
         "additionalProperties": false,
         "properties": {
@@ -9987,6 +10145,23 @@
         "required": [
           "with",
           "amount"
+        ],
+        "type": "object"
+      },
+      "DeskPerson": {
+        "properties": {
+          "name": {
+            "description": "The first name, with a letter of the family name where two share it.",
+            "type": "string"
+          },
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
         ],
         "type": "object"
       },
@@ -10051,6 +10226,29 @@
         "required": [
           "rules",
           "version"
+        ],
+        "type": "object"
+      },
+      "DeskShown": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "description": "Who can come in there with a PIN.",
+            "items": {
+              "$ref": "#/components/schemas/DeskPerson"
+            },
+            "type": "array"
+          },
+          "shut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "shut",
+          "people"
         ],
         "type": "object"
       },
@@ -10346,6 +10544,32 @@
         ],
         "type": "object"
       },
+      "DropStarted": {
+        "additionalProperties": false,
+        "description": "Forgets a form that was finished, or that nobody wants any more.",
+        "properties": {
+          "about": {
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "version": {
+            "description": "The version that was read. One that went on since stays.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure",
+          "about",
+          "version"
+        ],
+        "type": "object"
+      },
       "EarlierWeek": {
         "properties": {
           "minutes": {
@@ -10392,6 +10616,25 @@
         },
         "required": [
           "person_level_id"
+        ],
+        "type": "object"
+      },
+      "EndDeskComputer": {
+        "additionalProperties": false,
+        "description": "From now on it is a browser like any other, and whoever is at it is signed out.",
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "desk_computer_id"
         ],
         "type": "object"
       },
@@ -12102,6 +12345,47 @@
             "type": "object"
           }
         ]
+      },
+      "FirstStep": {
+        "properties": {
+          "part": {
+            "$ref": "#/components/schemas/Part"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/Standing"
+          },
+          "waits_for": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Part"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part to fill in before this one, as long as it is missing."
+          }
+        },
+        "required": [
+          "part",
+          "standing"
+        ],
+        "type": "object"
+      },
+      "FirstSteps": {
+        "properties": {
+          "items": {
+            "description": "In the order that makes sense. Parts that this studio has no use for are missing.",
+            "items": {
+              "$ref": "#/components/schemas/FirstStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "FirstVisitCounts": {
         "description": "Clients whose first visit was in some days, and what became of them.",
@@ -14781,6 +15065,13 @@
             },
             "type": "array"
           },
+          "unsent": {
+            "description": "What of this has trouble, by its kind, and what matters most first. Empty when all goes out.",
+            "items": {
+              "$ref": "#/components/schemas/UnsentHealth"
+            },
+            "type": "array"
+          },
           "work": {
             "description": "Timed work that is not well, by the names in the logs.",
             "items": {
@@ -14795,6 +15086,7 @@
           "sending_waits",
           "sending_late_minutes",
           "sending_failed",
+          "unsent",
           "database_bytes",
           "database_percent"
         ],
@@ -15918,6 +16210,11 @@
             "$ref": "#/components/schemas/Connection",
             "description": "How this browser reached the instance. With an `older` connection a client should be told to\nupdate it, and whoever works here cannot sign in."
           },
+          "desk_computer": {
+            "default": false,
+            "description": "Whether the studio keeps this browser ready at its front desk. While nobody is at it, the app\nasks there for a name and a PIN.",
+            "type": "boolean"
+          },
           "features": {
             "description": "What this instance offers beyond the basics. An app hides what is not here, and ignores\na word it does not know.",
             "items": {
@@ -16247,6 +16544,52 @@
         },
         "required": [
           "membership_id"
+        ],
+        "type": "object"
+      },
+      "KeepStarted": {
+        "additionalProperties": false,
+        "description": "Keeps what was typed so far. It is no record of the studio yet, and only who typed it sees it.",
+        "properties": {
+          "about": {
+            "description": "What the form is about, where there can be one for each, such as the id of a studio. Else empty.",
+            "maxLength": 80,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "What stands in the fields, by their names. Never a password or a key.",
+            "type": "object"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "step": {
+            "description": "The step to go on with, counted from 1.",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer",
+            "x-typed": "whole"
+          },
+          "version": {
+            "description": "The version that was read, or 0 for a new one.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure",
+          "about",
+          "step",
+          "answers",
+          "version"
         ],
         "type": "object"
       },
@@ -16613,6 +16956,23 @@
           "studio_id",
           "course_run_id",
           "person_id"
+        ],
+        "type": "object"
+      },
+      "LeaveOutFirstStep": {
+        "additionalProperties": false,
+        "description": "Leaves a part out, or takes it up again.",
+        "properties": {
+          "left_out": {
+            "type": "boolean"
+          },
+          "part": {
+            "$ref": "#/components/schemas/Part"
+          }
+        },
+        "required": [
+          "part",
+          "left_out"
         ],
         "type": "object"
       },
@@ -18051,11 +18411,26 @@
       },
       "Me": {
         "properties": {
+          "desk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AtDesk"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only on such a computer. With a PIN alone, `roles` and `permissions` are those of the work there."
+          },
           "family_name": {
             "type": "string"
           },
           "given_name": {
             "type": "string"
+          },
+          "has_desk_pin": {
+            "description": "Whether they have a PIN for the computers of the front desk.",
+            "type": "boolean"
           },
           "has_password": {
             "type": "boolean"
@@ -18114,7 +18489,8 @@
           "has_password",
           "second_ways",
           "strong",
-          "needs_second_factor"
+          "needs_second_factor",
+          "has_desk_pin"
         ],
         "type": "object"
       },
@@ -19519,6 +19895,21 @@
         "required": [
           "unsettled"
         ],
+        "type": "object"
+      },
+      "MyFavorites": {
+        "properties": {
+          "keys": {
+            "description": "The short names of actions and pages of the app, in their order. `None`: nothing was chosen, so\nthe app shows the start for the role. A name that the app no longer knows is left out there.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "MyForms": {
@@ -21027,6 +21418,25 @@
         ],
         "type": "object"
       },
+      "OpenDeskComputer": {
+        "additionalProperties": false,
+        "description": "It takes PINs again after too many wrong ones.",
+        "properties": {
+          "desk_computer_id": {
+            "pattern": "^dkc_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "desk_computer_id"
+        ],
+        "type": "object"
+      },
       "OpenHours": {
         "additionalProperties": false,
         "description": "Hours in which someone can be booked, on the studio's clock.",
@@ -21892,6 +22302,47 @@
         ],
         "type": "object"
       },
+      "Outgoing": {
+        "description": "What kind of thing goes out to another service. What matters most comes first.",
+        "oneOf": [
+          {
+            "enum": [
+              "texts"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Payments, refunds and saved cards.",
+            "type": "string"
+          },
+          {
+            "const": "mail",
+            "description": "Emails that people asked for or wait for.",
+            "type": "string"
+          },
+          {
+            "const": "marketing",
+            "description": "News and offers.",
+            "type": "string"
+          },
+          {
+            "const": "apps",
+            "description": "Changes in connected apps.",
+            "type": "string"
+          },
+          {
+            "const": "websites",
+            "description": "News for a website of the studio's own.",
+            "type": "string"
+          },
+          {
+            "const": "others",
+            "description": "Files, videos, live rooms and the rest.",
+            "type": "string"
+          }
+        ]
+      },
       "Outlook": {
         "description": "What booking would do now.",
         "oneOf": [
@@ -22213,6 +22664,57 @@
             "type": "integer"
           },
           {
+            "type": "string"
+          }
+        ]
+      },
+      "Part": {
+        "description": "A part of the set-up.",
+        "oneOf": [
+          {
+            "enum": [
+              "address",
+              "rooms",
+              "team",
+              "prices",
+              "timetable",
+              "look"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "services",
+            "description": "What is taught: the kinds of classes and private sessions.",
+            "type": "string"
+          },
+          {
+            "const": "private_sessions",
+            "description": "How a private session is booked.",
+            "type": "string"
+          },
+          {
+            "const": "rules",
+            "description": "When clients can book and cancel.",
+            "type": "string"
+          },
+          {
+            "const": "forms",
+            "description": "A waiver, or what a new client is asked.",
+            "type": "string"
+          },
+          {
+            "const": "cards",
+            "description": "Taking cards.",
+            "type": "string"
+          },
+          {
+            "const": "clients",
+            "description": "Those the studio has already.",
+            "type": "string"
+          },
+          {
+            "const": "opening",
+            "description": "Clients can book from then on.",
             "type": "string"
           }
         ]
@@ -24172,7 +24674,7 @@
         "description": "A person with what the desk needs to know of them right now.",
         "properties": {
           "bookings": {
-            "description": "In this studio, until a week from now. The soonest first.",
+            "description": "In this studio, from the start of today until a week from now. The soonest first.",
             "items": {
               "$ref": "#/components/schemas/BookingAtDesk"
             },
@@ -26195,6 +26697,29 @@
           }
         ]
       },
+      "Procedure": {
+        "description": "A form that is long enough to have steps.",
+        "oneOf": [
+          {
+            "enum": [
+              "course",
+              "webinar",
+              "flag_test"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "product",
+            "description": "Something to sell.",
+            "type": "string"
+          },
+          {
+            "const": "private_session",
+            "description": "A way to book a private session.",
+            "type": "string"
+          }
+        ]
+      },
       "ProductCopy": {
         "additionalProperties": false,
         "properties": {
@@ -26710,6 +27235,11 @@
           {
             "const": "outside",
             "description": "Another service, such as Google, said who they are.",
+            "type": "string"
+          },
+          {
+            "const": "desk_pin",
+            "description": "A PIN at a computer that the studio trusts. It opens the work at the desk, and never more.",
             "type": "string"
           }
         ]
@@ -27739,6 +28269,36 @@
         ],
         "type": "object"
       },
+      "RegisterDeskComputer": {
+        "additionalProperties": false,
+        "description": "Makes this browser a computer of the desk.",
+        "properties": {
+          "lock_minutes": {
+            "description": "After so long without a touch it locks itself.",
+            "maximum": 60,
+            "minimum": 5,
+            "type": "integer",
+            "x-typed": "whole"
+          },
+          "name": {
+            "description": "Such as `Front desk`.",
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string",
+            "x-typed": "line"
+          },
+          "studio_id": {
+            "pattern": "^stu_[0-9a-z]{26}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_id",
+          "name",
+          "lock_minutes"
+        ],
+        "type": "object"
+      },
       "Registration": {
         "description": "How far the studio is with registering at the phone companies of the United States. They stop texts\nfrom local numbers of whoever did not. Free-phone and short numbers are registered elsewhere.",
         "oneOf": [
@@ -27856,6 +28416,10 @@
           "person_id",
           "contact_point_id"
         ],
+        "type": "object"
+      },
+      "RemoveDeskPin": {
+        "additionalProperties": false,
         "type": "object"
       },
       "RemoveExpense": {
@@ -28655,6 +29219,17 @@
         "additionalProperties": false,
         "description": "For someone who lost their phone and their recovery codes. Be sure that it is them.",
         "properties": {
+          "email": {
+            "default": null,
+            "description": "Needed for someone who works here, and only then: the email with which they sign in, as they\ntold it. The account may list one that is not theirs. It is added if they do not have it yet,\nand every other way into their account ends.",
+            "maxLength": 254,
+            "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\"]+@[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+(\\.[^\\s\\x00-\\x1f\\x7f-\\x9f@<>,;\".]+)+$",
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-typed": "email"
+          },
           "person_id": {
             "pattern": "^per_[0-9a-z]{26}$",
             "type": "string"
@@ -29729,6 +30304,59 @@
           "refunded"
         ],
         "type": "string"
+      },
+      "SalesDay": {
+        "properties": {
+          "currency": {
+            "description": "Three letters, such as `USD`. A day with sales in two currencies is there twice.",
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "paid_back": {
+            "description": "What went back on this day, also of older sales.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "sales": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "description": "What was paid for them, with tax and tips.",
+            "format": "cents",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "currency",
+          "sales",
+          "total",
+          "paid_back"
+        ],
+        "type": "object"
+      },
+      "SalesDays": {
+        "properties": {
+          "items": {
+            "description": "The newest first. A day on which nothing was sold or paid back is not in it.",
+            "items": {
+              "$ref": "#/components/schemas/SalesDay"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       },
       "SalesReport": {
         "description": "What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so.",
@@ -31052,6 +31680,23 @@
         ],
         "type": "object"
       },
+      "SetDeskPin": {
+        "additionalProperties": false,
+        "description": "Sets the PIN of whoever asks, or another one.",
+        "properties": {
+          "pin": {
+            "description": "Six digits that are not among the first anyone would try.",
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "type": "string",
+            "x-typed": "desk_pin"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "type": "object"
+      },
       "SetDeskRules": {
         "additionalProperties": false,
         "properties": {
@@ -31332,6 +31977,27 @@
         "required": [
           "marketing_email"
         ],
+        "type": "object"
+      },
+      "SetMyFavorites": {
+        "additionalProperties": false,
+        "description": "Replaces all of them.",
+        "properties": {
+          "keys": {
+            "description": "Each once, in the order they are shown. Empty: none at all. `None`: back to the start for the\nrole.",
+            "items": {
+              "maxLength": 60,
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "type": "string",
+              "x-typed": "slug"
+            },
+            "maxItems": 24,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "SetMyReminders": {
@@ -33035,6 +33701,26 @@
         ],
         "type": "object"
       },
+      "StaffInList": {
+        "description": "Whether a list of people has those who work here.",
+        "oneOf": [
+          {
+            "const": "too",
+            "description": "With everyone else.",
+            "type": "string"
+          },
+          {
+            "const": "without",
+            "description": "Only clients.",
+            "type": "string"
+          },
+          {
+            "const": "only",
+            "description": "Nobody else.",
+            "type": "string"
+          }
+        ]
+      },
       "StaffLine": {
         "properties": {
           "copy": {
@@ -33075,6 +33761,22 @@
           "published"
         ],
         "type": "object"
+      },
+      "Standing": {
+        "oneOf": [
+          {
+            "enum": [
+              "open",
+              "done"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "left_out",
+            "description": "Someone said that this studio does not need it. It can be taken up again.",
+            "type": "string"
+          }
+        ]
       },
       "StandingTimeInfo": {
         "properties": {
@@ -33665,6 +34367,77 @@
         ],
         "type": "object"
       },
+      "StartedForm": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "answers": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "kept_at": {
+            "description": "When it was kept last.",
+            "type": "string"
+          },
+          "procedure": {
+            "$ref": "#/components/schemas/Procedure"
+          },
+          "step": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "procedure",
+          "about",
+          "step",
+          "answers",
+          "version",
+          "kept_at"
+        ],
+        "type": "object"
+      },
+      "StartedForms": {
+        "properties": {
+          "items": {
+            "description": "The one that was worked on last comes first.",
+            "items": {
+              "$ref": "#/components/schemas/StartedForm"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "StartedKept": {
+        "properties": {
+          "version": {
+            "description": "What the next change needs.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "StartsOn": {
         "oneOf": [
           {
@@ -33710,6 +34483,11 @@
           "group",
           "amount"
         ],
+        "type": "object"
+      },
+      "StayAtDesk": {
+        "additionalProperties": false,
+        "description": "Someone touched the computer, so it does not lock itself yet.",
         "type": "object"
       },
       "Step": {
@@ -35802,6 +36580,26 @@
         ],
         "type": "object"
       },
+      "UnlockDesk": {
+        "additionalProperties": false,
+        "properties": {
+          "person_id": {
+            "pattern": "^per_[0-9a-z]{26}$",
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 6,
+            "pattern": "^[0-9]{6}$",
+            "type": "string",
+            "x-typed": "desk_pin"
+          }
+        },
+        "required": [
+          "person_id",
+          "pin"
+        ],
+        "type": "object"
+      },
       "UnpaidClass": {
         "description": "What becomes of a class that someone came to and did not pay for. There is a bill either way.",
         "oneOf": [
@@ -35816,6 +36614,39 @@
             "type": "string"
           }
         ]
+      },
+      "UnsentHealth": {
+        "description": "What of one kind did not go out.",
+        "properties": {
+          "given_up": {
+            "description": "Given up within a day, or in need of a person.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "given_up_at": {
+            "description": "When the newest of those was last to go out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "waits": {
+            "description": "Late, and still tried.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "what": {
+            "$ref": "#/components/schemas/Outgoing"
+          }
+        },
+        "required": [
+          "what",
+          "waits",
+          "given_up"
+        ],
+        "type": "object"
       },
       "Unsettled": {
         "description": "What has to be settled first, before a record can be erased.",
@@ -37955,7 +38786,7 @@
     },
     "/api/v1/accounts/reset-second-factor": {
       "post": {
-        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it. It also takes away their password, their other addresses and the other services that sign them in, so only a code to their main email is left, and what their role allows stands still until they add a second factor.",
+        "description": "For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it. It takes the email with which they sign in, as they told it. It also takes away their password, their other addresses and the other services that sign them in, so only a code to that email is left, and what their role allows stands still until they add a second factor.",
         "operationId": "reset_second_factor",
         "parameters": [
           {
@@ -37974,6 +38805,7 @@
           "content": {
             "application/json": {
               "example": {
+                "email": null,
                 "person_id": "per_00000000020000000000000000"
               },
               "schema": {
@@ -40095,6 +40927,529 @@
           }
         },
         "summary": "Add an authenticator app",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk": {
+      "get": {
+        "description": "On a computer that the studio trusts at its desk, the first names of who can come in there with a PIN. In any other browser, nothing.",
+        "operationId": "get_desk",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Desk"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Who can come in at this computer",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers": {
+      "get": {
+        "description": "The browsers that a studio trusts at its desk, and who is at them now.",
+        "operationId": "list_desk_computers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskComputers"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "The computers of the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/change": {
+      "post": {
+        "description": "Its name, and how long it waits for a touch before it locks itself.",
+        "operationId": "change_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "desk_computer_id": "dkc_00000000010000000000000000",
+                "lock_minutes": 30,
+                "name": "Front desk",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Change a computer of the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/end": {
+      "post": {
+        "description": "For one that was stolen, sold or is no longer at the desk. It works from anywhere and at once: whoever is at it is signed out, and it takes no PIN any more.",
+        "operationId": "end_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "desk_computer_id": "dkc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/EndDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Trust a computer no more",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/open": {
+      "post": {
+        "description": "For one that was shut after too many wrong PINs. Find out first who tried them.",
+        "operationId": "open_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "desk_computer_id": "dkc_00000000010000000000000000",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OpenDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Open a computer of the front desk again",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/computers/register": {
+      "post": {
+        "description": "The studio trusts this browser from now on. Whoever works at the desk comes in there with their name and a PIN. It ends after 90 days without use, after 400 days, or when someone ends it.",
+        "operationId": "register_desk_computer",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "lock_minutes": 15,
+                "name": "Front desk",
+                "studio_id": "stu_00000000010000000000000000"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDeskComputer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeskComputerRegistered"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep this computer ready for the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/pin/remove": {
+      "post": {
+        "description": "The person who asks no longer comes in with a PIN at any desk.",
+        "operationId": "remove_desk_pin",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/RemoveDeskPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Remove my PIN for the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/pin/set": {
+      "post": {
+        "description": "Six digits with which the person who asks comes in at a computer that the studio trusts at its desk. Nowhere else is it of any use.",
+        "operationId": "set_desk_pin",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "pin": "204918"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetDeskPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Set my PIN for the front desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/stay": {
+      "post": {
+        "description": "Sent once a minute while someone touches a computer of the desk, so that it does not lock itself. Anywhere else it does nothing.",
+        "operationId": "stay_at_desk",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {},
+              "schema": {
+                "$ref": "#/components/schemas/StayAtDesk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Someone is still at the desk",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/auth/desk/unlock": {
+      "post": {
+        "description": "On a computer that the studio trusts, someone who works at its desk comes in with their PIN, in the place of whoever was there. That opens the work at the desk. Everything else their role allows opens for 10 minutes with a second factor.",
+        "operationId": "unlock_desk",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "person_id": "per_00000000010000000000000000",
+                "pin": "204918"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/UnlockDesk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Come in at the front desk",
         "x-studio-sites": false
       }
     },
@@ -44897,7 +46252,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AtDesk"
+                  "$ref": "#/components/schemas/AtDesk2"
                 }
               }
             },
@@ -45724,7 +47079,7 @@
     },
     "/api/v1/desk/sales": {
       "get": {
-        "description": "What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.",
+        "description": "What a studio sold, the newest first, 50 at a time: all of it, what was paid on one day, or what fits a search for a number or a buyer. Give the number of the last one of a page as `below` to see the next page.",
         "operationId": "list_sales",
         "parameters": [
           {
@@ -45733,10 +47088,39 @@
             "required": false,
             "schema": {
               "default": null,
-              "description": "Only those with a lower number, for the next page.",
+              "description": "The number of the last one of a page, to see the next page.",
               "format": "int64",
               "type": [
                 "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "Only what was paid on this day, on the clock of the studio.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": [
+                "string",
+                "null"
+              ],
+              "x-typed": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The number of a sale, or the start of a name, an email or a phone number of who bought. Fewer than\n7 digits, or any after a `#`, are the number of a sale.",
+              "type": [
+                "string",
                 "null"
               ]
             }
@@ -45774,6 +47158,111 @@
           }
         },
         "summary": "The sales of a studio",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/desk/sales/days": {
+      "get": {
+        "description": "How many sales a studio made on each day, what was paid for them with tax and tips, and what went back on that day. At most 31 days, on the clock of the studio. What was paid with credit or a gift card counts too, so this is no sum of new money.",
+        "operationId": "get_sales_days",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The last day, at most 31 with the first.",
+              "maxLength": 10,
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+              "type": "string",
+              "x-typed": "day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDays"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What each day brought in",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/desk/sales/unfinished": {
+      "get": {
+        "description": "What someone began to sell at a desk and nobody has paid yet, the newest first. Each holds its prices for half an hour and can be paid or called off until then. One whose card payment is still on its way stays until that is settled.",
+        "operationId": "list_unfinished_sales",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Orders"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Sales that wait to be paid",
         "x-studio-sites": false
       }
     },
@@ -46350,6 +47839,93 @@
           }
         },
         "summary": "Every table to take along",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/first-steps": {
+      "get": {
+        "description": "The parts of setting up a studio, such as its address, prices and timetable, in the order that makes sense, and which are done, open or left out.",
+        "operationId": "get_first_steps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstSteps"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "What is left to set up",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/first-steps/leave-out": {
+      "post": {
+        "description": "Says that this studio does not need a part of the set-up, or takes it up again. It changes only the list of what is left.",
+        "operationId": "leave_out_first_step",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "left_out": true,
+                "part": "team"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/LeaveOutFirstStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirstSteps"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Leave out a part of the set-up",
         "x-studio-sites": false
       }
     },
@@ -54932,6 +56508,95 @@
         "x-studio-sites": true
       }
     },
+    "/api/v1/me/favorites": {
+      "get": {
+        "description": "The actions and pages that the person who asks chose for their home page, in their order.",
+        "operationId": "get_my_favorites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyFavorites"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "My favorites",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/me/favorites/set": {
+      "post": {
+        "description": "Replaces the actions and pages on the home page of the person who asks, or goes back to the start for their role.",
+        "operationId": "set_my_favorites",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "keys": [
+                  "today",
+                  "sell"
+                ]
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SetMyFavorites"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Choose my favorites",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/me/forms": {
       "get": {
         "description": "What the person who asks, or someone they look after, still has to fill in before what they have booked, and what they have signed.",
@@ -58938,6 +60603,16 @@
           },
           {
             "in": "query",
+            "name": "staff",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StaffInList",
+              "default": "too",
+              "description": "Only for the whole list: a search or a tag finds everyone."
+            }
+          },
+          {
+            "in": "query",
             "name": "tag_id",
             "required": false,
             "schema": {
@@ -58948,16 +60623,6 @@
                 "string",
                 "null"
               ]
-            }
-          },
-          {
-            "in": "query",
-            "name": "without_staff",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Leaves out whoever works here. Only for the whole list: a search or a tag finds everyone.",
-              "type": "boolean"
             }
           }
         ],
@@ -65080,6 +66745,158 @@
         },
         "summary": "Who is signed in on a website",
         "x-studio-sites": true
+      }
+    },
+    "/api/v1/started": {
+      "get": {
+        "description": "The long forms that the caller began and has not finished, with what stands in their fields and the step to go on with.",
+        "operationId": "list_started_forms",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedForms"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Forms that I began",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/started/drop": {
+      "post": {
+        "description": "Forgets a long form of the caller that was finished, or that they do not want any more.",
+        "operationId": "drop_started_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "about": "",
+                "procedure": "product",
+                "version": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/DropStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Throw a form away",
+        "x-studio-sites": false
+      }
+    },
+    "/api/v1/started/keep": {
+      "post": {
+        "description": "Keeps what stands in the fields of a long form that is not finished, for the caller alone. It changes nothing of the studio.",
+        "operationId": "keep_started_form",
+        "parameters": [
+          {
+            "description": "Made once for each press of a button. The same key and request give the first answer again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 16,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "about": "",
+                "answers": {
+                  "copy.name": [
+                    "Ten visits"
+                  ]
+                },
+                "procedure": "product",
+                "step": 2,
+                "version": 0
+              },
+              "schema": {
+                "$ref": "#/components/schemas/KeepStarted"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedKept"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Keep a form for later",
+        "x-studio-sites": false
       }
     },
     "/api/v1/studios": {

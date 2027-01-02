@@ -16,11 +16,13 @@ use openmind_contract::erasing::{
     EraseMe, ErasePerson, Erasures, ListErasures, LookAtErasure, LookAtMyErasure,
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::started::KeepStarted;
 use openmind_core::access::{Actor, ApiScope, HeldRole, OwnWork, Role, RoleAt, Scope, Strength};
 use openmind_core::contact::Email;
 use openmind_core::erasing::{MentionIn, Unsettled};
 use openmind_core::id::{Connection, EffectRow, Merchant, Person, Session, id_text};
 use openmind_core::keys::{Purpose, RootKey};
+use openmind_core::started::Answers;
 use openmind_ports::ambient::Clock;
 use openmind_ports::http::{Http, Limits, Request};
 use openmind_ports::repos::jobs::JobName;
@@ -677,6 +679,48 @@ fn an_address_that_two_joined_records_share_is_theirs() {
     // The whole name counts inside a longer one too.
     assert_eq!(left(studio), (1, 1));
 }
+
+/// What a colleague began and has not finished.
+#[test]
+fn an_unfinished_form_that_names_them_goes() {
+    let desk = Desk::open();
+    let office = &desk.classes.office;
+    office.studio.script(FULL_RECORD);
+    // Longer than a pattern may be.
+    office.studio.script(
+        "UPDATE contact_points SET value =
+           'eve.marsh.of.the.long.and.winding.road.by.the.harbour@example.com'
+         WHERE contact_point_id = 'cnt_00000000950000000000000000';",
+    );
+    let texts = [
+        "For eve marsh",
+        "Ask Eve.Marsh.of.the.long.and.winding.road.by.the.harbour@example.com",
+        EVE_ID,
+        "For everyone",
+    ];
+    for (number, text) in texts.iter().enumerate() {
+        let form = KeepStarted {
+            about: number.to_string().into(),
+            version: 0,
+            answers: Answers::from([("copy.summary".to_owned(), vec![(*text).to_owned()])]),
+            ..KeepStarted::example()
+        };
+        assert!(office.act(ANA, &form).is_ok());
+    }
+    let erase = ErasePerson {
+        person_id: id(EVE),
+        typed_name: "Eve Marsh".into(),
+    };
+    assert!(office.act(ANA, &erase).is_ok());
+    let left = "SELECT count(*) AS n FROM started_forms";
+    let others = "SELECT count(*) AS n FROM started_forms WHERE about = '3'";
+    assert_eq!(
+        (office.studio.count(left), office.studio.count(others)),
+        (1, 1)
+    );
+}
+
+const EVE_ID: &str = "per_00000000050000000000000000";
 
 #[test]
 fn whoever_gets_something_to_settle_during_the_search_is_not_erased() {

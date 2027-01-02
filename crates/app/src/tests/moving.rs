@@ -400,7 +400,7 @@ fn the_settings_of_the_ledger_are_named_while_it_is_on() {
     assert_eq!(named(), 0);
     let store = &office.studio.store;
     let generation = "gen_00000000010000000000000000".parse().unwrap();
-    store.begin(&generation, office.now).unwrap();
+    store.begin(&generation, "here", office.now).unwrap();
     assert_eq!(named(), 5);
     store.turn_off(office.now).unwrap();
     assert_eq!(named(), 0);

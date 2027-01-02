@@ -4,14 +4,14 @@ import { momentText } from '../../domain/days.ts';
 import { SERVICES } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { LongTextField } from '../../parts/form.tsx';
+import { LongTextField, TextField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Facts, Note, Row, Section } from '../../ui/page.tsx';
 
 type Account = Schemas['Account'];
 
 /** How a client signs in, and what staff can do about it. */
-export function SignInOf({ person }: { person: string }) {
+export function SignInOf({ person, worksHere }: { person: string; worksHere: boolean }) {
   const texts = useMessages().accountsPage;
   return (
     <Section title={texts.section}>
@@ -21,7 +21,7 @@ export function SignInOf({ person }: { person: string }) {
             <>
               {account.blocked != null && <Blocked block={account.blocked} />}
               <Ways account={account} />
-              <Changes account={account} />
+              <Changes account={account} worksHere={worksHere} />
             </>
           ) : (
             <Note>{texts.staffOnly}</Note>
@@ -72,7 +72,7 @@ function Ways({ account }: { account: Account }) {
   );
 }
 
-function Changes({ account }: { account: Account }) {
+function Changes({ account, worksHere }: { account: Account; worksHere: boolean }) {
   const texts = useMessages().accountsPage;
   const { person_id, sessions, second_ways, blocked } = account;
   const isIn = sessions.items.length + sessions.sites.length > 0;
@@ -93,17 +93,27 @@ function Changes({ account }: { account: Account }) {
           )}
         </OpenForm>
       )}
-      {second_ways.length > 0 && (
+      {/* A colleague's email may have been typed wrong, and then it is done again. */}
+      {(worksHere || second_ways.length > 0) && (
         <OpenForm label={texts.reset}>
           {(close, cancel) => (
             <ActForm
               path="/api/v1/accounts/reset-second-factor"
-              read={() => ({ person_id })}
+              read={(typed) => ({ person_id, email: worksHere ? typed.text('email') : null })}
               submit={texts.resetNow}
               onDone={close}
               more={cancel}
             >
-              <p>{texts.resets}</p>
+              <p>{worksHere ? texts.resetsColleague : texts.resets}</p>
+              {worksHere && (
+                <TextField
+                  name="email"
+                  type="email"
+                  required
+                  label={texts.ownEmail}
+                  hint={texts.ownEmailHint}
+                />
+              )}
             </ActForm>
           )}
         </OpenForm>

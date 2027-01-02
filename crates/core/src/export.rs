@@ -25,6 +25,9 @@ const LEFT_OUT: &[&str] = &[
     "clip_upload_parts",
     "clip_uploads",
     "command_receipts",
+    "desk_computers",
+    "desk_pins",
+    "desk_turns",
     "devices",
     "effects",
     "event_readers",
@@ -42,6 +45,7 @@ const LEFT_OUT: &[&str] = &[
     "service_troubles",
     "site_challenges",
     "site_sessions",
+    "started_forms",
     "webhook_receipts",
 ];
 

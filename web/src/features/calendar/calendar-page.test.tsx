@@ -20,7 +20,64 @@ it('shows every day of the week, with who teaches and where', async () => {
   expect(await within(day).findByText(/9:30\sAM Slow Flow/)).toBeTruthy();
   expect(await within(day).findByText('Bo Lee')).toBeTruthy();
   expect(within(day).getByText('Blue room')).toBeTruthy();
-  expect(screen.getAllByText('Nothing planned')).toHaveLength(6);
+  // A list on a phone goes on until a week from today. Side by side there are only seven days.
+  expect(screen.getAllByText('Nothing planned')).toHaveLength(7);
+  const last = screen.getByRole('region', { name: /Monday, January 11/ });
+  expect(last.dataset['only']).toBe('list');
+  expect(
+    screen.getByRole('region', { name: /Sunday, January 10/ }).dataset['only'],
+  ).toBeUndefined();
+});
+
+it('begins a list with today, and shows the earlier days when asked', async () => {
+  open('/calendar', office);
+  const monday = await screen.findByRole('region', { name: /Monday, January 4/ });
+  expect(monday.dataset['only']).toBe('week');
+  await press('Earlier days of this week');
+  expect(monday.dataset['only']).toBeUndefined();
+  // It stays where it was, so that a keyboard does not lose its place.
+  await press('Earlier days of this week');
+  expect(monday.dataset['only']).toBe('week');
+  cleanup();
+  open('/calendar?day=2027-01-13', office);
+  expect(await screen.findAllByText('Nothing planned')).toHaveLength(7);
+  expect(screen.queryByRole('button', { name: 'Earlier days of this week' })).toBeNull();
+});
+
+it('says how full each class is, and which are one’s own', async () => {
+  const items = [
+    { ...tuesday, booked: 10, waiting: 2 },
+    { ...tuesday, session_id: 'ses_2', plan: { ...plan, instructor_id: 'per_1' }, booked: 3 },
+  ];
+  open('/calendar', {
+    ...office,
+    '/api/v1/schedule/office': { items, time_zone: 'America/New_York' },
+  });
+  const [full, own] = await screen.findAllByRole('button', { name: /Slow Flow/ });
+  expect(full?.textContent).toMatch(/10 of 10 booked.*2 waiting/);
+  expect(full?.textContent).not.toContain('Yours');
+  expect(own?.textContent).toMatch(/Yours.*3 of 10 booked/);
+});
+
+it('leads to who comes, for the desk and for who gives the class', async () => {
+  const me = (permission: string, person_id = 'per_1') => ({
+    ...ana,
+    person_id,
+    permissions: [{ permission: 'schedule.view' }, { permission }],
+  });
+  open('/calendar', { ...office, '/api/v1/me': me('bookings.edit') });
+  await pressCard();
+  const link = await screen.findByRole('link', { name: 'Who comes' });
+  expect(link.getAttribute('href')).toBe('/today?studio=stu_1&day=2027-01-05&session=ses_1');
+  cleanup();
+  open('/calendar', { ...office, '/api/v1/me': me('hours.own', 'per_2') });
+  await pressCard();
+  expect(await screen.findByRole('link', { name: 'Who comes' })).toBeTruthy();
+  cleanup();
+  open('/calendar', { ...office, '/api/v1/me': me('hours.own') });
+  await pressCard();
+  expect(await screen.findByRole('button', { name: 'Close' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Who comes' })).toBeNull();
 });
 
 it('plans a weekly class, and says when the room is taken', async () => {

@@ -508,12 +508,15 @@ fn whoever_works_here_can_be_left_out_of_the_list() {
     let office = Office::desk();
     office.joins(&called("Bea", "Adams"));
     assert_eq!(office.found(""), ["Bea", "Ana", "Bo", "Cy"]);
-    assert_eq!(office.found("without_staff=true"), ["Bea", "Cy"]);
+    assert_eq!(office.found("staff=without"), ["Bea", "Cy"]);
+    assert_eq!(office.found("staff=only"), ["Ana", "Bo"]);
+    let first = office.people("staff=only&limit=1").next.unwrap();
+    assert_eq!(office.found(&format!("staff=only&after={first}")), ["Bo"]);
     let found = office.people("at_a_glance=true&search=bea").items.remove(0);
     assert_eq!(found.glance, Some(Glance::default()));
-    let first = office.people("without_staff=true&limit=1");
+    let first = office.people("staff=without&limit=1");
     let next = first.next.unwrap();
-    let then = format!("without_staff=true&limit=1&after={next}");
+    let then = format!("staff=without&limit=1&after={next}");
     assert_eq!(office.found(&then), ["Cy"]);
 }
 

@@ -19,6 +19,8 @@ pub type LockedFile = (Vec<u8>, Timestamp);
 
 #[derive(Debug, Default)]
 pub struct Vault {
+    /// Another one is another bucket.
+    pub place: String,
     pub kept: RefCell<BTreeMap<String, LockedFile>>,
     pub is_down: Cell<bool>,
     /// Keeps the next file, and its answer gets lost.
@@ -77,6 +79,10 @@ impl Vault {
 
 #[async_trait(?Send)]
 impl Ledger for Vault {
+    fn place(&self) -> &str {
+        &self.place
+    }
+
     async fn add(
         &self,
         name: &str,

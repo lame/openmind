@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -7,6 +7,7 @@ import { ActForm } from '../../parts/act.tsx';
 import { SelectField } from '../../parts/form.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Note, Section } from '../../ui/page.tsx';
+import { StepList } from '../../ui/steps.tsx';
 import { Direct } from './direct.tsx';
 import { Files } from './files.tsx';
 import { Names } from './names.tsx';
@@ -15,6 +16,7 @@ import { Practice } from './practice.tsx';
 import { Report } from './report.tsx';
 
 type Import = Schemas['ImportInfo'];
+type Template = Schemas['ImportTemplate'];
 
 /** Everything about bringing a studio over, from the first file to the first bills. */
 export function ImportSettings() {
@@ -32,23 +34,73 @@ export function ImportSettings() {
         ) : (
           <>
             <Standing known={known} />
-            {known.state !== 'moved' && (
+            {known.state === 'moved' ? (
               <>
-                <Direct known={known} />
-                <Files known={known} templates={templates} />
-                <Names key={known.busy ?? 'waits'} known={known} />
+                <Report known={known} />
+                <MissingCards known={known} />
+                <Doubles />
+              </>
+            ) : (
+              <>
+                <OneStage key={stageOf(known)} known={known} templates={templates} />
+                <GoOn known={known} />
               </>
             )}
-            <Report known={known} />
-            <MissingCards known={known} />
-            {known.state !== 'open' && <Doubles />}
-            {known.state === 'applied' && <Practice importId={known.import_id} />}
-            {known.state !== 'moved' && <GoOn known={known} />}
             <FirstBills known={known} />
           </>
         )
       }
     </Shown>
+  );
+}
+
+/** How far it is. The server keeps all of it, so this follows from what is there. */
+function stageOf(known: Import): number {
+  if (known.state === 'applied') {
+    return 3;
+  }
+  if (known.names.some(({ decision }) => decision === 'open')) {
+    return 1;
+  }
+  return known.counts.length > 0 ? 2 : 0;
+}
+
+/** One stage of the move at a time. The next one opens by itself, and those before it can be seen again. */
+function OneStage({ known, templates }: { known: Import; templates: readonly Template[] }) {
+  const messages = useMessages();
+  const texts = messages.importPage;
+  const [at, setAt] = useState(stageOf(known));
+  const isThere = [
+    true,
+    known.names.length > 0,
+    known.counts.length > 0,
+    known.state === 'applied',
+  ];
+  return (
+    <>
+      <StepList
+        label={messages.steps.list}
+        titles={texts.stages}
+        at={at}
+        canOpen={(stage) => isThere[stage] === true}
+        onOpen={setAt}
+      />
+      {at === 0 && (
+        <>
+          <Direct known={known} />
+          <Files known={known} templates={templates} />
+        </>
+      )}
+      {at === 1 && <Names key={known.busy ?? 'waits'} known={known} />}
+      {at === 2 && <Report known={known} />}
+      {at === 3 && (
+        <>
+          <MissingCards known={known} />
+          <Doubles />
+          <Practice importId={known.import_id} />
+        </>
+      )}
+    </>
   );
 }
 

@@ -169,7 +169,7 @@ fn an_owner_who_is_kept_out_hears_nothing() {
 fn an_email_that_was_lost_comes_again_after_a_day() {
     let mut watched = well();
     watched.wait(DAY);
-    *watched.mail.faults.borrow_mut() = vec![FaultKind::SignIn; 2];
+    *watched.mail.faults.borrow_mut() = vec![FaultKind::Refused; 2];
     watched.wait(DAY);
     assert_eq!(watched.told(), []);
     assert!(watched.mail.faults.borrow().is_empty());
@@ -195,6 +195,140 @@ fn what_was_given_up_is_never_called_well() {
     watched.wait(3 * DAY);
     let told = both("nothing more went wrong", "no falló nada más");
     assert_eq!(watched.told(), told);
+}
+
+const NOTICE: &str =
+    "INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+       run_after, give_up_at, created_at)
+     VALUES ('eff_00000000990000000000000000', 'SendNotice',
+       '{\"kind\":\"SendNotice\",\"about\":{\"person\":\"per_00000000010000000000000000\",\"notice\":\"passkey_added\"}}',
+       'background', 'one', 'safe', 'lane', 'waiting', unixepoch('2027-01-05T14:00:00Z') * 1000,
+       unixepoch('2027-01-07T14:00:00Z') * 1000, 0)";
+
+/// Someone adds a passkey first, and sets up emails later.
+#[test]
+fn what_found_no_sender_goes_out_once_there_is_one_and_raises_no_alarm() {
+    let mut watched = well();
+    watched.keeps_backups_fresh();
+    let from = std::mem::take(&mut watched.office.studio.secrets.variables);
+    watched.script(NOTICE);
+    *watched.mail.faults.borrow_mut() = vec![FaultKind::SignIn];
+    watched.wait(3 * HOUR);
+    assert_eq!(watched.told(), []);
+    let waits = "SELECT count(*) AS n FROM effects WHERE state = 'needs_person'";
+    assert_eq!(watched.office.studio.count(waits), 1);
+
+    watched.office.studio.secrets.variables = from;
+    watched.wait(DAY);
+    let told = watched.told();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1.contains("passkey"), "{told:?}");
+    assert_eq!(watched.office.studio.count(waits), 0);
+}
+
+/// Another email shows that the sender works. What is too late to help needs nobody then.
+#[test]
+fn a_code_that_found_no_sender_raises_no_alarm_once_another_email_went_out() {
+    let mut watched = well();
+    watched.keeps_backups_fresh();
+    watched.script(
+        "INSERT INTO effects (effect_id, kind, effect_json, fault_json, class, once_key, repeat,
+           lane, state, run_after, give_up_at, created_at)
+         VALUES ('eff_00000000980000000000000000', 'SendSignInCode', '{}', '{\"fault\":\"no\"}',
+           'background', 'code', 'safe', 'code', 'needs_person',
+           unixepoch('2027-01-05T14:00:00Z') * 1000, unixepoch('2027-01-05T14:10:00Z') * 1000, 0)",
+    );
+    watched.script(NOTICE);
+    watched.wait(3 * DAY);
+    assert_eq!(watched.told().len(), 1);
+    let gone = "SELECT count(*) AS n FROM effects WHERE state = 'dropped'";
+    assert_eq!(watched.office.studio.count(gone), 1);
+}
+
+/// The email about it cannot go out either, and would come with all the others.
+#[test]
+fn a_sender_that_was_broken_for_hours_and_is_mended_raises_no_alarm() {
+    let mut watched = well();
+    watched.keeps_backups_fresh();
+    watched.script(NOTICE);
+    *watched.mail.faults.borrow_mut() = vec![FaultKind::SignIn; 30];
+    watched.wait(4 * HOUR);
+    assert_eq!(watched.told(), []);
+    let planned = "SELECT count(*) AS n FROM effects WHERE kind = 'TellOfTrouble'";
+    assert_eq!(watched.office.studio.count(planned), 2);
+
+    watched.mail.faults.borrow_mut().clear();
+    watched.wait(3 * DAY);
+    let told = watched.told();
+    assert_eq!(told.len(), 1, "{told:?}");
+    assert!(told[0].1.contains("passkey"), "{told:?}");
+}
+
+#[test]
+fn codes_that_found_no_sender_are_asked_for_again_and_raise_no_alarm() {
+    let mut watched = well();
+    watched.keeps_backups_fresh();
+    watched.script(
+        "INSERT INTO effects (effect_id, kind, effect_json, fault_json, class, once_key, repeat,
+           lane, state, run_after, give_up_at, created_at)
+         SELECT 'eff_0000000098000000000000000' || value, 'SendSignInCode', '{}',
+           '{\"fault\":\"no\"}', 'background', 'code' || value, 'safe', 'code' || value,
+           'needs_person', unixepoch('2027-01-05T14:00:00Z') * 1000,
+           unixepoch('2027-01-05T14:10:00Z') * 1000, 0
+         FROM json_each('[1,2,3,4,5,6]')",
+    );
+    watched.wait(3 * DAY);
+    assert_eq!(watched.told(), []);
+}
+
+/// It may have gone out after the backup was made.
+#[test]
+fn what_found_no_sender_waits_for_a_word_after_a_restore() {
+    let mut watched = well();
+    watched.keeps_backups_fresh();
+    watched.script(NOTICE);
+    watched.script("UPDATE effects SET state = 'needs_person'");
+    let studio = &watched.office.studio;
+    let copy = studio.copy(watched.now);
+    studio.script("UPDATE effects SET state = 'dropped'; DELETE FROM effects");
+    studio.put_back(&copy, watched.now);
+    watched.wait(DAY);
+    let about = watched.told();
+    assert!(
+        about.iter().all(|one| !one.1.contains("passkey")),
+        "{about:?}"
+    );
+    assert_ne!(about, []);
+    let held = "SELECT count(*) AS n FROM effects WHERE state = 'needs_person'
+        AND kind = 'SendNotice'";
+    assert_eq!(watched.office.studio.count(held), 1);
+}
+
+#[test]
+fn what_failed_is_named_with_the_page_to_open() {
+    let mut watched = well();
+    watched.keeps_backups_fresh();
+    watched.script(
+        "INSERT INTO own_address (one, origin) VALUES (1, 'https://studio.example')
+           ON CONFLICT (one) DO UPDATE SET origin = excluded.origin;
+         INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+           run_after, give_up_at, created_at)
+         VALUES ('eff_00000000990000000000000000', 'RemoveCard', '{}', 'background', 'one', 'safe',
+           'lane', 'needs_person', unixepoch('2027-01-05T15:30:00Z') * 1000, 0, 0)",
+    );
+    watched.wait(4 * HOUR);
+    let sent = watched.mail.sent.borrow().clone();
+    let of = |to: &str| sent.iter().find(|one| one.to.as_str() == to).unwrap();
+    let (ana, bo) = (&of("ana@example.com").text, &of("bo@example.com").text);
+    let named = "Not sent: 1 payment, refund or saved card, last tried on Tuesday, January 5 at 10:30 AM.\n\
+         Settings, Payments: https://studio.example/settings/payments\n";
+    assert!(ana.contains(named), "{ana}");
+    assert!(
+        ana.contains("System health: https://studio.example/settings/health"),
+        "{ana}"
+    );
+    assert!(!ana.contains("Connected apps"), "{ana}");
+    assert!(bo.contains("Sin enviar: 1 pago, reembolso"), "{bo}");
 }
 
 /// Everything else waits for a person then. This is what calls one.

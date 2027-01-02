@@ -4,8 +4,11 @@ import { useAside, useRead } from '../../api/hooks.ts';
 import { dayIn, timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOffer } from '../../parts/company.ts';
+import { Favorites } from '../../parts/favorites.tsx';
 import { useHas } from '../../parts/has.ts';
-import { can, type Permission, useMe } from '../../parts/me.ts';
+import { can, isDeskOnly, type Permission, useMe } from '../../parts/me.ts';
+import { NotLiveYet } from '../../parts/not-live.tsx';
+import { StartedList } from '../../parts/started-list.tsx';
 import { OwnStudio, type Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
@@ -17,13 +20,15 @@ type Session = Schemas['OfficeSession'];
 /** More than that is looked at on the page of the day. */
 const MOST_NEXT = 4;
 
-/** Where whoever leads the studio begins: what waits for them, and what the day brings. */
+/** The page of one's own: what someone uses most, what waits for them, and what the day brings. */
 export function StartPage() {
   const texts = useMessages().staffMenu;
   const me = useMe();
   const [studio, setStudio] = useState<string>();
   return (
     <Page title={texts.groups.home}>
+      <NotLiveYet />
+      <Favorites />
       {can(me, 'schedule.view') ? (
         <OwnStudio chosen={studio} onPick={setStudio}>
           {(one) => (
@@ -36,6 +41,7 @@ export function StartPage() {
       ) : (
         <NeedsYou />
       )}
+      {!isDeskOnly(me) && <StartedList />}
     </Page>
   );
 }
@@ -48,11 +54,12 @@ function useWaiting(studio: Studio | undefined): readonly (number | undefined)[]
   const at = (permission: Permission) => studio !== undefined && can(me, permission, studio_id);
   const books = at('bookings.edit') && has.private === true;
   const plans = at('schedule.edit');
-  const proposals = useAside(true, '/api/v1/change-sets').outcome;
+  const isOwnOpen = !isDeskOnly(me);
+  const proposals = useAside(isOwnOpen, '/api/v1/change-sets').outcome;
   const requests = useAside(books, '/api/v1/appointments/requests', { studio_id }).outcome;
   const substitutes = useAside(plans, '/api/v1/substitutes', { studio_id }).outcome;
   return [
-    count(proposals, ({ items }) => items.filter(({ state }) => state === 'open')),
+    isOwnOpen ? count(proposals, ({ items }) => items.filter(({ state }) => state === 'open')) : 0,
     books ? count(requests, ({ items }) => items) : 0,
     plans ? count(substitutes, ({ items }) => items) : 0,
   ];
@@ -104,17 +111,23 @@ function NextToday({ studio }: { studio: Studio }) {
   const language = useLanguage();
   const { now } = usePlatform();
   const { nameOf } = useOffer();
+  const me = useMe();
   const { studio_id } = studio;
+  const seesAll = can(me, 'bookings.edit', studio_id);
   const day = dayIn(studio.time_zone, now());
   const reading = useRead('/api/v1/schedule/office', { studio_id, from: day, to: day });
-  const isNext = ({ state, when }: Session) => state === 'open' && new Date(when.ends_at) > now();
+  // As on the page of the day, where an instructor sees only their own.
+  const isNext = ({ state, when, plan }: Session) =>
+    state === 'open' &&
+    new Date(when.ends_at) > now() &&
+    (seesAll || plan.instructor_id === me?.person_id);
   return (
     <Section title={texts.today}>
       <Shown reading={reading}>
         {({ items }) => {
           const next = items.filter(isNext).slice(0, MOST_NEXT);
           return next.length === 0 ? (
-            <Note>{deskPage.nothing}</Note>
+            <Note>{seesAll ? deskPage.nothing : deskPage.nothingYours}</Note>
           ) : (
             <List>
               {next.map(({ session_id, when, service_id, booked, kept, plan }) => (

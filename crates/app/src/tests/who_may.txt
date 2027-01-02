@@ -95,12 +95,17 @@ people: Owner Admin Manager FrontDesk Bookkeeper; of the studio: Owner Admin Man
 sign-in: usual
 agents: with ReadMoney
   list_sales
+  get_sales_days
+  list_unfinished_sales
   list_owed
   list_unused_money
 
 people: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of the studio: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer; of another: Owner Admin Manager FrontDesk Instructor Bookkeeper Marketer
 sign-in: usual
 agents: never
+  list_started_forms
+  keep_started_form
+  drop_started_form
   start_connection
   finish_connection
   get_my_calendar
@@ -216,6 +221,7 @@ agents: proposes with EditPeople
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
 sign-in: again, with all factors
 agents: never
+  set_desk_pin
   reset_second_factor *
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
@@ -497,8 +503,21 @@ agents: with ReadPeople
   list_flag_test_visitors *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: again
+agents: never
+  change_desk_computer *
+  open_desk_computer *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
+sign-in: again, with all factors
+agents: never
+  register_desk_computer *
+
+people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
 agents: never
+  list_desk_computers
+  end_desk_computer *
   list_office_live
   turn_auto_email
   approve_week
@@ -671,6 +690,7 @@ agents: never
 people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: never
+  leave_out_first_step
   list_sign_in_providers
   get_card_readers
   place_card_reader
@@ -716,6 +736,7 @@ people: Owner Admin; of the studio: nobody; of another: nobody
 sign-in: usual
 agents: with ReadStudio
   get_browser_use
+  get_first_steps
   get_company
   list_sites
   list_webhooks
@@ -756,6 +777,8 @@ agents: never
   start_outside_sign_in *
   finish_outside_sign_in
   finish_second_step
+  get_desk
+  unlock_desk *
   start_site_sign_in
   finish_site_sign_in
   renew_site_session
@@ -836,12 +859,16 @@ agents: never
   list_passkeys
   get_me *
   update_me
+  get_my_favorites
+  set_my_favorites
   list_sessions
   end_session *
   sign_out_elsewhere
   look_at_my_erasure
   list_my_emails
   sign_out *
+  stay_at_desk
+  remove_desk_pin
   get_site_visitor *
   allow_openid
   allow_site_sign_in

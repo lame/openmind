@@ -96,7 +96,7 @@ it('gives whoever writes a post the codes that work, to copy', async () => {
     copied.push(text);
     return Promise.resolve(true);
   };
-  open('/marketing', { ...hub([]), ...codes }, { copy });
+  open('/marketing/posts', { ...hub([]), ...codes }, { copy });
   await press('Write a post');
   await type('A discount code to mention', 'dis_1');
   expect(screen.queryByRole('option', { name: /OLD-5/ })).toBeNull();

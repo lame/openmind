@@ -8,7 +8,7 @@ function routes(): string[] {
   const found = code.matchAll(/getParentRoute: \(\) => (\w+),\s+path: '([^']+)'/g);
   return [...found].map(([, parent = '', path = '']) => {
     const before = parent === 'root' ? '' : `/${parent}`;
-    return path === '/' && parent === 'marketing' ? before : `${before}${path}`;
+    return `${before}${path}`;
   });
 }
 
@@ -19,5 +19,5 @@ it('checks each screen of the staff in a browser, or says why not', () => {
   const checked = Object.values(AREAS).flatMap((screens) => screens.map(({ path }) => path));
   const known = new Set([...checked, ...Object.keys(NOT_HERE)]);
   expect(all.filter((path) => !known.has(path))).toEqual([]);
-  expect([...known].filter((path) => path !== '/marketing' && !all.includes(path))).toEqual([]);
+  expect([...known].filter((path) => !all.includes(path))).toEqual([]);
 });

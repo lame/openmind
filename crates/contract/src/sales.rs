@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::gift_cards::GiftCardInfo;
 
-use crate::typed::{Line, Within};
+use crate::typed::{Line, Typed, Within, or_blank};
 
 /// Works out what someone has to pay, and holds that for half an hour.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -174,14 +174,58 @@ pub struct SetDeskRules {
     pub version: u32,
 }
 
-/// The sales of a studio, the newest first.
+/// The sales of a studio, the newest first. Those of one day with `on`, or those that fit `search`, but
+/// not both.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ListSales {
     pub studio_id: Id<Studio>,
-    /// Only those with a lower number, for the next page.
+    /// The number of the last one of a page, to see the next page.
     #[serde(default)]
     pub below: Option<i64>,
+    /// Only what was paid on this day, on the clock of the studio.
+    #[serde(default, deserialize_with = "or_blank")]
+    pub on: Option<Typed<Date>>,
+    /// The number of a sale, or the start of a name, an email or a phone number of who bought. Fewer than
+    /// 7 digits, or any after a `#`, are the number of a sale.
+    #[serde(default)]
+    pub search: Option<String>,
+}
+
+/// What a studio sold on each of some days.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct GetSalesDays {
+    pub studio_id: Id<Studio>,
+    pub from: Typed<Date>,
+    /// The last day, at most 31 with the first.
+    pub to: Typed<Date>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SalesDays {
+    /// The newest first. A day on which nothing was sold or paid back is not in it.
+    pub items: Vec<SalesDay>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SalesDay {
+    #[schemars(with = "String")]
+    pub day: Date,
+    /// Three letters, such as `USD`. A day with sales in two currencies is there twice.
+    pub currency: String,
+    pub sales: u32,
+    /// What was paid for them, with tax and tips.
+    pub total: Cents,
+    /// What went back on this day, also of older sales.
+    pub paid_back: Cents,
+}
+
+/// Sales that someone began at a desk and nobody has paid yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ListUnfinishedSales {
+    pub studio_id: Id<Studio>,
 }
 
 /// One order.

@@ -214,8 +214,11 @@ export interface Live {
   readonly latest: string | null;
   readonly onType: (name: string) => void;
   readonly onLeave: (name: string) => void;
-  /** Shows everything that is wrong. Answers whether nothing is. */
-  readonly onTry: () => boolean;
+  /**
+   * Shows everything that is wrong, or only what is in the fields that are asked for now. Answers
+   * whether nothing is.
+   */
+  readonly onTry: (isAsked?: (name: string) => boolean) => boolean;
 }
 
 /**
@@ -270,8 +273,9 @@ export function useLive(place: RefObject<HTMLFormElement | null>, asked: Asked):
       typedIn.current.add(name);
       say((one, { code }) => code === 'too_long' && typedIn.current.has(one), name);
     },
-    onTry: () => {
-      const all = place.current === null ? NONE : mistakesIn(place.current, now.current);
+    onTry: (isAsked = () => true) => {
+      const found = place.current === null ? NONE : mistakesIn(place.current, now.current);
+      const all = new Map([...found].filter(([name]) => isAsked(name)));
       setState({ shown: all, latest: null });
       return all.size === 0;
     },

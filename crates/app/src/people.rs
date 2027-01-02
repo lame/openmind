@@ -8,7 +8,7 @@ use openmind_contract::me::Done;
 use openmind_contract::people::{
     ArchivePerson, ChangePerson, Contact, ContactAddress, CreatePerson, GetPerson, Glance,
     Guardianship, HeldClientLevel, ListPeople, People, PersonCreated, PersonDetails, PersonLine,
-    PersonRecord, RestorePerson,
+    PersonRecord, RestorePerson, StaffInList,
 };
 use openmind_contract::problem::{FieldCode, ProblemCode};
 use openmind_core::access::{Actor, ApiScope, HeldRole, Need, Permission, Role, RoleAt, Scope};
@@ -196,10 +196,10 @@ impl Query for ListPeople {
             most: most.saturating_add(1),
         };
         let directory = repos.directory();
-        let whom = if self.without_staff {
-            Whom::Clients
-        } else {
-            Whom::Everyone
+        let whom = match self.staff {
+            StaffInList::Too => Whom::Everyone,
+            StaffInList::Without => Whom::Clients,
+            StaffInList::Only => Whom::Staff,
         };
         let people = match (self.search.as_deref(), &self.tag_id) {
             (Some(typed), _) => found(typed, most, repos)?,

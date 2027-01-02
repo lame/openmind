@@ -88,6 +88,8 @@ impl<S: Sql> AccountRepo for SqlRepos<'_, S> {
             "SELECT max(at) AS seen_at FROM (
                SELECT last_seen_at AS at FROM auth_sessions WHERE person_id = ?1
                UNION ALL
+               SELECT used_at FROM desk_turns WHERE person_id = ?1
+               UNION ALL
                SELECT coalesce(renewed_at, created_at) FROM site_sessions WHERE person_id = ?1)
              HAVING seen_at IS NOT NULL",
             &[person.as_str().into()],
@@ -104,6 +106,8 @@ impl<S: Sql> AccountRepo for SqlRepos<'_, S> {
                EXISTS (SELECT 1 FROM role_grants
                   WHERE person_id = p.person_id AND revoked_at IS NULL) AS works_here,
                max(coalesce((SELECT max(last_seen_at) FROM auth_sessions
+                  WHERE person_id = p.person_id), 0),
+                 coalesce((SELECT max(used_at) FROM desk_turns
                   WHERE person_id = p.person_id), 0),
                  coalesce((SELECT max(coalesce(renewed_at, created_at)) FROM site_sessions
                   WHERE person_id = p.person_id), 0)) AS seen_at,
@@ -129,6 +133,8 @@ impl<S: Sql> AccountRepo for SqlRepos<'_, S> {
                EXISTS (SELECT 1 FROM role_grants
                   WHERE person_id = p.person_id AND revoked_at IS NULL) AS works_here,
                max(coalesce((SELECT max(last_seen_at) FROM auth_sessions
+                  WHERE person_id = p.person_id), 0),
+                 coalesce((SELECT max(used_at) FROM desk_turns
                   WHERE person_id = p.person_id), 0),
                  coalesce((SELECT max(coalesce(renewed_at, created_at)) FROM site_sessions
                   WHERE person_id = p.person_id), 0)) AS seen_at,

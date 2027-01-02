@@ -11,6 +11,7 @@ use jiff::civil::{Date, Time};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 
 use crate::contact::{Email, Phone};
+use crate::desk_computer::DeskPin;
 use crate::discount::DiscountCode;
 use crate::feed::Hashtag;
 use crate::gift_card::GiftCode;
@@ -182,6 +183,7 @@ typable! {
     GiftCode: looks("gift_code", r"^[ \-]*([0-9A-Za-z][ \-]*){16}$", 60);
     EmailedCode: looks("emailed_code", r"^[\p{White_Space}\-]*([0-9][\p{White_Space}\-]*){8}$", 20);
     AppCode: looks("app_code", r"^\p{White_Space}*([0-9]\p{White_Space}*){6}$", 20);
+    DeskPin: looks("desk_pin", r"^[0-9]{6}$", 6);
     RecoveryCode: looks("recovery_code", r"^[^0-9A-Za-z]*([0-9A-Za-z][^0-9A-Za-z]*){16}$", 60);
     Color: looks("color", r"^#[0-9A-Fa-f]{6}$", 7);
 }

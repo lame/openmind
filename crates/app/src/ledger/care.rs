@@ -19,7 +19,7 @@ use openmind_ports::repos::erasing::KeptNote;
 use openmind_ports::repos::{Ending, Store};
 use openmind_ports::service::ServiceFault;
 
-use super::{Tools, all_names, files};
+use super::{Tools, all_names, files, is_elsewhere};
 use crate::backups::{Stuck, company_of};
 use crate::moving::old::is_shut_store;
 use crate::rebuild::{
@@ -82,6 +82,9 @@ pub async fn tend(tools: Tools<'_>, with: CareTools<'_>) -> Result<Tended, Stuck
     let Some(sending) = tools.book.sending()? else {
         return Ok(Tended::at(after(now, SOON)));
     };
+    if is_elsewhere(tools)? {
+        return Ok(Tended::at(after(now, SOON)));
+    }
     let before = tools.book.care()?;
     let mut care = match before {
         Some(care) if care.generation == sending.generation => care,

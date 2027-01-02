@@ -9,14 +9,19 @@ use openmind_contract::sales::{
 use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Order, Person, Studio};
 use openmind_core::order::Fulfilment;
+use openmind_core::search::starts;
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
-use openmind_ports::repos::orders::{GivenBack, OrderRow, PaymentRow, SoldLine, SoldThrough};
+use openmind_ports::repos::orders::{
+    GivenBack, OrderRow, PaymentRow, SoldLine, SoldThrough, Wanted,
+};
 
+use super::days::span;
 use crate::about;
-use crate::action::{Ask, CalledFrom, Facts, Query, RuledBy, Stop};
+use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, RuledBy, Stop};
 use crate::family::on_behalf_of;
+use crate::form::Form;
 use crate::gift_cards;
 use crate::run::require;
 
@@ -166,13 +171,30 @@ pub fn all(rows: Vec<OrderRow>, repos: &dyn Repos, now: Timestamp) -> Result<Ord
     })
 }
 
+/// So many digits are a phone number, without its area.
+const PHONE: usize = 7;
+
+/// A short number is that of a sale, and a long one a phone number. With `#` it is always that of a sale.
+fn wanted(typed: &str) -> Wanted {
+    let typed = typed.trim();
+    let after_sign = typed.strip_prefix('#').map(str::trim_start);
+    let number = after_sign.unwrap_or(typed);
+    let is_number = !number.is_empty() && number.chars().all(|one| one.is_ascii_digit());
+    if is_number && (after_sign.is_some() || number.len() < PHONE) {
+        // No sale has a number that is too long to be read.
+        Wanted::Number(number.parse().unwrap_or(i64::MAX))
+    } else {
+        Wanted::Buyer(starts(typed))
+    }
+}
+
 impl Query for ListSales {
     type Answer = Orders;
     const FACTS: Facts = Facts {
         name: "list_sales",
         path: "/api/v1/desk/sales",
         title: "The sales of a studio",
-        description: "What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.",
+        description: "What a studio sold, the newest first, 50 at a time: all of it, what was paid on one day, or what fits a search for a number or a buyer. Give the number of the last one of a page as `below` to see the next page.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadMoney),
     };
@@ -181,6 +203,8 @@ impl Query for ListSales {
         Self {
             studio_id: Id::example(1),
             below: None,
+            on: None,
+            search: None,
         }
     }
 
@@ -189,9 +213,20 @@ impl Query for ListSales {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Orders, Stop> {
-        let rows = repos
-            .orders()
-            .of_studio(&self.studio_id, self.below, MOST)?;
+        let (studio, below, orders) = (&self.studio_id, self.below, repos.orders());
+        let rows = match (&self.search, &self.on) {
+            (Some(_), Some(_)) => return Err(Refusal::wrong("on").into()),
+            (Some(typed), None) => orders.found(studio, &wanted(typed), below, MOST)?,
+            (None, Some(day)) => {
+                let mut form = Form::default();
+                let day = form.take("on", day);
+                form.finish()?;
+                let day = day?;
+                let within = span(studio, (day, day), repos)?;
+                orders.paid_within(studio, within, below, MOST)?
+            }
+            (None, None) => orders.of_studio(studio, below, MOST)?,
+        };
         all(rows, repos, ask.now)
     }
 }

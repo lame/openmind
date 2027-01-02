@@ -1,6 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router';
 import { type ReactNode, useId } from 'react';
-import { useAside } from '../api/hooks.ts';
 import { useMessages } from '../i18n/context.ts';
 import {
   type Destination,
@@ -13,6 +12,7 @@ import { useHas } from '../parts/has.ts';
 import { can, type Me } from '../parts/me.ts';
 import { ToDestination } from '../parts/to-destination.tsx';
 import { Links } from '../ui/links.tsx';
+import { ToDecide } from './to-decide.tsx';
 import style from './staff-bar.module.css';
 
 /** How many groups a phone shows under the page. The others are behind a button. */
@@ -81,15 +81,6 @@ function Own({ me }: { me: Me }) {
       <Link to="/">{texts.publicPage}</Link>
     </Opens>
   );
-}
-
-/** Leads to what someone proposed, while it waits for an answer. */
-export function ToDecide() {
-  const messages = useMessages();
-  const { outcome } = useAside(true, '/api/v1/change-sets');
-  const items = outcome?.type === 'ok' ? outcome.value.items : [];
-  const open = items.filter(({ state }) => state === 'open').length;
-  return open === 0 ? null : <Link to="/proposals">{messages.proposalsPage.link(open)}</Link>;
 }
 
 /** The pages of the group that is open. One alone needs no line of its own. */

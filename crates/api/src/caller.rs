@@ -14,6 +14,8 @@ use worker::{Method, Request, Result};
 
 /// `__Host-` makes the browser keep it to this exact address, over HTTPS only.
 pub(crate) const COOKIE: &str = "__Host-openmind";
+/// What the browser of a computer at the front desk keeps beside it. Alone it signs nobody in.
+pub(crate) const DESK_COOKIE: &str = "__Host-openmind-desk";
 /// What another instance writes when it passes a request on.
 pub const PASSED_ON: &str = "Openmind-Passed-On";
 /// The longest a browser allows. When a session really ends is decided by the database.
@@ -66,17 +68,29 @@ pub fn read(request: &Request) -> Result<Brought> {
         let token = sent.strip_prefix("Bearer ").map(str::to_owned);
         return Ok(token.map_or(Brought::Nothing, Brought::Token));
     }
-    let cookies = headers.get("Cookie")?.unwrap_or_default();
-    let Some(token) = cookies.split(';').find_map(ours) else {
+    let Some(token) = kept(request, COOKIE)? else {
         return Ok(Brought::Nothing);
     };
-    let own = request.url()?.origin().ascii_serialization();
-    let reads = matches!(request.method(), Method::Get | Method::Head);
-    if reads || headers.get("Origin")? == Some(own) {
+    if is_from_us(request)? {
         Ok(Brought::Token(token))
     } else {
         Ok(Brought::FromElsewhere)
     }
+}
+
+/// Whether nothing another page made this browser do is taken for what its person wants.
+fn is_from_us(request: &Request) -> Result<bool> {
+    let own = request.url()?.origin().ascii_serialization();
+    let reads = matches!(request.method(), Method::Get | Method::Head);
+    Ok(reads || request.headers().get("Origin")? == Some(own))
+}
+
+/// The secret of a computer at the front desk. Whoever sends a token of their own is no browser.
+pub fn desk(request: &Request) -> Result<Option<Secret>> {
+    if request.headers().has("Authorization")? || !is_from_us(request)? {
+        return Ok(None);
+    }
+    Ok(kept(request, DESK_COOKIE)?.map(Secret::new))
 }
 
 const CARD_SECRET: &str = "Openmind-Card-Secret";
@@ -133,17 +147,27 @@ pub fn passed_on(
     Ok(PassedOn::read(root, method.as_ref(), &request.path(), &mark, now).ok())
 }
 
-fn ours(cookie: &str) -> Option<String> {
-    let (name, value) = cookie.trim().split_once('=')?;
-    (name == COOKIE).then(|| value.to_owned())
+fn kept(request: &Request, wanted: &str) -> Result<Option<String>> {
+    let cookies = request.headers().get("Cookie")?.unwrap_or_default();
+    let mut pairs = cookies
+        .split(';')
+        .filter_map(|cookie| cookie.trim().split_once('='));
+    let found = pairs.find(|(name, _)| *name == wanted);
+    Ok(found.map(|(_, value)| value.to_owned()))
 }
 
-/// The `Set-Cookie` header, if the browser has something to remember or forget.
-pub fn cookie(change: &SessionChange) -> Option<String> {
+/// The `Set-Cookie` headers, if the browser has something to remember or forget.
+pub fn cookies(change: &SessionChange) -> Vec<String> {
     let ours = COOKIE.to_owned();
     let of = |site: &Id<Site>| on_site::cookie_name(site);
     let (name, value, seconds) = match change {
-        SessionChange::None => return None,
+        SessionChange::None => return Vec::new(),
+        SessionChange::StartDesk { turn, computer } => {
+            return vec![
+                cookie(COOKIE, turn.reveal(), COOKIE_LASTS_SECONDS),
+                cookie(DESK_COOKIE, computer.reveal(), COOKIE_LASTS_SECONDS),
+            ];
+        }
         SessionChange::Start(token) => (ours, token.reveal(), COOKIE_LASTS_SECONDS),
         SessionChange::End => (ours, "", 0),
         SessionChange::StartOnSite(kept) => {
@@ -151,7 +175,9 @@ pub fn cookie(change: &SessionChange) -> Option<String> {
         }
         SessionChange::EndOnSite(site) => (of(site), "", 0),
     };
-    Some(format!(
-        "{name}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={seconds}"
-    ))
+    vec![cookie(&name, value, seconds)]
+}
+
+fn cookie(name: &str, value: &str, seconds: i64) -> String {
+    format!("{name}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={seconds}")
 }

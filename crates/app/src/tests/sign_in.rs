@@ -33,6 +33,8 @@ pub struct Desk {
     presses: std::cell::Cell<u32>,
     /// Where the requests come from.
     pub network: std::cell::Cell<&'static str>,
+    /// What the browser keeps, if the studio trusts it at its desk.
+    pub computer: std::cell::RefCell<Option<Secret>>,
 }
 
 impl Desk {
@@ -43,6 +45,7 @@ impl Desk {
             mail: Mailbox::default(),
             presses: std::cell::Cell::default(),
             network: std::cell::Cell::new("192.0.2.1"),
+            computer: std::cell::RefCell::default(),
         }
     }
 
@@ -57,8 +60,10 @@ impl Desk {
             (self.clock.now(), "https://studio.example"),
         )
         .unwrap();
+        let computer = self.computer.borrow();
         let ask = Ask {
             session: caller.session.as_ref(),
+            desk: computer.as_ref(),
             now: self.clock.now(),
             network: self.network.get(),
             ..self.studio.ask(&caller.actor)

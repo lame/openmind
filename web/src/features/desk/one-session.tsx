@@ -11,6 +11,7 @@ import { BookAtDesk } from '../../parts/book-at-desk.tsx';
 import { useOffer } from '../../parts/company.ts';
 import { type AtDesk, FindAtDesk, FoundLine, FoundOne } from '../../parts/find-at-desk.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
+import { can, useMe } from '../../parts/me.ts';
 import { NotesAt } from '../../parts/notes.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { CancelAtDesk } from '../../parts/person-now.tsx';
@@ -41,6 +42,7 @@ export function OneSession(about: About) {
   const { nameOf } = useOffer();
   const { nameOf: nameOfOption } = useOfficeOptions();
   const { studio, session, worksDesk } = about;
+  const looksUp = can(useMe(), 'people.view', studio.studio_id);
   const { day, time } = session.when;
   const { studio_id } = studio;
   const { session_id } = session;
@@ -57,7 +59,7 @@ export function OneSession(about: About) {
         {dayText(day, language)}, {timeText(time, language)}
       </p>
       <Row>
-        {worksDesk && isOpen && !isPrivate && <BookSomeone {...about} />}
+        {worksDesk && looksUp && isOpen && !isPrivate && <BookSomeone {...about} />}
         {session.client_place_id != null && <Address {...about} />}
       </Row>
       <Shown reading={useRead('/api/v1/desk/roster', { studio_id, session_id })}>
@@ -114,19 +116,7 @@ function OnePerson(row: Row1) {
   ];
   return (
     <Item actions={<Deeds {...row} />}>
-      {row.worksDesk ? (
-        <Button
-          plain
-          said={`${fullName(line)}: ${texts.openThem}`}
-          onPress={() => {
-            row.onPerson(line.person_id);
-          }}
-        >
-          {fullName(line)}
-        </Button>
-      ) : (
-        <strong>{fullName(line)}</strong>
-      )}
+      <Name {...row} />
       <Note>{facts.filter(Boolean).join(' · ')}</Note>
       {line.notes.map((note, place) => (
         <p key={place}>{note}</p>
@@ -135,9 +125,29 @@ function OnePerson(row: Row1) {
   );
 }
 
+/** Opens who it is, for whoever may look people up. */
+function Name({ studio, line, worksDesk, onPerson }: Row1) {
+  const texts = useMessages().deskPage;
+  const looksUp = can(useMe(), 'people.view', studio.studio_id);
+  const name = fullName(line);
+  return worksDesk && looksUp ? (
+    <Button
+      plain
+      said={`${name}: ${texts.openThem}`}
+      onPress={() => {
+        onPerson(line.person_id);
+      }}
+    >
+      {name}
+    </Button>
+  ) : (
+    <strong>{name}</strong>
+  );
+}
+
 function Deeds(row: Row1) {
   const { deskPage: texts, notesPage: notes } = useMessages();
-  const { studio, line, canCheckIn, worksDesk } = row;
+  const { studio, session, line, canCheckIn, worksDesk } = row;
   const input = { studio_id: studio.studio_id, booking_id: line.booking_id };
   const name = fullName(line);
   const { state } = line;
@@ -158,7 +168,11 @@ function Deeds(row: Row1) {
           studio={studio.studio_id}
           person={line.person_id}
           name={name}
-          booking={line.booking_id}
+          visit={{
+            booking_id: line.booking_id,
+            service_id: session.service_id,
+            appointment_option_id: session.appointment_option_id ?? null,
+          }}
         />
       )}
       {!worksDesk && (

@@ -124,8 +124,35 @@ const LAST_VISITS: &str = two_texts!(
     postgres: last_visits!("SELECT json_array_elements_text(?1::json)"),
 );
 
+/// They are few among many, so this begins with them.
+macro_rules! staff {
+    ($tags:literal) => {
+        concat!(
+            "SELECT p.person_id, p.given_name, p.family_name, p.state,
+               (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'email'
+                  AND is_primary = 1) AS email,
+               (SELECT value FROM contact_points WHERE person_id = p.person_id AND kind = 'phone'
+                  AND is_primary = 1) AS phone,
+               (SELECT ",
+            $tags,
+            " FROM person_tags WHERE person_id = p.person_id)
+                  AS tags
+             FROM people AS p WHERE p.state = 'active'
+               AND p.person_id IN (SELECT person_id FROM role_grants WHERE revoked_at IS NULL)
+               AND (?1 = '' OR (lower(p.family_name), lower(p.given_name), p.person_id)
+                 > (SELECT lower(family_name), lower(given_name), person_id FROM people WHERE person_id = ?1))
+             ORDER BY lower(p.family_name), lower(p.given_name), p.person_id LIMIT ?2"
+        )
+    };
+}
+
+const STAFF: &str = two_texts!(
+    sqlite: staff!("group_concat(tag_id)"),
+    postgres: staff!("string_agg(tag_id, ',')"),
+);
+
 /// Where the words with this start begin and end. Nothing for a start that was not given.
-fn range(start: Option<&String>) -> [SqlValue; 2] {
+pub(super) fn range(start: Option<&String>) -> [SqlValue; 2] {
     let end = start.map(|start| format!("{start}{}", char::MAX));
     [start.map(String::as_str).into(), end.as_deref().into()]
 }
@@ -147,10 +174,25 @@ impl<S: Sql> SqlRepos<'_, S> {
         )?;
         Ok(first(found))
     }
+
+    /// Whoever works here.
+    fn staff(&self, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault> {
+        self.0.rows(
+            STAFF,
+            &[
+                page.after.map_or("", |after| after.as_str()).into(),
+                i64::from(page.most).into(),
+            ],
+            line,
+        )
+    }
 }
 
 impl<S: Sql> DirectoryRepo for SqlRepos<'_, S> {
     fn list(&self, page: Page<'_>, whom: Whom) -> Result<Vec<DirectoryLine>, DbFault> {
+        if whom == Whom::Staff {
+            return self.staff(page);
+        }
         // Two statements, so each one can start at its place in the index.
         let most = i64::from(page.most).into();
         let all = i64::from(whom == Whom::Everyone).into();

@@ -164,6 +164,11 @@
     background: var(--paper);
   }
 
+  /* It can't be used then, and would only shine through under what is open. */
+  :global(:root):has(dialog[open]) .groups {
+    visibility: hidden;
+  }
+
   .more {
     display: grid;
   }

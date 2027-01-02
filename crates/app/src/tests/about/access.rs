@@ -303,13 +303,17 @@ fn accounts() -> Vec<Case> {
         }));
         cases.push(staff_command(&ResetSecondFactor {
             person_id: id(person),
+            email: (person != CLIENT).then(|| "new@example.com".into()),
         }));
     }
     cases.push(staff_command(&BlockSignIn {
         person_id: id(EVE),
         reason: "Someone else reads their email.".into(),
     }));
-    cases.push(staff_command(&ResetSecondFactor { person_id: id(EVE) }));
+    cases.push(staff_command(&ResetSecondFactor {
+        person_id: id(EVE),
+        email: None,
+    }));
     cases.push(missing(staff_command(&SignOutPerson { person_id: id(99) })));
     cases.push(missing(staff_command(&BlockSignIn {
         person_id: id(99),
@@ -318,6 +322,7 @@ fn accounts() -> Vec<Case> {
     cases.push(missing(staff_command(&AllowSignIn { person_id: id(99) })));
     cases.push(missing(staff_command(&ResetSecondFactor {
         person_id: id(99),
+        email: None,
     })));
     cases
 }

@@ -100,9 +100,19 @@ function CopyFields({
 
 export function OfferSettings() {
   const texts = useMessages().settingsPage;
-  const canEdit = canFor(useMe(), 'offer.edit', null);
   return (
     <Section title={texts.offer}>
+      <Services />
+    </Section>
+  );
+}
+
+/** The kinds of sessions, and a button for one more. */
+export function Services() {
+  const texts = useMessages().settingsPage;
+  const canEdit = canFor(useMe(), 'offer.edit', null);
+  return (
+    <>
       <Shown reading={useRead('/api/v1/services')}>
         {({ items }) => (
           <>
@@ -116,7 +126,7 @@ export function OfferSettings() {
         )}
       </Shown>
       {canEdit && <NewService />}
-    </Section>
+    </>
   );
 }
 

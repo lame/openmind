@@ -1,6 +1,5 @@
 import { putSecrets, resolveAccount } from '../cloudflare.ts';
 import { withDoor, type Door } from '../door.ts';
-import type { LedgerTo } from '../ledger-state.ts';
 import { TOO_OLD, type TriedRule } from '../restore-door.ts';
 import { isRootSecret } from '../secrets.ts';
 import { Stopped } from '../stopped.ts';
@@ -12,10 +11,6 @@ const SECRETS_MS = 60_000;
 /** A new key works at Amazon only after some seconds. */
 const TRIES = 4;
 const BETWEEN_MS = 10_000;
-
-/** The next run finds the new bucket in the settings already, and takes it for the same one. */
-const NEEDS_ALL =
-  'This is another bucket than before, and it has no full copy yet. Once the settings are right and in use, also run npx openmind-host ledger-anew --yes, or nothing can be rebuilt from it until the next weekly copy.';
 
 /** Options of ledger-on. Without a bucket, it only tries the rules again. */
 export interface LedgerOnOptions {
@@ -111,7 +106,6 @@ interface Before {
   readonly root_key: string;
   /** One without data is right too: after a loss, this is how it gets everything back. */
   readonly is_set_up: boolean;
-  readonly to: LedgerTo | null;
 }
 
 async function before(door: Door): Promise<Before> {
@@ -127,7 +121,7 @@ async function before(door: Door): Promise<Before> {
       'This instance has no root secret yet. Run npx openmind-host create first. Nothing was changed.',
     );
   }
-  return { root_key: state.root_key, is_set_up: state.is_set_up === true, to: state.ledger_to };
+  return { root_key: state.root_key, is_set_up: state.is_set_up === true };
 }
 
 /** The settings that were there before look just as right, so each has to be the new one. */
@@ -158,23 +152,11 @@ async function putIn(
   ref: ReturnType<typeof workerRef>,
   settings: Settings,
 ): Promise<boolean> {
-  const { root_key: rootKey, is_set_up: isSetUp, to } = await before(door);
+  const { root_key: rootKey, is_set_up: isSetUp } = await before(door);
   await askForSheet(world, rootKey);
   await putSecrets(world, ref, settings);
-  const isSame = to?.bucket === settings.LEDGER_BUCKET && to.region === settings.LEDGER_REGION;
-  // Another bucket has nothing of what the one before got. Before the set-up nothing was sent.
-  const isOther = isSetUp && to !== null && !isSame;
-  try {
-    await arrive(door, settings);
-    if (isOther) {
-      await door.beginAnew();
-    }
-  } catch (fault) {
-    if (isOther) {
-      world.say(NEEDS_ALL);
-    }
-    throw fault;
-  }
+  // If it is another bucket than before, the instance sees that by itself and sends a full copy.
+  await arrive(door, settings);
   return isSetUp;
 }
 

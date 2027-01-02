@@ -41,11 +41,12 @@ Until the first hour is over, Amazon may send a warning that nothing arrives. It
 - Each week Openmind rebuilds the database from the files there and compares it. It also looks whether somebody marked a file that is still needed. If something is wrong, **System health** says so, and each owner gets an email.
 - What a newer, proven copy has replaced is deleted there 90 days later. So a deleted client is gone from there after about 15 weeks, and after a restore up to 20.
 - Amazon writes to you when nothing has arrived for four hours, and when more than one full copy was marked as replaced within a day.
-
 - Pictures, clips and files of an import arrive there within about an hour after someone added them. Videos do not, so keep the originals.
 - If a file is missing in your bucket at Cloudflare, it comes back from there by itself. If one is there but damaged, delete it in the bucket: then the good one comes back.
 
 **Once a year,** and after each change of the bucket, try the rules again: `npx openmind-host ledger-on`.
+
+If you move to another bucket, run step 8 again with the new one. Openmind notices it and sends a new full copy there. Keep the old bucket until the new one has passed its first weekly check. After that Openmind clears nothing there any more, so delete what is in it as soon as its locks are over, 90 days later: clients who were deleted can still be in it.
 
 ## Get everything back
 

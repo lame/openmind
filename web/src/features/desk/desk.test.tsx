@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { cents } from '../../domain/cents.ts';
@@ -128,12 +128,19 @@ const answers = {
   [ROSTER]: { items: [eve], check_in_open: true },
 };
 const AT = '/today?session=ses_1';
+const EVERY: Schemas['CoverageLine'] = {
+  service_id: null,
+  service_tag_id: null,
+  appointment_option_id: null,
+  studio_id: null,
+  includes_video: false,
+};
 const single: Schemas['Offer'] = {
   product_id: 'prd_1',
   merchant_id: 'mer_1',
   terms: { type: 'drop_in', valid: { starts: 'purchase', lasts: { type: 'forever' } } },
   copy: { en: { name: 'One class', summary: '' } },
-  coverage: [],
+  coverage: [EVERY],
   currency: 'USD',
   price: cents(2_000),
   new_client_price: null,
@@ -444,6 +451,205 @@ it('sells one thing for a booking, takes the money, and uses it', async () => {
     { input: { order_id: 'ord_1', payments: [{ with: 'cash', amount: 2_000 }] } },
     { input: { booking_id: 'bok_1', pass_id: null } },
   ]);
+});
+
+const sells = {
+  '/api/v1/me': {
+    ...desk,
+    permissions: [...desk.permissions, { permission: 'sales.create' as const }],
+  },
+  '/api/v1/desk/readers': { items: [] },
+  '/api/v1/desk/sale/start': sale,
+  '/api/v1/desk/sale/pay': { ...sale, state: 'paid' },
+};
+
+it('offers for a visit only what may pay for it', async () => {
+  const named = (name: string, line: Partial<Schemas['CoverageLine']>): Schemas['Offer'] => ({
+    ...single,
+    product_id: `prd_${name}`,
+    copy: { en: { name, summary: '' } },
+    coverage: [{ ...EVERY, ...line }],
+  });
+  open(AT, {
+    ...answers,
+    ...sells,
+    '/api/v1/desk/products': {
+      items: [
+        single,
+        named('Here', { service_id: 'svc_1' }),
+        named('Tagged', { service_tag_id: 'tag_1' }),
+        named('Another', { service_id: 'svc_2' }),
+        named('Elsewhere', { studio_id: 'stu_2' }),
+        named('Private', { appointment_option_id: 'apo_1' }),
+      ],
+    },
+  });
+  await press('Take payment: Eve Hill');
+  const offered = await screen.findAllByRole('button', { name: /^\$20\.00: / });
+  expect(offered.map((one) => one.getAttribute('aria-label'))).toEqual([
+    '$20.00: One class',
+    '$20.00: Here',
+    '$20.00: Tagged',
+  ]);
+});
+
+it('never asks for money again when what was paid does not fit the visit', async () => {
+  open(AT, {
+    ...answers,
+    ...sells,
+    '/api/v1/desk/products': { items: [single] },
+    '/api/v1/desk/use-pass': refused('no_usable_pass'),
+  });
+  await press('Take payment: Eve Hill');
+  await press('$20.00: One class');
+  await press('Cash');
+  expect(await screen.findByText('It is paid, but not yet used for this visit.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Cash' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Use it now' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
+it('keeps a sale open when the class ends and the next one is due', async () => {
+  const when = {
+    ...tuesday.when,
+    time: '12:00',
+    starts_at: '2027-01-05T17:00:00Z',
+    ends_at: '2027-01-05T18:00:00Z',
+  };
+  const noon = { ...tuesday, session_id: 'ses_2', when };
+  const items = [tuesday, noon];
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  let at = '2027-01-05T14:45:00Z';
+  const answered = {
+    ...answers,
+    ...sells,
+    '/api/v1/schedule/office': { items, time_zone: 'America/New_York' },
+    '/api/v1/desk/products': { items: [single] },
+    '/api/v1/desk/use-pass': {},
+  };
+  open('/today', answered, { now: () => new Date(at) });
+  await press('Take payment: Eve Hill');
+  at = '2027-01-05T16:45:00Z';
+  await press('$20.00: One class');
+  expect(await screen.findByRole('button', { name: 'Cash' })).toBeTruthy();
+  // Once nothing is open, the next class takes its place.
+  await press('Cash');
+  await vi.waitFor(() => {
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  act(() => {
+    vi.advanceTimersByTime(30_000);
+  });
+  expect(screen.getByRole('button', { name: /^12:00/ }).getAttribute('aria-pressed')).toBe('true');
+  vi.useRealTimers();
+});
+
+it('stays open while the card reader waits for a card, and then uses what was paid', async () => {
+  const waits = {
+    payment_id: 'rdp_1',
+    reader_name: 'Front',
+    state: 'needs_client',
+    is_open: true,
+    failure: null,
+  };
+  const at = { order: { ...sale, state: 'awaiting_payment' }, payment: waits };
+  const paid = {
+    order: { ...sale, state: 'paid' },
+    payment: { ...waits, state: 'succeeded', is_open: false },
+  };
+  const sent = open(AT, {
+    ...answers,
+    ...sells,
+    '/api/v1/desk/readers': { items: [{ reader_id: 'rdr_1', name: 'Front' }] },
+    '/api/v1/desk/reader/pay': at,
+    '/api/v1/desk/reader/check': [at, paid, paid],
+    '/api/v1/desk/products': { items: [single] },
+    '/api/v1/desk/use-pass': {},
+  });
+  await press('Take payment: Eve Hill');
+  await press('$20.00: One class');
+  await press('Ask for a card, $20.00');
+  expect(await screen.findByRole('button', { name: 'Stop asking for a card' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  await vi.waitFor(
+    () => {
+      expect(sent.at(-1)?.path).toBe('/api/v1/desk/use-pass');
+    },
+    { timeout: 8_000 },
+  );
+});
+
+it('checks nobody in with Enter for a later class who is here already', async () => {
+  const here = { visit: { ...visit, state: 'attended' as const }, check_in_open: true };
+  const when = {
+    ...visit.when,
+    time: '11:00',
+    starts_at: '2027-01-05T16:00:00Z',
+    ends_at: '2027-01-05T17:00:00Z',
+  };
+  const later = { visit: { ...visit, booking_id: 'bok_2', when }, check_in_open: true };
+  const found = { ...eveHere, bookings: [here, later] };
+  const sent = open('/today', { ...answers, [FIND]: { items: [found] } });
+  await type(WHO, 'eve');
+  const first = await screen.findByRole('button', { name: /^Check in: Eve Hill, 11:00/ });
+  fireEvent.keyDown(screen.getByLabelText(WHO), { key: 'Enter' });
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(first);
+  });
+  expect(sent).toEqual([]);
+});
+
+it('can be closed again once nobody can say when the reader is done', async () => {
+  const last = {
+    payment_id: 'rdp_1',
+    reader_name: 'Front',
+    state: 'needs_client',
+    is_open: true,
+    failure: null,
+  };
+  const waits = { order: { ...sale, state: 'awaiting_payment' }, payment: last };
+  const stopping = { ...waits, payment: { ...last, state: 'cancelling' } };
+  open(AT, {
+    ...answers,
+    ...sells,
+    '/api/v1/desk/readers': { items: [{ reader_id: 'rdr_1', name: 'Front' }] },
+    '/api/v1/desk/reader/pay': waits,
+    '/api/v1/desk/reader/check': waits,
+    '/api/v1/desk/reader/stop': stopping,
+    '/api/v1/desk/products': { items: [single] },
+  });
+  await press('Take payment: Eve Hill');
+  await press('$20.00: One class');
+  await press('Ask for a card, $20.00');
+  const stop = await screen.findByRole('button', { name: 'Stop asking for a card' });
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  fireEvent.click(stop);
+  expect(await screen.findByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
+it('checks nobody in with Enter who has two classes soon', async () => {
+  const when = {
+    ...visit.when,
+    time: '11:00',
+    starts_at: '2027-01-05T16:00:00Z',
+    ends_at: '2027-01-05T17:00:00Z',
+  };
+  const second = { visit: { ...visit, booking_id: 'bok_2', when }, check_in_open: true };
+  const both = { ...eveHere, bookings: [...eveHere.bookings, second] };
+  const sent = open('/today', { ...answers, [FIND]: { items: [both] } });
+  await type(WHO, 'eve');
+  const first = await screen.findByRole('button', { name: /^Check in: Eve Hill, 9:30/ });
+  fireEvent.keyDown(screen.getByLabelText(WHO), { key: 'Enter' });
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(first);
+  });
+  expect(sent).toEqual([]);
+});
+
+it('shows no other class for an address that names one they do not see', async () => {
+  open('/today?session=ses_9', answers);
+  expect(await screen.findByRole('button', { name: /^9:30.*Who comes$/ })).toBeTruthy();
+  expect(screen.queryByText('Eve Hill')).toBeNull();
 });
 
 it('shows an instructor only their own sessions, and nothing of the desk', async () => {

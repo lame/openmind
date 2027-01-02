@@ -106,7 +106,10 @@ impl<'a> Tab<'a> {
                     self.cookies = vec![(kept.site.to_string(), value)];
                 }
                 SessionChange::EndOnSite(_) => self.cookies.clear(),
-                SessionChange::None | SessionChange::Start(_) | SessionChange::End => {}
+                SessionChange::None
+                | SessionChange::Start(_)
+                | SessionChange::StartDesk { .. }
+                | SessionChange::End => {}
             }
         }
         outcome

@@ -113,7 +113,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Take away someone's second factors
-         * @description For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it. It also takes away their password, their other addresses and the other services that sign them in, so only a code to their main email is left, and what their role allows stands still until they add a second factor.
+         * @description For someone who lost their phone and their recovery codes: removes their passkeys, their authenticator app and the codes, signs them out everywhere, stops the programs that act for them, and tells them by email. Until they add one again, their password or a code by email is enough to get in, so be sure that it is them who asks. For someone who works here, only who gives roles can do it. It takes the email with which they sign in, as they told it. It also takes away their password, their other addresses and the other services that sign them in, so only a code to that email is left, and what their role allows stands still until they add a second factor.
          */
         readonly post: operations["reset_second_factor"];
         readonly delete?: never;
@@ -816,6 +816,206 @@ export interface paths {
          * @description Makes the secret for an authenticator app, for someone who signed in within the last 10 minutes. It counts only after a code from the app was sent. Starting again while an app is on replaces it once the new one is confirmed, and needs the second factor of the last 10 minutes.
          */
         readonly post: operations["start_authenticator"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who can come in at this computer
+         * @description On a computer that the studio trusts at its desk, the first names of who can come in there with a PIN. In any other browser, nothing.
+         */
+        readonly get: operations["get_desk"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/computers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The computers of the front desk
+         * @description The browsers that a studio trusts at its desk, and who is at them now.
+         */
+        readonly get: operations["list_desk_computers"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/computers/change": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Change a computer of the front desk
+         * @description Its name, and how long it waits for a touch before it locks itself.
+         */
+        readonly post: operations["change_desk_computer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/computers/end": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Trust a computer no more
+         * @description For one that was stolen, sold or is no longer at the desk. It works from anywhere and at once: whoever is at it is signed out, and it takes no PIN any more.
+         */
+        readonly post: operations["end_desk_computer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/computers/open": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Open a computer of the front desk again
+         * @description For one that was shut after too many wrong PINs. Find out first who tried them.
+         */
+        readonly post: operations["open_desk_computer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/computers/register": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep this computer ready for the front desk
+         * @description The studio trusts this browser from now on. Whoever works at the desk comes in there with their name and a PIN. It ends after 90 days without use, after 400 days, or when someone ends it.
+         */
+        readonly post: operations["register_desk_computer"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/pin/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove my PIN for the front desk
+         * @description The person who asks no longer comes in with a PIN at any desk.
+         */
+        readonly post: operations["remove_desk_pin"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/pin/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Set my PIN for the front desk
+         * @description Six digits with which the person who asks comes in at a computer that the studio trusts at its desk. Nowhere else is it of any use.
+         */
+        readonly post: operations["set_desk_pin"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/stay": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Someone is still at the desk
+         * @description Sent once a minute while someone touches a computer of the desk, so that it does not lock itself. Anywhere else it does nothing.
+         */
+        readonly post: operations["stay_at_desk"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/auth/desk/unlock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Come in at the front desk
+         * @description On a computer that the studio trusts, someone who works at its desk comes in with their PIN, in the place of whoever was there. That opens the work at the desk. Everything else their role allows opens for 10 minutes with a second factor.
+         */
+        readonly post: operations["unlock_desk"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2911,9 +3111,49 @@ export interface paths {
         };
         /**
          * The sales of a studio
-         * @description What a studio sold, the newest first, 50 at a time. Give the lowest number of a page as `below` to see the next one.
+         * @description What a studio sold, the newest first, 50 at a time: all of it, what was paid on one day, or what fits a search for a number or a buyer. Give the number of the last one of a page as `below` to see the next page.
          */
         readonly get: operations["list_sales"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/sales/days": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What each day brought in
+         * @description How many sales a studio made on each day, what was paid for them with tax and tips, and what went back on that day. At most 31 days, on the clock of the studio. What was paid with credit or a gift card counts too, so this is no sum of new money.
+         */
+        readonly get: operations["get_sales_days"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/desk/sales/unfinished": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Sales that wait to be paid
+         * @description What someone began to sell at a desk and nobody has paid yet, the newest first. Each holds its prices for half an hour and can be paid or called off until then. One whose card payment is still on its way stays until that is settled.
+         */
+        readonly get: operations["list_unfinished_sales"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -3136,6 +3376,46 @@ export interface paths {
         readonly get: operations["read_all_tables"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/first-steps": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What is left to set up
+         * @description The parts of setting up a studio, such as its address, prices and timetable, in the order that makes sense, and which are done, open or left out.
+         */
+        readonly get: operations["get_first_steps"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/first-steps/leave-out": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Leave out a part of the set-up
+         * @description Says that this studio does not need a part of the set-up, or takes it up again. It changes only the list of what is left.
+         */
+        readonly post: operations["leave_out_first_step"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6276,6 +6556,46 @@ export interface paths {
         readonly get: operations["get_my_family"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/favorites": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My favorites
+         * @description The actions and pages that the person who asks chose for their home page, in their order.
+         */
+        readonly get: operations["get_my_favorites"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/me/favorites/set": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Choose my favorites
+         * @description Replaces the actions and pages on the home page of the person who asks, or goes back to the start for their role.
+         */
+        readonly post: operations["set_my_favorites"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9902,6 +10222,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/started": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Forms that I began
+         * @description The long forms that the caller began and has not finished, with what stands in their fields and the step to go on with.
+         */
+        readonly get: operations["list_started_forms"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/started/drop": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Throw a form away
+         * @description Forgets a long form of the caller that was finished, or that they do not want any more.
+         */
+        readonly post: operations["drop_started_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/started/keep": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Keep a form for later
+         * @description Keeps what stands in the fields of a long form that is not finished, for the caller alone. It changes nothing of the studio.
+         */
+        readonly post: operations["keep_started_form"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/studios": {
         readonly parameters: {
             readonly query?: never;
@@ -11965,7 +12345,18 @@ export interface components {
             readonly session_id: string;
             readonly studio_id: string;
         };
+        /** @description The computer of the desk at which someone is now. */
         readonly AtDesk: {
+            readonly computer: string;
+            /** @description Whether all that their role allows is open, and not only the work at the desk. */
+            readonly full: boolean;
+            /** @description Until when, if they came in with a PIN and showed a second factor since. */
+            readonly full_until?: string | null;
+            /** Format: uint32 */
+            readonly lock_minutes: number;
+            readonly studio_id: string;
+        };
+        readonly AtDesk2: {
             /** @description Those who fit best, at most six. */
             readonly items: readonly components["schemas"]["PersonAtDesk"][];
         };
@@ -13140,6 +13531,12 @@ export interface components {
             readonly note: string;
             readonly person_id: string;
             /** @description It can be spent at every studio of the same merchant. */
+            readonly studio_id: string;
+        };
+        readonly ChangeDeskComputer: {
+            readonly desk_computer_id: string;
+            readonly lock_minutes: number;
+            readonly name: string;
             readonly studio_id: string;
         };
         /**
@@ -14631,6 +15028,32 @@ export interface components {
         };
         /** @description What happens to a deposit when the client cancels late or does not come. */
         readonly DepositKept: "late_or_no_show" | "never";
+        /** @description What a computer of the desk shows while nobody is at it. */
+        readonly Desk: {
+            /** @description Nothing in any other browser. */
+            readonly computer?: components["schemas"]["DeskShown"] | null;
+        };
+        readonly DeskComputerInfo: {
+            readonly added_at: string;
+            /** @description The first name of whoever is at it now. */
+            readonly at_it?: string | null;
+            /** @description The one that asks. */
+            readonly current: boolean;
+            readonly desk_computer_id: string;
+            /** Format: uint32 */
+            readonly lock_minutes: number;
+            readonly name: string;
+            /** @description There were too many wrong PINs, so it takes none until someone opens it. */
+            readonly shut: boolean;
+            /** @description When someone last came in there. */
+            readonly used_at: string;
+        };
+        readonly DeskComputerRegistered: {
+            readonly desk_computer_id: string;
+        };
+        readonly DeskComputers: {
+            readonly items: readonly components["schemas"]["DeskComputerInfo"][];
+        };
         readonly DeskPayment: {
             /**
              * Format: cents
@@ -14638,6 +15061,11 @@ export interface components {
              */
             readonly amount: Cents;
             readonly with: components["schemas"]["DeskTender"];
+        };
+        readonly DeskPerson: {
+            /** @description The first name, with a letter of the family name where two share it. */
+            readonly name: string;
+            readonly person_id: string;
         };
         /**
          * @description What a studio decides about it. Read from what is stored, so a field that is missing there has
@@ -14667,6 +15095,12 @@ export interface components {
              * @description To send with the next change. That of the studio.
              */
             readonly version: number;
+        };
+        readonly DeskShown: {
+            readonly name: string;
+            /** @description Who can come in there with a PIN. */
+            readonly people: readonly components["schemas"]["DeskPerson"][];
+            readonly shut: boolean;
         };
         /** @description Money that is there at once, and that no provider brings. */
         readonly DeskTender: ("cash" | "check") | "external" | "credit";
@@ -14761,6 +15195,16 @@ export interface components {
         readonly DropSale: {
             readonly order_id: string;
         };
+        /** @description Forgets a form that was finished, or that nobody wants any more. */
+        readonly DropStarted: {
+            readonly about: string;
+            readonly procedure: components["schemas"]["Procedure"];
+            /**
+             * Format: uint32
+             * @description The version that was read. One that went on since stays.
+             */
+            readonly version: number;
+        };
         readonly EarlierWeek: {
             /**
              * Format: uint32
@@ -14776,6 +15220,11 @@ export interface components {
         };
         readonly EndClientLevel: {
             readonly person_level_id: string;
+        };
+        /** @description From now on it is a browser like any other, and whoever is at it is signed out. */
+        readonly EndDeskComputer: {
+            readonly desk_computer_id: string;
+            readonly studio_id: string;
         };
         readonly EndGrant: {
             readonly api_grant_id: string;
@@ -15208,6 +15657,16 @@ export interface components {
             readonly type: "grant";
             /** @description The text whose `code_challenge` the person was sent with (RFC 7636). */
             readonly verifier: string;
+        };
+        readonly FirstStep: {
+            readonly part: components["schemas"]["Part"];
+            readonly standing: components["schemas"]["Standing"];
+            /** @description The part to fill in before this one, as long as it is missing. */
+            readonly waits_for?: components["schemas"]["Part"] | null;
+        };
+        readonly FirstSteps: {
+            /** @description In the order that makes sense. Parts that this studio has no use for are missing. */
+            readonly items: readonly components["schemas"]["FirstStep"][];
         };
         /** @description Clients whose first visit was in some days, and what became of them. */
         readonly FirstVisitCounts: {
@@ -15976,6 +16435,8 @@ export interface components {
             readonly sending_waits: number;
             /** @description What needs a person. Empty when all is well. */
             readonly troubles: readonly components["schemas"]["HealthTrouble"][];
+            /** @description What of this has trouble, by its kind, and what matters most first. Empty when all goes out. */
+            readonly unsent: readonly components["schemas"]["UnsentHealth"][];
             /** @description Timed work that is not well, by the names in the logs. */
             readonly work: readonly components["schemas"]["WorkHealth"][];
         };
@@ -16247,6 +16708,12 @@ export interface components {
              */
             readonly connection: components["schemas"]["Connection"];
             /**
+             * @description Whether the studio keeps this browser ready at its front desk. While nobody is at it, the app
+             *     asks there for a name and a PIN.
+             * @default false
+             */
+            readonly desk_computer: boolean;
+            /**
              * @description What this instance offers beyond the basics. An app hides what is not here, and ignores
              *     a word it does not know.
              */
@@ -16353,6 +16820,23 @@ export interface components {
         readonly KeepMyMembership: {
             readonly membership_id: string;
         };
+        /** @description Keeps what was typed so far. It is no record of the studio yet, and only who typed it sees it. */
+        readonly KeepStarted: {
+            /** @description What the form is about, where there can be one for each, such as the id of a studio. Else empty. */
+            readonly about: string;
+            /** @description What stands in the fields, by their names. Never a password or a key. */
+            readonly answers: {
+                readonly [key: string]: readonly string[];
+            };
+            readonly procedure: components["schemas"]["Procedure"];
+            /** @description The step to go on with, counted from 1. */
+            readonly step: number;
+            /**
+             * Format: uint32
+             * @description The version that was read, or 0 for a new one.
+             */
+            readonly version: number;
+        };
         readonly KindInfo: {
             /**
              * Format: uint16
@@ -16448,6 +16932,11 @@ export interface components {
             readonly course_run_id: string;
             readonly person_id: string;
             readonly studio_id: string;
+        };
+        /** @description Leaves a part out, or takes it up again. */
+        readonly LeaveOutFirstStep: {
+            readonly left_out: boolean;
+            readonly part: components["schemas"]["Part"];
         };
         /** @description "I can't come": no more emails, and the seat is free. */
         readonly LeaveWebinar: {
@@ -16825,8 +17314,12 @@ export interface components {
             readonly version: number;
         };
         readonly Me: {
+            /** @description Only on such a computer. With a PIN alone, `roles` and `permissions` are those of the work there. */
+            readonly desk?: components["schemas"]["AtDesk"] | null;
             readonly family_name: string;
             readonly given_name: string;
+            /** @description Whether they have a PIN for the computers of the front desk. */
+            readonly has_desk_pin: boolean;
             readonly has_password: boolean;
             /** @description As a client. */
             readonly level?: components["schemas"]["LevelNow"] | null;
@@ -17231,6 +17724,13 @@ export interface components {
         };
         readonly MyErasureLook: {
             readonly unsettled: readonly components["schemas"]["Unsettled"][];
+        };
+        readonly MyFavorites: {
+            /**
+             * @description The short names of actions and pages of the app, in their order. `None`: nothing was chosen, so
+             *     the app shows the start for the role. A name that the app no longer knows is left out there.
+             */
+            readonly keys?: readonly string[] | null;
         };
         readonly MyForms: {
             /** @description The newest first. */
@@ -17675,6 +18175,11 @@ export interface components {
             readonly course_run_id: string;
             readonly studio_id: string;
         };
+        /** @description It takes PINs again after too many wrong ones. */
+        readonly OpenDeskComputer: {
+            readonly desk_computer_id: string;
+            readonly studio_id: string;
+        };
         /** @description Hours in which someone can be booked, on the studio's clock. */
         readonly OpenHours: {
             /** @description Such as `09:30`. */
@@ -17969,6 +18474,8 @@ export interface components {
             /** @description Empty when all is well. */
             readonly items: readonly components["schemas"]["Outage"][];
         };
+        /** @description What kind of thing goes out to another service. What matters most comes first. */
+        readonly Outgoing: "texts" | "cards" | "mail" | "marketing" | "apps" | "websites" | "others";
         /** @description What booking would do now. */
         readonly Outlook: ("uses_pass" | "pay_at_desk" | "pay_now") | "can_wait" | "booked" | "not_possible";
         readonly OutsideService: {
@@ -18061,6 +18568,8 @@ export interface components {
             };
         };
         readonly Param: number | string;
+        /** @description A part of the set-up. */
+        readonly Part: ("address" | "rooms" | "team" | "prices" | "timetable" | "look") | "services" | "private_sessions" | "rules" | "forms" | "cards" | "clients" | "opening";
         readonly PassChoice: {
             readonly pass: components["schemas"]["PassInfo"];
             /** @description Why it cannot be used. Nothing when it can. */
@@ -18608,7 +19117,7 @@ export interface components {
         readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create" | "reports.view" | "tasks.edit" | "tasks.approve" | "team.view" | "team.edit" | "pay.view" | "pay.edit";
         /** @description A person with what the desk needs to know of them right now. */
         readonly PersonAtDesk: {
-            /** @description In this studio, until a week from now. The soonest first. */
+            /** @description In this studio, from the start of today until a week from now. The soonest first. */
             readonly bookings: readonly components["schemas"]["BookingAtDesk"][];
             /** @description What they still have to sign before what they have booked. */
             readonly missing_forms: readonly components["schemas"]["MissingForm"][];
@@ -19065,6 +19574,8 @@ export interface components {
         };
         /** @description New codes may be added. An app that does not know one shows a general sentence. */
         readonly ProblemCode: ("unreadable_request" | "too_large" | "wrong_fields" | "needs_idempotency_key" | "needs_sign_in" | "not_allowed" | "not_found" | "changed_meanwhile" | "too_many_requests" | "unavailable") | "key_used_before" | "needs_fresh_sign_in" | "needs_strong_sign_in" | "needs_second_factor" | "sign_in_blocked" | "needs_person" | "on_our_pages_only" | "origin_not_listed" | "site_key_over" | "turned_off_here" | "not_in_try_out" | "wrong_code" | "code_over" | "wrong_password" | "shown_once" | "use_email_code" | "already_there" | "too_many_addresses" | "address_taken" | "unknown_program" | "last_owner" | "last_second_factor" | "wrong_moment" | "does_not_fit" | "needs_robot_check" | "post_not_ready" | "daily_limit" | "in_use" | "cannot_join" | "not_settled" | "room_taken" | "instructor_taken" | "clock_change" | "time_taken" | "someone_said_yes" | "ask_first" | "not_open" | "not_open_yet" | "booking_closed" | "session_full" | "no_usable_pass" | "pass_frozen" | "pass_stopped" | "course_only" | "already_joined" | "booked_elsewhere" | "not_live" | "needs_second_person" | "no_cards" | "reader_at_work" | "no_marketing_email" | "no_postal_address" | "their_own_no" | "unknown_discount" | "discount_over" | "discount_used" | "only_new_clients" | "code_gives_nothing" | "discount_not_for_this" | "unknown_gift_card" | "gift_card_over" | "two_currencies" | "needs_review" | "already_set_up" | "not_set_up" | "service_unavailable" | "rights_not_given" | "app_not_registered" | "not_set_up_here" | "no_room_for_video" | "studio_read_only" | "studio_closed" | "moving" | "moved" | "old_connection";
+        /** @description A form that is long enough to have steps. */
+        readonly Procedure: ("course" | "webinar" | "flag_test") | "product" | "private_session";
         readonly ProductCopy: {
             readonly name: string;
             /**
@@ -19209,7 +19720,7 @@ export interface components {
         };
         readonly ProjectState: ("open" | "done") | "dropped";
         /** @description How a person proved who they are. */
-        readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside";
+        readonly Proof: ("email_code" | "password" | "passkey" | "authenticator" | "recovery_code") | "outside" | "desk_pin";
         /** @description Proposes up to 50 changes. Nothing happens until they are applied. */
         readonly ProposeChanges: {
             readonly changes: readonly components["schemas"]["ProposedChange"][];
@@ -19565,6 +20076,14 @@ export interface components {
         readonly RefuseChanges: {
             readonly change_set_id: string;
         };
+        /** @description Makes this browser a computer of the desk. */
+        readonly RegisterDeskComputer: {
+            /** @description After so long without a touch it locks itself. */
+            readonly lock_minutes: number;
+            /** @description Such as `Front desk`. */
+            readonly name: string;
+            readonly studio_id: string;
+        };
         /**
          * @description How far the studio is with registering at the phone companies of the United States. They stop texts
          *     from local numbers of whoever did not. Free-phone and short numbers are registered elsewhere.
@@ -19597,6 +20116,7 @@ export interface components {
             readonly contact_point_id: string;
             readonly person_id: string;
         };
+        readonly RemoveDeskPin: Record<string, never>;
         /** @description It was wrong. If its month is closed, it is taken back today. */
         readonly RemoveExpense: {
             readonly expense_id: string;
@@ -19833,6 +20353,13 @@ export interface components {
         readonly RequestState: "new" | "offered" | "agreed" | "declined" | "withdrawn" | "expired";
         /** @description For someone who lost their phone and their recovery codes. Be sure that it is them. */
         readonly ResetSecondFactor: {
+            /**
+             * @description Needed for someone who works here, and only then: the email with which they sign in, as they
+             *     told it. The account may list one that is not theirs. It is added if they do not have it yet,
+             *     and every other way into their account ends.
+             * @default null
+             */
+            readonly email: string | null;
             readonly person_id: string;
         };
         readonly RestorePerson: {
@@ -20206,6 +20733,27 @@ export interface components {
          * @enum {string}
          */
         readonly SalesBehind: "sold" | "discounts" | "gift_cards" | "tips" | "refunded";
+        readonly SalesDay: {
+            /** @description Three letters, such as `USD`. A day with sales in two currencies is there twice. */
+            readonly currency: string;
+            readonly day: string;
+            /**
+             * Format: cents
+             * @description What went back on this day, also of older sales.
+             */
+            readonly paid_back: Cents;
+            /** Format: uint32 */
+            readonly sales: number;
+            /**
+             * Format: cents
+             * @description What was paid for them, with tax and tips.
+             */
+            readonly total: Cents;
+        };
+        readonly SalesDays: {
+            /** @description The newest first. A day on which nothing was sold or paid back is not in it. */
+            readonly items: readonly components["schemas"]["SalesDay"][];
+        };
         /** @description What was sold, and what visits were worth. Amounts are without tax and tips, unless they say so. */
         readonly SalesReport: {
             readonly before: components["schemas"]["SalesBefore"];
@@ -20628,6 +21176,11 @@ export interface components {
             /** Format: uint32 */
             readonly version: number;
         };
+        /** @description Sets the PIN of whoever asks, or another one. */
+        readonly SetDeskPin: {
+            /** @description Six digits that are not among the first anyone would try. */
+            readonly pin: string;
+        };
         readonly SetDeskRules: {
             readonly rules: components["schemas"]["DeskPolicy"];
             readonly studio_id: string;
@@ -20715,6 +21268,14 @@ export interface components {
         readonly SetMyConsents: {
             /** @description Whether the studio may send news and offers by email. */
             readonly marketing_email: boolean;
+        };
+        /** @description Replaces all of them. */
+        readonly SetMyFavorites: {
+            /**
+             * @description Each once, in the order they are shown. Empty: none at all. `None`: back to the start for the
+             *     role.
+             */
+            readonly keys?: readonly string[] | null;
         };
         readonly SetMyReminders: {
             /**
@@ -21269,6 +21830,8 @@ export interface components {
         readonly Staff: {
             readonly items: readonly components["schemas"]["StaffLine"][];
         };
+        /** @description Whether a list of people has those who work here. */
+        readonly StaffInList: "too" | "without" | "only";
         readonly StaffLine: {
             /** @description What clients see. Missing until someone writes it. */
             readonly copy?: {
@@ -21282,6 +21845,7 @@ export interface components {
             /** @description Clients see them. */
             readonly published: boolean;
         };
+        readonly Standing: ("open" | "done") | "left_out";
         readonly StandingTimeInfo: {
             readonly appointment_option_id: string;
             /** @description Set when it is at the client's place. */
@@ -21362,6 +21926,30 @@ export interface components {
         /** @description Begins to connect one or more apps of one provider. */
         readonly StartConnection: {
             readonly apps: readonly components["schemas"]["LinkedApp"][];
+        };
+        readonly StartedForm: {
+            readonly about: string;
+            readonly answers: {
+                readonly [key: string]: readonly string[];
+            };
+            /** @description When it was kept last. */
+            readonly kept_at: string;
+            readonly procedure: components["schemas"]["Procedure"];
+            /** Format: uint32 */
+            readonly step: number;
+            /** Format: uint32 */
+            readonly version: number;
+        };
+        readonly StartedForms: {
+            /** @description The one that was worked on last comes first. */
+            readonly items: readonly components["schemas"]["StartedForm"][];
+        };
+        readonly StartedKept: {
+            /**
+             * Format: uint32
+             * @description What the next change needs.
+             */
+            readonly version: number;
         };
         readonly StartEmailSignIn: {
             readonly email: string;
@@ -21496,6 +22084,8 @@ export interface components {
             /** @description Another merchant of the franchise, when this is owed by it, or to it when below zero. */
             readonly other_merchant_id?: string | null;
         };
+        /** @description Someone touched the computer, so it does not lock itself yet. */
+        readonly StayAtDesk: Record<string, never>;
         readonly Step: {
             /** Format: uint32 */
             readonly minutes: number;
@@ -22092,8 +22682,28 @@ export interface components {
         readonly UnfreezePass: {
             readonly pass_id: string;
         };
+        readonly UnlockDesk: {
+            readonly person_id: string;
+            readonly pin: string;
+        };
         /** @description What becomes of a class that someone came to and did not pay for. There is a bill either way. */
         readonly UnpaidClass: "email_bill" | "list_bill";
+        /** @description What of one kind did not go out. */
+        readonly UnsentHealth: {
+            /**
+             * Format: uint64
+             * @description Given up within a day, or in need of a person.
+             */
+            readonly given_up: number;
+            /** @description When the newest of those was last to go out. */
+            readonly given_up_at?: string | null;
+            /**
+             * Format: uint64
+             * @description Late, and still tried.
+             */
+            readonly waits: number;
+            readonly what: components["schemas"]["Outgoing"];
+        };
         /** @description What has to be settled first, before a record can be erased. */
         readonly Unsettled: "works_here" | "membership" | "coming" | "standing_time" | "request" | "unpaid" | "payment_under_way" | "pass" | "credit" | "only_guardian" | "import";
         readonly UntagPerson: {
@@ -22791,6 +23401,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
+                 *       "email": null,
                  *       "person_id": "per_00000000020000000000000000"
                  *     }
                  */
@@ -24287,6 +24898,394 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["AuthenticatorStarted"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_desk: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Desk"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_desk_computers: {
+        readonly parameters: {
+            readonly query: {
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DeskComputers"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly change_desk_computer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "desk_computer_id": "dkc_00000000010000000000000000",
+                 *       "lock_minutes": 30,
+                 *       "name": "Front desk",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeDeskComputer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly end_desk_computer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "desk_computer_id": "dkc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EndDeskComputer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly open_desk_computer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "desk_computer_id": "dkc_00000000010000000000000000",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OpenDeskComputer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly register_desk_computer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "lock_minutes": 15,
+                 *       "name": "Front desk",
+                 *       "studio_id": "stu_00000000010000000000000000"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RegisterDeskComputer"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DeskComputerRegistered"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly remove_desk_pin: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["RemoveDeskPin"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_desk_pin: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pin": "204918"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetDeskPin"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly stay_at_desk: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /** @example {} */
+                readonly "application/json": components["schemas"]["StayAtDesk"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly unlock_desk: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "person_id": "per_00000000010000000000000000",
+                 *       "pin": "204918"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["UnlockDesk"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SignedIn"];
                 };
             };
             /** @description A problem */
@@ -27821,7 +28820,7 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content: {
-                    readonly "application/json": components["schemas"]["AtDesk"];
+                    readonly "application/json": components["schemas"]["AtDesk2"];
                 };
             };
             /** @description A problem */
@@ -28419,6 +29418,72 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly below?: number | null;
+                readonly on?: string | null;
+                readonly search?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Orders"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_sales_days: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly studio_id: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SalesDays"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_unfinished_sales: {
+        readonly parameters: {
+            readonly query: {
                 readonly studio_id: string;
             };
             readonly header?: never;
@@ -28846,6 +29911,77 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ExportLines"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_first_steps: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FirstSteps"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly leave_out_first_step: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "left_out": true,
+                 *       "part": "team"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveOutFirstStep"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["FirstSteps"];
                 };
             };
             /** @description A problem */
@@ -35311,6 +36447,79 @@ export interface operations {
             };
         };
     };
+    readonly get_my_favorites: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["MyFavorites"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly set_my_favorites: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "keys": [
+                 *         "today",
+                 *         "sell"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SetMyFavorites"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readonly list_my_forms: {
         readonly parameters: {
             readonly query?: {
@@ -38154,8 +39363,8 @@ export interface operations {
                 readonly at_a_glance?: boolean;
                 readonly limit?: number | null;
                 readonly search?: string | null;
+                readonly staff?: components["schemas"]["StaffInList"];
                 readonly tag_id?: string | null;
-                readonly without_staff?: boolean;
             };
             readonly header?: never;
             readonly path?: never;
@@ -42431,6 +43640,127 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["SiteVisitor"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly list_started_forms: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StartedForms"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly drop_started_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "about": "",
+                 *       "procedure": "product",
+                 *       "version": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["DropStarted"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly keep_started_form: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Made once for each press of a button. The same key and request give the first answer again. */
+                readonly "Idempotency-Key": string;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "about": "",
+                 *       "answers": {
+                 *         "copy.name": [
+                 *           "Ten visits"
+                 *         ]
+                 *       },
+                 *       "procedure": "product",
+                 *       "step": 2,
+                 *       "version": 0
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["KeepStarted"];
+            };
+        };
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StartedKept"];
                 };
             };
             /** @description A problem */

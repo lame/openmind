@@ -33,6 +33,8 @@ pub enum Purpose {
     SignInAddress,
     AuthenticatorSecret,
     RecoveryCode,
+    /// The PIN with which someone comes in at the front desk.
+    DeskPin,
     PasskeyChallenge,
     /// Our own password at another service.
     ServiceSecret,
@@ -133,6 +135,7 @@ impl Purpose {
             Self::OutsideBrowser => "outside browser",
             Self::PasskeyChallenge => "passkey challenge",
             Self::RecoveryCode => "recovery code",
+            Self::DeskPin => "desk pin",
             Self::AgentRefresh => "agent refresh",
             Self::SecondStep => "second step",
             Self::Backup => "backup",

@@ -1,11 +1,10 @@
-import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useAllPosts, useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
 import { moneyText } from '../../domain/money.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Note, Onward, Section } from '../../ui/page.tsx';
+import { Note, Section, usePageTitle } from '../../ui/page.tsx';
 import { Table } from '../../ui/table.tsx';
 import { known, type Post, useThisWeek } from './facts.ts';
 import { PlanCodes } from './plan-codes.tsx';
@@ -21,17 +20,12 @@ export function PlanPage({ planId }: { planId: string }) {
   const texts = useMessages().marketingPage;
   const plans = useRead('/api/v1/marketing/plans');
   return (
-    <>
-      <Onward>
-        <Link to="/marketing/plans">{texts.allPlans}</Link>
-      </Onward>
-      <Shown reading={plans}>
-        {({ items }) => {
-          const plan = items.find(({ plan_id }) => plan_id === planId);
-          return plan === undefined ? <p>{texts.planGone}</p> : <PlanDetails plan={plan} />;
-        }}
-      </Shown>
-    </>
+    <Shown reading={plans}>
+      {({ items }) => {
+        const plan = items.find(({ plan_id }) => plan_id === planId);
+        return plan === undefined ? <p>{texts.planGone}</p> : <PlanDetails plan={plan} />;
+      }}
+    </Shown>
   );
 }
 
@@ -40,6 +34,7 @@ function PlanDetails({ plan }: { plan: Plan }) {
   const language = useLanguage();
   const { plan_id, name, first_day, last_day, goal } = plan;
   const reading = useRead('/api/v1/marketing/plans/result', { plan_id });
+  usePageTitle(name);
   return (
     <>
       <Section title={name}>

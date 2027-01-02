@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { cents } from '../../domain/cents.ts';
 import { office } from '../../testing/harbour-week.ts';
-import { ana, open, press, refused, type } from '../../testing/screen.tsx';
+import { ana, goOn, open, press, refused, type } from '../../testing/screen.tsx';
 import { covers, ratesOn, surelyCovers } from './visit-prices.tsx';
 
 afterEach(cleanup);
@@ -135,14 +135,19 @@ it('adds a kind of private session, with whom and where', async () => {
   expect(await screen.findByText('One massage · $90.00')).toBeTruthy();
   await press('Add a kind of session');
   await type('Name', '45 minutes');
-  await pick('How clients book it', 'ask_first');
-  fireEvent.click(await screen.findByLabelText('Bo Lee'));
-  fireEvent.click(await screen.findByLabelText('Blue room'));
   await type('Minutes', '');
-  await press('Save');
+  await press('Next');
   expect(await screen.findByText('This is missing.')).toBeTruthy();
   await type('Minutes', '45');
+  await goOn(2);
+  await pick('How clients book it', 'ask_first');
+  fireEvent.click(await screen.findByLabelText('Blue room'));
+  await goOn(3);
+  fireEvent.click(await screen.findByLabelText('Bo Lee'));
   await press('Save');
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
   expect(sent).toMatchObject([
     {
       input: {

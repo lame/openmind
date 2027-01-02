@@ -52,7 +52,7 @@ A rule asks whether a permission is held at one of the places of an action. So a
 | Child | A person with a guardian | `people`, `guardianships` | No, until they are an adult |
 | Agent | A program that acts for one person | `agents` (new) | Only through its own sign-ins |
 | Website | A studio's own site, on the list of websites | `sites` | Its server has a key that opens nothing by itself |
-| Desk device | A registered tablet at one studio | `desk_devices` (new) | Only together with a person's PIN |
+| Desk computer | A computer or tablet that one studio keeps ready at its desk | `desk_computers` | Only together with a person's PIN, or with their whole sign-in |
 | Openmind's own work | Timed jobs and deliveries | In the code | No |
 | Openmind support | A person at the host, let in by the owner for a time | `support_access` (designed, not built) | By a signed request from the control plane |
 
@@ -116,14 +116,19 @@ Details that follow from the first rule:
 
 ### The desk tablet
 
-- A manager registers the tablet with a strong sign-in. It gets a name, one studio, and a secret in a cookie that scripts cannot read. It stays registered until ended, or after 90 days without use.
-- Each person sets a 6-digit PIN from their own sign-in. A PIN works only on registered devices. It is stored with Argon2id.
-- Five wrong PINs in a row make that name wait 5 minutes, then longer each time. The right PIN sets it back. Twenty wrong PINs in an hour lock the whole tablet until a manager opens it. So a stranger can annoy, but not lock everyone out of their accounts.
-- The lock screen shows only those who set a PIN and work at that studio, by first name.
-- After 5 minutes without a touch the tablet locks. A person's turn ends after 12 hours in any case.
-- On the tablet a person has the overlap of their own roles and the desk's work: schedule, check-in, bookings, sales and client contact details, at that studio. Adding or changing an email address is not possible there, because it can decide who signs in.
-- The tablet never counts as fresh or strong. A refund within the person's allowance is prepared there and confirmed on their own phone with a passkey. That counts for this one act. A refund above it can be sent from the tablet to someone who may agree.
-- Ending the tablet, or a person's role, ends it at the next touch.
+**Built on 2027-01-01** ([#284](https://github.com/lame/openmind/issues/284)), for any browser, so a computer does as well as a tablet. The app calls it a desk computer.
+
+- Whoever has `team.edit` at a studio makes the browser they sit at one of its computers, from a strong sign-in. It gets a name, one studio, and a secret in a cookie that scripts cannot read. It ends after 90 days without use, after 400 days because browsers keep no cookie for longer, or when someone ends it in the settings. Then whoever is at it is signed out with the next request.
+- Each person sets a 6-digit PIN from their own strong sign-in, and is told by email. A PIN works only on such computers. It is stored with Argon2id, over a mark made with the key of the instance, so a copy of the database alone does not give it away. The first ones anyone would try are refused.
+- Five wrong PINs in a row make that name wait 5 minutes, then longer each time, up to an hour. The right PIN sets it back. Twenty wrong PINs in an hour close the whole computer for PINs until someone opens it in the settings. The whole sign-in still works there. So a stranger can annoy, but not lock everyone out of their accounts.
+- The lock screen shows only those who set a PIN and work at the desk of that studio, by first name. The PIN is sent with its last digit.
+- After 15 minutes without a touch it locks. The studio chooses from 5 to 60. The server counts, and reads that the page makes by itself do not. A person's turn ends after 12 hours in any case. One computer has one turn, so coming in ends the turn of whoever was there.
+- With a PIN a person has the overlap of their own roles and the desk's work: schedule, check-in, bookings, sales and client contact details, at that studio. Their own account and bookings stay closed. So do their own calendar, work hours and emails about tasks, and sending a week of hours. What a PIN opens stands action by action in `crates/app/src/tests/at_desk.txt`, so nothing new opens by accident. Adding or changing an email address or a guardian needs the second factor, because it can decide who signs in.
+- A turn with a PIN never counts as fresh or strong. **Open everything** asks for the second factor, and opens all that the person's roles allow for 10 minutes. Then the turn is as it was before.
+- Someone who signs in there with everything, such as without a PIN, has a turn too. It locks and ends like the others, and all that they may do is open in it.
+- Ending the computer, the PIN, or a person's role counts from the next request. A new PIN ends what began with the old one, and the PIN goes with the last role. So does taking away their second factor, which takes the PIN as well. After a restore every computer and PIN has to be set up again.
+
+**Different from the plan,** which said 5 minutes, and a confirmation on the person's own phone. Five minutes lock a desk between two clients, so the studio chooses. A confirmation on a phone needs a way from one device to another that does not exist yet, and it comes with the approvals of step 6. Until then the second factor is shown at the desk itself. Whoever wants it safest uses a passkey there, which no one can read over a shoulder.
 
 ## Sessions and tokens
 
@@ -132,7 +137,7 @@ Everything is a row, looked up at each request. No token carries rights inside i
 | What | For | Lasts | Ends when |
 | --- | --- | --- | --- |
 | App session (cookie) | People in the app | 30 days without use. New: at most 90 days for staff | Signed out, new password, blocked, archived |
-| Desk turn (new) | A person on a tablet | 5 minutes without use, at most 12 hours | Lock, device ended, role ended |
+| Desk turn | A person at a desk computer | 15 minutes without a touch, or what the studio chose, and at most 12 hours | Lock, computer ended, role ended |
 | Website session | A client on a studio's website | 1 hour in the tab, renewed for up to 30 days | Signed out there or in the account |
 | OpenID Connect refresh token | A website with its own server | As long as it is used, as today | Signed out, website removed |
 | `oma.` access token | One sign-in of an agent | 1 hour | Its sign-in, agent, owner or program ends |
@@ -499,7 +504,7 @@ The answers are worked out by asking the same rules, not by a second set. For "w
 | `api_grants.agent_id` | Which agent signs in |
 | `role_grants.allowances`, `role_grants.ends_at` | Refund, credit and pass: each act, 24 hours. An optional end date |
 | `invitations` | Address, role, inviter, end. The code as a hash |
-| `desk_devices`, `desk_pins`, `desk_turns` | Tablets, PINs, who is on |
+| `desk_computers`, `desk_pins`, `desk_turns` | Desk computers, PINs, who is at one. **Built** |
 | `openid_subjects` | Lasting identifiers for each website |
 | `support_access` | Who was let in, why, how far and until when. Designed before, not built |
 | `access_record`, `agent_reads` | Records |
@@ -509,7 +514,7 @@ The answers are worked out by asking the same rules, not by a second set. For "w
 
 **Screens**
 
-- *Settings, Team:* roles with limits, invitations, "what can this person do".
+- *People and roles:* roles with limits, invitations, "what can this person do".
 - *Settings, Agents:* everyone's agents, the policy, the switch for all.
 - *My account, My agents:* mine, their limits, what they did, their sign-ins.
 - *Settings, Tablets:* register and end.
@@ -532,7 +537,7 @@ Each step can be merged alone. Nobody's access changes before step 3, where the 
 | 6 | Limits: uses, allowances, asking another person, Studio owner and `team.hire` | |
 | 7 | Agents with names, owners and their own sign-ins. Serious acts still go to a person | |
 | 8 | Agents alone within limits, and the company's policy for them | |
-| 9 | The desk tablet | |
+| 9 | The desk tablet | **Built**, without the confirmation on a phone |
 | 10 | The access record, and explanations | |
 | 11 | Clients in a franchise, children who grow up, identifiers that last, sign-out that travels, support | |
 

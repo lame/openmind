@@ -573,7 +573,15 @@ fn a_first_second_factor_and_staff_who_sign_someone_out_stop_their_programs() {
         office.act(BO, &ConfirmAuthenticator { code: code.into() })
     };
     let signs_out = |office: &Office| office.act(ANA, &SignOutPerson { person_id: id(BO) });
-    let resets = |office: &Office| office.act(ANA, &ResetSecondFactor { person_id: id(BO) });
+    let resets = |office: &Office| {
+        office.act(
+            ANA,
+            &ResetSecondFactor {
+                person_id: id(BO),
+                email: None,
+            },
+        )
+    };
     let ways: [fn(&Office) -> Outcome; 3] = [adds_app, signs_out, resets];
     for (number, way) in ways.into_iter().enumerate() {
         let program = office.program();

@@ -5,7 +5,7 @@ import type { Destination } from './destinations.ts';
 
 /** Leads to a page of the list, by its name unless something else is said. */
 export function ToDestination({
-  one: { to, name, isAnew = false },
+  one: { to, search, name, isAnew = false },
   children,
 }: {
   one: Destination;
@@ -19,6 +19,8 @@ export function ToDestination({
       {text}
     </a>
   ) : (
-    <Link to={to}>{text}</Link>
+    <Link to={to} {...(search !== undefined && { search })}>
+      {text}
+    </Link>
   );
 }

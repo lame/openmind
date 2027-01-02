@@ -73,6 +73,7 @@ kinds! {
     ApiClient = "apc",
     ApiGrant = "grt",
     AuthSession = "aus",
+    DeskComputer = "dkc",
     Challenge = "cha",
     Company = "com",
     ContactPoint = "cnt",

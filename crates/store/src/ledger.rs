@@ -51,6 +51,10 @@ CREATE TABLE IF NOT EXISTS _ledger_sender (
   looked_over_at INTEGER,
   off_at INTEGER
 ) STRICT;
+CREATE TABLE IF NOT EXISTS _ledger_place (
+  only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+  name TEXT NOT NULL
+) STRICT;
 CREATE TABLE IF NOT EXISTS _ledger_care (
   only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
   care_json TEXT NOT NULL

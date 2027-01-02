@@ -33,10 +33,13 @@ export function TakePayment({
   order,
   more,
   onPaid,
+  onAsking,
 }: {
   order: Order;
   more?: ReactNode;
   onPaid: (order: Order) => void;
+  /** As with `WithReader`. */
+  onAsking?: (isAsking: boolean) => void;
 }) {
   const texts = useMessages().salesPage;
   const language = useLanguage();
@@ -53,7 +56,7 @@ export function TakePayment({
     );
   }
   return (
-    <WithReader order={order} onPaid={onPaid}>
+    <WithReader order={order} onPaid={onPaid} onAsking={onAsking}>
       <Section title={texts.howPaid(moneyText(total, currency, language))}>
         <Row>
           {waysWith(credit, total).map((way) => (

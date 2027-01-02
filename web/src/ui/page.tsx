@@ -23,22 +23,50 @@ interface Around {
 
 const AroundPages = createContext<Around>({ name: '' });
 export const AroundPagesProvider = AroundPages.Provider;
+/** What the page is called, for the parts on it. */
+const PageTitle = createContext<string | undefined>(undefined);
+const SetPageTitle = createContext<(title: string | undefined) => void>(() => undefined);
+
+/**
+ * For a page about one thing, such as a plan, once its name is known. Until then, and where there is
+ * no such thing, the page keeps the title it has.
+ */
+export function usePageTitle(title: string): void {
+  const set = useContext(SetPageTitle);
+  useLayoutEffect(() => {
+    set(title);
+    return () => {
+      set(undefined);
+    };
+  }, [set, title]);
+}
 
 export function Page({
   title,
   part,
+  of,
+  back,
   wide = false,
+  beside,
   children,
 }: {
   title?: string;
   /** Which of its tabs is open, for the title of the window. */
   part?: string | undefined;
+  /** The page that it is a part of, for the title of the window. */
+  of?: string | undefined;
+  /** The link to where one came from, above the title. */
+  back?: ReactNode;
   /** For what has columns. Text is easier to read in a narrow page. */
   wide?: boolean;
+  /** In short, on the line of the title where there is room. */
+  beside?: ReactNode;
   children: ReactNode;
 }) {
   const { name, onPage } = useContext(AroundPages);
-  const said = [...new Set([part, title, name])].filter(Boolean).join(' · ');
+  const [own, setOwn] = useState<string>();
+  const shown = own ?? title;
+  const said = [...new Set([own, part, title, of, name])].filter(Boolean).join(' · ');
   useEffect(() => {
     if (said !== '') {
       document.title = said;
@@ -46,17 +74,31 @@ export function Page({
   }, [said]);
   return (
     <main id="page" ref={onPage} className={style[wide ? 'wide' : 'page']}>
-      {title !== undefined && <h1 className={style['title']}>{title}</h1>}
-      {children}
+      {back !== undefined && <p className={style['back']}>{back}</p>}
+      {shown !== undefined && (
+        <div className={style['head']}>
+          <h1 className={style['title']}>{shown}</h1>
+          {beside}
+        </div>
+      )}
+      <SetPageTitle value={setOwn}>
+        <PageTitle value={shown}>{children}</PageTitle>
+      </SetPageTitle>
     </main>
   );
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
+  // Under the same words as the title of the page, a second heading says nothing. The page may learn
+  // its title later, so what is inside stays in the same place, with all that is typed there.
+  const isSaid = useContext(PageTitle) === title;
   return (
-    <section className={style['section']} aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+    <section
+      className={style[isSaid ? 'first' : 'section']}
+      aria-labelledby={isSaid ? undefined : id}
+    >
+      {!isSaid && <h2 id={id}>{title}</h2>}
       {children}
     </section>
   );
@@ -150,6 +192,16 @@ export function Row({ children }: { children: ReactNode }) {
   return <div className={style['row']}>{children}</div>;
 }
 
+/** A field to find something, and beside it what else one comes for. */
+export function FindRow({ children, more }: { children: ReactNode; more: ReactNode }) {
+  return (
+    <div className={style['find']}>
+      <div>{children}</div>
+      {more}
+    </div>
+  );
+}
+
 export function List({ children }: { children: ReactNode }) {
   return (
     <ul role="list" className={style['list']}>
@@ -240,13 +292,22 @@ function Losing({
   );
 }
 
+/** Whether someone is in the middle of something that stands over the page. */
+export const isDialogOpen = (): boolean => document.querySelector('dialog[open]') !== null;
+
 /** Open for as long as it is on the screen. */
 export function Dialog({
   title,
+  isChanged = false,
+  isHeld = false,
   onClose,
   children,
 }: {
   title: string;
+  /** Something was changed that no field of it shows, so Escape asks first. */
+  isChanged?: boolean;
+  /** Something goes on that closing would not end, such as a card reader that waits for a card. */
+  isHeld?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -279,7 +340,10 @@ export function Dialog({
           return;
         }
         event.preventDefault();
-        if (losing === null && hasTyped(event.currentTarget)) {
+        if (isHeld) {
+          return;
+        }
+        if (losing === null && (isChanged || hasTyped(event.currentTarget))) {
           setLosing(document.activeElement);
         } else {
           setLosing(null);
@@ -291,7 +355,9 @@ export function Dialog({
         if (isLeaving.current || place.current === null || event.currentTarget.open) {
           return;
         }
-        onClose();
+        if (!isHeld) {
+          onClose();
+        }
         setTimeout(() => {
           if (place.current?.open === false) {
             place.current.showModal();

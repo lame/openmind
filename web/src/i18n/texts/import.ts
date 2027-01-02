@@ -107,7 +107,8 @@ export const imports = both(
     disconnect: 'Disconnect',
     disconnectWhy:
       'We forget the sign-in and stop reading. What was read stays. You can also change the password there.',
-    files: '1. Your files',
+    stages: ['Your files', 'Names', 'What comes over', 'Changing over'],
+    files: 'Your files',
     filesWhy:
       'Download the reports of your old system as CSV and add them here. A new file about something takes the place of the one before it.',
     addFile: 'Add a file',
@@ -163,7 +164,7 @@ export const imports = both(
       past_sales: 'Past sales',
       saved_cards: 'Saved cards',
     },
-    names: '2. What the names stand for',
+    names: 'What the names stand for',
     namesWhy:
       'Say what each name of the old system is here. What we suggest is chosen already, so look at each one.',
     kinds: {
@@ -179,7 +180,7 @@ export const imports = both(
     leaveOut: 'Leave its rows out',
     leaveBlank: 'Bring the classes over without it',
     saveNames: 'Save the names',
-    report: '3. What comes over',
+    report: 'What comes over',
     heads: {
       what: 'What',
       comes: 'To bring over',
@@ -275,7 +276,7 @@ export const imports = both(
       total: 'Total',
       card_customer: 'Client at Stripe',
     },
-    next: '4. Go on',
+    next: 'Go on',
     apply: 'Bring it over',
     applyAgain: 'Bring the changes over',
     applyWhy:
@@ -436,7 +437,8 @@ export const imports = both(
     disconnect: 'Desconectar',
     disconnectWhy:
       'Olvidamos el acceso y dejamos de leer. Lo que ya se leyó se queda. También puedes cambiar la contraseña allí.',
-    files: '1. Tus archivos',
+    stages: ['Tus archivos', 'Nombres', 'Qué se trae', 'El cambio'],
+    files: 'Tus archivos',
     filesWhy:
       'Descarga los informes de tu sistema anterior como CSV y añádelos aquí. Un archivo nuevo sobre algo toma el lugar del anterior.',
     addFile: 'Añadir un archivo',
@@ -491,7 +493,7 @@ export const imports = both(
       past_sales: 'Ventas anteriores',
       saved_cards: 'Tarjetas guardadas',
     },
-    names: '2. Qué significa cada nombre',
+    names: 'Qué significa cada nombre',
     namesWhy:
       'Di qué es aquí cada nombre del sistema anterior. Lo que sugerimos ya está elegido, así que míralos uno por uno.',
     kinds: {
@@ -507,7 +509,7 @@ export const imports = both(
     leaveOut: 'No traer sus filas',
     leaveBlank: 'Traer las clases sin este dato',
     saveNames: 'Guardar los nombres',
-    report: '3. Qué se trae',
+    report: 'Qué se trae',
     heads: {
       what: 'Qué',
       comes: 'Por traer',
@@ -603,7 +605,7 @@ export const imports = both(
       total: 'Total',
       card_customer: 'Cliente en Stripe',
     },
-    next: '4. Seguir',
+    next: 'Seguir',
     apply: 'Traerlo todo',
     applyAgain: 'Traer los cambios',
     applyWhy:

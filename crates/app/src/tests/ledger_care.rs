@@ -11,8 +11,9 @@ use openmind_core::sign_in::after;
 use openmind_ports::ambient::Clock as _;
 use openmind_ports::ledger::{Care, FailedProof, LedgerBook as _};
 use openmind_ports::service::{FaultKind, Service, ServiceFault, Step};
+use openmind_testkit::ledger::Vault;
 
-use super::ledger::{HOUR, Line, WEEK};
+use super::ledger::{HOUR, Line, MINUTE, WEEK};
 use super::rebuild::{full, with};
 use super::*;
 use crate::backups::Stuck;
@@ -530,4 +531,65 @@ fn what_was_rebuilt_goes_after_a_day_and_no_longer_counts() {
     line.clock.pass(SignedDuration::from_hours(24));
     line.night();
     assert_eq!(there(), 0);
+}
+
+fn with_another_bucket() -> Line {
+    let mut line = Line::begins();
+    line.lives_on();
+    line.tends();
+    assert!(line.sending().copied_at.is_some());
+    line.vault = Vault {
+        place: "another bucket".into(),
+        ..Vault::default()
+    };
+    line
+}
+
+#[test]
+fn nothing_is_copied_to_another_bucket_or_cared_for_there_before_the_sender_knows() {
+    let line = with_another_bucket();
+    let store = &line.studio.store;
+    store.copy_later(line.clock.now(), None).unwrap();
+    line.copies().unwrap();
+    let care = store.care().unwrap();
+    line.clock.pass(HOUR);
+    let root = secrets().root;
+    let with = CareTools {
+        store,
+        archive: &line.shelf,
+        room: &line,
+    };
+    let went = tend(line.tools(store, &root), with).now_or_never().unwrap();
+    assert!(went.is_ok_and(|went| went.faults.is_empty()));
+    assert_eq!(store.care().unwrap(), care);
+    assert_eq!(line.vault.names(), Vec::<String>::new());
+}
+
+#[test]
+fn another_bucket_gets_a_full_copy_of_its_own_at_once() {
+    let line = with_another_bucket();
+    let before = line.sending().generation;
+    let next = line.sends();
+    assert!(next <= after(line.clock.now(), MINUTE), "for the full copy");
+    let now = line.sending();
+    assert_ne!(now.generation, before);
+    assert_eq!((now.copied_at, line.look().copied_at), (None, None));
+    assert_eq!(line.studio.store.care().unwrap(), None);
+    line.lives_on();
+    assert!(line.sending().copied_at.is_some());
+    assert_ne!(line.full(), Vec::<String>::new());
+    line.sends();
+    assert_eq!(line.sending().generation, now.generation);
+}
+
+#[test]
+fn a_bucket_that_an_older_release_did_not_write_down_gets_one_more_full_copy() {
+    let line = Line::begins();
+    let first = line.sending().generation;
+    line.run("DELETE FROM _ledger_place");
+    line.sends();
+    let second = line.sending().generation;
+    assert_ne!(second, first);
+    line.sends();
+    assert_eq!(line.sending().generation, second);
 }

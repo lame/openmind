@@ -71,3 +71,20 @@ it('asks for nothing that someone may not see', async () => {
   expect(await screen.findByText(NOTHING)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Today' })).toBeNull();
 });
+
+it('names to an instructor only the classes they teach', async () => {
+  const when = { ...tuesday.when, ends_at: '2027-01-05T17:00:00Z' };
+  const plan = { ...tuesday.plan, instructor_id: 'per_1' };
+  const items = [
+    { ...tuesday, session_id: 'ses_1', when },
+    { ...tuesday, session_id: 'ses_2', when, plan },
+  ];
+  open('/home', {
+    ...answers(['schedule.view']),
+    '/api/v1/schedule/office': { items, time_zone: 'America/New_York' },
+  });
+  const classes = await screen.findAllByRole('link', { name: /Slow Flow/ });
+  expect(classes.map((one) => one.getAttribute('href'))).toEqual([
+    '/today?studio=stu_1&session=ses_2',
+  ]);
+});

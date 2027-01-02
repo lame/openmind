@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -5,10 +6,13 @@ import { dayText, later, timeText } from '../../domain/days.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm } from '../../parts/act.tsx';
 import { type Service, useOffer } from '../../parts/company.ts';
+import { can, useMe } from '../../parts/me.ts';
+import { useStaff } from '../../parts/staff.ts';
 import { TextField } from '../../parts/form.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
-import { Button, Dialog, Note, Row } from '../../ui/page.tsx';
+import { Button, Dialog, Note, Onward, Row, Stack } from '../../ui/page.tsx';
 import { AskForSubstitute, Substitute } from './find-substitute.tsx';
+import { useIsOwn } from './own.ts';
 import { PlanFields, RepeatFields, readPlan, readRepeats } from '../../parts/plan-fields.tsx';
 
 type Session = Schemas['OfficeSession'];
@@ -103,31 +107,34 @@ function Overview({
   return (
     <>
       <Facts studio={studio} session={session} />
-      <Substitute
-        studioId={studio.studio_id}
-        session={session}
-        onAsk={() => {
-          onDo('substitute');
-        }}
-      />
-      {canEdit && state === 'draft' && <OpenIt studio={studio} session={session} />}
-      <Row>
-        {canEdit &&
-          whatCanBeDone(state, hasSeries).map((doing) => (
-            <Button
-              key={doing}
-              quiet
-              onPress={() => {
-                onDo(doing);
-              }}
-            >
-              {messages.schedulePage[TEXT_OF[doing]]}
-            </Button>
-          ))}
-        <Button quiet onPress={onClose}>
-          {messages.close}
-        </Button>
-      </Row>
+      <WhoComes studioId={studio.studio_id} session={session} />
+      <Stack>
+        <Substitute
+          studioId={studio.studio_id}
+          session={session}
+          onAsk={() => {
+            onDo('substitute');
+          }}
+        />
+        {canEdit && state === 'draft' && <OpenIt studio={studio} session={session} />}
+        <Row>
+          {canEdit &&
+            whatCanBeDone(state, hasSeries).map((doing) => (
+              <Button
+                key={doing}
+                quiet
+                onPress={() => {
+                  onDo(doing);
+                }}
+              >
+                {messages.schedulePage[TEXT_OF[doing]]}
+              </Button>
+            ))}
+          <Button quiet onPress={onClose}>
+            {messages.close}
+          </Button>
+        </Row>
+      </Stack>
     </>
   );
 }
@@ -149,19 +156,39 @@ function whatCanBeDone(state: Session['state'], hasSeries: boolean): readonly De
   ];
 }
 
+/** To the page where the desk checks people in. An instructor sees only who comes to their own. */
+function WhoComes({ studioId, session }: { studioId: string; session: Session }) {
+  const texts = useMessages().deskPage;
+  const me = useMe();
+  const isOwn = useIsOwn();
+  const { session_id, state, when } = session;
+  if (state === 'draft' || !(isOwn(session) || can(me, 'bookings.edit', studioId))) {
+    return null;
+  }
+  return (
+    <Onward>
+      <Link to="/today" search={{ studio: studioId, day: when.day, session: session_id }}>
+        {texts.whoComes}
+      </Link>
+    </Onward>
+  );
+}
+
 function Facts({ studio, session }: Pick<About, 'studio' | 'session'>) {
-  const texts = useMessages().schedulePage;
-  const { plan } = session;
-  const room = studio.rooms.find((one) => one.room_id === plan.room_id);
+  const { schedulePage: texts, deskPage } = useMessages();
+  const { nameOf } = useStaff(studio.studio_id);
+  const { plan, booked, kept, waiting } = session;
   const facts = [
     texts.states[session.state],
     texts.minutes(plan.minutes),
-    texts.places(plan.capacity + plan.online_capacity),
-    ...(room === undefined ? [] : [room.name]),
+    deskPage.booked(booked - kept, plan.capacity + plan.online_capacity),
+    waiting > 0 && deskPage.waiting(waiting),
+    nameOf(plan.instructor_id),
+    studio.rooms.find((one) => one.room_id === plan.room_id)?.name,
   ];
   return (
     <>
-      <p>{facts.join(' · ')}</p>
+      <p>{facts.filter(Boolean).join(' · ')}</p>
       {session.cancelled_reason != null && <Note>{session.cancelled_reason}</Note>}
       {session.series_id != null && (
         <Note>{session.changed ? texts.changedByHand : texts.repeats}</Note>

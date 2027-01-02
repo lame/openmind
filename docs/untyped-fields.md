@@ -27,6 +27,7 @@ here: they have a type of their own, and their fields are read exactly.
 | `UseGiftCardForClient.code` | The card may come from an old system, whose codes look like anything. Only the server can tell |
 | `Answer.text` | The browser counts the letters. Tabs and line ends of pasted text are no mistake, because they are tidied |
 | `Question.key` | Made by the page, and kept. Nobody types it |
+| `KeepStarted.answers` | What stands in a long form so far, right or not, by the names of its fields. Each form says what is wrong with it, and only its own action takes it |
 | `EnterLive.name` | The live room checks it with the same limit, and lets people in without it |
 
 ## Fields that can be left out

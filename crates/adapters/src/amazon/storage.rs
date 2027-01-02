@@ -241,6 +241,10 @@ fn names(answer: &Answer) -> Option<Vec<String>> {
 
 #[async_trait(?Send)]
 impl Ledger for AmazonS3 {
+    fn place(&self) -> &str {
+        self.account.address.as_str()
+    }
+
     async fn add(
         &self,
         name: &str,

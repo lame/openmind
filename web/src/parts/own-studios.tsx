@@ -6,7 +6,9 @@ import { Select } from '../ui/field.tsx';
 import { can, type Permission, useMe } from './me.ts';
 import { Shown } from './shown.tsx';
 
-export type Studio = Schemas['StudioInfo'] & { readonly rooms: readonly Schemas['RoomInfo'][] };
+export type Studio = Schemas['StudioInfo'] & {
+  readonly rooms: readonly Schemas['RoomInfo'][];
+};
 
 /** One of the studios where the reader works, and a way to the others. */
 export function OwnStudio({
@@ -36,7 +38,10 @@ export function OwnStudio({
   );
 }
 
-/** One of the studios where the reader may do any of these things, and a way to the others. */
+/**
+ * One of the studios where the reader may do any of these things, and a way to the others. Without a
+ * choice, one where they may do the first of them.
+ */
 export function OpenStudio({
   chosen,
   may,
@@ -45,7 +50,7 @@ export function OpenStudio({
   children,
 }: {
   chosen: string | undefined;
-  may: readonly Permission[];
+  may: readonly [Permission, ...Permission[]];
   /** What was done in one that has closed can still be looked at. */
   alsoClosed?: boolean;
   onPick: (studio: string) => void;
@@ -60,10 +65,11 @@ export function OpenStudio({
           .filter(({ state }) => alsoClosed || state !== 'closed')
           .map(({ studio }) => studio)
           .filter(({ studio_id }) => may.some((one) => can(me, one, studio_id)));
+        const usual = own.find(({ studio_id }) => can(me, may[0], studio_id))?.studio_id;
         return own.length === 0 ? (
           <p>{texts.noStudio}</p>
         ) : (
-          <OneOf studios={own} chosen={chosen} onPick={onPick}>
+          <OneOf studios={own} chosen={chosen ?? usual} onPick={onPick}>
             {children}
           </OneOf>
         );

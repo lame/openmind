@@ -90,6 +90,7 @@ fn run_all(store: &SqlStore<DurableDatabase>, actor: &Actor, secrets: &Secrets) 
         at_box: None,
         actor,
         session: None,
+        desk: None,
         entropy: &WorkerEntropy,
         secrets,
         outside: None,

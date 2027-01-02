@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Outcome, Schemas } from '../api/client.ts';
 import { useApi } from '../api/context.ts';
 import { readEarly, useReadIf } from '../api/hooks.ts';
@@ -17,10 +18,10 @@ const FIND = '/api/v1/desk/find';
 /** One letter finds nobody, also on the server. */
 const LEAST = 2;
 /** Short enough to feel like at once, and long enough not to ask with every letter. */
-const PAUSE = 150;
+export const PAUSE = 150;
 
 /** What was found last stays until the next is there, so that nothing jumps while one types. */
-function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
+export function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
   const [last, setLast] = useState(outcome);
   if (outcome !== undefined && outcome !== last) {
     setLast(outcome);
@@ -28,8 +29,8 @@ function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
   return outcome ?? last;
 }
 
-/** What is typed, once there was a short pause. */
-function usePaused(typed: string): string {
+/** What is typed, once there was a short pause, and a way to wait for no pause. */
+function usePaused(typed: string): readonly [string, (now: string) => void] {
   const [paused, setPaused] = useState(typed);
   useEffect(() => {
     const wait = setTimeout(() => {
@@ -39,14 +40,17 @@ function usePaused(typed: string): string {
       clearTimeout(wait);
     };
   }, [typed]);
-  return paused;
+  return [paused, setPaused];
 }
+
+type Clear = (then: 'next' | 'opened') => void;
 
 export interface Finding {
   readonly studio: string;
   readonly label: string;
-  /** What can be done with whoever is found. `clear` empties the line, for the next one. */
-  readonly deeds: (found: AtDesk, clear: () => void) => ReactNode;
+  /** What can be done with whoever is found. `clear` empties the line: for the next one, or
+   * to go on with what was opened. */
+  readonly deeds: (found: AtDesk, clear: Clear) => ReactNode;
   /** What Enter does when only one person fits. Answers whether it did something. */
   readonly onOnly?: (found: AtDesk) => Promise<boolean>;
   /** Someone new was written down. */
@@ -74,7 +78,8 @@ export function FindAtDesk({
   const queries = useQueryClient();
   const place = useRef<HTMLDivElement>(null);
   const [typed, setTyped] = useState('');
-  const search = usePaused(typed).trim();
+  const [paused, settle] = usePaused(typed);
+  const search = paused.trim();
   const isOn = typed.trim().length >= LEAST;
   const line = () => place.current?.querySelector<HTMLInputElement>('input[type="search"]');
   useEffect(() => {
@@ -82,11 +87,14 @@ export function FindAtDesk({
       place.current?.querySelector('input')?.focus();
     }
   }, [isFirst]);
-  const clear = () => {
+  const clear: Clear = (then) => {
     const field = line();
     if (field != null) {
       field.value = '';
-      field.focus();
+      // On a phone, the keyboard would come up over what was opened.
+      if (then === 'next' && hasKeyboard()) {
+        field.focus();
+      }
     }
     setTyped('');
   };
@@ -103,8 +111,15 @@ export function FindAtDesk({
       return;
     }
     if (only !== undefined && others.length === 0 && (await onOnly?.(only)) === true) {
-      clear();
+      // Or the name of the next one is begun already.
+      if (line()?.value.trim() === now) {
+        clear('next');
+      }
     } else {
+      // What is on the screen may still be from before the last letters.
+      flushSync(() => {
+        settle(now);
+      });
       toFirst();
     }
   };
@@ -117,36 +132,37 @@ export function FindAtDesk({
     }
   };
   return (
-    <div ref={place} role="search">
-      <Input
-        name="find"
-        type="search"
-        label={label}
-        autoComplete="off"
-        onType={setTyped}
-        onKey={onKey}
-      />
-      {isOn ? (
-        <div data-found>
-          <Found
-            studio={studio}
-            search={search}
-            deeds={(found) => deeds(found, clear)}
-            more={
-              <NewClient
-                typed={typed.trim()}
-                onAdded={(person) => {
-                  clear();
-                  onAdded(person);
-                }}
-              />
-            }
-          />
-        </div>
-      ) : (
-        children
-      )}
-    </div>
+    <>
+      <div ref={place} role="search">
+        <Input
+          name="find"
+          type="search"
+          label={label}
+          autoComplete="off"
+          onType={setTyped}
+          onKey={onKey}
+        />
+        {isOn ? (
+          <div data-found>
+            <Found
+              studio={studio}
+              search={search}
+              deeds={(found) => deeds(found, clear)}
+              more={
+                <NewClient
+                  typed={typed.trim()}
+                  onAdded={(person) => {
+                    onAdded(person);
+                    clear('opened');
+                  }}
+                />
+              }
+            />
+          </div>
+        ) : null}
+      </div>
+      {!isOn && children}
+    </>
   );
 }
 
@@ -164,18 +180,20 @@ function Found({
   deeds: (found: AtDesk) => ReactNode;
   more: ReactNode;
 }) {
-  const { settingsPage } = useMessages();
+  const { deskPage, settingsPage } = useMessages();
   const reading = useReadIf(search.length >= LEAST, FIND, { studio_id: studio, search });
   const outcome = useLast(reading.outcome);
+  const count = outcome?.type === 'ok' ? outcome.value.items.length : undefined;
   return (
     <Stack>
+      <div role="status">
+        {count !== undefined && (
+          <Note>{count === 0 ? settingsPage.nobody : deskPage.found(count)}</Note>
+        )}
+      </div>
       <Shown reading={{ ...reading, outcome }}>
         {({ items }) =>
-          items.length === 0 ? (
-            <div role="status">
-              <Note>{settingsPage.nobody}</Note>
-            </div>
-          ) : (
+          items.length > 0 && (
             <List>
               {items.map((found) => (
                 <FoundLine key={found.person.person_id} found={found}>

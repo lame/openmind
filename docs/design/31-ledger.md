@@ -152,7 +152,7 @@ Without the first four nothing is sent. If some are missing or can't be right, n
 
 **`openmind-host ledger-on` turns it on.** It compares the root secret from the recovery sheet with that of the instance, gives the Worker the settings, and then has it try each rule with small files under `tries/`. Most are right when Amazon refuses. Without options it only tries the rules again. An answer that does not tell is shown as such, and never as a yes.
 
-**Another bucket begins a new line** with a full copy of its own, because it has nothing of what the one before got. `ledger-on` sees that from the bucket and the region that the Worker had. Whoever changes the settings by hand runs `ledger-anew` after it. A new key for the same bucket changes nothing else.
+**Another bucket begins a new line** with a full copy of its own, because it has nothing of what the one before got. The database remembers the address of the bucket that it sends to (`_ledger_place`), and the sender compares it with the settings before it sends anything. So it makes no difference whether `ledger-on` or a person changed them, or where that was cut short. A new key for the same bucket changes nothing else.
 
 **A thief with our key** can mark files, and what is marked goes after 90 days. The warning from Amazon counts only the last file of each full copy. So the weekly proof also looks whether everything that is still needed is unmarked. If not, it fails, and a person runs `ledger-anew` and makes a new key.
 

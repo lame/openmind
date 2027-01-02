@@ -10,6 +10,11 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `get_browser_use` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `set_older_clients` | Access | `Strong(Can(CompanyEdit, Company))` | only a person | OwnPages |
 | `set_up` | Access | `Public` | only a person | OwnPages |
+| `get_first_steps` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
+| `leave_out_first_step` | Draft | `Can(CompanyEdit, Company)` | only a person | OwnPages |
+| `list_started_forms` | Reads | `SignedIn` | only a person | OwnPages |
+| `keep_started_form` | Draft | `SignedIn` | only a person | OwnPages |
+| `drop_started_form` | Draft | `SignedIn` | only a person | OwnPages |
 | `start_email_sign_in` | ReachesPeople | `Public` | only a person | OwnPages |
 | `finish_email_sign_in` | Change | `Public` | only a person | OwnPages |
 | `sign_in_with_password` | Change | `Public` | only a person | OwnPages |
@@ -30,6 +35,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `remove_authenticator` | Access | `Strong(SignedIn)` | only a person | OwnPages |
 | `get_me` | Reads | `SignedIn` | only a person | OwnPages |
 | `update_me` | Change | `SignedIn` | only a person | StudioSites |
+| `get_my_favorites` | Reads | `SignedIn` | only a person | OwnPages |
+| `set_my_favorites` | Draft | `SignedIn` | only a person | OwnPages |
 | `list_sessions` | Reads | `SignedIn` | only a person | OwnPages |
 | `end_session` | Access | `SignedIn` | only a person | OwnPages |
 | `sign_out_elsewhere` | Access | `SignedIn` | only a person | OwnPages |
@@ -58,6 +65,16 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `disconnect_app` | Access | `AnyOf([Strong(Can(ConnectionsEdit, Company)), CanSomewhere(TasksEdit)])` | only a person | OwnPages |
 | `set_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
 | `remove_sign_in_provider` | Access | `Strong(Can(ConnectionsEdit, Company))` | only a person | OwnPages |
+| `get_desk` | Reads | `Public` | only a person | OwnPages |
+| `unlock_desk` | Change | `Public` | only a person | OwnPages |
+| `stay_at_desk` | Change | `SignedIn` | only a person | OwnPages |
+| `set_desk_pin` | Access | `Strong(CanSomewhere(BookingsEdit))` | only a person | OwnPages |
+| `remove_desk_pin` | Access | `SignedIn` | only a person | OwnPages |
+| `list_desk_computers` | Reads | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
+| `register_desk_computer` | Access | `Strong(Can(TeamEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `change_desk_computer` | Access | `Fresh(Can(TeamEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `open_desk_computer` | Access | `Fresh(Can(TeamEdit, Studio(stu_00000000010000000000000000)))` | only a person | OwnPages |
+| `end_desk_computer` | Access | `Can(TeamEdit, Studio(stu_00000000010000000000000000))` | only a person | OwnPages |
 | `list_sites` | Reads | `Can(CompanyEdit, Company)` | ReadStudio | OwnPages |
 | `start_site_sign_in` | ReachesPeople | `Public` | only a person | StudioSites |
 | `finish_site_sign_in` | Change | `Public` | only a person | StudioSites |
@@ -437,6 +454,8 @@ Made from the list of actions by `npm run gen`. What an action asks for is worke
 | `my_referrals` | Reads | `SignedIn` | only a person | StudioSites |
 | `start_referring` | Change | `SignedIn` | only a person | StudioSites |
 | `list_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `get_sales_days` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
+| `list_unfinished_sales` | Reads | `AnyOf([Can(SalesCreate, Studio(stu_00000000010000000000000000)), Can(MoneyView, Studio(stu_00000000010000000000000000)), Can(MoneyRefund, Studio(stu_00000000010000000000000000))])` | ReadMoney | OwnPages |
 | `get_order` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_orders` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
 | `list_client_credit` | Reads | `AnyOf([CanSomewhere(SalesCreate), CanSomewhere(MoneyView), CanSomewhere(MoneyRefund)])` | ReadMoney | OwnPages |
