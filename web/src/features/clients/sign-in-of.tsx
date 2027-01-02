@@ -114,6 +114,7 @@ function Changes({ account, worksHere }: { account: Account; worksHere: boolean 
                   hint={texts.ownEmailHint}
                 />
               )}
+              {worksHere && <Note>{texts.resetIsStuck}</Note>}
             </ActForm>
           )}
         </OpenForm>

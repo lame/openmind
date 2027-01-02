@@ -282,7 +282,7 @@ function NotPossible({ studioId, person, timeZone, options }: About & { options:
       </p>
       {canBuy && (
         <Onward>
-          <Link to="/prices" search={{ studio: studioId }}>
+          <Link to="/prices" search={{ studio: studioId, only: options.offers.join(' ') }}>
             {texts.toPrices}
           </Link>
         </Onward>

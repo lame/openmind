@@ -165,6 +165,7 @@ test('the owner stops half way, signs in again with a second step, and goes on',
   await ana.check('today');
 
   await page.goto('/home');
+  await expect(page.getByRole('link', { name: 'Something new to sell' })).toBeVisible();
   await ana.check('home');
   await hands.press(page.getByRole('link', { name: 'Something new to sell' }));
   await expect(page.getByText(/You began this/)).toBeVisible();

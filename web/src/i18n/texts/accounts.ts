@@ -3,7 +3,7 @@ import { both } from '../both.ts';
 /** How people sign in, as staff see it. */
 export const accounts = both(
   {
-    title: 'Accounts',
+    title: 'Sign-in accounts',
     why: 'Everyone who has signed in, here or on your websites. Open someone to help them or to keep them out. Colleagues are here only if you give roles.',
     counts: (all: number, signedIn: number, blocked: number) =>
       `${String(all)} can sign in · ${String(signedIn)} are signed in now · ${String(blocked)} are kept out`,
@@ -41,6 +41,8 @@ export const accounts = both(
     ownEmail: 'The email they sign in with',
     ownEmailHint:
       'Ask them for it, and do not copy it from this page: whoever got into their account may have changed it there.',
+    resetIsStuck:
+      'If it cannot be done now, keep them out first. Nobody gets in then, and a payment that is still open comes to its end. Do it again after that, and let them in again. If the email belongs to a client here, take it away from that client first.',
     resetNow: 'Take them away',
     block: 'Keep them out',
     blocks:
@@ -52,7 +54,7 @@ export const accounts = both(
     blockedAt: (at: string) => `Kept out since ${at}.`,
   },
   {
-    title: 'Cuentas',
+    title: 'Cuentas de acceso',
     why: 'Todas las personas que han entrado, aquí o en tus sitios web. Abre a alguien para ayudarle o para no dejarle entrar. Tus colegas aparecen solo si tú das los roles.',
     counts: (all, signedIn, blocked) =>
       `${String(all)} pueden entrar · ${String(signedIn)} tienen la sesión abierta · ${String(blocked)} no pueden entrar`,
@@ -91,6 +93,8 @@ export const accounts = both(
     ownEmail: 'El correo con el que entra',
     ownEmailHint:
       'Pregúntaselo y no lo copies de esta página: quien haya entrado en su cuenta puede haberlo cambiado ahí.',
+    resetIsStuck:
+      'Si ahora no se puede, primero no dejes entrar a esa persona. Así nadie entra, y un pago que sigue abierto llega a su fin. Después hazlo de nuevo y déjala entrar otra vez. Si el correo es de un cliente aquí, quítaselo primero a ese cliente.',
     resetNow: 'Quitarlos',
     block: 'No dejar entrar',
     blocks:

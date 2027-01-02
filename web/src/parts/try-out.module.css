@@ -1,7 +1,7 @@
 /* The colours of the page, because only those are known to be readable together. */
 .label {
   margin: 0;
-  padding: 0.5rem var(--gap);
+  padding: 0.125rem var(--gap);
   border: 2px solid var(--warn);
   background: var(--paper);
   color: var(--ink);
@@ -9,6 +9,6 @@
 
 .label strong {
   margin-inline-end: 0.5rem;
-  font-size: 1.75rem;
+  font-size: 1.1rem;
   line-height: 1.2;
 }

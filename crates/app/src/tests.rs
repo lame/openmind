@@ -90,6 +90,7 @@ mod passkeys;
 mod pay;
 mod people;
 mod permissions;
+mod photos;
 mod places;
 mod private;
 mod products;

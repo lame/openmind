@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { manager, office, tuesday } from '../../testing/harbour-week.ts';
@@ -174,6 +174,7 @@ it('sets the rules of a studio, and who can give what', async () => {
       rules: { needs_approval: true, warn_hours: 48 },
     });
   });
+  fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'Settings' }));
   fireEvent.click(await screen.findByRole('link', { name: 'What you offer' }));
   await press('Who can give it: Slow Flow');
   const box = await screen.findByLabelText<HTMLInputElement>('Bo Lee');

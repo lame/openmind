@@ -2086,6 +2086,12 @@ CREATE TABLE media_items (
   archived_at INTEGER,
   version INTEGER NOT NULL
 ) STRICT;
+-- What the front desk knows someone by. Each person has one at most.
+CREATE TABLE person_photos (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  photo_file_id TEXT NOT NULL UNIQUE REFERENCES files ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+CREATE INDEX files_person ON files (person_id) WHERE person_id IS NOT NULL;
 -- A small copy of a picture, for lists and websites. The browser of whoever adds it makes it.
 CREATE TABLE small_pictures (
   media_item_id TEXT PRIMARY KEY REFERENCES media_items,

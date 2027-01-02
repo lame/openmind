@@ -56,7 +56,7 @@ function About({ order, seesClients }: { order: Order; seesClients: boolean }) {
       <p>{[texts.states[state], at, name].join(' · ')}</p>
       {buyer_id != null && seesClients && (
         <Onward>
-          <Link to="/clients/$person" params={{ person: buyer_id }}>
+          <Link to="/clients/$person" params={{ person: buyer_id }} search={{ part: 'purchases' }}>
             {texts.toClient(name)}
           </Link>
         </Onward>

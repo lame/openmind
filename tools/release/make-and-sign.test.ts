@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeManifest, type Manifest } from '../../deploy/src/manifest.ts';
 import { openRelease } from '../../deploy/src/release.ts';
@@ -160,6 +161,24 @@ function releaseFolder(dir: string): string {
   return folder;
 }
 
+/** The same environment, in which installers trust this key and not the real one. */
+function trusting(env: NodeJS.ProcessEnv, dir: string, publicKey: string): NodeJS.ProcessEnv {
+  const source = `export const TRUSTED_KEYS = ${JSON.stringify([{ name: 'made-up key', public_key: publicKey }])};`;
+  const hook = join(dir, 'trusting.mjs');
+  writeFileSync(
+    hook,
+    `import { registerHooks } from 'node:module';
+registerHooks({
+  load: (url, context, next) =>
+    url.endsWith('/deploy/src/trusted-keys.ts')
+      ? { format: 'module', shortCircuit: true, source: ${JSON.stringify(source)} }
+      : next(url, context),
+});
+`,
+  );
+  return { ...env, NODE_OPTIONS: `--import=${pathToFileURL(hook).href}` };
+}
+
 describe('release tools with 1Password', () => {
   it('makes a key in 1Password and signs with the reference without showing the seed', () => {
     const dir = tempDir();
@@ -179,8 +198,8 @@ describe('release tools with 1Password', () => {
 
     writeFileSync(join(dir, 'args.log'), '');
     const folder = releaseFolder(dir);
-    const signed = run('sign.ts', [folder, REFERENCE], env);
-    expect(signed.status).toBe(0);
+    const signed = run('sign.ts', [folder, REFERENCE], trusting(env, dir, publicKey));
+    expect(signed.status, signed.stderr).toBe(0);
     expect(signed.stdout).toContain('Wrote');
     expect(signed.stdout).not.toContain(seedText);
     expect(signed.stderr).not.toContain(seedText);
@@ -316,8 +335,16 @@ describe('release tools with 1Password', () => {
     expect(made.stdout).toBe(`${publicKey}\n`);
     expect(made.stderr).toBe('');
     const folder = releaseFolder(dir);
-    const signed = run('sign.ts', [folder, seedFile], withoutDebug(process.env));
-    expect(signed.status).toBe(0);
+    const env = withoutDebug(process.env);
+    const refused = run('sign.ts', [folder, seedFile], env);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain(
+      `No installer trusts this key, whose public half is ${publicKey}`,
+    );
+    expect(refused.stderr).not.toContain(seedText);
+    expect(existsSync(join(dir, 'openmind-1.2.3.tar.gz'))).toBe(false);
+    const signed = run('sign.ts', [folder, seedFile], trusting(env, dir, publicKey));
+    expect(signed.status, signed.stderr).toBe(0);
     expect(signed.stdout).not.toContain(seedText);
     const archive = readFileSync(join(dir, 'openmind-1.2.3.tar.gz'));
     const release = openRelease(archive, [{ name: 'made-up key', public_key: publicKey }]);

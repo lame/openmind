@@ -124,9 +124,18 @@ it('says who is there, hides what is their own, and locks again', async () => {
   expect(await screen.findByRole('link', { name: 'Schedule' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Your account' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Your bookings' })).toBeNull();
+  // In the line of the menu, so it takes none of its own.
+  const lock = await screen.findByRole('button', { name: 'Lock or switch' });
+  expect(lock.closest('header')?.querySelector('nav')).toBeTruthy();
   await press('Lock or switch');
   expect(await screen.findByRole('button', { name: 'Bo' })).toBeTruthy();
   expect(sent.map(({ path }) => path)).toContain('/api/v1/auth/sign-out');
+});
+
+it('has the way out for whoever has no menu of the staff too', async () => {
+  open('/', { ...desk, '/api/v1/me': { ...atDesk, permissions: [] } });
+  expect(await screen.findByText('Ana is at Front desk.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Lock or switch' })).toBeTruthy();
 });
 
 it('opens everything after a second step', async () => {
@@ -137,6 +146,7 @@ it('opens everything after a second step', async () => {
     '/api/v1/auth/second-step/start': { challenge_id: 'cha_1', ways: ['authenticator'] },
     '/api/v1/auth/second-step/finish': {},
   });
+  await press('Ana');
   await press('Open everything');
   expect(await screen.findByRole('dialog')).toBeTruthy();
   expect(sent.some(({ path }) => path === '/api/v1/auth/second-step/start')).toBe(true);
@@ -201,4 +211,32 @@ it('offers to open what is closed with a PIN alone', async () => {
     '/api/v1/places': refused('needs_strong_sign_in'),
   });
   expect(await screen.findByText(/only the work of the desk is open/)).toBeTruthy();
+});
+
+it('lets the next person begin at their own page, and the same one go on', async () => {
+  const bo = { ...atDesk, person_id: 'per_2', given_name: 'Bo' };
+  const comesIn = async (who: string, next: typeof atDesk) => {
+    // What it answers changes with what was done, however often it is asked.
+    const me: unknown[] = [atDesk];
+    open('/calendar', {
+      ...desk,
+      '/api/v1/me': me,
+      '/api/v1/auth/sign-out': {},
+      [UNLOCK]: { person_id: next.person_id },
+    });
+    expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeTruthy();
+    me[0] = out;
+    await press('Lock or switch');
+    await screen.findByRole('heading', { name: 'Front desk' });
+    await press(who);
+    await screen.findByLabelText(`PIN of ${who}`);
+    me[0] = next;
+    await type(`PIN of ${who}`, '204918');
+  };
+  await comesIn('Bo', bo);
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeTruthy();
+  cleanup();
+  await comesIn('Ana', atDesk);
+  expect(await screen.findByText('Ana is at Front desk.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeTruthy();
 });

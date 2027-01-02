@@ -6,6 +6,7 @@ use futures_util::stream;
 use openmind_app::action::Ask;
 use openmind_app::imports::files as imports;
 use openmind_app::marketing::{clips, email_pictures, feeds, media, small};
+use openmind_app::photos;
 use openmind_contract::problem::ProblemCode;
 use openmind_core::media::asked_bytes;
 use openmind_platform::files::BucketFiles;
@@ -18,6 +19,8 @@ use crate::routes::{longest_body, problem, respond};
 
 /// The bytes never change, but only this person may see them.
 const ONLY_THEIRS: &str = "private, max-age=86400, immutable";
+/// A computer at the desk is shared, and a removed photo is to be gone soon.
+const A_WHILE: &str = "private, max-age=3600, immutable";
 /// Short, so a picture that was hidden or removed is soon gone everywhere. The second number is ours.
 const FOR_ALL: &str = "public, max-age=600, s-maxage=3600";
 
@@ -27,6 +30,8 @@ pub fn is_about_bytes(path: &str) -> bool {
         || [
             media::ADDRESS,
             small::ADDRESS,
+            photos::ADDRESS,
+            photos::MY_ADDRESS,
             feeds::PICTURE_ADDRESS,
             clips::PART_ADDRESS,
             imports::PART_ADDRESS,
@@ -70,6 +75,10 @@ pub async fn answer(
         }
         clips::FINISH_ADDRESS => clips::finish(kept, ask, &upload_id).await,
         small::ADDRESS => small::upload(kept, ask, &said("media_id"), &bytes).await,
+        photos::ADDRESS | photos::MY_ADDRESS => {
+            let whose = (photos::Side::at(&path), &*said("person_id"));
+            photos::upload(kept, ask, whose, &bytes).await
+        }
         media::ADDRESS => media::upload(kept, ask, &said("title"), &bytes).await,
         _ => return problem(ProblemCode::NotFound),
     })
@@ -94,6 +103,11 @@ async fn get(
         match path.as_str() {
             media::ADDRESS => media::find_file(store, ask, &said("media_id")),
             small::ADDRESS => small::find_file(store, ask, &said("media_id")),
+            photos::ADDRESS | photos::MY_ADDRESS => {
+                let side = photos::Side::at(&path);
+                let (person, photo) = (said("person_id"), said("photo_id"));
+                photos::find_file(store, ask, (side, &person, &photo))
+            }
             feeds::PICTURE_ADDRESS => {
                 let which = (&*said("feed_id"), &*said("media_id"));
                 feeds::find_picture(store, ask, which)
@@ -102,7 +116,12 @@ async fn get(
         }
     };
     let is_public = path == feeds::PICTURE_ADDRESS || path.starts_with(email_pictures::ADDRESS);
-    let keep = if is_public { FOR_ALL } else { ONLY_THEIRS };
+    let is_photo = [photos::ADDRESS, photos::MY_ADDRESS].contains(&&*path);
+    let keep = match (is_public, is_photo) {
+        (true, _) => FOR_ALL,
+        (false, true) => A_WHILE,
+        (false, false) => ONLY_THEIRS,
+    };
     match found {
         Ok(file) => show(files, (file, keep), &request).await,
         Err(failed) => respond(Err(failed)),

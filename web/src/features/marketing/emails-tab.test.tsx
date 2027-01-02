@@ -462,3 +462,14 @@ it('lets someone of one studio only look at an email to every client', async () 
   const ofs = within(await screen.findByLabelText('Who is it for?')).getAllByRole('option');
   expect(ofs.map(({ textContent }) => textContent)).toEqual(['Who has booked at this studio']);
 });
+
+it('says who sends a draft to whoever may only write it', async () => {
+  const words = 'Somebody who may send it does the rest, such as the owner.';
+  const permissions = [{ permission: 'marketing.edit' as const }];
+  show([draft], { '/api/v1/me': { ...ana, permissions } });
+  expect(await screen.findByText(words)).toBeTruthy();
+  cleanup();
+  show([draft]);
+  expect(await screen.findByText('Spring')).toBeTruthy();
+  expect(screen.queryByText(words)).toBeNull();
+});

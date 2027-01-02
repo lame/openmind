@@ -1,6 +1,7 @@
 import type { Schemas } from '../../api/client.ts';
 import { dayIn } from '../../domain/days.ts';
 import type { Typed } from '../../domain/typed.ts';
+import { whoTyped } from '../../domain/who-typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import type { Check } from '../../parts/live-check.ts';
@@ -70,13 +71,16 @@ export const readNewClient = (typed: Typed): Schemas['CreatePerson'] => ({
   phone: typed.maybe('phone'),
 });
 
-export function NewClientFields() {
+/** `typed` is what was looked for, so that nobody types it twice. */
+export function NewClientFields({ typed = '' }: { typed?: string | undefined }) {
   const texts = useMessages().clientsPage;
+  const { given, family, email, phone } = whoTyped(typed);
+  const names = { given_name: given, family_name: family };
   return (
     <>
-      <DetailFields />
-      <TextField name="email" type="email" label={texts.email} />
-      <TextField name="phone" type="tel" label={texts.phone} hint={texts.phoneHint} />
+      <DetailFields now={{ ...names, pronouns: '', born_on: null, language: null }} />
+      <TextField name="email" type="email" label={texts.email} value={email} />
+      <TextField name="phone" type="tel" label={texts.phone} hint={texts.phoneHint} value={phone} />
     </>
   );
 }

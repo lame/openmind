@@ -5,6 +5,7 @@ export const emailsPage = both(
   {
     title: 'Emails',
     mean: 'Write to a group of clients. Only those who agreed to news and offers by email get it, and each email ends with your address and a link to stop them.',
+    sentBy: 'Somebody who may send it does the rest, such as the owner.',
     cannotSend:
       'Emails can be written here, but not sent yet. That needs an email service that takes news and offers. Whoever runs this site can connect one.',
     none: 'There are no emails yet.',
@@ -88,6 +89,7 @@ export const emailsPage = both(
   {
     title: 'Correos',
     mean: 'Escribe a un grupo de clientes. Solo lo reciben quienes aceptaron novedades y ofertas por correo, y cada correo termina con tu dirección y un enlace para dejar de recibirlos.',
+    sentBy: 'Lo envía alguien que puede hacerlo, como el dueño.',
     cannotSend:
       'Aquí ya se pueden escribir correos, pero todavía no enviarlos. Hace falta un servicio de correo que acepte novedades y ofertas. Puede conectarlo quien administra este sitio.',
     none: 'Todavía no hay correos.',

@@ -3,7 +3,7 @@ import { useRead } from '../../api/hooks.ts';
 import { type Cents, cents, ZERO } from '../../domain/cents.ts';
 import { isCode, offOf } from '../../domain/discount.ts';
 import { amountOf, amountText, moneyText } from '../../domain/money.ts';
-import { fullName } from '../../domain/names.ts';
+import { fullName, nameOfRecord } from '../../domain/names.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm } from '../../parts/act.tsx';
@@ -274,7 +274,7 @@ function WorkOut({
           label={texts.forWhom}
           value={client.person_id}
           choices={[
-            [client.person_id, fullName(client.details)],
+            [client.person_id, nameOfRecord(client)],
             ...client.dependents.map((one) => [one.person_id, fullName(one)] as const),
           ]}
         />

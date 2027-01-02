@@ -452,3 +452,54 @@ fn a_reset_for_a_colleague_changes_nothing_without_an_email_of_theirs() {
         assert!(desk.me(&reader).is_ok());
     }
 }
+
+fn a_reader_who_removed_her_email(desk: &Desk) -> String {
+    let reader = a_reader_who_took_over(desk);
+    let contact_point_id = desk.email_id(&reader, HERS);
+    desk.act(Some(&reader), &RemoveMyEmail { contact_point_id })
+        .unwrap();
+    reader
+}
+
+/// A card of theirs is being paid with, and whoever is in could keep that so.
+#[test]
+fn keeping_a_colleague_out_first_makes_way_for_a_reset() {
+    let desk = first_day();
+    let reader = a_reader_who_removed_her_email(&desk);
+    desk.studio.script(
+        "INSERT INTO effects (effect_id, kind, effect_json, class, once_key, repeat, lane, state,
+           run_after, give_up_at, created_at)
+         VALUES ('eff_pays', 'RemoveCard', '{}', 'background', 'pays', 'safe',
+           'cards:mer_00000000010000000000000000:per_00000000050000000000000000', 'running', 0, 1, 0)",
+    );
+    let early = desk.staff(ANA, "early", &reset_for(Some(HERS)));
+    assert_eq!(code(early), Some(ProblemCode::WrongMoment));
+    desk.staff(ANA, "out", &block(id(EVE))).unwrap();
+    assert!(desk.me(&reader).is_err());
+    desk.studio
+        .script("UPDATE effects SET state = 'done' WHERE effect_id = 'eff_pays'");
+    desk.staff(ANA, "reset", &reset_for(Some(HERS))).unwrap();
+    let person_id = id(EVE);
+    desk.staff(ANA, "in", &AllowSignIn { person_id }).unwrap();
+    assert_eq!(desk.signs_in(OTHER), None);
+    assert_eq!(desk.who(&desk.sign_in(HERS)), id(EVE));
+}
+
+#[test]
+fn a_reset_takes_an_email_that_was_taken_away_from_a_client() {
+    let desk = first_day();
+    a_reader_who_removed_her_email(&desk);
+    let client = desk.sign_in(HERS);
+    let person_id = desk.who(&client);
+    assert_ne!(person_id, id(EVE));
+    let taken = desk.staff(ANA, "early", &reset_for(Some(HERS)));
+    assert_eq!(code(taken), Some(ProblemCode::AddressTaken));
+    let contact_point_id = desk.email_id(&client, HERS);
+    let away = RemoveContact {
+        person_id,
+        contact_point_id,
+    };
+    desk.staff(ANA, "away", &away).unwrap();
+    desk.staff(ANA, "reset", &reset_for(Some(HERS))).unwrap();
+    assert_eq!(desk.who(&desk.sign_in(HERS)), id(EVE));
+}

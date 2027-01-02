@@ -15,6 +15,8 @@ interface FieldFacts {
   readonly hint?: string | undefined;
   /** What is wrong with what was typed. */
   readonly wrong?: string | undefined;
+  /** Its name stands before it where there is room, and not above it. */
+  readonly inLine?: boolean | undefined;
   /** It may not stay empty. */
   readonly required?: boolean | undefined;
 }
@@ -35,9 +37,12 @@ const nameLook = ({ required = false }: FieldFacts): string | undefined =>
 
 function Field({ facts, children }: { facts: FieldFacts; children: (ids: Ids) => ReactNode }) {
   const id = useId();
-  const { hint, wrong, required = false } = facts;
+  const { hint, wrong, required = false, inLine = false } = facts;
   return (
-    <div className={style['field']} data-wrong={wrong !== undefined || undefined}>
+    <div
+      className={style[inLine ? 'inLine' : 'field']}
+      data-wrong={wrong !== undefined || undefined}
+    >
       <label className={nameLook(facts)} htmlFor={id}>
         {facts.label}
       </label>

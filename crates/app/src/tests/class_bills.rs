@@ -7,8 +7,8 @@ use openmind_contract::bookings::{
 use openmind_contract::memberships::ListOwed;
 use openmind_contract::products::{CoverageLine, CreateProduct};
 use openmind_contract::sales::{
-    Bills, DeskPayment, DeskTender, LetBillGo, ListMyBills, OrderInfo, Orders, PaySale, SaleLine,
-    StartSale,
+    Bills, DeskPayment, DeskTender, LetBillGo, ListClientOrders, ListMyBills, OrderInfo, Orders,
+    PaySale, SaleLine, StartSale,
 };
 use openmind_core::booking::policy::{
     BookingPolicy, FeeFor, LateRule, MissedRule, UnpaidClass, WithoutPass,
@@ -436,6 +436,22 @@ fn who_pays_for_a_child_gets_the_bill_of_the_class() {
     assert_eq!(mail.len(), 1);
     assert_eq!(mail[0].to.as_str(), "eve@example.com");
     assert_eq!((studio.bills(EVE).len(), studio.bills(GUS).len()), (1, 0));
+    // The desk hears of it with whoever pays. What nobody paid is not among what was bought.
+    let office = &studio.desk.classes.office;
+    let told = |person: u8, unpaid: bool| {
+        let person_id: Id<Person> = id(person);
+        let asked = format!("person_id={person_id}&unpaid={unpaid}");
+        let orders: Orders = read(office.ask::<ListClientOrders>(ANA, pairs(&asked)));
+        orders.items.len()
+    };
+    assert_eq!(
+        [(EVE, true), (EVE, false)].map(|(who, unpaid)| told(who, unpaid)),
+        [1, 0]
+    );
+    assert_eq!(
+        [(FLO, true), (GUS, true)].map(|(who, unpaid)| told(who, unpaid)),
+        [0, 1]
+    );
 }
 
 #[test]

@@ -72,6 +72,7 @@ function Emails({ studios }: { studios: readonly Studio[] }) {
             {(email) => (
               <Facts
                 email={email}
+                canSend={can_send}
                 studio={studios.find(({ studio_id }) => studio_id === email.studio_id)}
               />
             )}
@@ -82,8 +83,17 @@ function Emails({ studios }: { studios: readonly Studio[] }) {
   );
 }
 
-function Facts({ email, studio }: { email: Email; studio: Studio | undefined }) {
+function Facts({
+  email,
+  studio,
+  canSend,
+}: {
+  email: Email;
+  studio: Studio | undefined;
+  canSend: boolean;
+}) {
   const texts = useMessages().emailsPage;
+  const me = useMe();
   const inWords = useMoment(studio?.time_zone ?? 'UTC');
   const { name, state, send_at, people } = email;
   const facts = [
@@ -96,6 +106,7 @@ function Facts({ email, studio }: { email: Email; studio: Studio | undefined }) 
     <>
       {name}
       <Note>{facts.filter(Boolean).join(' · ')}</Note>
+      {canSend && state === 'draft' && !mayDo(me, 'send', email) && <Note>{texts.sentBy}</Note>}
     </>
   );
 }

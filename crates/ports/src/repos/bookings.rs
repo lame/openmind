@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::booking::{Attendance, BookingState, PayWish, Places};
-use openmind_core::id::{AppointmentOption, Booking, Id, Order, Person, Session, Studio};
+use openmind_core::id::{
+    AppointmentOption, Booking, Id, Order, Person, Session, StoredFile, Studio,
+};
 use openmind_core::schedule::Slot;
 use serde::{Deserialize, Serialize};
 
@@ -61,6 +63,7 @@ pub struct RosterRow {
     /// They have attended nothing before.
     pub is_first_visit: bool,
     pub payment: PaidWith,
+    pub photo: Option<Id<StoredFile>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,9 +1,11 @@
 //! The people a company knows, as its staff look them up and keep them.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff::civil::Date;
 use openmind_core::contact::{Email, Phone};
-use openmind_core::id::{ContactPoint, Id, Merchant, Person, Tag};
+use openmind_core::id::{ContactPoint, Id, Merchant, Person, StoredFile, Tag};
 use openmind_core::locale::Locale;
 
 use super::Saved;
@@ -17,6 +19,15 @@ pub struct Details {
     pub pronouns: String,
     pub born_on: Option<Date>,
     pub locale: Option<Locale>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whom {
+    Everyone,
+    /// Nobody who works here.
+    Clients,
+    /// Only who works here.
+    Staff,
 }
 
 /// Whether someone still comes here.
@@ -43,6 +54,7 @@ pub struct DirectoryLine {
     pub phone: Option<Phone>,
     pub tags: Vec<Id<Tag>>,
     pub presence: Presence,
+    pub photo: Option<Id<StoredFile>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -97,10 +109,19 @@ pub struct Page<'a> {
 /// It knows nobody who was erased, or merged into another.
 pub trait DirectoryRepo {
     /// Those who still come, by family name.
-    fn list(&self, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault>;
+    fn list(&self, page: Page<'_>, whom: Whom) -> Result<Vec<DirectoryLine>, DbFault>;
     fn list_tagged(&self, tag: &Id<Tag>, page: Page<'_>) -> Result<Vec<DirectoryLine>, DbFault>;
     /// Whoever has a word with each of these starts. At most four starts are looked at.
     fn find(&self, starts: &[String], most: u32) -> Result<Vec<DirectoryLine>, DbFault>;
+
+    /// The day on which each of them last came, also to the system before this one. Whoever never came
+    /// is left out.
+    fn last_visits(
+        &self,
+        people: &[Id<Person>],
+        now: Timestamp,
+        today: Date,
+    ) -> Result<BTreeMap<Id<Person>, Date>, DbFault>;
 
     fn get(&self, person: &Id<Person>) -> Result<Option<DirectoryRow>, DbFault>;
     fn add(&self, person: &Id<Person>, details: &Details, at: Timestamp) -> Result<(), DbFault>;

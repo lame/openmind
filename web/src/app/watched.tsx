@@ -11,6 +11,15 @@ import { startOf } from '../parts/destinations.ts';
 import { useMe } from '../parts/me.ts';
 import { usePlatform } from '../platform/platform.ts';
 
+/** Who was the last to be there. Whoever comes in next does not go on where someone else stopped. */
+function useLastAtIt(me: ReturnType<typeof useMe>): string | undefined {
+  const [last, setLast] = useState<string>();
+  if (me != null && me.person_id !== last) {
+    setLast(me.person_id);
+  }
+  return last;
+}
+
 /** Shows a page on a computer of the desk only to someone who came in, and while they are there. */
 export function Watched({ children }: { children: ReactNode }) {
   const messages = useMessages();
@@ -39,6 +48,7 @@ export function Watched({ children }: { children: ReactNode }) {
       }
     }
   }, [who, forget]);
+  const atIt = useLastAtIt(isLeft ? null : me);
   useWatch(isLeft ? undefined : me?.desk, onLeft);
   const waiting = <p role="status">{messages.loading}</p>;
   if (me === undefined) {
@@ -49,10 +59,12 @@ export function Watched({ children }: { children: ReactNode }) {
   }
   const goOn = async () => {
     const wanted = pathname === '/sign-in' ? cameFrom(searchStr, origin) : pathname;
-    if (wanted === '/') {
+    const now = await readEarly({ api, queries }, '/api/v1/me');
+    const next = now.type === 'ok' ? now.value : null;
+    const isOther = atIt !== undefined && next !== null && next.person_id !== atIt;
+    if (wanted === '/' || (isOther && pathname !== '/sign-in')) {
       // Whoever works here begins at their own page, as after signing in anywhere else.
-      const now = await readEarly({ api, queries }, '/api/v1/me');
-      await navigate({ to: startOf(now.type === 'ok' ? now.value : null), replace: true });
+      await navigate({ to: startOf(next), replace: true });
     } else if (pathname === '/sign-in') {
       await navigate({ href: wanted, replace: true });
     }

@@ -566,6 +566,8 @@ pub trait EffectRepo {
     /// Whether one with this key is being done, or was. A new one with the key would be left out.
     fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;
     fn is_done(&self, once_key: &str) -> Result<bool, DbFault>;
+    /// Forgets one with this key that nobody tried yet. Whether there was one.
+    fn take_back(&self, once_key: &str) -> Result<bool, DbFault>;
     /// Whether something in this lane is still to be done.
     fn is_busy(&self, lane: &str) -> Result<bool, DbFault>;
     /// What waits in this lane after a try that failed waits no longer.

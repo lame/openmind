@@ -9,7 +9,7 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 - **The manifest** says the version, the schema version, the oldest version that may go straight to this one, whether it is a security release, what is new, the Worker's settings, the two secrets, and each file with its size and SHA-256.
 - **The signature** covers the exact bytes of the manifest, so also every file. It is checked before anything in the manifest is read, and nothing is written to disk before all files are checked. An archive with a file too many, a link or an unsafe path is refused.
 - **Building and signing are two steps.** CI has no key, because anyone may open a pull request. Whoever makes a release builds it, compares the SHA-256 of the manifest if someone else built it too, and signs it on a computer that has the key. The steps are in [ci-and-releases.md](../ci-and-releases.md).
-- `deploy/src/trusted-keys.ts` lists the keys the installer trusts. It is empty until there is a real one.
+- `deploy/src/trusted-keys.ts` lists the keys the installer trusts. It holds one, made on 2027-01-01.
 
 ## Self-hosted
 
@@ -19,7 +19,7 @@ The same signed release runs in both. A test suite runs against both set-ups bef
 
 **Built:** `deploy/src/repository.ts` writes the small repository from a signed release, including its workflow, README and settings. `deploy/src/repository/workflow.ts` holds the workflow that runs `openmind-host propose` once a day. `deploy/src/commands/propose.ts` writes a newer release into a copy and makes the pull request text. `deploy/page/keys.html` makes both secrets in the person's browser, with copy buttons and a recovery sheet to save or print. `tools/release/button.ts` turns a release into the repository and that page, ready to publish. A copied repository keeps the person's name, account, routes, bucket, own variables and observability settings when it takes a new release. The release key in the copy, or one of the installer's trusted keys, must have signed the release. A proposal with a security release says so in its title. The workflow takes the newest `openmind-host` from npm, which may write to the copy, so whoever could publish that package could propose anything. A fixed version would leave each copy with the checks of the day it was made. We accept it, because nothing goes live before a person merges. When the package is published, npm has to be set so that nobody can publish it with a password alone.
 
-**Still to publish:** the public repository that holds a release, the keys page beside it, a release package that the button can fetch, and a real signing key in `deploy/src/trusted-keys.ts`. Until then there is no public button or page. On GitLab no workflow runs, so the person runs `openmind-host propose --folder .` to take a new release.
+**Still to publish:** the public repository that holds a release, the keys page beside it, and a release package that the button can fetch. Until then there is no public button or page. On GitLab no workflow runs, so the person runs `openmind-host propose --folder .` to take a new release.
 
 **Way 2, in a terminal:**
 

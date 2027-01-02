@@ -518,6 +518,17 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         self.0.rows(sql, &values, order)
     }
 
+    fn owed_for(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault> {
+        let sql = orders!(
+            "WHERE state = 'awaiting_payment' AND channel = 'billing' AND order_id IN
+               (SELECT order_id FROM orders WHERE buyer_id = ?1
+                UNION SELECT order_id FROM order_lines WHERE for_person_id = ?1)
+             ORDER BY number LIMIT ?2"
+        );
+        let values = [person.as_str().into(), i64::from(most).into()];
+        self.0.rows(sql, &values, order)
+    }
+
     fn owed_to(
         &self,
         studio: &Id<Studio>,

@@ -240,6 +240,9 @@ pub trait OrderRepo {
     fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault>;
     /// The bills of this person for private sessions, classes and fees that nobody paid yet, the oldest first.
     fn open_bills(&self, buyer: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    /// Every bill that this person has to pay, or that is for something of theirs, and that nobody
+    /// paid yet, the oldest first.
+    fn owed_for(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
     /// The bills of a studio that nobody paid yet, the oldest first.
     fn owed_to(
         &self,

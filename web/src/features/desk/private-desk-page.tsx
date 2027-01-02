@@ -5,6 +5,7 @@ import { clockText, dayIn, later, momentOn } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
+import { useDeskHead } from '../../parts/desk-tabs.tsx';
 import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { NotLiveYet } from '../../parts/not-live.tsx';
@@ -31,7 +32,7 @@ export function PrivateDeskPage({
   const texts = useMessages().deskPage;
   const me = useMe();
   return (
-    <Page title={texts.private}>
+    <Page title={texts.private} head={useDeskHead()}>
       <NotLiveYet />
       <OwnStudio chosen={chosen} onPick={onStudio}>
         {(studio) => {
@@ -69,7 +70,10 @@ function BookOne({ studio }: { studio: Studio }) {
               needs={() => ['day', 'time']}
               read={(typed) => ({
                 ...read(typed),
-                starts_at: momentOn(zone, { day: typed.text('day'), time: typed.text('time') }),
+                starts_at: momentOn(zone, {
+                  day: typed.text('day'),
+                  time: typed.text('time'),
+                }),
                 pass_id: null,
                 pays_at_desk: typed.isOn('pays_at_desk'),
               })}
@@ -208,7 +212,10 @@ function Offer({ studio, open, worksDesk }: AtDesk & { open: OpenRequest }) {
               type: 'offer',
               starts_at:
                 typed.maybe('wished') ??
-                momentOn(studio.time_zone, { day: typed.text('day'), time: typed.text('time') }),
+                momentOn(studio.time_zone, {
+                  day: typed.text('day'),
+                  time: typed.text('time'),
+                }),
               instructor_id: typed.text('answer.instructor_id'),
             },
             note: typed.text('note'),
