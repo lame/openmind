@@ -4,6 +4,24 @@
   border-bottom: 1px solid var(--line);
 }
 
+.staff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  padding: 0.5rem var(--gap);
+  border-bottom: 1px solid var(--line);
+}
+
+.staff > .home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
 .home {
   margin-inline-end: auto;
   font-weight: 700;

@@ -241,7 +241,7 @@ impl Query for ListClientOrders {
         name: "list_client_orders",
         path: "/api/v1/people/orders",
         title: "What a client bought",
-        description: "The last 50 orders that a person paid for, or got something from.",
+        description: "The last 50 orders that a person paid for, or got something from, or the bills for them that nobody has paid yet.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::ReadMoney),
     };
@@ -249,6 +249,7 @@ impl Query for ListClientOrders {
     fn example() -> Self {
         Self {
             person_id: Id::example(1),
+            unpaid: false,
         }
     }
 
@@ -261,7 +262,13 @@ impl Query for ListClientOrders {
         let studios = repos.places().studios()?.into_iter().map(|one| one.id);
         let studios = studios.filter(|id| require(ask.actor, &sees_sales(id)).is_ok());
         let studios: Vec<_> = studios.collect();
-        let rows = repos.orders().of_person(&self.person_id, &studios, MOST)?;
+        let rows = if self.unpaid {
+            let mut bills = repos.orders().owed_for(&self.person_id, MOST)?;
+            bills.retain(|bill| studios.contains(&bill.studio));
+            bills
+        } else {
+            repos.orders().of_person(&self.person_id, &studios, MOST)?
+        };
         all(rows, repos, ask.now)
     }
 }

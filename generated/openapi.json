@@ -1806,6 +1806,21 @@
           }
         ]
       },
+      "AtDesk": {
+        "properties": {
+          "items": {
+            "description": "Those who fit best, at most six.",
+            "items": {
+              "$ref": "#/components/schemas/PersonAtDesk"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "AtReader": {
         "properties": {
           "order": {
@@ -3345,6 +3360,22 @@
           "hours_version",
           "rules",
           "rules_version"
+        ],
+        "type": "object"
+      },
+      "BookingAtDesk": {
+        "properties": {
+          "check_in_open": {
+            "description": "They can be checked in now.",
+            "type": "boolean"
+          },
+          "visit": {
+            "$ref": "#/components/schemas/Visit"
+          }
+        },
+        "required": [
+          "visit",
+          "check_in_open"
         ],
         "type": "object"
       },
@@ -24137,6 +24168,42 @@
           }
         ]
       },
+      "PersonAtDesk": {
+        "description": "A person with what the desk needs to know of them right now.",
+        "properties": {
+          "bookings": {
+            "description": "In this studio, until a week from now. The soonest first.",
+            "items": {
+              "$ref": "#/components/schemas/BookingAtDesk"
+            },
+            "type": "array"
+          },
+          "missing_forms": {
+            "description": "What they still have to sign before what they have booked.",
+            "items": {
+              "$ref": "#/components/schemas/MissingForm"
+            },
+            "type": "array"
+          },
+          "passes": {
+            "description": "Only those that can be used now.",
+            "items": {
+              "$ref": "#/components/schemas/PassInfo"
+            },
+            "type": "array"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonLine"
+          }
+        },
+        "required": [
+          "person",
+          "passes",
+          "bookings",
+          "missing_forms"
+        ],
+        "type": "object"
+      },
       "PersonCreated": {
         "properties": {
           "person_id": {
@@ -44784,6 +44851,73 @@
         "x-studio-sites": false
       }
     },
+    "/api/v1/desk/find": {
+      "get": {
+        "description": "Those a search finds, or one person, each with the passes they can use, what they have booked in this studio for the next week, and the forms they still have to sign.",
+        "operationId": "find_at_desk",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "person_id",
+            "required": false,
+            "schema": {
+              "default": null,
+              "pattern": "^per_[0-9a-z]{26}$",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": null,
+              "description": "The start of a name, an email, or the end of a phone number. At least two letters.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "studio_id",
+            "required": true,
+            "schema": {
+              "pattern": "^stu_[0-9a-z]{26}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AtDesk"
+                }
+              }
+            },
+            "description": "Done"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem"
+          }
+        },
+        "summary": "Find a person at the desk",
+        "x-studio-sites": false
+      }
+    },
     "/api/v1/desk/forgive": {
       "post": {
         "description": "Lets a late cancel or a missed visit pass. The visit goes back to the pass it came from.",
@@ -60434,7 +60568,7 @@
     },
     "/api/v1/people/orders": {
       "get": {
-        "description": "The last 50 orders that a person paid for, or got something from.",
+        "description": "The last 50 orders that a person paid for, or got something from, or the bills for them that nobody has paid yet.",
         "operationId": "list_client_orders",
         "parameters": [
           {
@@ -60444,6 +60578,16 @@
             "schema": {
               "pattern": "^per_[0-9a-z]{26}$",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unpaid",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Instead, the bills that nobody has paid yet, the oldest first.",
+              "type": "boolean"
             }
           }
         ],

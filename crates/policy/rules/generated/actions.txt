@@ -411,6 +411,7 @@ set_my_reminders: by.about of.owner of.family hidden people.only
 list_my_bookings: by.about of.owner of.family hidden scope.my_schedule
 list_my_passes: by.about of.owner of.family hidden scope.my_schedule
 get_roster: by.about pages.ours scope.read_people
+find_at_desk: at.people.view pages.ours scope.read_people
 book_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 cancel_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 change_class_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious

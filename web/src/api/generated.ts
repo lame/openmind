@@ -2582,6 +2582,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/desk/find": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Find a person at the desk
+         * @description Those a search finds, or one person, each with the passes they can use, what they have booked in this studio for the next week, and the forms they still have to sign.
+         */
+        readonly get: operations["find_at_desk"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/desk/forgive": {
         readonly parameters: {
             readonly query?: never;
@@ -8371,7 +8391,7 @@ export interface paths {
         };
         /**
          * What a client bought
-         * @description The last 50 orders that a person paid for, or got something from.
+         * @description The last 50 orders that a person paid for, or got something from, or the bills for them that nobody has paid yet.
          */
         readonly get: operations["list_client_orders"];
         readonly put?: never;
@@ -11945,6 +11965,10 @@ export interface components {
             readonly session_id: string;
             readonly studio_id: string;
         };
+        readonly AtDesk: {
+            /** @description Those who fit best, at most six. */
+            readonly items: readonly components["schemas"]["PersonAtDesk"][];
+        };
         readonly AtReader: {
             readonly order: components["schemas"]["OrderInfo"];
             /** @description The last try at a reader. `None`: there was none. */
@@ -12474,6 +12498,11 @@ export interface components {
             readonly studio_id: string;
             /** @default refuse */
             readonly when_full: components["schemas"]["WhenFull"];
+        };
+        readonly BookingAtDesk: {
+            /** @description They can be checked in now. */
+            readonly check_in_open: boolean;
+            readonly visit: components["schemas"]["Visit"];
         };
         readonly BookingCancelled: {
             /**
@@ -18577,6 +18606,16 @@ export interface components {
         };
         /** @description What a role can hold. Each one comes with the first command that needs it. */
         readonly Permission: ("company.edit" | "connections.edit" | "roles.edit" | "schedule.view" | "schedule.edit" | "offer.edit" | "people.view" | "people.edit" | "money.refund" | "money.view" | "money.edit" | "marketing.edit" | "marketing.approve") | "upkeep.act" | "people.sensitive" | "bookings.edit" | "passes.adjust" | "sales.create" | "reports.view" | "tasks.edit" | "tasks.approve" | "team.view" | "team.edit" | "pay.view" | "pay.edit";
+        /** @description A person with what the desk needs to know of them right now. */
+        readonly PersonAtDesk: {
+            /** @description In this studio, until a week from now. The soonest first. */
+            readonly bookings: readonly components["schemas"]["BookingAtDesk"][];
+            /** @description What they still have to sign before what they have booked. */
+            readonly missing_forms: readonly components["schemas"]["MissingForm"][];
+            /** @description Only those that can be used now. */
+            readonly passes: readonly components["schemas"]["PassInfo"][];
+            readonly person: components["schemas"]["PersonLine"];
+        };
         readonly PersonCreated: {
             readonly person_id: string;
         };
@@ -27750,6 +27789,39 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly find_at_desk: {
+        readonly parameters: {
+            readonly query: {
+                readonly person_id?: string | null;
+                readonly search?: string | null;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AtDesk"];
                 };
             };
             /** @description A problem */
@@ -39268,6 +39340,7 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly person_id: string;
+                readonly unpaid?: boolean;
             };
             readonly header?: never;
             readonly path?: never;

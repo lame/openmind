@@ -72,7 +72,8 @@ export function OpenStudio({
   );
 }
 
-function OneOf<One extends { readonly studio_id: string; readonly name: string }>({
+/** One of these, and a way to the others. Nothing if there are none. */
+export function OneOf<One extends { readonly studio_id: string; readonly name: string }>({
   studios,
   chosen,
   onPick,

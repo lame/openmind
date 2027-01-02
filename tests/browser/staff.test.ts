@@ -8,6 +8,7 @@ import {
   localTime,
   makeClient,
   makeService,
+  nowMs,
   type Person,
   soon,
 } from '../worker/journeys/cast.ts';
@@ -70,25 +71,92 @@ test('the desk takes in someone new, sells a pass and checks them in', async ({ 
   await expect(heading(page, 'Willa Walker')).toBeVisible();
   await check('a client');
 
-  await goTo(desk, 'Sell');
+  await goTo(desk, 'Desk', 'Sell');
   await pick(desk, 'Willa');
   await hands.press(button(page, 'Add Ten visits'));
   await check('what they take');
   await hands.press(button(page, 'Work out the total'));
-  await hands.press(button(page, 'They paid $150.00'));
+  await hands.press(button(page, 'Cash'));
   await expect(heading(page, /^Sale \d+$/)).toBeVisible();
   await check('a sale');
 
   await page.goto(`/today?day=${when.day}`);
-  await hands.press(button(page, /^Who comes: .*Desk flow/));
+  await hands.press(button(page, /Desk flow: Who comes$/));
   await hands.press(button(page, 'Book someone'));
-  await pick(desk, 'Willa');
+  await hands.type(page.getByRole('dialog').getByLabel('Name, email or phone'), 'Willa');
+  await expect(inDialog(page, /^Book: Willa Walker/)).toBeVisible();
   await check('booking someone');
-  await hands.press(inDialog(page, 'Book someone'));
+  await hands.press(inDialog(page, /^Book: Willa Walker/));
   await expect(line(page, 'Willa Walker')).toContainText('Booked · First visit');
   await check('who comes');
   await hands.press(button(page, 'Check in: Willa Walker'));
   await expect(line(page, 'Willa Walker')).toContainText('Here');
+});
+
+test('the desk takes in a walk-in without leaving the page', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Walk flow' });
+  const starts = soon();
+  const when = { day: localDay(starts), time: localTime(starts), capacity: 5 };
+  await classOn(owner, { studio_id, service_id, ...when });
+  await sellPack(desk, await makeClient(owner, 'Packer'));
+
+  await sitsDown(await cast.hires('Dot', 'front_desk'), '/today');
+  const search = page.getByLabel('Who is here? Name, email or phone');
+  await hands.type(search, 'wes wood');
+  await hands.press(button(page, 'Add wes wood as a new client'));
+  await check('a new client at the desk');
+  await hands.press(inDialog(page, 'Save'));
+  await expect(heading(page, 'Wes Wood')).toBeVisible();
+  await expect(page.getByText('No pass.')).toBeVisible();
+  await check('a person at the desk');
+
+  await hands.press(button(page, 'Sell: Wes Wood'));
+  await hands.press(inDialog(page, '$150.00: Ten visits'));
+  await expect(inDialog(page, 'Cash')).toBeVisible();
+  await check('a quick sale');
+  await hands.press(inDialog(page, 'Cash'));
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(line(page, 'Ten visits')).toContainText('10 visits left');
+
+  await hands.press(button(page, 'Book a class'));
+  if (when.day !== localDay(nowMs())) {
+    await hands.press(inDialog(page, 'Day after'));
+  }
+  await hands.press(inDialog(page, /^Book: Wes Wood, .*Walk flow/));
+  await expect(button(page, /^Cancel the booking: .*Walk flow/)).toBeVisible();
+  await hands.type(search, 'wes');
+  await expect(button(page, /^Check in: Wes Wood/)).toBeVisible();
+  await check('who is found');
+  await search.press('Enter');
+  await expect(page.getByText(/^Wes Wood is here: .*Walk flow$/)).toBeVisible();
+});
+
+test('the desk answers a client from their own page', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Page flow' });
+  const starts = soon();
+  const when = { day: localDay(starts), time: localTime(starts), capacity: 5 };
+  const session_id = await classOn(owner, { studio_id, service_id, ...when });
+  const person_id = await makeClient(owner, 'Petra', 'petra@example.com');
+  await book(owner, { studio_id, session_id, person_id });
+
+  await sitsDown(await cast.hires('Dora', 'front_desk'), '/clients');
+  await hands.type(page.getByLabel('Name, email or the end of a phone number'), 'Petra');
+  await hands.press(button(page, 'Search'));
+  await hands.press(page.getByRole('link', { name: /^Petra/ }));
+  await expect(line(page, 'Page flow').first()).toContainText('Still to pay');
+  await check('a client with something to pay');
+  await hands.press(button(page, /^Check in: .*Page flow$/));
+  await expect(button(page, /^Not here after all: .*Page flow$/)).toBeVisible();
+  if (await button(page, /^Visits/).isVisible()) {
+    await hands.press(button(page, /^Visits/));
+  }
+  await hands.press(page.getByRole('link', { name: 'About', exact: true }));
+  await expect(heading(page, 'Details')).toBeVisible();
+  await expect(button(page, /^Not here after all: .*Page flow$/)).toBeVisible();
 });
 
 test('the desk counts the cash', async ({ desk }) => {
@@ -139,7 +207,7 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
 
   await sitsDown(uma, '/today');
-  await goTo(desk, 'Substitutes');
+  await goTo(desk, 'Schedule', 'Substitutes');
   await expect(line(page, 'Cover flow')).toContainText('Note: I have a cold');
   await check('someone asks for a substitute');
   await hands.press(button(page, /^I can give it: Cover flow/));
@@ -227,7 +295,7 @@ async function writesPost(desk: Desk, mara: Person): Promise<void> {
   await hands.press(inDialog(page, 'Save'));
   await expect(line(page, 'Harbour Facebook')).toBeVisible();
 
-  await goTo(desk, 'Posts', 'Marketing');
+  await goTo(desk, 'Marketing', 'Posts');
   await hands.press(button(page, 'Write a post'));
   await page.getByLabel('What kind of post').selectOption('Only text');
   await hands.type(page.getByLabel('Text', { exact: true }), POST);
@@ -248,7 +316,7 @@ test('a marketer writes a post and an email, and a manager approves both', async
   const mara = await cast.hires('Mara', 'marketer');
   const miles = await cast.hires('Miles', 'manager');
   await writesPost(desk, mara);
-  await goTo(desk, 'Emails', 'Marketing');
+  await goTo(desk, 'Marketing', 'Emails');
   await hands.press(button(page, 'Write an email'));
   await hands.type(page.getByLabel('Name'), 'Winter news');
   await hands.type(page.getByLabel('Subject'), 'Winter workshop');
@@ -268,7 +336,7 @@ test('a marketer writes a post and an email, and a manager approves both', async
   // Without a time of their own it goes out a day from now.
   await page.goto(`/marketing?day=${dayPlus(localDay(), 1)}`);
   await expect(page.getByRole('button').filter({ hasText: POST })).toContainText('Planned');
-  await goTo(desk, 'Emails', 'Marketing');
+  await goTo(desk, 'Marketing', 'Emails');
   await hands.press(button(page, 'Approve and send: Winter news'));
   await check('approving an email');
   await hands.press(inDialog(page, 'Approve and send'));
@@ -357,7 +425,7 @@ test('a client changes a class, moves a session, and sees what a late cancel cos
   await sitsDown(await cast.hires('Dick', 'front_desk'), `/clients/${mia.person_id}`);
   await expect(line(page, 'Near flow')).toContainText(gone);
   await page.goto(`/today?day=${day}`);
-  await hands.press(button(page, /^Who comes: .*Late flow/));
+  await hands.press(button(page, /Late flow: Who comes$/));
   await hands.press(button(page, 'More: Mia Client'));
   await hands.press(inDialog(page, 'Change the class'));
   await expect(page.getByRole('dialog').getByRole('status')).toContainText(/Now.*Late flow.*New/);

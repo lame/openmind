@@ -66,7 +66,7 @@ it('asks for a card at the reader until it is paid', async () => {
   await press('Ask for a card, $50.00');
   expect(await screen.findByText(/Front desk asks for a card for \$50\.00/)).toBeTruthy();
   // Nothing else can be pressed meanwhile, so it is not paid twice.
-  expect(screen.queryByText('They paid $50.00')).toBeNull();
+  expect(screen.queryByText('To pay: $50.00. How did they pay?')).toBeNull();
   expect(await screen.findByText(/^Paid/)).toBeTruthy();
   expect(inputs(sent, SEND)).toEqual([{ order_id: 'ord_1', reader_id: 'rdr_1' }]);
 });
@@ -75,7 +75,7 @@ it('says why no card was taken, and offers every way again', async () => {
   open('/sales/ord_1', { ...desk, '/api/v1/desk/sale': waiting, [CHECK]: over('reader_off') });
   expect(await screen.findByText(/The reader is off/)).toBeTruthy();
   expect(await screen.findByText('Ask for a card, $50.00')).toBeTruthy();
-  expect(screen.getByText('They paid $50.00')).toBeTruthy();
+  expect(screen.getByText('To pay: $50.00. How did they pay?')).toBeTruthy();
   expect(screen.getByText('Call it off')).toBeTruthy();
 });
 
@@ -112,9 +112,9 @@ it('offers no other way to pay before it knows what the reader did', async () =>
   });
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(screen.getByText(/we ask what became of the card/)).toBeTruthy();
-  expect(screen.queryByText('They paid $50.00')).toBeNull();
+  expect(screen.queryByText('To pay: $50.00. How did they pay?')).toBeNull();
   expect(await screen.findByText('The card was declined.')).toBeTruthy();
-  expect(await screen.findByText('They paid $50.00')).toBeTruthy();
+  expect(await screen.findByText('To pay: $50.00. How did they pay?')).toBeTruthy();
 });
 
 it('can be stopped only while that is possible', async () => {
@@ -141,6 +141,6 @@ it('lets the desk choose among several readers, and shows none where there is no
   });
   cleanup();
   open('/sales/ord_1', { ...desk, '/api/v1/desk/readers': { items: [] } });
-  expect(await screen.findByText('They paid $50.00')).toBeTruthy();
+  expect(await screen.findByText('To pay: $50.00. How did they pay?')).toBeTruthy();
   expect(screen.queryByText(/Ask for a card/)).toBeNull();
 });

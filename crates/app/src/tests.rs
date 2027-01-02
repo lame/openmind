@@ -733,6 +733,7 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     ("cancel_booking", ProblemCode::NotFound),
     ("list_classes_to_change_to", ProblemCode::NotFound),
     ("change_class", ProblemCode::NotFound),
+    ("find_at_desk", ProblemCode::NotFound),
     ("get_roster", ProblemCode::NotFound),
     ("book_for_client", ProblemCode::NotFound),
     ("cancel_for_client", ProblemCode::NotFound),

@@ -16,6 +16,7 @@ import { imports } from './texts/import.ts';
 import { joining } from './texts/joining.ts';
 import { marketing } from './texts/marketing.ts';
 import { moving } from './texts/moving.ts';
+import { menu } from './texts/menu.ts';
 import { notes } from './texts/notes.ts';
 import { options } from './texts/options.ts';
 import { products } from './texts/products.ts';
@@ -80,4 +81,5 @@ export const staff = (language: AppLanguage) => ({
   videosOfficePage: videosOffice[language],
   onlinePage: online[language],
   outagesAtWork: outagesAtWork[language],
+  staffMenu: menu[language],
 });

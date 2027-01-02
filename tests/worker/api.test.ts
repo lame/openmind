@@ -364,6 +364,7 @@ it("runs every action's example on the platform's database", async () => {
     'list_classes_to_change_to failed: NotFound',
     'change_class failed: NotFound',
     'get_roster failed: NotFound',
+    'find_at_desk failed: NotFound',
     'book_for_client failed: NotFound',
     'cancel_for_client failed: NotFound',
     'change_class_for_client failed: NotFound',

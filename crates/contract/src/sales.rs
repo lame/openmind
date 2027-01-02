@@ -196,6 +196,9 @@ pub struct GetOrder {
 #[serde(deny_unknown_fields)]
 pub struct ListClientOrders {
     pub person_id: Id<Person>,
+    /// Instead, the bills that nobody has paid yet, the oldest first.
+    #[serde(default)]
+    pub unpaid: bool,
 }
 
 /// What the caller, or someone they look after, paid for.

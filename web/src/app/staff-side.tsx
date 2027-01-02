@@ -1,42 +1,12 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useMessages } from '../i18n/context.ts';
+import { isForStaff } from '../parts/destinations.ts';
 import { useMe } from '../parts/me.ts';
-
-/** The first parts of the paths that belong to the staff, and where the app opens the staff side. */
-const STAFF_PAGES: ReadonlySet<string> = new Set([
-  'today',
-  'private',
-  'courses',
-  'online',
-  'calendar',
-  'substitutes',
-  'clients',
-  'sell',
-  'sales',
-  'books',
-  'cash',
-  'proposals',
-  'accounts',
-  'settings',
-  'websites',
-  'variables',
-  'board',
-  'hours',
-  'reports',
-  'staff-pay',
-  'marketing',
-]);
 
 /** Paying, consent, a link in an email and the account are never left by themselves, because
  * the person came there for something else. */
-const leadsThere = (pathname: string): boolean => {
-  if (pathname === '/' || pathname === '/videos/manage') {
-    return true;
-  }
-  const first = pathname.split('/')[1] ?? '';
-  return STAFF_PAGES.has(first);
-};
+const leadsThere = (pathname: string): boolean => pathname === '/' || isForStaff(pathname);
 
 const exemptFromLine = (pathname: string): boolean =>
   pathname === '/staff-side' ||

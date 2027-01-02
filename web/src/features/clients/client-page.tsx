@@ -18,6 +18,7 @@ import { HistoryOf } from './history.tsx';
 import { JoinWith, type OnJoined } from './joining.tsx';
 import { MembershipsOf } from './memberships.tsx';
 import { NewsOf } from './news-of.tsx';
+import { NowOf } from './now.tsx';
 import { type Part, PARTS } from './part.ts';
 import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
@@ -48,6 +49,7 @@ export function ClientPage({
         {(person) => (
           <>
             <Reached person={person} canEdit={canEdit} />
+            <NowOf person={personId} isHere={!person.archived} />
             <Parts person={personId} open={part} />
             <OnePart part={part} person={person} canEdit={canEdit} {...leaving} />
           </>

@@ -309,6 +309,7 @@ agents: with ReadPeople
   get_live_guests *
   list_course_people *
   get_late_cost *
+  find_at_desk
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: nobody
 sign-in: usual

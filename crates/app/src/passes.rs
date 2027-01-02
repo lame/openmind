@@ -180,7 +180,11 @@ pub fn told(pass: NamedPass, today: Date) -> PassInfo {
     }
 }
 
-fn all_of(person: &Id<Person>, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
+pub(crate) fn held_by(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Passes, Stop> {
     let today = earliest_today(repos, ask.now)?;
     let passes = repos.passes().of(person)?;
     Ok(Passes {
@@ -214,7 +218,7 @@ impl Query for ListMyPasses {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
-        all_of(
+        held_by(
             &on_behalf_of(self.person_id.as_ref(), repos, ask)?,
             repos,
             ask,
@@ -244,6 +248,6 @@ impl Query for ListClientPasses {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Passes, Stop> {
-        all_of(&self.person_id, repos, ask)
+        held_by(&self.person_id, repos, ask)
     }
 }

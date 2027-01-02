@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
+import { cents } from '../../domain/cents.ts';
 import { office } from '../../testing/harbour-week.ts';
 import { ana, open, press, refused, type } from '../../testing/screen.tsx';
 
@@ -270,7 +271,10 @@ it('tags a client, gives a level and archives them', async () => {
 it('lets someone who may only look change nothing', async () => {
   const me = { ...ana, permissions: [{ permission: 'people.view', studio_id: 'stu_1' }] };
   open('/clients/per_5?part=about', { ...answers, '/api/v1/me': me });
-  const buttons = () => screen.queryAllByRole('button').map((one) => one.textContent);
+  const buttons = () =>
+    within(screen.getByRole('main'))
+      .queryAllByRole('button')
+      .map((one) => one.textContent);
   // Without the button that the folded tabs would be.
   expect((await screen.findAllByText('dee@example.com')).length).toBe(2);
   expect(buttons()).toEqual([]);
@@ -415,4 +419,81 @@ it('opens on their visits, each with a way to its class for whoever works the de
     'mailto:dee@example.com',
   );
   expect(document.title).toMatch(/^Visits · Dee Moss/);
+});
+
+it('says on top what they owe in every studio, and who works the desk acts there', async () => {
+  const none = cents(0);
+  const bill = (
+    number: number,
+    more: Partial<Schemas['OrderInfo']> = {},
+  ): Schemas['OrderInfo'] => ({
+    at_desk: false,
+    time_zone: 'America/New_York',
+    currency: 'USD',
+    subtotal: cents(2500),
+    discount: none,
+    tax: none,
+    tip: none,
+    tip_refunded: none,
+    created_at: '2027-01-05T14:00:00Z',
+    lines: [],
+    payments: [],
+    still_booked: 0,
+    refunds: [],
+    order_id: `ord_${number}`,
+    number,
+    studio_id: 'stu_1',
+    state: 'awaiting_payment',
+    buyer_id: 'per_5',
+    buyer_name: 'Dee Moss',
+    total: cents(2500),
+    paid_at: null,
+    pay_by: '2027-01-20',
+    session_at: '2027-01-04T14:30:00Z',
+    ...more,
+  });
+  const unpaid = [
+    bill(1),
+    bill(2, { studio_id: 'stu_2', buyer_id: 'per_6', buyer_name: 'Eli Moss' }),
+    bill(3),
+    bill(4),
+  ];
+  const works = (studio_id: string, ...rights: Schemas['Permission'][]) => ({
+    ...desk,
+    permissions: [...desk.permissions, ...rights.map((permission) => ({ permission, studio_id }))],
+  });
+  const found = { person: line('per_5', 'Dee'), passes: [], bookings: [], missing_forms: [] };
+  const all = {
+    ...office,
+    ...answers,
+    '/api/v1/people/orders': { items: unpaid },
+    '/api/v1/desk/find': { items: [found] },
+  };
+  const top = () => screen.findByRole('region', { name: 'At a glance' });
+  const me = works('stu_1', 'bookings.edit', 'sales.create');
+  open('/clients/per_5?part=notes', { ...all, '/api/v1/me': me });
+  expect(await within(await top()).findByText('No pass.')).toBeTruthy();
+  const links = within(await top()).getAllByRole('link', { name: /^Take the money: / });
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '/sales/ord_1',
+    '/sales/ord_2',
+    '/sales/ord_3',
+  ]);
+  expect(screen.getAllByText('$25.00 to pay').length).toBe(3);
+  expect(screen.getAllByText(/Eli Moss · to be paid by January 20, 2027/).length).toBe(1);
+  await press('1 more to pay');
+  expect(screen.getAllByText('$25.00 to pay').length).toBe(4);
+  cleanup();
+
+  // In a studio that is not theirs, or for someone who was put away, there is nothing to do.
+  const dees = { ...dee, archived: true };
+  for (const other of [
+    { '/api/v1/me': works('stu_9', 'bookings.edit', 'sales.create') },
+    { '/api/v1/me': me, '/api/v1/people/one': dees },
+  ]) {
+    open('/clients/per_5?part=notes', { ...all, ...other });
+    expect(await screen.findAllByText('$25.00 to pay')).toBeTruthy();
+    expect(screen.queryByText('No pass.')).toBeNull();
+    cleanup();
+  }
 });

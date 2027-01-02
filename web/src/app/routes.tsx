@@ -39,7 +39,7 @@ import { ShowSecond } from '../features/sign-in/again.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
-import { can } from '../parts/me.ts';
+import { isForStaff, loadsAnew, startOf } from '../parts/destinations.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
 import { NotLoaded } from '../ui/not-loaded.tsx';
@@ -97,6 +97,13 @@ const home = createRoute({
       />
     );
   },
+});
+
+const Start = lazyRouteComponent(() => import('../features/start/start-page.tsx'), 'StartPage');
+const start = createRoute({
+  getParentRoute: () => root,
+  path: '/home',
+  component: () => <Start />,
 });
 
 const Visits = lazyRouteComponent(
@@ -181,7 +188,12 @@ const today = createRoute({
   path: '/today',
   validateSearch: (search: Record<string, unknown>): DeskPlace => {
     const session = text(search['session']);
-    return { ...readPlace(search), ...(session !== '' && { session }) };
+    const person = text(search['person']);
+    return {
+      ...readPlace(search),
+      ...(session !== '' && { session }),
+      ...(person !== '' && { person }),
+    };
   },
   component: function TodayRoute() {
     const navigate = useNavigate();
@@ -1069,12 +1081,6 @@ const setUp = createRoute({
   },
 });
 
-/** Where someone goes on who wanted no page in particular: the staff to their day. */
-async function startOf(from: Parameters<typeof readEarly>[0]): Promise<string> {
-  const me = await readEarly(from, '/api/v1/me');
-  return me.type === 'ok' && can(me.value, 'schedule.view') ? '/today' : '/';
-}
-
 /** Goes where the person wanted to go before they signed in. */
 function useGoOn(): (wanted: string) => Promise<void> {
   const { history } = useRouter();
@@ -1082,8 +1088,10 @@ function useGoOn(): (wanted: string) => Promise<void> {
   const api = useApi();
   const queries = useQueryClient();
   return async (wanted) => {
-    const address = wanted === '/' ? await startOf({ api, queries }) : wanted;
-    if (address.startsWith('/pay/')) {
+    // Whoever wanted no page in particular goes to their own start.
+    const me = wanted === '/' ? await readEarly({ api, queries }, '/api/v1/me') : undefined;
+    const address = me === undefined ? wanted : startOf(me.type === 'ok' ? me.value : null);
+    if (loadsAnew(address)) {
       leave(address);
     } else {
       history.replace(address);
@@ -1209,16 +1217,27 @@ const staffSide = createRoute({
   component: function StaffSideRoute() {
     const { searchStr } = useLocation();
     const { origin } = usePlatform();
+    const { history } = useRouter();
     const goOn = useGoOn();
+    const target = staffSideTarget(searchStr, origin);
     const goTo = () => {
-      void goOn(staffSideTarget(searchStr, origin));
+      void goOn(target);
     };
-    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={goTo} />;
+    const later = () => {
+      // Loaded anew, a page of the staff would not know that they were led here, and do it again.
+      if (isForStaff(target.split(/[?#]/)[0] ?? '')) {
+        history.replace(target);
+      } else {
+        goTo();
+      }
+    };
+    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={later} />;
   },
 });
 
 const routeTree = root.addChildren([
   home,
+  start,
   bookings,
   book,
   today,

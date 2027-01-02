@@ -120,6 +120,8 @@ to change **before** the first studio.
 - The last visit in that list is the last class that is over and that they had a place in, also if nobody checked them in.
 - The page of a client has parts, and the address says which is open: Visits, Purchases, Notes, About and Account. What is rarely
   done and hard to undo (keep out, join, archive, delete) is together under Account.
+- On top of that page stands what is asked first: what they owe, what they come with, missing forms and what they have booked.
+  They owe what there is a bill for. A visit that only waits to be paid gets its bill a day later, and may have been paid elsewhere.
 
 ### Signing in
 
@@ -215,6 +217,8 @@ to change **before** the first studio.
 
 ### Tools
 
+- The staff have a menu of at most eight groups, and the pages of a group only once it is open. A role begins where its work is: the desk at the day, whoever leads at Home. We did not fold everything behind one button: what is used all day has to be one tap away.
+- Every page that someone goes to by itself stands once in `web/src/parts/destinations.ts`. Its key is kept for favorites, so it never changes. After an action, a button waits for what the page shows, not for the menu around it.
 - Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
   value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to
   the browser through the API description, and add no crate to the Worker.
@@ -263,3 +267,5 @@ to change **before** the first studio.
 - Someone who came to a class and never paid gets a bill a day later, for the cheapest single visit that is sold for that class, because
   that is the least they would have paid at the desk. The email is on by default, as for a private session, and each studio can turn it
   off. A class for which no single visit is sold makes no bill: a share of a pack or a membership would be a price that nobody was told.
+- At the front desk, a press on a way to pay takes the whole amount at once. A sale that was noted wrongly is paid back from its page.
+- A booking at the desk uses a pass that fits, and without one they pay there. Nobody is asked first.

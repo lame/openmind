@@ -210,12 +210,12 @@ it('says so when nobody taught and nobody was new', async () => {
 
 it('is in the menu only for who may see it', async () => {
   open('/', reporting());
-  expect(await screen.findByRole('link', { name: 'Reports' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Money' })).toBeTruthy();
   cleanup();
   open('/reports', reporting(['people.view']));
   await screen.findByText('There is no studio whose reports you may see.');
   await waitFor(() => {
-    expect(screen.queryByRole('link', { name: 'Reports' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Money' })).toBeNull();
   });
 });
 

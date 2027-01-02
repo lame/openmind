@@ -9,7 +9,7 @@ import { OpenStudio } from '../../parts/own-studios.tsx';
 import { PersonPicker } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Button, Note, Page, Row, Section } from '../../ui/page.tsx';
-import { TakePayment } from './take-payment.tsx';
+import { TakePayment } from '../../parts/take-payment.tsx';
 import { type Basket, type Extra, type Picked, Wares } from './wares.tsx';
 
 type Order = Schemas['OrderInfo'];
