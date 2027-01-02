@@ -16,14 +16,12 @@ import { fullName } from '../../domain/names.ts';
 import { teacherColor } from '../../domain/teacher-color.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
-import { type Asked, useAsked } from '../../parts/asked.ts';
 import { useMedia } from '../../parts/narrow.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Button, StepTo } from '../../ui/page.tsx';
 import { Opens } from '../../ui/fold-down.tsx';
 import { shortNameOf } from './box-facts.tsx';
 import type { StaffLine } from './columns.ts';
-import { NewDialog } from './new-dialog.tsx';
 import { toneStyle } from './tone.ts';
 import style from './tools.module.css';
 
@@ -37,9 +35,11 @@ interface ToolsProps {
   readonly today: string;
   readonly isNarrow: boolean;
   readonly canEdit: boolean;
+  readonly mayBook: boolean;
   readonly staff: readonly StaffLine[];
   readonly sessionDay?: string | undefined;
   readonly onGo: (change: Partial<CalendarPlace>) => void;
+  readonly onPlan: (opener: HTMLElement | undefined) => void;
 }
 
 function useTooWide(ref: RefObject<HTMLDivElement | null>, measure: boolean): boolean {
@@ -225,35 +225,31 @@ function Filters(input: FilterProps) {
   );
 }
 
-function PlanNew({
-  studio,
-  today,
-  days,
-  isOpen,
-  onOpen,
-  onClose,
-  asked,
+function PlanButton({
+  canEdit,
+  mayBook,
+  onPlan,
 }: {
-  readonly studio: Studio;
-  readonly today: string;
-  readonly days: readonly string[];
-  readonly isOpen: boolean;
-  readonly onOpen: () => void;
-  readonly onClose: () => void;
-  readonly asked: Asked;
+  readonly canEdit: boolean;
+  readonly mayBook: boolean;
+  readonly onPlan: (opener: HTMLElement | undefined) => void;
 }) {
-  const texts = useMessages().schedulePage;
+  const messages = useMessages();
+  const box = useRef<HTMLSpanElement>(null);
+  if (!canEdit && !mayBook) {
+    return null;
+  }
+  const label = canEdit ? messages.schedulePage.plan : messages.deskPage.bookPrivate;
   return (
-    <>
-      <Button onPress={onOpen}>{texts.plan}</Button>
-      {(isOpen || asked.isAsked) && (
-        <NewDialog
-          studio={studio}
-          day={days.includes(today) ? today : (days[0] ?? today)}
-          onClose={onClose}
-        />
-      )}
-    </>
+    <span ref={box}>
+      <Button
+        onPress={() => {
+          onPlan(box.current?.querySelector('button') ?? undefined);
+        }}
+      >
+        {label}
+      </Button>
+    </span>
   );
 }
 
@@ -380,8 +376,6 @@ export function Tools(props: ToolsProps) {
   const language = useLanguage();
   const wide90 = useMedia('(min-width: 90rem)');
   const line = useRef<HTMLDivElement>(null);
-  const [planning, setPlanning] = useState(false);
-  const asked = useAsked('add');
   const folded = useFolding(line, wide90, props.view);
   const filterLabel = filterLabelOf(props.place, texts);
   const heading = headingOf({
@@ -445,22 +439,7 @@ export function Tools(props: ToolsProps) {
         onGo={props.onGo}
       />
       <FilterArea {...filterFacts} folded={folded} label={filterLabel} />
-      {props.canEdit && (
-        <PlanNew
-          studio={props.studio}
-          today={props.today}
-          days={props.days}
-          isOpen={planning}
-          asked={asked}
-          onOpen={() => {
-            setPlanning(true);
-          }}
-          onClose={() => {
-            setPlanning(false);
-            asked.onClosed();
-          }}
-        />
-      )}
+      <PlanButton canEdit={props.canEdit} mayBook={props.mayBook} onPlan={props.onPlan} />
     </div>
   );
 }

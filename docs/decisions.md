@@ -323,6 +323,12 @@ to change **before** the first studio.
 - A day by teacher has a column for everyone who teaches there, also for who is free that day, because that is what one looks for.
 - A private session in the calendar shows its client to whoever may see who comes to it: the desk, and the instructor who leads it. To everyone else it says "Private", and the server does not send the name. An agent also needs the right to read about people ([#318](https://github.com/lame/openmind/issues/318)).
 - A series can move to other days of the week with `shift_days`, and then nobody loses a booking. Such a move cancels nothing: where a booked time would find no day in the new series, such as after a last day that did not move along, or every second week across a Sunday, the server refuses it and names the field. Without `shift_days`, a day that is left out is cancelled, as before ([#318](https://github.com/lame/openmind/issues/318)).
+- A session that was moved can be put back for as long as its emails wait. Then nobody gets one. Calling off cannot be undone on the server, so it asks first and has no "Undo" ([#318](https://github.com/lame/openmind/issues/318)).
+- The line after a move says how many emails go out only for one session. Of a series it says just that they go out, because whoever booked it several times gets one email. Whoever only waits gets none.
+- A session that is held is not put where its teacher or room is taken. The screen says so from what it has read, and the server has the last word.
+- A whole series moves by at most six days, from tomorrow on, and not from a session that was changed by itself. One that was moved alone and put back counts as changed.
+- A session that is held leaves a pale one with a dashed edge in its old place. It is pale by its colors and not see-through, so that its words can still be read.
+- A press in an empty place plans once, and the button "Plan a class" every week as before. The usual teacher and room are filled in only if they are free then.
 - On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
 - The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
   of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.

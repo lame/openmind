@@ -1,4 +1,5 @@
 .box {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -19,6 +20,28 @@
   text-align: start;
   cursor: pointer;
   container-type: inline-size;
+}
+
+.box[data-reach] {
+  touch-action: pan-x pan-y;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .box[data-reach="all"]::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 7px;
+    cursor: ns-resize;
+    content: "";
+  }
+
+  .box[data-reach="all"]:hover::after {
+    box-shadow: inset 0 -2px 0 color-mix(in oklab, var(--tone, var(--quiet)) 55%, var(--paper));
+  }
 }
 
 .first {
@@ -112,6 +135,17 @@
 }
 
 .over .second {
+  color: var(--quiet);
+}
+
+/* Pale by its colors, because what shines through it would make its words hard to read. */
+.lifted {
+  border: 1px dashed color-mix(in oklab, var(--tone, var(--quiet)) 45%, var(--paper));
+  background: var(--paper);
+  color: var(--quiet);
+}
+
+.lifted .own {
   color: var(--quiet);
 }
 

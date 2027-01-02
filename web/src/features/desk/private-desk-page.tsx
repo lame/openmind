@@ -16,7 +16,7 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
 import { Hours } from './hours.tsx';
-import { PrivateFor } from './private-fields.tsx';
+import { PrivateFor } from '../../parts/private-fields.tsx';
 import { StandingTimes } from './standing-times.tsx';
 
 type OpenRequest = Schemas['OpenRequest'];

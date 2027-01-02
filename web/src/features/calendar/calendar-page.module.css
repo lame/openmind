@@ -30,6 +30,22 @@
   min-height: 0;
 }
 
+/* The lower edge of the grid holds the line of what was done and the bar of what is held. */
+.lower {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 1rem);
+  transform: translateX(-50%);
+}
+
 .zone {
   flex: none;
   margin: 0 0 0.25rem;
@@ -45,4 +61,11 @@
   margin: 0;
   overflow: hidden;
   white-space: nowrap;
+}
+
+/* Room below the grid, so that the bar over its lower edge hides nothing. */
+[data-moving-area]:has([data-moving-bar]) [data-grid-box]::after {
+  display: block;
+  height: calc(var(--moving-bar, 7rem) + 0.5rem);
+  content: "";
 }

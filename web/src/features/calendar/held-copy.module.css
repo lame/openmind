@@ -1,0 +1,99 @@
+.copy {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  overflow: visible;
+  border: 1px solid color-mix(in oklab, var(--tone, var(--quiet)) 45%, var(--paper));
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 0.4rem;
+  background: color-mix(in oklab, var(--tone, var(--quiet)) 24%, var(--paper));
+  color: var(--ink);
+  box-shadow: 0 0.25rem 0.75rem color-mix(in oklab, var(--ink) 30%, transparent);
+  pointer-events: none;
+  scroll-margin-top: 3rem;
+  scroll-margin-bottom: calc(var(--moving-bar, 7rem) + 1rem);
+  scroll-margin-inline: 0.5rem;
+}
+
+.words {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.monthCopy {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  box-sizing: border-box;
+  border-bottom: 3px solid var(--accent);
+  pointer-events: none;
+  scroll-margin-top: 3rem;
+  scroll-margin-bottom: calc(var(--moving-bar, 7rem) + 1rem);
+  scroll-margin-inline: 0.5rem;
+}
+
+.monthBox {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.1rem 0.25rem;
+  border-inline-start: 4px solid var(--accent);
+  background: color-mix(in oklab, var(--tone, var(--quiet)) 24%, var(--paper));
+  color: var(--ink);
+  box-shadow: 0 0.15rem 0.5rem color-mix(in oklab, var(--ink) 30%, transparent);
+}
+
+.monthBox .words {
+  padding: 0;
+  font-size: 0.7rem;
+}
+
+.label {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--warn);
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--warn);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.above {
+  bottom: 100%;
+  margin-bottom: 0.15rem;
+}
+
+.below {
+  top: 100%;
+  margin-top: 0.15rem;
+}
+
+.start {
+  left: 0;
+}
+
+.end {
+  right: 0;
+}
+
+.planned {
+  border: 1px dashed var(--accent);
+  border-inline-start: 4px dashed var(--accent);
+}

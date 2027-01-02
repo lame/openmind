@@ -13,12 +13,16 @@ const COLOURS = ['color-contrast', 'link-in-text-block'];
  * screen.
  */
 function spreadOut(isSpread: boolean): void {
+  const give = (one: HTMLElement | null, name: string, value: string) =>
+    one?.style.setProperty(name, isSpread ? value : '');
   const dialog = document.querySelector<HTMLElement>('dialog:modal');
-  dialog?.style.setProperty('max-height', isSpread ? 'none' : '');
-  dialog?.style.setProperty('overflow', isSpread ? 'visible' : '');
+  give(dialog, 'max-height', 'none');
+  give(dialog, 'overflow', 'visible');
+  // It lies over all of the page, which axe cannot see: a long list behind it seemed to cover it.
+  give(dialog, 'z-index', '9999');
   for (const table of document.querySelectorAll('table')) {
-    table.parentElement?.style.setProperty('background-image', isSpread ? 'none' : '');
-    table.parentElement?.style.setProperty('overflow', isSpread ? 'visible' : '');
+    give(table.parentElement, 'background-image', 'none');
+    give(table.parentElement, 'overflow', 'visible');
   }
 }
 

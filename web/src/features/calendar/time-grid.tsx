@@ -15,11 +15,17 @@ import { type BoxFacts, isSessionOver, shortNameOf, useBoxFacts } from './box-fa
 import type { Column, Session, StaffLine } from './columns.ts';
 import { byTime, columnIdOf, layoutOf } from './columns.ts';
 import { dayNumber, hourText, weekdayShort } from './grid-text.ts';
+import { type Held, useHeldPart } from './held.ts';
+import { HeldCopy, PlanCopy } from './held-copy.tsx';
 import type { CalendarPlace } from './place.ts';
 import { teachersOf } from './place.ts';
-import { SessionBox } from './session-box.tsx';
+import { HeldBox } from './session-box.tsx';
 import { toneStyle } from './tone.ts';
 import { useArrows } from './use-arrows.ts';
+import type { Moving } from './use-moving.ts';
+import { liftWithSpace } from './use-moving.ts';
+import type { Planning } from './use-planning.ts';
+import { usePointer } from './use-pointer.ts';
 import style from './time-grid.module.css';
 
 interface TimeGridProps {
@@ -32,6 +38,8 @@ interface TimeGridProps {
   readonly staff: readonly StaffLine[];
   readonly today: string;
   readonly isBusy: boolean;
+  readonly moving: Moving;
+  readonly planning: Planning;
   readonly onOpen: (id: string) => void;
   readonly onDay: (day: string) => void;
 }
@@ -49,6 +57,66 @@ const spanOf = (session: Session): Span => {
   const from = minutesOf(session.when.time);
   return { from, to: from + session.plan.minutes };
 };
+
+const wholeHours = (spot: { readonly start: number; readonly minutes: number }): string => {
+  const from = Math.floor(spot.start / 60) * 60;
+  const to = Math.min(1440, Math.ceil((spot.start + spot.minutes) / 60) * 60);
+  return `${from} ${to}`;
+};
+
+const spanOfKey = (text: string): Span | undefined => {
+  if (text === '') {
+    return undefined;
+  }
+  const [from = '', to = ''] = text.split(' ');
+  return { from: Number(from), to: Number(to) };
+};
+
+function heldHoursOf(held: Held | undefined): string {
+  if (held === undefined) {
+    return '';
+  }
+  if (held.by !== 'keys') {
+    return '';
+  }
+  return wholeHours(held.to);
+}
+
+function layoutFor(props: TimeGridProps, isNarrow: boolean): ReturnType<typeof layoutOf> {
+  return layoutOf({
+    view: props.view,
+    days: props.days,
+    by: props.place.by ?? 'teacher',
+    isNarrow,
+    staff: props.staff,
+    rooms: props.studio.rooms,
+    teachers: teachersOf(props.place),
+    room: props.place.room,
+    sessions: props.sessions,
+  });
+}
+
+function useGridArrows(input: {
+  readonly layout: ReturnType<typeof layoutOf>;
+  readonly props: TimeGridProps;
+  readonly nowAt: Date;
+}): {
+  readonly gridRef: RefObject<HTMLDivElement | null>;
+  readonly tabIndexFor: (id: string) => 0 | -1;
+} {
+  const { layout, props, nowAt } = input;
+  const stops = stopsOf(layout.columns, layout.sessions, props.view === 'week');
+  const overIds = new Set(
+    layout.sessions.filter((one) => isSessionOver(one, nowAt)).map((one) => one.session_id),
+  );
+  const arrows = useArrows({
+    stops,
+    openId: props.place.session,
+    isOver: (id) => overIds.has(id),
+    space: (id) => liftWithSpace(props.moving, props.sessions, id),
+  });
+  return { gridRef: arrows.ref, tabIndexFor: arrows.tabIndexFor };
+}
 
 const personOf = (
   who: string | null | undefined,
@@ -329,7 +397,7 @@ function Hours({
   const count = (span.to - span.from) / 60;
   const first = span.from / 60;
   return (
-    <div className={style['hours']} aria-hidden="true">
+    <div className={style['hours']} data-hours="" aria-hidden="true">
       {Array.from({ length: count }, (_, index) => {
         const hour = (first + index) % 24;
         const top = index * hourPx;
@@ -348,6 +416,9 @@ interface BodyInput {
   readonly props: TimeGridProps;
   readonly look: Look;
   readonly placed: readonly PlacedColumn[];
+  readonly columns: readonly Column[];
+  readonly hours: Span;
+  readonly hourPx: number;
   readonly showRoom: boolean;
   readonly template: string;
   readonly bodyHeight: number;
@@ -361,6 +432,7 @@ function GridBody(input: BodyInput) {
   const { props, look, placed, showRoom, tabIndexFor, now, factsOf } = input;
   const active = props.place.session;
   const isDay = props.view === 'day';
+  const canPlan = props.planning.canPlan;
   return (
     <div
       className={style['columns']}
@@ -377,15 +449,18 @@ function GridBody(input: BodyInput) {
           key={one.column.id}
           role="group"
           aria-label={labelOf(one.column, look)}
-          className={style['column']}
+          data-column={one.column.id}
+          className={`${style['column']} ${canPlan ? style['planning'] : ''}`}
         >
           {one.items.map((item) => (
-            <SessionBox
+            <HeldBox
               key={item.session.session_id}
+              store={props.moving.store}
               session={item.session}
               facts={factsOf(item.session, showRoom)}
               isOpen={active === item.session.session_id}
               onOpen={props.onOpen}
+              reach={props.moving.reachOf(item.session)}
               layout={item.height < SHORT ? 'line' : 'box'}
               tabIndex={tabIndexFor(item.session.session_id)}
               style={{
@@ -405,6 +480,27 @@ function GridBody(input: BodyInput) {
       {isDay && now.visible && (
         <div className={style['now']} style={{ top: now.top }} aria-hidden="true" />
       )}
+      <HeldCopy
+        moving={props.moving}
+        columns={input.columns}
+        hours={input.hours}
+        hourPx={input.hourPx}
+        bodyHeight={input.bodyHeight}
+        studio={props.studio}
+        staff={look.staff}
+        sessions={props.sessions}
+      />
+      <PlanCopy
+        planning={props.planning}
+        moving={props.moving}
+        columns={input.columns}
+        hours={input.hours}
+        hourPx={input.hourPx}
+        bodyHeight={input.bodyHeight}
+        studio={props.studio}
+        staff={look.staff}
+        sessions={props.sessions}
+      />
     </div>
   );
 }
@@ -432,31 +528,15 @@ export function TimeGrid(props: TimeGridProps) {
   const nowAt = useNowAt();
   const { now } = usePlatform();
   const factsOf = useBoxFacts(props.studio);
+  const heldHours = useHeldPart(props.moving.store, heldHoursOf);
   const by = props.place.by ?? 'teacher';
-  const layout = layoutOf({
-    view: props.view,
-    days: props.days,
-    by,
-    isNarrow,
-    staff: props.staff,
-    rooms: props.studio.rooms,
-    teachers: teachersOf(props.place),
-    room: props.place.room,
-    sessions: props.sessions,
-  });
+  const layout = layoutFor(props, isNarrow);
   const spans = layout.sessions.map(spanOf);
-  const hours = hoursShown(spans);
+  const extra = spanOfKey(heldHours);
+  const hours = hoursShown(extra === undefined ? spans : [...spans, extra]);
   const hourCount = (hours.to - hours.from) / 60;
   const isWeek = props.view === 'week';
-  const stops = stopsOf(layout.columns, layout.sessions, isWeek);
-  const overIds = new Set(
-    layout.sessions.filter((one) => isSessionOver(one, nowAt)).map((one) => one.session_id),
-  );
-  const { ref: gridRef, tabIndexFor } = useArrows({
-    stops,
-    openId: props.place.session,
-    isOver: (id) => overIds.has(id),
-  });
+  const { gridRef, tabIndexFor } = useGridArrows({ layout, props, nowAt });
   const headRef = useRef<HTMLDivElement>(null);
   const room = useRoom(gridRef, headRef);
   const hourPx = hourHeight(room ?? 0, hourCount);
@@ -483,6 +563,19 @@ export function TimeGrid(props: TimeGridProps) {
     now,
     isReady: !props.isBusy && room !== null,
   });
+  usePointer({
+    box: gridRef,
+    moving: props.moving,
+    planning: props.planning,
+    isMonth: false,
+    facts: {
+      sessions: props.sessions,
+      columns: layout.columns,
+      days: props.days,
+      hourPx,
+      span: hours,
+    },
+  });
   const clock = onClock(props.studio.time_zone, nowAt);
   const nowState = nowOf({
     days: props.days,
@@ -498,15 +591,16 @@ export function TimeGrid(props: TimeGridProps) {
     texts: messages.calendarPage,
     language,
   };
-  const hasStops = stops.length > 0;
+  const hasStops = isWeek || layout.sessions.length > 0;
   const label = hasStops ? messages.schedulePage.title : dayText(props.day, language);
   return (
     <div
       ref={gridRef}
       className={style['scroller']}
+      data-grid-box=""
       aria-busy={props.isBusy || undefined}
       role="group"
-      tabIndex={hasStops ? undefined : 0}
+      tabIndex={hasStops ? -1 : 0}
       aria-label={label}
     >
       <div className={style['grid']} style={{ gridTemplateColumns: `var(--hours) ${template}` }}>
@@ -527,6 +621,9 @@ export function TimeGrid(props: TimeGridProps) {
           props={props}
           look={look}
           placed={placed}
+          columns={layout.columns}
+          hours={hours}
+          hourPx={hourPx}
           showRoom={showRoomOf(props.view, isNarrow, by)}
           template={template}
           bodyHeight={hourCount * hourPx}

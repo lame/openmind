@@ -124,33 +124,48 @@ export function layoutOf(input: ColumnsInput): Layout {
   return { columns, sessions: shown };
 }
 
-/** The column that a session stands in, among those of one day. */
-export function columnIdOf(session: Session, columns: readonly Column[]): string | undefined {
-  const own = columns.filter((one) => one.day === session.when.day);
+interface Where {
+  readonly day: string;
+  readonly who?: string | null | undefined;
+  readonly room?: string | null | undefined;
+}
+
+/** The column that something at this place stands in, among those of one day. */
+export function columnIdAt(where: Where, columns: readonly Column[]): string | undefined {
+  const own = columns.filter((one) => one.day === where.day);
   const firstDay = own.find(({ kind }) => kind === 'day');
   if (firstDay !== undefined) {
     return firstDay.id;
   }
-  const teacher = own.find(
-    ({ kind, who }) => kind === 'teacher' && who === session.plan.instructor_id,
-  );
+  const teacher = own.find(({ kind, who }) => kind === 'teacher' && who === where.who);
   if (teacher !== undefined) {
     return teacher.id;
   }
-  const room = own.find(({ kind, room }) => kind === 'room' && room === session.plan.room_id);
-  return room === undefined ? specialIdOf(session, own) : room.id;
+  const room = own.find(({ kind, room }) => kind === 'room' && room === where.room);
+  return room === undefined ? specialIdOf(where, own) : room.id;
 }
 
-function specialIdOf(session: Session, own: readonly Column[]): string | undefined {
+function specialIdOf(where: Where, own: readonly Column[]): string | undefined {
   const byRoom = own.some(
     ({ kind }) => kind === 'room' || kind === 'noRoom' || kind === 'otherRoom',
   );
   if (byRoom) {
-    return session.plan.room_id == null
+    return where.room == null
       ? own.find(({ kind }) => kind === 'noRoom')?.id
       : own.find(({ kind }) => kind === 'otherRoom')?.id;
   }
-  return session.plan.instructor_id == null
+  return where.who == null
     ? own.find(({ kind }) => kind === 'noTeacher')?.id
     : own.find(({ kind }) => kind === 'otherTeacher')?.id;
 }
+
+/** The column that a session stands in, among those of one day. */
+export const columnIdOf = (session: Session, columns: readonly Column[]): string | undefined =>
+  columnIdAt(
+    {
+      day: session.when.day,
+      who: session.plan.instructor_id,
+      room: session.plan.room_id,
+    },
+    columns,
+  );

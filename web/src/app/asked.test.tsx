@@ -12,10 +12,10 @@ const answers = { ...office, '/api/v1/me': manager };
 
 it('opens at once what the address asks for, and not again once it is closed', async () => {
   open('/calendar?do=add', answers);
-  expect(await screen.findByRole('dialog', { name: 'Plan a class' })).toBeTruthy();
+  expect(await screen.findByRole('complementary', { name: 'Plan a class' })).toBeTruthy();
   await press('Cancel');
   await waitFor(() => {
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
   expect(screen.getByRole('button', { name: 'Plan a class' })).toBeTruthy();
 });
@@ -40,13 +40,13 @@ it('opens the form in the studio that someone plans, where they only see the fir
     '/api/v1/me': me,
     '/api/v1/places': { items: [bay, hill] },
   });
-  expect(await screen.findByRole('dialog', { name: 'Plan a class' })).toBeTruthy();
+  expect(await screen.findByRole('complementary', { name: 'Plan a class' })).toBeTruthy();
 });
 
 it('opens nothing for an address that asks for nothing we know', async () => {
   open('/calendar?do=remove', answers);
   await screen.findByRole('button', { name: 'Plan a class' });
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('complementary')).toBeNull();
 });
 
 it('opens the form for hours, and goes on without it in another week', async () => {

@@ -10,7 +10,7 @@ import { ActButton, ActForm } from '../../parts/act.tsx';
 import { type Service, useOffer } from '../../parts/company.ts';
 import { WithFace } from '../../parts/face.tsx';
 import { TextField } from '../../parts/form.tsx';
-import { can, useMe } from '../../parts/me.ts';
+import { can, type Me, useMe } from '../../parts/me.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { PlanFields, RepeatFields, readPlan, readRepeats } from '../../parts/plan-fields.tsx';
 import { BookSomeone, CheckIn } from '../../parts/roster.tsx';
@@ -52,6 +52,8 @@ export interface SessionPanelProps {
   readonly onStep: (id: string) => void;
   readonly onClose: () => void;
   readonly onShowDay: (day: string) => void;
+  readonly onMove?: (() => void) | undefined;
+  readonly onCopy?: (() => void) | undefined;
 }
 
 const byWhen = (a: Session, b: Session): number =>
@@ -72,6 +74,7 @@ export function SessionPanel(input: SessionPanelProps) {
     onClearSaved,
     onStep,
     onClose,
+    onMove,
   } = input;
   const messages = useMessages();
   const texts = messages.calendarPage;
@@ -132,6 +135,8 @@ export function SessionPanel(input: SessionPanelProps) {
         onSaved={onSaved}
         onClearSaved={onClearSaved}
         onShowDay={input.onShowDay}
+        onMove={onMove}
+        onCopy={input.onCopy}
       />
     </SidePanel>
   );
@@ -150,6 +155,8 @@ interface DetailsProps extends About {
   readonly onSaved: () => void;
   readonly onClearSaved: () => void;
   readonly onShowDay: (day: string) => void;
+  readonly onMove?: (() => void) | undefined;
+  readonly onCopy?: (() => void) | undefined;
 }
 
 function SessionDetails(input: DetailsProps) {
@@ -216,6 +223,8 @@ function DoingPart(input: PartProps) {
           onDo={onDo}
           onSaved={onSaved}
           onShowDay={onShowDay}
+          onMove={input.onMove}
+          onCopy={input.onCopy}
         />
       );
     case 'substitute':
@@ -248,6 +257,8 @@ interface OverviewProps extends Pick<About, 'studio' | 'session'> {
   readonly onDo: (doing: Doing) => void;
   readonly onSaved: () => void;
   readonly onShowDay: (day: string) => void;
+  readonly onMove?: (() => void) | undefined;
+  readonly onCopy?: (() => void) | undefined;
 }
 
 const TEXT_OF = {
@@ -272,14 +283,42 @@ function whatCanBeDone(
   ];
 }
 
+function overviewOf(input: {
+  readonly studio: Studio;
+  readonly session: Session;
+  readonly canEdit: boolean;
+  readonly isOver: boolean;
+  readonly hasSeries: boolean;
+  readonly me: Me | null | undefined;
+}): { readonly showFields: boolean; readonly deeds: readonly Deed[]; readonly canCopy: boolean } {
+  const { studio, session, canEdit, isOver, hasSeries, me } = input;
+  const state = session.state;
+  const isComing = state === 'draft' || state === 'open';
+  const mayBook =
+    can(me, 'bookings.edit', studio.studio_id) && can(me, 'people.view', studio.studio_id);
+  const canCopy =
+    session.appointment_option_id != null ? mayBook && session.client != null : canEdit;
+  return {
+    showFields: canEdit && isComing && !isOver,
+    deeds: canEdit ? whatCanBeDone(state, hasSeries, isOver) : [],
+    canCopy,
+  };
+}
+
 function Overview(input: OverviewProps) {
   const { studio, session, service, canEdit, isOver, hasSeries, onDo } = input;
   const messages = useMessages();
   const texts = messages.schedulePage;
+  const me = useMe();
   const { state } = session;
-  const isComing = state === 'draft' || state === 'open';
-  const showFields = canEdit && isComing && !isOver;
-  const deeds = canEdit ? whatCanBeDone(state, hasSeries, isOver) : [];
+  const { showFields, deeds, canCopy } = overviewOf({
+    studio,
+    session,
+    canEdit,
+    isOver,
+    hasSeries,
+    me,
+  });
   return (
     <>
       <When session={session} />
@@ -304,6 +343,16 @@ function Overview(input: OverviewProps) {
         <OpenIt studio={studio} session={session} onDone={input.onSaved} />
       )}
       <Row>
+        {input.onMove !== undefined && (
+          <Button quiet onPress={input.onMove}>
+            {messages.calendarPage.moving.move}
+          </Button>
+        )}
+        {canCopy && input.onCopy !== undefined && (
+          <Button quiet onPress={input.onCopy}>
+            {texts.copy}
+          </Button>
+        )}
         {deeds.map((doing) => (
           <Button
             key={doing}

@@ -120,6 +120,11 @@
   border-inline-start: 1px solid var(--line);
 }
 
+.planning {
+  cursor: cell;
+  user-select: none;
+}
+
 .column > button {
   z-index: 1;
   margin: 0;

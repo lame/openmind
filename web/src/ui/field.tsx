@@ -219,15 +219,23 @@ export function FileInput({
 
 export type Choice = readonly [value: string, label: string];
 
+export interface ChoiceGroup {
+  readonly label: string;
+  readonly choices: readonly Choice[];
+}
+
 export function Select({
   value,
   choices,
+  groups,
   onPick,
   holds = false,
   ...facts
 }: FieldFacts & {
   readonly value?: string | undefined;
   readonly choices: readonly Choice[];
+  /** Choices under titles, such as two kinds of what one plans. */
+  readonly groups?: readonly ChoiceGroup[];
   readonly onPick?: (value: string) => void;
   /** Shows what the page says at any time, for what is not in a form. */
   readonly holds?: boolean;
@@ -249,6 +257,15 @@ export function Select({
             <option key={one} value={one}>
               {label}
             </option>
+          ))}
+          {groups?.map((group) => (
+            <optgroup key={group.label} label={group.label}>
+              {group.choices.map(([one, label]) => (
+                <option key={one} value={one}>
+                  {label}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
       )}

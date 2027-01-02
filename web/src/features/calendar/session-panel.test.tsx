@@ -155,7 +155,7 @@ it('steps to the session before and after in time, with the filter on, and is of
   await waitFor(() => {
     expect(document.activeElement).toBe(after);
   });
-  expect((await screen.findByRole('status')).textContent).toBe('Slow Flow');
+  expect(within(panel()).getByRole('status').textContent).toBe('Slow Flow');
   expect(after.getAttribute('aria-disabled')).toBe('true');
   expect(before.getAttribute('aria-disabled')).toBeNull();
 });
@@ -188,10 +188,12 @@ it('does not close by Escape while a dialog or a popover is open, or when the ke
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.getByRole('complementary', { name: 'Slow Flow' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
-  await press('Plan a class');
-  expect(await screen.findByRole('dialog')).toBeTruthy();
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  const dialog = document.createElement('dialog');
+  document.body.append(dialog);
+  dialog.showModal();
+  fireEvent.keyDown(dialog, { key: 'Escape' });
   expect(screen.getByRole('complementary', { name: 'Slow Flow' })).toBeTruthy();
+  dialog.remove();
 });
 
 it('asks before Escape loses what was typed, keeps it, and closes it when told', async () => {

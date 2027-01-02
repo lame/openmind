@@ -9,11 +9,15 @@ import type { Stop } from '../../domain/arrows.ts';
 import { type BoxFacts, isSessionOver, useBoxFacts } from './box-facts.tsx';
 import { byTime, type Session, type StaffLine, shownSessions } from './columns.ts';
 import { dayNumber, weekdayShort } from './grid-text.ts';
+import { MonthHeldCopy } from './held-copy.tsx';
 import type { CalendarPlace } from './place.ts';
 import { teachersOf } from './place.ts';
-import { SessionBox } from './session-box.tsx';
+import { HeldBox } from './session-box.tsx';
 import { toneStyle } from './tone.ts';
 import { useArrows } from './use-arrows.ts';
+import type { Moving } from './use-moving.ts';
+import { liftWithSpace } from './use-moving.ts';
+import { usePointer } from './use-pointer.ts';
 import style from './month-grid.module.css';
 
 interface MonthGridProps {
@@ -25,6 +29,7 @@ interface MonthGridProps {
   readonly staff: readonly StaffLine[];
   readonly today: string;
   readonly isBusy: boolean;
+  readonly moving: Moving;
   readonly onOpen: (id: string) => void;
   readonly onDay: (day: string) => void;
 }
@@ -82,16 +87,17 @@ interface CellProps {
   readonly tabIndex: (id: string) => 0 | -1;
   readonly texts: ReturnType<typeof useMessages>['calendarPage'];
   readonly language: string;
+  readonly moving: Moving;
 }
 
 function WideCell(input: CellProps) {
-  const { day, current, label, own, today, texts } = input;
+  const { day, current, label, own, today, texts, moving } = input;
   const other = monthOf(day) !== monthOf(current);
   const isToday = day === today;
   const said = `${label}, ${texts.sessions(own.length)}`;
   const rest = own.length - FEW;
   return (
-    <div className={`${style['cell']} ${other ? style['other'] : ''}`}>
+    <div className={`${style['cell']} ${other ? style['other'] : ''}`} data-day={day}>
       <button
         type="button"
         className={`${style['number']} ${isToday ? style['today'] : ''}`}
@@ -106,12 +112,14 @@ function WideCell(input: CellProps) {
         {dayNumber(day, input.language)}
       </button>
       {own.slice(0, FEW).map((session) => (
-        <SessionBox
+        <HeldBox
           key={session.session_id}
+          store={moving.store}
           session={session}
           facts={input.factsOf(session)}
           isOpen={input.isOpen === session.session_id}
           onOpen={input.onOpen}
+          reach={moving.reachOf(session)}
           layout="line"
           tabIndex={input.tabIndex(session.session_id)}
         />
@@ -145,6 +153,7 @@ function NarrowCell(input: CellProps) {
       aria-label={said}
       aria-current={isToday ? 'date' : undefined}
       data-stop={`head:${day}`}
+      data-day={day}
       tabIndex={input.tabIndex(`head:${day}`)}
       onClick={() => {
         input.onDay(day);
@@ -185,6 +194,19 @@ export function MonthGrid(props: MonthGridProps) {
     below: 7,
     openId: props.place.session,
     isOver: (id) => overIds.has(id),
+    space: (id) => liftWithSpace(props.moving, props.sessions, id),
+  });
+  usePointer({
+    box: boxRef,
+    moving: props.moving,
+    isMonth: true,
+    facts: {
+      sessions: props.sessions,
+      columns: [],
+      days: props.days,
+      hourPx: 0,
+      span: { from: 0, to: 1440 },
+    },
   });
   const weekdays = props.days.slice(0, 7);
   const Cell = isNarrow ? NarrowCell : WideCell;
@@ -194,6 +216,8 @@ export function MonthGrid(props: MonthGridProps) {
       role="group"
       aria-label={messages.schedulePage.title}
       className={style['box']}
+      data-grid-box=""
+      tabIndex={-1}
       aria-busy={props.isBusy || undefined}
     >
       <div className={style['grid']}>
@@ -218,8 +242,16 @@ export function MonthGrid(props: MonthGridProps) {
             language={language}
             tabIndex={tabIndexFor}
             texts={texts}
+            moving={props.moving}
           />
         ))}
+        <MonthHeldCopy
+          moving={props.moving}
+          days={props.days}
+          studio={props.studio}
+          staff={props.staff}
+          sessions={props.sessions}
+        />
       </div>
     </div>
   );

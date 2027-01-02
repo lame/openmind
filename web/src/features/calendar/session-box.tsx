@@ -4,6 +4,7 @@ import type { Messages } from '../../i18n/messages.ts';
 import { DraftMark, FewLeft, Waiting } from '../../parts/marks.tsx';
 import type { BoxFacts, MarkFacts } from './box-facts.tsx';
 import type { Session } from './columns.ts';
+import { type Held, type Reach, type Store, useHeldPart } from './held.ts';
 import style from './session-box.module.css';
 import { toneStyle } from './tone.ts';
 
@@ -38,7 +39,7 @@ function secondClass(facts: BoxFacts): string | undefined {
   return facts.isOwn ? style['own'] : undefined;
 }
 
-function boxClass(facts: BoxFacts, layout: BoxLayout, isOpen: boolean): string {
+function boxClass(facts: BoxFacts, layout: BoxLayout, isOpen: boolean, isLifted: boolean): string {
   const look = [
     style['box'],
     layout === 'wide' ? style['wide'] : undefined,
@@ -48,6 +49,7 @@ function boxClass(facts: BoxFacts, layout: BoxLayout, isOpen: boolean): string {
     facts.isDraft ? style['draft'] : undefined,
     facts.isCancelled ? style['cancelled'] : undefined,
     isOpen ? style['open'] : undefined,
+    isLifted ? style['lifted'] : undefined,
   ];
   return look.filter((one) => one !== undefined).join(' ');
 }
@@ -127,6 +129,8 @@ interface BoxProps {
   readonly layout?: BoxLayout;
   readonly tabIndex?: number | undefined;
   readonly style?: CSSProperties | undefined;
+  readonly isLifted?: boolean;
+  readonly reach?: Reach | undefined;
 }
 
 /** One session, as a button that opens it. */
@@ -138,17 +142,21 @@ export function SessionBox({
   layout = 'box',
   tabIndex,
   style: place,
+  isLifted = false,
+  reach,
 }: BoxProps) {
   const messages = useMessages();
   const words = wordsOf(facts, layout);
   const tone = toneStyle(facts.color);
+  const lifted = reach !== undefined && reach !== 'none' ? reach : undefined;
   return (
     <button
       type="button"
-      className={boxClass(facts, layout, isOpen)}
+      className={boxClass(facts, layout, isOpen, isLifted)}
       aria-label={labelOf(facts, words, layout, messages)}
       aria-current={isOpen ? 'true' : undefined}
       data-stop={session.session_id}
+      data-reach={lifted}
       tabIndex={tabIndex}
       style={{ ...tone, ...place }}
       onClick={() => {
@@ -164,4 +172,17 @@ export function SessionBox({
       )}
     </button>
   );
+}
+
+interface HeldBoxProps extends BoxProps {
+  readonly store: Store<Held | undefined>;
+}
+
+/** A box that turns pale only while its own session is held. */
+export function HeldBox({ store, ...props }: HeldBoxProps) {
+  const isLifted = useHeldPart(
+    store,
+    (held) => held?.session.session_id === props.session.session_id,
+  );
+  return <SessionBox {...props} isLifted={isLifted} />;
 }

@@ -10,14 +10,24 @@ import { useWeek } from '../../parts/week-of-studio.tsx';
 import { Page } from '../../ui/page.tsx';
 import { type Leaving, useLeaving } from '../../ui/side-panel.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { type Session, type StaffLine } from './columns.ts';
+import { type Column, type Session, type StaffLine, layoutOf } from './columns.ts';
+import { useHeldPart } from './held.ts';
 import { ListView } from './list-view.tsx';
 import { MonthGrid } from './month-grid.tsx';
+import { MoveQuestion } from './move-question.tsx';
+import { MovingBar, MovingRefusal } from './moving-bar.tsx';
+import { PlanPanel } from './plan-panel.tsx';
 import type { CalendarPlace, View } from './place.ts';
+import { teachersOf } from './place.ts';
 import { shownDays } from './shown-days.ts';
 import { SessionPanel } from './session-panel.tsx';
 import { TimeGrid } from './time-grid.tsx';
 import { Tools } from './tools.tsx';
+import { UndoLine } from './undo-line.tsx';
+import type { Moving } from './use-moving.ts';
+import { useMoving } from './use-moving.ts';
+import type { Planning } from './use-planning.ts';
+import { usePlanning } from './use-planning.ts';
 import style from './calendar-page.module.css';
 
 /** The calendar of a studio, as its staff read it. */
@@ -73,6 +83,9 @@ function Weeks({
       today={today}
       place={place}
       canEdit={can(me, 'schedule.edit', studio.studio_id)}
+      mayBook={
+        can(me, 'bookings.edit', studio.studio_id) && can(me, 'people.view', studio.studio_id)
+      }
       onGo={onGo}
     />
   );
@@ -84,6 +97,7 @@ interface OfficeProps {
   readonly today: string;
   readonly place: CalendarPlace;
   readonly canEdit: boolean;
+  readonly mayBook: boolean;
   readonly onGo: (place: CalendarPlace) => void;
 }
 
@@ -107,7 +121,7 @@ function viewOf(
 const sessionsOf = (outcome: ReturnType<typeof useOffice>['outcome']): readonly Session[] =>
   outcome?.type === 'ok' ? outcome.value.items : [];
 
-function Office({ studios, studio, today, place, canEdit, onGo }: OfficeProps) {
+function Office({ studios, studio, today, place, canEdit, mayBook, onGo }: OfficeProps) {
   const messages = useMessages();
   const isNarrow = useIsNarrow();
   const { timeZone } = usePlatform();
@@ -123,16 +137,50 @@ function Office({ studios, studio, today, place, canEdit, onGo }: OfficeProps) {
   const go = (change: Partial<CalendarPlace>) => {
     onGo({ ...place, studio: studio.studio_id, ...change });
   };
-  const panel = useOfficePanel({
-    place,
+  const panel = useOfficePanel({ place, days, session, loading, leaving, go });
+  const moving = useMoving({
+    studio,
+    staff,
+    sessions,
     days,
-    session,
-    loading,
+    day,
+    view,
+    isNarrow,
+    canEdit,
+    go: panel.send,
+    focusStop,
+  });
+  const { send } = panel;
+  const planning = usePlanning({
+    studio,
+    sessions,
+    days,
+    today,
+    canEdit,
+    mayBook,
     leaving,
     go,
+    hasSession: panel.panelSession !== undefined || place.session !== undefined,
+    closeSession: (change) => {
+      panel.closeQuietly();
+      go({ session: undefined, ...change });
+    },
+    focusStop,
+    said: moving.said,
   });
-  const { panelSession, moved, savedId, send, onStep, onClose, onShowDay, onSaved, onClearSaved } =
-    panel;
+  const onMove = moveOf({
+    panelSession: panel.panelSession,
+    moving,
+    leaving,
+    closing: panel.closeQuietly,
+    view,
+    isNarrow,
+    go,
+  });
+  const columns = gridColumns({ view, days, place, isNarrow, staff, studio, sessions });
+  const onOpen = (id: string) => {
+    openAtId({ moving, planning, leaving, current: place.session, id, send });
+  };
   return (
     <div className={style['office']}>
       <Tools
@@ -145,71 +193,250 @@ function Office({ studios, studio, today, place, canEdit, onGo }: OfficeProps) {
         today={today}
         isNarrow={isNarrow}
         canEdit={canEdit}
+        mayBook={mayBook}
         staff={staff}
         sessionDay={sessionDay}
-        onGo={send}
+        onGo={goWith({ planning, leaving, send })}
+        onPlan={(opener) => {
+          takeBack(moving);
+          planning.openFromButton(opener);
+        }}
       />
       {studio.time_zone !== timeZone && (
         <p className={style['zone']}>{messages.schedulePage.clock(studio.time_zone)}</p>
       )}
       {loading && (
-        <p role="status" className={style['heard']}>
+        <p aria-live="polite" className={style['heard']}>
           {messages.loading}
         </p>
       )}
-      <div className={style['work']}>
-        <div className={style['grid']}>
-          {outcome !== undefined && outcome.type !== 'ok' ? (
-            <Shown reading={reading}>{() => null}</Shown>
-          ) : (
-            <CalendarView
-              studio={studio}
-              place={place}
-              view={view}
-              day={day}
-              days={days}
-              sessions={sessions}
-              staff={staff}
-              today={today}
-              isBusy={loading}
-              onOpen={(id) => {
-                openAt(place.session, id, send);
-              }}
-              onDay={(next) => {
-                send({ view: 'day', day: next, session: undefined });
-              }}
-            />
-          )}
-        </div>
-        {panelSession !== undefined && (
-          <SessionPanel
+      <Heard moving={moving} />
+      <OfficeWork
+        studio={studio}
+        place={place}
+        view={view}
+        day={day}
+        days={days}
+        sessions={sessions}
+        staff={staff}
+        today={today}
+        loading={loading}
+        reading={reading}
+        canEdit={canEdit}
+        mayBook={mayBook}
+        leaving={leaving}
+        moving={moving}
+        planning={planning}
+        columns={columns}
+        panel={panel}
+        onMove={onMove}
+        onOpen={onOpen}
+      />
+    </div>
+  );
+}
+
+function OfficeWork(input: {
+  readonly studio: Studio;
+  readonly place: CalendarPlace;
+  readonly view: View;
+  readonly day: string;
+  readonly days: readonly string[];
+  readonly sessions: readonly Session[];
+  readonly staff: readonly StaffLine[];
+  readonly today: string;
+  readonly loading: boolean;
+  readonly reading: ReturnType<typeof useOffice>;
+  readonly canEdit: boolean;
+  readonly mayBook: boolean;
+  readonly leaving: Leaving;
+  readonly moving: Moving;
+  readonly planning: Planning;
+  readonly columns: readonly Column[];
+  readonly panel: ReturnType<typeof useOfficePanel>;
+  readonly onMove?: (() => void) | undefined;
+  readonly onOpen: (id: string) => void;
+}) {
+  const { studio, place, view, day, days, sessions, staff, today, loading, reading } = input;
+  const { canEdit, mayBook, leaving, moving, planning, columns, panel, onOpen, onMove } = input;
+  const { panelSession, moved, savedId, send, onSaved, onClearSaved, onClose, onShowDay } = panel;
+  return (
+    <div className={style['work']} data-moving-area="">
+      <div className={style['grid']}>
+        {reading.outcome !== undefined && reading.outcome.type !== 'ok' ? (
+          <Shown reading={reading}>{() => null}</Shown>
+        ) : (
+          <CalendarView
             studio={studio}
-            session={panelSession}
-            sessions={sessions}
             place={place}
+            view={view}
+            day={day}
+            days={days}
+            sessions={sessions}
+            staff={staff}
             today={today}
-            canEdit={canEdit}
-            leaving={leaving}
-            wasMoved={moved}
-            isSaved={savedId === panelSession.session_id}
-            onSaved={onSaved}
-            onClearSaved={onClearSaved}
-            onStep={onStep}
-            onClose={onClose}
-            onShowDay={onShowDay}
+            isBusy={loading}
+            moving={moving}
+            planning={planning}
+            onOpen={onOpen}
+            onDay={(next) => {
+              send({ view: 'day', day: next, session: undefined });
+            }}
           />
         )}
       </div>
+      {panelSession !== undefined && planning.open === undefined && (
+        <SessionPanel
+          studio={studio}
+          session={panelSession}
+          sessions={sessions}
+          place={place}
+          today={today}
+          canEdit={canEdit}
+          leaving={leaving}
+          wasMoved={moved}
+          isSaved={savedId === panelSession.session_id}
+          onSaved={onSaved}
+          onClearSaved={onClearSaved}
+          onStep={(id) => {
+            takeBack(moving);
+            panel.onStep(id);
+          }}
+          onClose={onClose}
+          onShowDay={onShowDay}
+          onMove={onMove}
+          onCopy={() => {
+            planning.openCopy(panelSession);
+          }}
+        />
+      )}
+      {planning.open !== undefined && (
+        <PlanPanel
+          studio={studio}
+          staff={staff}
+          sessions={sessions}
+          open={planning.open}
+          canEdit={canEdit}
+          mayBook={mayBook}
+          planning={planning}
+          moving={moving}
+          leaving={leaving}
+        />
+      )}
+      <div className={style['lower']} data-lower="">
+        <UndoLine moving={moving} studio={studio} staff={staff} sessions={sessions} />
+        <MovingBar
+          moving={moving}
+          studio={studio}
+          staff={staff}
+          sessions={sessions}
+          columns={columns}
+          isMonth={view === 'month'}
+        />
+        <MovingRefusal moving={moving} />
+      </div>
+      <MoveQuestion
+        moving={moving}
+        studio={studio}
+        staff={staff}
+        sessions={sessions}
+        today={today}
+      />
     </div>
   );
+}
+
+function Heard({ moving }: { readonly moving: Moving }) {
+  const said = useHeldPart(moving.said, (one) => one);
+  return (
+    <p role="status" className={style['heard']}>
+      {said}
+    </p>
+  );
+}
+
+function takeBack(moving: Moving): void {
+  if (moving.store.get()?.by === 'keys') {
+    moving.leave();
+  }
+}
+
+/** Goes on, and takes away what is being planned with the rooms and people of another studio. */
+function goWith(input: {
+  readonly planning: Planning;
+  readonly leaving: Leaving;
+  readonly send: Send;
+}): (change: Partial<CalendarPlace>) => void {
+  const { planning, leaving, send } = input;
+  return (change) => {
+    if (planning.open === undefined || change.studio === undefined) {
+      send(change);
+      return;
+    }
+    leaving.leave(() => {
+      planning.closeQuietly();
+      send(change);
+    });
+  };
+}
+
+function openAtId(input: {
+  readonly moving: Moving;
+  readonly planning: Planning;
+  readonly leaving: Leaving;
+  readonly current: string | undefined;
+  readonly id: string;
+  readonly send: Send;
+}): void {
+  takeBack(input.moving);
+  if (input.planning.open !== undefined) {
+    input.leaving.leave(() => {
+      input.planning.closeQuietly();
+      openAt(input.current, input.id, input.send);
+    });
+    return;
+  }
+  openAt(input.current, input.id, input.send);
+}
+
+function gridColumns(input: {
+  readonly view: View;
+  readonly days: readonly string[];
+  readonly place: CalendarPlace;
+  readonly isNarrow: boolean;
+  readonly staff: readonly StaffLine[];
+  readonly studio: Studio;
+  readonly sessions: readonly Session[];
+}): readonly Column[] {
+  if (input.view !== 'day' && input.view !== 'week') {
+    return [];
+  }
+  return layoutOf({
+    view: input.view,
+    days: input.days,
+    by: input.place.by ?? 'teacher',
+    isNarrow: input.isNarrow,
+    staff: input.staff,
+    rooms: input.studio.rooms,
+    teachers: teachersOf(input.place),
+    room: input.place.room,
+    sessions: input.sessions,
+  }).columns;
 }
 
 function focusStop(id: string): void {
   for (const one of document.querySelectorAll('[data-stop]')) {
     if (one instanceof HTMLElement && one.getAttribute('data-stop') === id) {
       one.focus();
+      if (typeof one.scrollIntoView === 'function') {
+        one.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
       return;
     }
+  }
+  const grid = document.querySelector('[data-grid-box]');
+  if (grid instanceof HTMLElement) {
+    grid.focus();
   }
 }
 
@@ -248,6 +475,11 @@ function useOfficePanel(input: {
       focusStop(last);
     }
   }, [panelSession]);
+  const closeQuietly = () => {
+    setMoved(false);
+    setKept(undefined);
+    setSavedId(undefined);
+  };
   const send = (change: Partial<CalendarPlace>, isStep = false) => {
     if (keepsSession(place.session, change)) {
       if (panelSession !== undefined) {
@@ -266,9 +498,7 @@ function useOfficePanel(input: {
     if (panelSession !== undefined) {
       returnTo.current = panelSession.session_id;
     }
-    setMoved(false);
-    setKept(undefined);
-    setSavedId(undefined);
+    closeQuietly();
     go({ session: undefined });
   };
   const onShowDay = (next: string) => {
@@ -294,7 +524,48 @@ function useOfficePanel(input: {
     onShowDay,
     onSaved,
     onClearSaved,
+    closeQuietly,
   };
+}
+
+function moveOf(input: {
+  readonly panelSession: Session | undefined;
+  readonly moving: Moving;
+  readonly leaving: Leaving;
+  readonly closing: () => void;
+  readonly view: View;
+  readonly isNarrow: boolean;
+  readonly go: (change: Partial<CalendarPlace>) => void;
+}): (() => void) | undefined {
+  const { panelSession, moving, leaving, closing, view, isNarrow, go } = input;
+  if (panelSession === undefined || moving.reachOf(panelSession) === 'none') {
+    return undefined;
+  }
+  return () => {
+    takeBack(moving);
+    moveFromPanel({ leaving, closing, moving, target: panelSession, view, isNarrow, go });
+  };
+}
+
+function moveFromPanel(input: {
+  readonly leaving: Leaving;
+  readonly closing: () => void;
+  readonly moving: Moving;
+  readonly target: Session;
+  readonly view: View;
+  readonly isNarrow: boolean;
+  readonly go: (change: Partial<CalendarPlace>) => void;
+}): void {
+  const { leaving, closing, moving, target, view, isNarrow, go } = input;
+  leaving.leave(() => {
+    const needsDay = view === 'list' || (view === 'month' && isNarrow);
+    const change: Partial<CalendarPlace> = needsDay
+      ? { day: target.when.day, view: isNarrow ? 'day' : 'week', session: undefined }
+      : { session: undefined };
+    closing();
+    go(change);
+    moving.lift(target, 'keys');
+  });
 }
 
 type Send = (change: Partial<CalendarPlace>, isStep?: boolean) => void;
@@ -354,10 +625,13 @@ function CalendarView(input: {
   readonly staff: readonly StaffLine[];
   readonly today: string;
   readonly isBusy: boolean;
+  readonly moving: Moving;
+  readonly planning: Planning;
   readonly onOpen: (id: string) => void;
   readonly onDay: (day: string) => void;
 }) {
-  const { studio, place, view, day, days, sessions, staff, today, isBusy, onOpen, onDay } = input;
+  const { studio, place, view, day, days, sessions, staff, today, isBusy, moving } = input;
+  const { planning, onOpen, onDay } = input;
   switch (view) {
     case 'day':
     case 'week':
@@ -372,6 +646,8 @@ function CalendarView(input: {
           staff={staff}
           today={today}
           isBusy={isBusy}
+          moving={moving}
+          planning={planning}
           onOpen={onOpen}
           onDay={onDay}
         />
@@ -387,6 +663,7 @@ function CalendarView(input: {
           staff={staff}
           today={today}
           isBusy={isBusy}
+          moving={moving}
           onOpen={onOpen}
           onDay={onDay}
         />

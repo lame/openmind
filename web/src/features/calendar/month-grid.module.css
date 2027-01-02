@@ -19,6 +19,7 @@
 }
 
 .grid {
+  position: relative;
   display: grid;
   /* The weeks share the height that is left, and the names of the days take only what they need. */
   grid-template-rows: min-content;

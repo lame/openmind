@@ -11,7 +11,7 @@ afterEach(() => {
 
 const isClosed = () =>
   waitFor(() => {
-    expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
 const pressCard = async () => {
   fireEvent.click(await screen.findByRole('button', { name: /Slow Flow/ }));
