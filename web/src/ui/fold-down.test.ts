@@ -40,8 +40,8 @@ function group(looks = true) {
   }
   vi.spyOn(list, 'matches').mockImplementation(() => open.has(list));
   const stop = foldDown({ around, button, list, looks });
-  const mouse = (type: string, pointerType = 'mouse') => {
-    around.dispatchEvent(new PointerEvent(type, { pointerType }));
+  const mouse = (type: string, pointerType = 'mouse', clientY = 0) => {
+    around.dispatchEvent(new PointerEvent(type, { pointerType, clientY }));
   };
   return { around, button, list, stop, mouse, isOpen: () => open.has(list) };
 }
@@ -49,7 +49,7 @@ function group(looks = true) {
 it('opens for a mouse that stands there, and closes when it has gone', () => {
   const { mouse, isOpen } = group();
   mouse('pointerenter');
-  vi.advanceTimersByTime(60);
+  vi.advanceTimersByTime(150);
   expect(isOpen()).toBe(false);
   vi.advanceTimersByTime(100);
   expect(isOpen()).toBe(true);
@@ -77,6 +77,20 @@ it('opens nothing for a mouse that goes past or presses, and none for a finger',
   mouse('pointerenter', 'touch');
   vi.advanceTimersByTime(1000);
   expect(isOpen()).toBe(false);
+});
+
+it('opens nothing for a mouse that is still on its way, however slow, until it rests', () => {
+  const { mouse, isOpen } = group();
+  mouse('pointerenter');
+  for (let y = 10; y <= 50; y += 10) {
+    vi.advanceTimersByTime(150);
+    mouse('pointermove', 'mouse', y);
+  }
+  expect(isOpen()).toBe(false);
+  vi.advanceTimersByTime(150);
+  mouse('pointermove', 'mouse', 52);
+  vi.advanceTimersByTime(100);
+  expect(isOpen(), 'a hand that holds still moves a little').toBe(true);
 });
 
 it('stays open after a press on the arrow, in place of closing', () => {

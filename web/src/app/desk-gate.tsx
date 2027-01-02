@@ -5,8 +5,8 @@ import { useMe } from '../parts/me.ts';
 
 /** Only a computer of the desk loads it. */
 const Watched = lazy(async () => ({ default: (await import('./watched.tsx')).Watched }));
-const Strip = lazy(async () => {
-  const { AtDesk: Part } = await import('../features/desk-computer/at-desk.tsx');
+const Line = lazy(async () => {
+  const { DeskLine: Part } = await import('../features/desk-computer/at-desk.tsx');
   return { default: Part };
 });
 
@@ -33,12 +33,15 @@ export function DeskGate({
   );
 }
 
-/** Who is at the desk now, and the way out. Nothing anywhere else. */
+/**
+ * Who is at the desk now, and the way out, for whoever has no menu of the staff. That one has both in
+ * its own line.
+ */
 export function AtDesk() {
   const me = useMe();
   return me?.desk == null ? null : (
     <Suspense fallback={null}>
-      <Strip me={me} desk={me.desk} />
+      <Line me={me} desk={me.desk} />
     </Suspense>
   );
 }

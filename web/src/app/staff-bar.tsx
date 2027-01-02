@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useRef } from 'react';
+import { AtDesk, Lock } from '../features/desk-computer/at-desk.tsx';
 import { useMessages } from '../i18n/context.ts';
 import { ActButton } from '../parts/act.tsx';
 import {
@@ -138,6 +139,11 @@ function Own({ me }: { me: Me }) {
   const own = destinationsFor(me, useHas()).filter(({ group }) => group === 'mine');
   return (
     <Opens label={me.given_name}>
+      {me.desk != null && (
+        <div className={style['atDesk']}>
+          <AtDesk me={me} desk={me.desk} />
+        </div>
+      )}
       {own.map((one) => (
         <ToDestination key={one.key} one={one} />
       ))}
@@ -203,6 +209,7 @@ export function StaffBar({ me }: { me: Me }) {
       <div className={style['end']}>
         <ToDecide />
         <Own me={me} />
+        {me.desk != null && <Lock />}
       </div>
     </>
   );

@@ -2,18 +2,45 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.5rem 1rem;
   padding: 0.5rem var(--gap);
   border-bottom: 1px solid var(--line);
 }
 
-.strip > span:first-child {
-  margin-inline-end: auto;
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.who {
   font-weight: 600;
 }
 
-.strip > a {
+.facts > a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
+}
+
+.lock {
+  position: relative;
+}
+
+/* Why it did not lock stands under the button, so the line of the menu stays one line. */
+.lock > :not(button) {
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(18rem, 100vw - 2rem);
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--quiet);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  white-space: normal;
 }

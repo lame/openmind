@@ -93,9 +93,10 @@ After each action everything on the screen is read again, and its button is busy
 
 **The menu takes one line, and no page has a second row of navigation.** Wide screens have the least room in their height, so a page of the staff begins right under the menu, with a short title, and uses the width.
 
-- The name of a group leads to its first page at once. Its pages fold down from it (`FoldDown` in `ui/fold-down.tsx`): for a mouse that stands on it, and for a finger and the keyboard by the arrow beside it. They are links in the order of the keyboard, not the choices of a menu, and Escape closes them.
+- The name of a group leads to its first page at once. Its pages fold down from it (`FoldDown` in `ui/fold-down.tsx`): for a mouse that rests on it (one that only goes past opens nothing), and for a finger and the keyboard by the arrow beside it. They are links in the order of the keyboard, not the choices of a menu, and Escape closes them.
 - Under the settings and marketing stand the groups of their first page, and each opens its parts in place (`Fold`). Both come from the same list, so a new part is in both.
 - `app/menu-room.ts` measures how many groups fit into the line. The others go behind "More". On a small screen the first four are under the page, and "More" has the pages of every group.
+- On a desk computer "Lock or switch" stands at the end of the same line. Who is there, until when everything is open, and "Open everything" are in the list under the person's name.
 - The pages of the desk, between which one goes back and forth, stand in the line of the title (`parts/desk-tabs.tsx`, `head` of `Page`), so that each is one press away. What can be done with a whole section stands in the line of its title (`beside` of `Section`).
 
 ## The front desk is one page

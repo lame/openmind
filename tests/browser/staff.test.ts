@@ -391,7 +391,7 @@ test('the desk stays ready: a name and a PIN, and everything else after a second
   await hands.press(button(page, 'Use this computer at the desk'));
   await check('a new desk computer');
   await hands.press(inDialog(page, 'Use this computer at the desk'));
-  await expect(page.getByText('Petra is at Front desk.')).toBeVisible();
+  await expect(button(page, 'Petra')).toBeVisible();
   await expect(line(page, 'Front desk')).toContainText('This computer');
   await check('the desk computers');
 
@@ -404,16 +404,20 @@ test('the desk stays ready: a name and a PIN, and everything else after a second
   await expect(page.getByRole('alert')).toBeVisible();
   await check('a wrong PIN');
   await hands.type(page.getByLabel('PIN of Wanda'), PIN);
-  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await expect(button(page, 'Lock or switch')).toBeVisible();
   await expect(heading(page, 'Today')).toBeVisible();
   await check('the desk with a PIN');
 
+  await hands.press(button(page, 'Wanda'));
+  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await check('the list of who is at the desk');
   await hands.press(button(page, 'Open everything'));
   await expect(page.getByRole('dialog')).toContainText('Code');
   await page.keyboard.press('Escape');
+  await expect(button(page, 'Wanda')).toBeFocused();
   // It is still the same after it was turned off for the night.
   await page.reload();
-  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await expect(button(page, 'Wanda')).toBeVisible();
   await hands.press(button(page, 'Lock or switch'));
   await expect(button(page, 'Wanda')).toBeVisible();
 });

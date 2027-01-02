@@ -1,5 +1,7 @@
-/** Long enough that a mouse on its way to something else opens nothing. */
-const TO_OPEN = 120;
+/** How long a mouse rests before something opens. On its way to something else it opens nothing. */
+const TO_OPEN = 200;
+/** In pixels. A hand that holds still moves a little. */
+const STILL = 4;
 /** Long enough to go from the word to its list, also across a corner. */
 const TO_CLOSE = 250;
 /** Between a list and the edge of the screen. */
@@ -43,16 +45,57 @@ const isInOther = (list: HTMLElement): boolean => {
   return at !== null && at !== list && isOpen(at);
 };
 
+/** Tells when a mouse has come to rest there. */
+function onRest(around: HTMLElement, signal: AbortSignal, rests: () => void): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let from: PointerEvent | undefined;
+  const stop = () => {
+    clearTimeout(timer);
+    from = undefined;
+  };
+  const wait = (event: PointerEvent) => {
+    stop();
+    from = event;
+    timer = setTimeout(() => {
+      stop();
+      rests();
+    }, TO_OPEN);
+  };
+  const onEnter = (event: PointerEvent) => {
+    if (event.pointerType === 'mouse') {
+      wait(event);
+    }
+  };
+  const onMove = (event: PointerEvent) => {
+    const { clientX: x, clientY: y } = from ?? event;
+    if (Math.hypot(event.clientX - x, event.clientY - y) > STILL) {
+      wait(event);
+    }
+  };
+  around.addEventListener('pointerenter', onEnter, { signal });
+  around.addEventListener('pointermove', onMove, { signal });
+  around.addEventListener('pointerleave', stop, { signal });
+  // Whoever presses knows where they go. Nothing opens under their hand any more.
+  around.addEventListener('pointerdown', stop, { signal });
+  signal.addEventListener('abort', stop);
+}
+
 /** Opened by a mouse that only stands there, and closed when it goes. A press keeps it open. */
 function look({ around, button, list }: Folding, { signal }: AbortController): void {
   let isLook = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = () => {
-    clearTimeout(timer);
+  let leaving: ReturnType<typeof setTimeout> | undefined;
+  const stay = () => {
+    clearTimeout(leaving);
   };
   const keep = () => {
     isLook = false;
   };
+  onRest(around, signal, () => {
+    if (!isOpen(list) && !isInOther(list)) {
+      isLook = true;
+      list.showPopover({ source: button });
+    }
+  });
   // The keyboard is somewhere else, and has its own use for Escape there.
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && isLook && isOpen(list)) {
@@ -61,48 +104,26 @@ function look({ around, button, list }: Folding, { signal }: AbortController): v
       close(list);
     }
   };
+  const onLeave = () => {
+    stay();
+    leaving = setTimeout(() => {
+      if (isLook) {
+        close(list);
+      }
+    }, TO_CLOSE);
+  };
+  const onClick = (event: MouseEvent) => {
+    if (isLook && isOpen(list)) {
+      event.preventDefault();
+    }
+    keep();
+  };
   document.addEventListener('keydown', onKey, { signal, capture: true });
-  around.addEventListener(
-    'pointerenter',
-    ({ pointerType }) => {
-      stop();
-      if (pointerType === 'mouse') {
-        timer = setTimeout(() => {
-          if (!isOpen(list) && !isInOther(list)) {
-            isLook = true;
-            list.showPopover({ source: button });
-          }
-        }, TO_OPEN);
-      }
-    },
-    { signal },
-  );
-  around.addEventListener(
-    'pointerleave',
-    () => {
-      stop();
-      timer = setTimeout(() => {
-        if (isLook) {
-          close(list);
-        }
-      }, TO_CLOSE);
-    },
-    { signal },
-  );
-  // Whoever presses knows where they go. Nothing opens under their hand any more.
-  around.addEventListener('pointerdown', stop, { signal });
-  button.addEventListener(
-    'click',
-    (event) => {
-      if (isLook && isOpen(list)) {
-        event.preventDefault();
-      }
-      keep();
-    },
-    { signal },
-  );
+  around.addEventListener('pointerenter', stay, { signal });
+  around.addEventListener('pointerleave', onLeave, { signal });
+  button.addEventListener('click', onClick, { signal });
   list.addEventListener('focusin', keep, { signal });
-  signal.addEventListener('abort', stop);
+  signal.addEventListener('abort', stay);
 }
 
 /**
@@ -117,7 +138,7 @@ export function foldDown(folding: Folding): () => void {
     look(folding, ends);
   }
   const onClick = ({ target }: Event) => {
-    if (target instanceof Element && target.closest('a') !== null) {
+    if (target instanceof Element && target.closest('a, [data-leaves] button') !== null) {
       close(list);
     }
   };

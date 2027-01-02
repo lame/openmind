@@ -9,29 +9,56 @@ import { usePlatform } from '../../platform/platform.ts';
 import { Button } from '../../ui/page.tsx';
 import style from './at-desk.module.css';
 
-/** Who is at the desk, how they leave it, and how they open what is closed there. */
-export function AtDesk({ me, desk }: { me: Me; desk: NonNullable<Me['desk']> }) {
+interface Facts {
+  readonly me: Me;
+  readonly desk: NonNullable<Me['desk']>;
+}
+
+/** Who is at the desk, and how they open what is closed there. */
+export function AtDesk({ me, desk }: Facts) {
   const messages = useMessages();
   const texts = messages.deskComputersPage;
   const language = useLanguage();
   const confirm = useContext(Confirmation);
   useClosing(desk.full_until);
   return (
-    <section aria-label={desk.computer} className={style['strip']}>
-      <span>{texts.atIt(me.given_name, desk.computer)}</span>
+    <section aria-label={desk.computer} className={style['facts']}>
+      <span className={style['who']}>{texts.atIt(me.given_name, desk.computer)}</span>
       {desk.full_until != null && (
         <span>{texts.openUntil(hereText(desk.full_until, language))}</span>
       )}
       {!me.has_desk_pin && desk.full && <Link to="/account">{texts.setPin}</Link>}
       {!desk.full && (
-        <Button quiet onPress={() => void confirm('strong')}>
-          {messages.openAll}
-        </Button>
+        // The list that it may stand in closes, and the keyboard comes back to its button.
+        <span data-leaves>
+          <Button quiet onPress={() => void confirm('strong')}>
+            {messages.openAll}
+          </Button>
+        </span>
       )}
-      <ActButton path="/api/v1/auth/sign-out" input={{}}>
-        {texts.lock}
-      </ActButton>
     </section>
+  );
+}
+
+/** The way out, one press away on every page. */
+export function Lock() {
+  const { lock } = useMessages().deskComputersPage;
+  return (
+    <div className={style['lock']}>
+      <ActButton path="/api/v1/auth/sign-out" input={{}}>
+        {lock}
+      </ActButton>
+    </div>
+  );
+}
+
+/** Both in a line of their own, for whoever has no menu of the staff. */
+export function DeskLine(facts: Facts) {
+  return (
+    <div className={style['strip']}>
+      <AtDesk {...facts} />
+      <Lock />
+    </div>
   );
 }
 

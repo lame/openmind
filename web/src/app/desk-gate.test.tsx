@@ -124,9 +124,18 @@ it('says who is there, hides what is their own, and locks again', async () => {
   expect(await screen.findByRole('link', { name: 'Schedule' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Your account' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Your bookings' })).toBeNull();
+  // In the line of the menu, so it takes none of its own.
+  const lock = await screen.findByRole('button', { name: 'Lock or switch' });
+  expect(lock.closest('header')?.querySelector('nav')).toBeTruthy();
   await press('Lock or switch');
   expect(await screen.findByRole('button', { name: 'Bo' })).toBeTruthy();
   expect(sent.map(({ path }) => path)).toContain('/api/v1/auth/sign-out');
+});
+
+it('has the way out for whoever has no menu of the staff too', async () => {
+  open('/', { ...desk, '/api/v1/me': { ...atDesk, permissions: [] } });
+  expect(await screen.findByText('Ana is at Front desk.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Lock or switch' })).toBeTruthy();
 });
 
 it('opens everything after a second step', async () => {
@@ -137,6 +146,7 @@ it('opens everything after a second step', async () => {
     '/api/v1/auth/second-step/start': { challenge_id: 'cha_1', ways: ['authenticator'] },
     '/api/v1/auth/second-step/finish': {},
   });
+  await press('Ana');
   await press('Open everything');
   expect(await screen.findByRole('dialog')).toBeTruthy();
   expect(sent.some(({ path }) => path === '/api/v1/auth/second-step/start')).toBe(true);

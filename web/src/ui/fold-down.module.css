@@ -120,6 +120,7 @@
   border-radius: 0.5rem;
   background: var(--paper);
   color: var(--ink);
+  white-space: normal;
   box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 15%);
 }
 

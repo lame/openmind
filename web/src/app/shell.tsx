@@ -106,15 +106,18 @@ function Bar({ instance }: { instance: Instance }) {
   const messages = useMessages();
   const me = useMe();
   const everyones = (
-    <Links
-      label={messages.menu}
-      folded={messages.menuButton}
-      look={style['bar']}
-      most={2}
-      first={<ToStart name={instance.name} />}
-    >
-      <Menu />
-    </Links>
+    <>
+      <Links
+        label={messages.menu}
+        folded={messages.menuButton}
+        look={style['bar']}
+        most={2}
+        first={<ToStart name={instance.name} />}
+      >
+        <Menu />
+      </Links>
+      <AtDesk />
+    </>
   );
   return (
     <header data-work={(me?.permissions.length ?? 0) > 0 || undefined}>
@@ -190,7 +193,6 @@ function Frame({
               {instance !== undefined && <Bar instance={instance} />}
               {instance?.connection === 'older' && <OlderBrowserLine />}
               <NeedsSecond />
-              <AtDesk />
               <AtWork />
               {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
               <Suspense fallback={<p role="status">{messages.loading}</p>}>
