@@ -44,7 +44,7 @@
   object-fit: cover;
 }
 
-/* A large one stands between other parts of a page. */
+/* A large one stands beside a title or between other parts of a page. */
 .beside:has(> .large) {
   margin-block: 0.5rem 1rem;
 }

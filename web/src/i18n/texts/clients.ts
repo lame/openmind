@@ -4,10 +4,11 @@ export const clients = both(
   {
     title: 'Clients',
     add: 'Add a client',
-    search: 'Name, email or the end of a phone number',
+    search: 'Name, email or phone',
     which: 'Which clients',
-    onlyClients: 'All clients',
-    teamToo: 'The team too',
+    team: 'Team',
+    /** In short, so that they fit beside the title on a phone. */
+    seldom: { doubles: 'Duplicates', accounts: 'Sign-ins', tags: 'Tags' },
     now: 'At a glance',
     owes: (price: string) => `${price} to pay`,
     moreUnpaid: (count: number) => `${count} more to pay`,
@@ -80,10 +81,10 @@ export const clients = both(
   {
     title: 'Clientes',
     add: 'Agregar un cliente',
-    search: 'Nombre, correo o el final de un teléfono',
+    search: 'Nombre, correo o teléfono',
     which: 'Qué clientes',
-    onlyClients: 'Todos los clientes',
-    teamToo: 'También el equipo',
+    team: 'Equipo',
+    seldom: { doubles: 'Duplicados', accounts: 'Accesos', tags: 'Etiquetas' },
     now: 'De un vistazo',
     owes: (price) => `${price} por pagar`,
     moreUnpaid: (count) => `${count} más por pagar`,

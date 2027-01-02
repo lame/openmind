@@ -133,7 +133,7 @@ test('the desk takes in a walk-in without leaving the page', async ({ desk }) =>
   await expect(page.getByText('No pass.')).toBeVisible();
   await check('a person at the desk');
 
-  await hands.press(button(page, 'Sell: Wes Wood'));
+  await hands.press(button(page, 'Sell a pass or product: Wes Wood'));
   await hands.press(inDialog(page, '$150.00: Ten visits'));
   await expect(inDialog(page, 'Cash')).toBeVisible();
   await check('a quick sale');
@@ -161,13 +161,28 @@ test('the desk answers a client from their own page', async ({ desk }) => {
   const starts = soon();
   const when = { day: localDay(starts), time: localTime(starts), capacity: 5 };
   const session_id = await classOn(owner, { studio_id, service_id, ...when });
-  const person_id = await makeClient(owner, 'Petra', 'petra@example.com');
+  const person_id = await makeClient(owner, 'Pia', 'pia@example.com');
   await book(owner, { studio_id, session_id, person_id });
 
-  await sitsDown(await cast.hires('Dora', 'front_desk'), '/clients');
-  await hands.type(page.getByLabel('Name, email or the end of a phone number'), 'Petra');
-  await hands.press(button(page, 'Search'));
-  await hands.press(page.getByRole('link', { name: /^Petra/ }));
+  await sitsDown(await cast.hires('Dolly', 'front_desk'), '/clients');
+  await hands.type(page.getByLabel('Name, email or phone'), 'Pia');
+  await hands.press(page.getByRole('link', { name: /^Pia/ }));
+  // Also when they are faster than the search.
+  await expect(heading(page, /^Pia/)).toBeVisible();
+  await page.goBack();
+  const field = page.getByLabel('Name, email or phone');
+  await hands.type(field, 'Pia');
+  await expect(page.getByText('1 person found')).toBeVisible();
+  await hands.press(page.getByRole('link', { name: /^Pia/ }));
+  await expect(heading(page, /^Pia/)).toBeVisible();
+  // The list is as it was left, and one step further back is the list before the search.
+  await page.goBack();
+  await expect(field).toHaveValue('Pia');
+  await page.goBack();
+  await expect(field).toHaveValue('');
+  await page.goForward();
+  await expect(field).toHaveValue('Pia');
+  await hands.press(page.getByRole('link', { name: /^Pia/ }));
   await expect(line(page, 'Page flow').first()).toContainText('Still to pay');
   await check('a client with something to pay');
   await hands.press(button(page, /^Check in: .*Page flow$/));
@@ -276,12 +291,13 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   });
 
   await sitsDown(ivo, `/calendar?day=${day}`);
+  // On a phone it is away while something is open over the page.
+  await expectMenu(page, 'instructor');
   await hands.press(button(page, /Cover flow/));
   await hands.press(button(page, 'Find a substitute'));
   await hands.type(page.getByLabel('Note'), 'I have a cold');
   await check('asking for a substitute');
   await hands.press(button(page, 'Ask everyone who can'));
-  await expectMenu(page, 'instructor');
   await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
 
   await sitsDown(uma, '/today');
@@ -292,7 +308,7 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   await expect(page.getByText('A manager has yet to agree.')).toBeVisible();
 
   await sitsDown(mina, '/substitutes');
-  const give = button(page, /^Give it to Uma Staff: Cover flow/);
+  const give = button(page, /^Give it to Uma Reed: Cover flow/);
   await expect(give).toBeVisible();
   await check('a manager decides');
   await expectMenu(page, 'manager');
@@ -569,7 +585,8 @@ test('a client changes a class, moves a session, and sees what a late cancel cos
   await check('the bookings, after a late cancel');
 
   await sitsDown(await cast.hires('Dick', 'front_desk'), `/clients/${mia.person_id}`);
-  await expect(line(page, 'Near flow')).toContainText(gone);
+  // It stands under today as well, without what it cost.
+  await expect(line(page, 'Near flow').filter({ hasText: gone })).toBeVisible();
   await page.goto(`/today?day=${day}`);
   await hands.press(button(page, /Late flow: Who comes$/));
   await hands.press(button(page, 'More: Mia Client'));

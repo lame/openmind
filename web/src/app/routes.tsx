@@ -267,7 +267,7 @@ const calendar = createRoute({
 
 const readFilter = (asked: Record<string, unknown>): Filter => {
   const [search, tag] = [text(asked['search']), text(asked['tag'])];
-  const team = text(asked['team']) === 'too' ? 'too' : undefined;
+  const team = text(asked['team']) === 'only' ? 'only' : undefined;
   // One at a time, so that exactly one of the choices is open. The others are said too, because the
   // router keeps what is not named here.
   return search === ''
@@ -284,10 +284,19 @@ const clients = createRoute({
   validateSearch: readFilter,
   component: function ClientsRoute() {
     const navigate = useNavigate();
+    const router = useRouter();
+    const filter = clients.useSearch();
     return (
       <Clients
-        filter={clients.useSearch()}
-        onFilter={(filter) => void navigate({ to: '/clients', search: filter })}
+        filter={filter}
+        onSearch={(search) => {
+          // Whoever opened a client in the meantime is on the way there.
+          if (router.latestLocation.pathname === clients.fullPath) {
+            // A step back leaves the search, and does not go through it letter by letter.
+            const replace = filter.search !== undefined;
+            void navigate({ to: '/clients', search: { search }, replace });
+          }
+        }}
         onOpen={(person) => void navigate({ to: '/clients/$person', params: { person } })}
       />
     );

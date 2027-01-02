@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import type { ReadInput, Schemas } from '../../api/client.ts';
+import type { Outcome, ReadInput, Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { dateText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
@@ -7,13 +7,14 @@ import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { usePassText } from '../../parts/passes.ts';
-import { SearchForm } from '../../parts/person-picker.tsx';
 import { Face } from '../../parts/face.tsx';
+import { useLast } from '../../parts/find-at-desk.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useAsked } from '../../parts/asked.ts';
 import { useTags } from '../../parts/tags.ts';
 import { OpenLine } from '../../ui/open-line.tsx';
-import { Button, List, Note, Page, Row, Stack, Tabs } from '../../ui/page.tsx';
+import { Button, FindRow, List, Note, Page, Row, Tabs } from '../../ui/page.tsx';
+import { FindClient } from './find-client.tsx';
 import { NewClientFields, readNewClient, useBornLater } from './details.tsx';
 import { useState } from 'react';
 
@@ -21,42 +22,29 @@ import { useState } from 'react';
 export interface Filter {
   readonly search?: string | undefined;
   readonly tag?: string | undefined;
-  /** Also whoever works here. A search finds them anyway. */
-  readonly team?: 'too' | undefined;
+  /** Whoever works here, and nobody else. */
+  readonly team?: 'only' | undefined;
 }
-
-const isPlain = ({ search, tag, team }: Filter): boolean =>
-  search === undefined && tag === undefined && team === undefined;
 
 export function ClientsPage({
   filter,
-  onFilter,
+  onSearch,
   onOpen,
 }: {
   filter: Filter;
-  onFilter: (filter: Filter) => void;
+  onSearch: (search: string | undefined) => void;
   onOpen: (personId: string) => void;
 }) {
-  const { clientsPage: texts, joiningPage, accountsPage, settingsPage } = useMessages();
+  const texts = useMessages().clientsPage;
   const bornLater = useBornLater();
   const me = useMe();
   const asked = useAsked('add');
+  const group = filter.tag ?? filter.team ?? '';
   return (
-    <Page title={texts.title}>
-      <Stack>
-        <SearchForm
-          key={filter.search}
-          label={texts.search}
-          value={filter.search}
-          onSearch={(search) => {
-            onFilter(search === '' ? {} : { search });
-          }}
-        />
-        <Row>
-          {can(me, 'people.edit') && <Link to="/accounts">{accountsPage.title}</Link>}
-          {can(me, 'people.edit') && <Link to="/clients/doubles">{joiningPage.doubles}</Link>}
-          {can(me, 'people.edit') && <Link to="/clients/tags">{settingsPage.clients}</Link>}
-          {can(me, 'people.edit') && (
+    <Page title={texts.title} beside={can(me, 'people.edit') && <Seldom />}>
+      <FindRow
+        more={
+          can(me, 'people.edit') && (
             <OpenForm label={texts.add} asked={asked}>
               {(_, cancel) => (
                 <ActForm
@@ -72,42 +60,58 @@ export function ClientsPage({
                 </ActForm>
               )}
             </OpenForm>
-          )}
-        </Row>
-      </Stack>
+          )
+        }
+      >
+        <FindClient search={filter.search} group={group} onSearch={onSearch} />
+      </FindRow>
       <Groups filter={filter} />
       <Lines
-        key={JSON.stringify(filter)}
+        key={group}
         asked={{
           search: filter.search ?? null,
           tag_id: filter.tag ?? null,
-          without_staff: isPlain(filter),
-          at_a_glance: true,
+          staff: filter.team ?? 'without',
+          // Whoever works here comes for that, and not with a pass.
+          at_a_glance: filter.team === undefined,
         }}
       />
     </Page>
   );
 }
 
+/** What is done once in a while. */
+function Seldom() {
+  const texts = useMessages().clientsPage.seldom;
+  return (
+    <Row>
+      <Link to="/clients/doubles">{texts.doubles}</Link>
+      <Link to="/accounts">{texts.accounts}</Link>
+      <Link to="/clients/tags">{texts.tags}</Link>
+    </Row>
+  );
+}
+
 /** One press for each. Where there are many tags, they fold into one button. */
-function Groups({ filter }: { filter: Filter }) {
+function Groups({ filter: { search, tag, team } }: { filter: Filter }) {
   const texts = useMessages().clientsPage;
   const tags = useTags();
+  const isPlain = search === undefined && tag === undefined && team === undefined;
   const all: readonly (readonly [name: string, filter: Filter, isOpen: boolean])[] = [
-    [texts.onlyClients, {}, isPlain(filter)],
-    [texts.teamToo, { team: 'too' }, filter.team !== undefined],
-    ...tags.map(({ tag_id, name }) => [name, { tag: tag_id }, filter.tag === tag_id] as const),
+    [texts.title, {}, isPlain],
+    [texts.team, { team: 'only' }, team !== undefined],
+    ...tags.map(({ tag_id, name }) => [name, { tag: tag_id }, tag === tag_id] as const),
   ];
   const open = all.find(([, , isOpen]) => isOpen);
   return (
     <Tabs label={texts.which} open={open?.[0]}>
-      {all.map(([name, search, isOpen], place) => {
+      {all.map(([name, to, isOpen], place) => {
         const current = isOpen ? 'page' : undefined;
         return (
           <Link
             key={place}
             to="/clients"
-            search={search}
+            search={to}
             // Else the one without anything in its address would be open beside each other one.
             activeOptions={{ exact: true }}
             aria-current={current}
@@ -126,31 +130,59 @@ type Asked = ReadInput<'/api/v1/people'>[0];
 /** One page of the list, and below it those that were asked for. */
 function Lines({ asked }: { asked: Asked }) {
   const texts = useMessages().clientsPage;
-  const [isLonger, setIsLonger] = useState(false);
+  const list = JSON.stringify(asked);
+  const [longer, setLonger] = useState<string>();
+  const isLonger = longer === list;
+  const reading = useRead('/api/v1/people', asked);
+  // Until the next list is there, the one before stays, so that nothing jumps while one types.
+  const outcome = useLast(reading.outcome);
   return (
-    <Shown reading={useRead('/api/v1/people', asked)}>
-      {({ items, next }) => (
-        <>
-          {items.length === 0 && asked?.after == null && <Note>{texts.nobody}</Note>}
-          <List>
-            {items.map((line) => (
-              <Line key={line.person_id} line={line} />
-            ))}
-          </List>
-          {next != null && !isLonger && (
-            <Button
-              quiet
-              onPress={() => {
-                setIsLonger(true);
-              }}
-            >
-              {texts.more}
-            </Button>
-          )}
-          {next != null && isLonger && <Lines asked={{ ...asked, after: next }} />}
-        </>
+    <>
+      {asked?.after == null && <HowMany asked={asked} found={outcome} />}
+      <Shown reading={{ ...reading, outcome }}>
+        {({ items, next }) => (
+          <>
+            {items.length === 0 && asked?.search == null && <Note>{texts.nobody}</Note>}
+            <List>
+              {items.map((line) => (
+                <Line key={line.person_id} line={line} />
+              ))}
+            </List>
+            {next != null && !isLonger && (
+              <Button
+                quiet
+                onPress={() => {
+                  setLonger(list);
+                }}
+              >
+                {texts.more}
+              </Button>
+            )}
+            {next != null && isLonger && <Lines asked={{ ...asked, after: next }} />}
+          </>
+        )}
+      </Shown>
+    </>
+  );
+}
+
+/** Says what a search found, also to who does not see the list change while typing. */
+function HowMany({
+  asked,
+  found,
+}: {
+  asked: Asked;
+  found: Outcome<Schemas['People']> | undefined;
+}) {
+  const { clientsPage, deskPage } = useMessages();
+  const count =
+    asked?.search != null && found?.type === 'ok' ? found.value.items.length : undefined;
+  return (
+    <div role="status">
+      {count !== undefined && (
+        <Note>{count === 0 ? clientsPage.nobody : deskPage.found(count)}</Note>
       )}
-    </Shown>
+    </div>
   );
 }
 

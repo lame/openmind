@@ -47,6 +47,7 @@ export function Page({
   of,
   back,
   wide = false,
+  beside,
   children,
 }: {
   title?: string;
@@ -58,6 +59,8 @@ export function Page({
   back?: ReactNode;
   /** For what has columns. Text is easier to read in a narrow page. */
   wide?: boolean;
+  /** In short, on the line of the title where there is room. */
+  beside?: ReactNode;
   children: ReactNode;
 }) {
   const { name, onPage } = useContext(AroundPages);
@@ -72,7 +75,12 @@ export function Page({
   return (
     <main id="page" ref={onPage} className={style[wide ? 'wide' : 'page']}>
       {back !== undefined && <p className={style['back']}>{back}</p>}
-      {shown !== undefined && <h1 className={style['title']}>{shown}</h1>}
+      {shown !== undefined && (
+        <div className={style['head']}>
+          <h1 className={style['title']}>{shown}</h1>
+          {beside}
+        </div>
+      )}
       <SetPageTitle value={setOwn}>
         <PageTitle value={shown}>{children}</PageTitle>
       </SetPageTitle>
@@ -182,6 +190,16 @@ export function Stack({ children }: { children: ReactNode }) {
 
 export function Row({ children }: { children: ReactNode }) {
   return <div className={style['row']}>{children}</div>;
+}
+
+/** A field to find something, and beside it what else one comes for. */
+export function FindRow({ children, more }: { children: ReactNode; more: ReactNode }) {
+  return (
+    <div className={style['find']}>
+      <div>{children}</div>
+      {more}
+    </div>
+  );
 }
 
 export function List({ children }: { children: ReactNode }) {

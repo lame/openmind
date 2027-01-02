@@ -227,10 +227,10 @@ it('leaves someone alone who typed on while the answer was on its way', async ()
 it('goes to what was around a part that is hidden now', async () => {
   open('/clients', answers);
   const search = await screen.findByRole('search');
-  const button = within(search).getByRole('button');
-  button.focus();
-  const around = button.parentElement;
-  button.hidden = true;
+  const field = within(search).getByRole('searchbox');
+  field.focus();
+  const around = field.parentElement;
+  field.hidden = true;
   await waitFor(() => {
     expect(focused()).toBe(around);
   });

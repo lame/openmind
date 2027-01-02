@@ -21917,6 +21917,8 @@ export interface components {
         readonly Staff: {
             readonly items: readonly components["schemas"]["StaffLine"][];
         };
+        /** @description Whether a list of people has those who work here. */
+        readonly StaffInList: "too" | "without" | "only";
         readonly StaffLine: {
             /** @description What clients see. Missing until someone writes it. */
             readonly copy?: {
@@ -39518,8 +39520,8 @@ export interface operations {
                 readonly at_a_glance?: boolean;
                 readonly limit?: number | null;
                 readonly search?: string | null;
+                readonly staff?: components["schemas"]["StaffInList"];
                 readonly tag_id?: string | null;
-                readonly without_staff?: boolean;
             };
             readonly header?: never;
             readonly path?: never;

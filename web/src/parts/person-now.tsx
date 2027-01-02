@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { inLanguage } from '../domain/copy.ts';
@@ -38,32 +38,41 @@ const MOST_READY = 2;
 export function PersonNow({ studio, person }: { studio: Studio; person: string }) {
   return (
     <FoundOne studio={studio.studio_id} person={person}>
-      {(found) => (
-        <List>
-          <Passes studio={studio} found={found} />
-          {found.bookings.map((booking) => (
-            <OneBooking
-              key={booking.visit.booking_id}
-              studio={studio}
-              found={found}
-              booking={booking}
-            />
-          ))}
-          <Forms studio={studio} found={found} />
-          <ToBook studio={studio} found={found} />
-        </List>
-      )}
+      {(found) => <NowWith studio={studio} found={found} />}
     </FoundOne>
   );
 }
 
-function Passes({ studio, found: { person, passes } }: Now) {
+function NowWith(now: Now) {
+  const { studio, found } = now;
+  const me = useMe();
+  const [said, setSaid] = useState('');
+  const mayBook = can(me, 'bookings.edit', studio.studio_id) && !found.person.archived;
+  return (
+    <>
+      <List>
+        <Passes {...now}>{mayBook && <AnyDay {...now} onDone={setSaid} />}</Passes>
+        {found.bookings.map((booking) => (
+          <OneBooking key={booking.visit.booking_id} {...now} booking={booking} />
+        ))}
+        <Forms {...now} />
+        {mayBook && <ToBook {...now} onDone={setSaid} />}
+      </List>
+      <div role="status">{said}</div>
+    </>
+  );
+}
+
+function Passes({ studio, found: { person, passes }, children }: Now & { children: ReactNode }) {
   const texts = useMessages().deskPage;
   const textOf = usePassText();
   return (
     <Item
       actions={
-        <QuickSale studio={studio.studio_id} person={person.person_id} name={fullName(person)} />
+        <>
+          <QuickSale studio={studio.studio_id} person={person.person_id} name={fullName(person)} />
+          {children}
+        </>
       }
     >
       {passes.length === 0 ? texts.noPasses : null}
@@ -206,8 +215,7 @@ function Forms({ studio: { studio_id }, found: { person, missing_forms } }: Now)
           </ActButton>
         }
       >
-        {name}
-        <Note urgent>{texts.formMissing}</Note>
+        <Note urgent>{texts.toSign(name)}</Note>
       </Item>
     );
   });
@@ -233,51 +241,44 @@ function useClasses(
 const useDay = (studio_id: string, day: string) =>
   useRead('/api/v1/schedule/office', { studio_id, from: day, to: day });
 
-function ToBook(now: Now) {
-  const texts = useMessages().deskPage;
-  const me = useMe();
-  const platform = usePlatform();
-  const { studio, found } = now;
-  const today = dayIn(studio.time_zone, platform.now());
-  const { reading, fits } = useClasses(now, today);
-  const [said, setSaid] = useState('');
-  if (!can(me, 'bookings.edit', studio.studio_id) || found.person.archived) {
-    return null;
-  }
+interface Books extends Now {
+  readonly onDone: (said: string) => void;
+}
+
+/** The next classes of today, one press away. */
+function ToBook(now: Books) {
+  const { now: clock } = usePlatform();
+  const { reading, fits } = useClasses(now, dayIn(now.studio.time_zone, clock()));
   const items = reading.outcome?.type === 'ok' ? reading.outcome.value.items.filter(fits) : [];
+  return items
+    .slice(0, MOST_READY)
+    .map((session) => <OneClass key={session.session_id} {...now} session={session} />);
+}
+
+/** Every other class, on any day. */
+function AnyDay({ onDone, ...now }: Books) {
+  const texts = useMessages().deskPage;
+  const { now: clock } = usePlatform();
   return (
-    <>
-      {items.slice(0, MOST_READY).map((session) => (
-        <OneClass key={session.session_id} {...now} session={session} onDone={setSaid} />
-      ))}
-      <Item>
-        <OpenForm label={texts.chooseClass} isShow>
-          {(close, cancel) => (
-            <Stack>
-              <AnyClass
-                {...now}
-                today={today}
-                onDone={(text) => {
-                  setSaid(text);
-                  close();
-                }}
-              />
-              <Row>{cancel}</Row>
-            </Stack>
-          )}
-        </OpenForm>
-        <p role="status">{said}</p>
-      </Item>
-    </>
+    <OpenForm label={texts.chooseClass} isShow>
+      {(close, cancel) => (
+        <Stack>
+          <AnyClass
+            {...now}
+            today={dayIn(now.studio.time_zone, clock())}
+            onDone={(said) => {
+              onDone(said);
+              close();
+            }}
+          />
+          <Row>{cancel}</Row>
+        </Stack>
+      )}
+    </OpenForm>
   );
 }
 
-function OneClass({
-  studio,
-  found,
-  session,
-  onDone,
-}: Now & { session: Session; onDone: (said: string) => void }) {
+function OneClass({ studio, found, session, onDone }: Books & { session: Session }) {
   const texts = useMessages().deskPage;
   const { booked, kept, plan } = session;
   return (
@@ -297,11 +298,7 @@ function OneClass({
   );
 }
 
-function AnyClass({
-  today,
-  onDone,
-  ...now
-}: Now & { today: string; onDone: (said: string) => void }) {
+function AnyClass({ today, onDone, ...now }: Books & { today: string }) {
   const texts = useMessages().deskPage;
   const language = useLanguage();
   const [day, setDay] = useState(today);

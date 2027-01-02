@@ -26,6 +26,8 @@ pub enum Whom {
     Everyone,
     /// Nobody who works here.
     Clients,
+    /// Only who works here.
+    Staff,
 }
 
 /// Whether someone still comes here.

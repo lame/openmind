@@ -3,7 +3,7 @@ import { both } from '../both.ts';
 /** How people sign in, as staff see it. */
 export const accounts = both(
   {
-    title: 'Accounts',
+    title: 'Sign-in accounts',
     why: 'Everyone who has signed in, here or on your websites. Open someone to help them or to keep them out. Colleagues are here only if you give roles.',
     counts: (all: number, signedIn: number, blocked: number) =>
       `${String(all)} can sign in · ${String(signedIn)} are signed in now · ${String(blocked)} are kept out`,
@@ -52,7 +52,7 @@ export const accounts = both(
     blockedAt: (at: string) => `Kept out since ${at}.`,
   },
   {
-    title: 'Cuentas',
+    title: 'Cuentas de acceso',
     why: 'Todas las personas que han entrado, aquí o en tus sitios web. Abre a alguien para ayudarle o para no dejarle entrar. Tus colegas aparecen solo si tú das los roles.',
     counts: (all, signedIn, blocked) =>
       `${String(all)} pueden entrar · ${String(signedIn)} tienen la sesión abierta · ${String(blocked)} no pueden entrar`,

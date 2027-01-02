@@ -33,7 +33,7 @@ const hours = (view: string, tab: string): Screen => ({
 const client = (part: string, tab: string): Screen => ({
   path: '/clients/$person',
   search: `?part=${part}`,
-  title: `${tab} · Nell Client`,
+  title: `${tab} · Nell Stone`,
   tab,
 });
 const reports = (view: string, part: string): Screen => ({
@@ -58,16 +58,16 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   ],
   'of clients and money': [
     { path: '/clients', title: 'Clients' },
-    { path: '/clients', search: '?team=too', title: 'Clients', tab: 'The team too' },
-    { path: '/clients/$person', title: 'Visits · Nell Client', tab: 'Visits' },
+    { path: '/clients', search: '?team=only', title: 'Clients', tab: 'Team' },
+    { path: '/clients/$person', title: 'Visits · Nell Stone', tab: 'Visits' },
     client('purchases', 'Purchases'),
     client('notes', 'Notes'),
     client('about', 'About'),
     client('account', 'Account'),
-    { path: '/clients/doubles', title: 'Possible doubles' },
+    { path: '/clients/doubles', title: 'Possible duplicates' },
     { path: '/clients/tags', title: 'Tags and levels' },
-    { path: '/accounts', title: 'Accounts' },
-    { path: '/accounts', search: '?show=blocked', title: 'Accounts' },
+    { path: '/accounts', title: 'Sign-in accounts' },
+    { path: '/accounts', search: '?show=blocked', title: 'Sign-in accounts' },
     { path: '/sell', search: '?person=$person', title: 'Sell' },
     { path: '/sales', title: 'Sales' },
     { path: '/sales', search: '?show=unpaid', title: 'Sales' },

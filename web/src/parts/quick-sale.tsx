@@ -70,7 +70,7 @@ export function QuickSale(facts: For) {
   if (!maySell && !(visit !== undefined && hasPass)) {
     return null;
   }
-  const label = visit === undefined ? texts.sell : texts.pay;
+  const label = visit === undefined ? texts.sellThem : texts.pay;
   return (
     <OpenForm label={label} said={`${label}: ${name}`} isShow isHeld={isHeld}>
       {(close, cancel) => (

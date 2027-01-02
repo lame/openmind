@@ -79,7 +79,7 @@ it('lists clients page by page', async () => {
   open('/clients', {
     ...answers,
     '/api/v1/people': { items: [line('per_5', 'Dee')], next: 'per_5' },
-    '/api/v1/people?without_staff=true&at_a_glance=true&after=per_5': {
+    '/api/v1/people?staff=without&at_a_glance=true&after=per_5': {
       items: [line('per_7', 'Flo')],
       next: null,
     },
@@ -91,46 +91,78 @@ it('lists clients page by page', async () => {
   expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
 });
 
-it('searches, and shows those with a tag, the team too, and all clients again', async () => {
+it('searches, and shows those with a tag, the team, and all clients again', async () => {
   const LIST = '/api/v1/people?';
-  const ALL = `${LIST}without_staff=true&at_a_glance=true`;
+  const ALL = `${LIST}staff=without&at_a_glance=true`;
   open('/clients', {
     ...answers,
     '/api/v1/people': refused('not_found'),
     [ALL]: { items: [line('per_5', 'Dee')], next: null },
-    [`${LIST}search=zed&without_staff=false&at_a_glance=true`]: { items: [], next: null },
-    [`${LIST}tag_id=tag_2&without_staff=false&at_a_glance=true`]: {
+    [`${LIST}search=zed&staff=without&at_a_glance=true`]: { items: [], next: null },
+    [`${LIST}tag_id=tag_2&staff=without&at_a_glance=true`]: {
       items: [line('per_7', 'Flo')],
       next: null,
     },
-    [`${LIST}without_staff=false&at_a_glance=true`]: {
-      items: [line('per_5', 'Dee'), line('per_1', 'Ana')],
+    [`${LIST}staff=only&at_a_glance=false`]: {
+      items: [line('per_1', 'Ana')],
       next: null,
     },
   });
-  await type('Name, email or the end of a phone number', 'zed');
-  await press('Search');
+  await type('Name, email or phone', 'zed');
   expect(await screen.findByText('Nobody was found.')).toBeTruthy();
   const openOnes = () =>
     within(screen.getByRole('navigation', { name: 'Which clients' }))
       .queryAllByRole('link', { current: 'page' })
       .map((one) => one.textContent);
   expect(openOnes()).toEqual([]);
+  const typed = () => screen.getByLabelText<HTMLInputElement>('Name, email or phone').value;
+  expect(typed()).toBe('zed');
   const choose = async (name: string) => {
     const choices = await screen.findByRole('navigation', { name: 'Which clients' });
     fireEvent.click(await within(choices).findByRole('link', { name }));
   };
   await choose('New');
   expect(await screen.findByRole('link', { name: 'Flo Moss' })).toBeTruthy();
-  await choose('The team too');
+  expect(typed()).toBe('');
+  await choose('Team');
   expect(await screen.findByRole('link', { name: 'Ana Moss' })).toBeTruthy();
-  expect(openOnes()).toEqual(['The team too']);
-  await choose('All clients');
+  expect(openOnes()).toEqual(['Team']);
+  await choose('Clients');
   await waitFor(() => {
     expect(screen.queryByRole('link', { name: 'Ana Moss' })).toBeNull();
   });
   expect(await screen.findByRole('link', { name: 'Dee Moss' })).toBeTruthy();
-  expect(openOnes()).toEqual(['All clients']);
+  expect(openOnes()).toEqual(['Clients']);
+});
+
+it('drops what was typed for whoever goes to a group at once', async () => {
+  const LIST = '/api/v1/people?';
+  open('/clients', {
+    ...answers,
+    [`${LIST}search=%E7%8E%8B&staff=without&at_a_glance=true`]: {
+      items: [line('per_9', 'Wang')],
+      next: null,
+    },
+    [`${LIST}tag_id=tag_2&staff=without&at_a_glance=true`]: {
+      items: [line('per_7', 'Flo')],
+      next: null,
+    },
+  });
+  const field = () => screen.getByLabelText<HTMLInputElement>('Name, email or phone');
+  const pause = () => new Promise((done) => setTimeout(done, 250));
+  await screen.findByRole('link', { name: 'New' });
+  await type('Name, email or phone', 'dee');
+  fireEvent.click(screen.getByRole('link', { name: 'New' }));
+  await pause();
+  expect(await screen.findByRole('link', { name: 'Flo Moss' })).toBeTruthy();
+  expect(field().value).toBe('');
+  // One letter finds nobody, but one sign can be a name.
+  await type('Name, email or phone', 'b');
+  await pause();
+  expect(screen.getByRole('link', { name: 'Flo Moss' })).toBeTruthy();
+  await type('Name, email or phone', '王');
+  expect(await screen.findByRole('link', { name: 'Wang Moss' })).toBeTruthy();
+  expect(screen.getByText('1 person found')).toBeTruthy();
 });
 
 it('says in each line what they come with, and when they last came', async () => {

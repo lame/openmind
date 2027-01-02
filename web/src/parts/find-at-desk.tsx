@@ -19,10 +19,10 @@ const FIND = '/api/v1/desk/find';
 /** One letter finds nobody, also on the server. */
 const LEAST = 2;
 /** Short enough to feel like at once, and long enough not to ask with every letter. */
-const PAUSE = 150;
+export const PAUSE = 150;
 
 /** What was found last stays until the next is there, so that nothing jumps while one types. */
-function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
+export function useLast<T>(outcome: Outcome<T> | undefined): Outcome<T> | undefined {
   const [last, setLast] = useState(outcome);
   if (outcome !== undefined && outcome !== last) {
     setLast(outcome);

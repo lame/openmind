@@ -33792,6 +33792,26 @@
         ],
         "type": "object"
       },
+      "StaffInList": {
+        "description": "Whether a list of people has those who work here.",
+        "oneOf": [
+          {
+            "const": "too",
+            "description": "With everyone else.",
+            "type": "string"
+          },
+          {
+            "const": "without",
+            "description": "Only clients.",
+            "type": "string"
+          },
+          {
+            "const": "only",
+            "description": "Nobody else.",
+            "type": "string"
+          }
+        ]
+      },
       "StaffLine": {
         "properties": {
           "copy": {
@@ -60760,6 +60780,16 @@
           },
           {
             "in": "query",
+            "name": "staff",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StaffInList",
+              "default": "too",
+              "description": "Only for the whole list: a search or a tag finds everyone."
+            }
+          },
+          {
+            "in": "query",
             "name": "tag_id",
             "required": false,
             "schema": {
@@ -60770,16 +60800,6 @@
                 "string",
                 "null"
               ]
-            }
-          },
-          {
-            "in": "query",
-            "name": "without_staff",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Leaves out whoever works here. Only for the whole list: a search or a tag finds everyone.",
-              "type": "boolean"
             }
           }
         ],
