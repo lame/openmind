@@ -6,6 +6,8 @@ export const products = both(
     companyOnly: 'Only someone who runs the whole business can change this.',
     why: 'Passes, memberships and other things that clients buy, with their prices.',
     nothing: 'Nothing is sold yet.',
+    steps: ['What you sell', 'Price and terms', 'Where it counts'],
+    changeSteps: ['Name', 'Terms', 'Where it counts'],
     add: 'Add something to sell',
     kind: 'What it is',
     kinds: {
@@ -91,6 +93,8 @@ export const products = both(
     companyOnly: 'Solo quien dirige todo el negocio puede cambiar esto.',
     why: 'Pases, membresías y otras cosas que compran los clientes, con sus precios.',
     nothing: 'Todavía no se vende nada.',
+    steps: ['Qué vendes', 'Precio y condiciones', 'Dónde cuenta'],
+    changeSteps: ['Nombre', 'Condiciones', 'Dónde cuenta'],
     add: 'Agregar algo para vender',
     kind: 'Qué es',
     kinds: {

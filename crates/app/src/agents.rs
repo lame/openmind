@@ -92,6 +92,7 @@ pub(crate) fn caller(
         page: None,
         connection: Connection::Unknown,
         network: None,
+        desk: None,
     })
 }
 

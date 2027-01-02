@@ -1,15 +1,18 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { alertText, ana, open, press, refused, type } from '../../testing/screen.tsx';
+import { alertText, ana, goOn, open, press, refused, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
 async function fill() {
   await type('Set-up code', 'ABCD-EFGH');
   await type('Name of the business', 'Harbour Yoga');
+  fireEvent.click(screen.getByLabelText('Private sessions only'));
+  await goOn(2);
   await type('First name', 'Ana');
   await type('Email', 'ana@example.com');
+  await goOn(3);
 }
 
 it('sends what a new studio needs, with the time zone of this device', async () => {
@@ -18,7 +21,6 @@ it('sends what a new studio needs, with the time zone of this device', async () 
     '/api/v1/me': ana,
   });
   await fill();
-  fireEvent.click(screen.getByLabelText('Private sessions only'));
   await press('Start');
   expect(await screen.findByRole('heading', { name: 'Staff side' })).toBeTruthy();
   expect(await screen.findByText('Your second factor is on.')).toBeTruthy();
@@ -42,8 +44,13 @@ it('marks what the server found wrong, and keeps what was typed', async () => {
   await fill();
   await press('Start');
   expect(await alertText()).toBe('Please look at the marked fields.');
+  // Its step is opened, and nobody has to look for it.
+  expect(await screen.findByRole('heading', { name: /^Step 2 of 3/ })).toBeTruthy();
   const email = screen.getByLabelText('Email');
   expect(email.getAttribute('aria-invalid')).toBe('true');
+  await waitFor(() => {
+    expect(document.activeElement).toBe(email);
+  });
   expect(screen.getByText('This does not fit here.').id).toBe(
     email.getAttribute('aria-describedby'),
   );

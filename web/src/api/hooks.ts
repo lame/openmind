@@ -1,5 +1,11 @@
-import { type QueryClient, useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useState } from 'react';
+import {
+  type Query,
+  type QueryClient,
+  useIsFetching,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useState } from 'react';
 import type {
   ActAnswer,
   ActInput,
@@ -15,7 +21,7 @@ import type {
 import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
 import { type FileToSend, pauseFor, sendFile } from './send-file.ts';
-import { sendVideo, type VideoToSend, type VideoWay } from './send-video.ts';
+import type { VideoToSend, VideoWay } from './send-video.ts';
 import { sendTable } from './send-table.ts';
 
 export interface Reading<T> {
@@ -36,6 +42,19 @@ export function useRead<Path extends ReadPath>(
   return useKept([path, ...input], () => api.read(path, ...input));
 }
 
+/**
+ * The same for what stands around a page and not on it, such as a line in the menu. It is read again
+ * after each action too, but no button waits for it.
+ */
+export function useAside<Path extends ReadPath>(
+  isWanted: boolean,
+  path: Path,
+  ...input: ReadInput<Path>
+): Reading<ReadAnswer<Path>> {
+  const api = useApi();
+  return useKept([path, ...input], () => api.read(path, ...input), { isWanted, isAside: true });
+}
+
 /** The same, but only while it is wanted, such as once someone has signed in. */
 export function useReadIf<Path extends ReadPath>(
   isWanted: boolean,
@@ -43,7 +62,7 @@ export function useReadIf<Path extends ReadPath>(
   ...input: ReadInput<Path>
 ): Reading<ReadAnswer<Path>> {
   const api = useApi();
-  return useKept([path, ...input], () => api.read(path, ...input), isWanted);
+  return useKept([path, ...input], () => api.read(path, ...input), { isWanted });
 }
 
 /** Reads something before the screen that shows it is there, so that it need not wait for it. */
@@ -79,6 +98,15 @@ function forget(queries: QueryClient): void {
   lostKeys.delete(queries);
 }
 
+/** For when the screen is left without signing out, such as by nobody touching it for long. */
+export function useForget(): () => void {
+  const queries = useQueryClient();
+  return useCallback(() => {
+    forget(queries);
+    void queries.invalidateQueries();
+  }, [queries]);
+}
+
 /** Never what was read before a sign-in, because that may have been someone else. */
 function canStay(queries: QueryClient, key: readonly unknown[]): boolean {
   const outcome = queries.getQueryData<Outcome<unknown>>(key);
@@ -101,12 +129,13 @@ class Passing extends Error {
 function useKept<T>(
   key: readonly unknown[],
   read: () => Promise<Outcome<T>>,
-  isWanted = true,
+  { isWanted = true, isAside = false }: { isWanted?: boolean; isAside?: boolean } = {},
 ): Reading<T> {
   const queries = useQueryClient();
   const { data, isError, error, refetch } = useQuery({
     queryKey: key,
     enabled: isWanted,
+    meta: { isAside },
     // Each answer is a new object, so that `fromBefore` knows which came after a sign-in.
     structuralSharing: false,
     queryFn: async () => {
@@ -173,6 +202,30 @@ export function needed(outcome: Outcome<unknown>): Confirming | null {
   return code === 'needs_strong_sign_in' || code === 'needs_second_factor' ? 'strong' : null;
 }
 
+/** These take the server a moment, and change with every booking or sale. */
+const TOO_SLOW: ReadonlySet<unknown> = new Set<ReadPath>([
+  '/api/v1/marketing/auto-emails/reach',
+  '/api/v1/marketing/campaigns/audience',
+  '/api/v1/marketing/codes/results',
+  '/api/v1/marketing/plans/result',
+  '/api/v1/marketing/referrals',
+]);
+
+/** When someone else changed something. What takes the server long is not asked for each time. */
+export const readAfterOthers = (queries: QueryClient): Promise<void> =>
+  queries.invalidateQueries({ predicate: ({ queryKey: [path] }) => !TOO_SLOW.has(path) });
+
+/** Something on the page itself shows it, so a button that came back too early would stand next to
+ * what was before. */
+const isOnPage = ({ observers }: Query): boolean =>
+  observers.some(({ options }) => options.meta?.['isAside'] !== true);
+
+/** Reads everything again, and is done once the page shows it. */
+async function readAgain(queries: QueryClient): Promise<void> {
+  void queries.invalidateQueries({ predicate: (query) => !isOnPage(query) });
+  await queries.invalidateQueries({ predicate: isOnPage });
+}
+
 type Progress = (sent: number) => void;
 
 /** Sends something large, and says how much of it is there. */
@@ -185,11 +238,12 @@ function useSending<What>(
 
   async function send(what: What): Promise<boolean> {
     setState({ sent: 0 });
+    // How it is done may have to be loaded first, which fails without a connection.
     const outcome = await sendIt(api, what, (sent) => {
       setState({ sent });
-    });
+    }).catch((): Failure => ({ type: 'offline' }));
     if (outcome.type === 'ok') {
-      await queries.invalidateQueries();
+      await readAgain(queries);
       setState({ sent: null });
       return true;
     }
@@ -205,9 +259,11 @@ export const useSendFile = (shrink: (picture: Blob) => Promise<Blob | null>) =>
 
 /** Sends a video of the studio to the service that keeps it. */
 export const useSendVideo = (way: Omit<VideoWay, 'onProgress' | 'pause'>) =>
-  useSending((api, what: VideoToSend, onProgress) =>
-    sendVideo(api, what, { ...way, onProgress, pause: pauseFor }),
-  );
+  useSending(async (api, what: VideoToSend, onProgress) => {
+    // Few send videos, so nobody else loads how it is done.
+    const { sendVideo } = await import('./send-video.ts');
+    return sendVideo(api, what, { ...way, onProgress, pause: pauseFor });
+  });
 
 /** Sends a file of the system that a studio leaves. */
 export const useSendTable = (importId: string) =>
@@ -219,7 +275,8 @@ const isBehind = (failure: Failure): boolean =>
   ['changed_meanwhile', 'wrong_moment', 'not_found', 'not_settled'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
-  readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
+  /** `finishing` is what the key begins with, where it ends a form that was kept. */
+  readonly act: (input: ActInput<Path>, finishing?: string) => Promise<Outcome<ActAnswer<Path>>>;
   readonly busy: boolean;
   /** Why the last try did not work. */
   readonly failure: Failure | undefined;
@@ -244,17 +301,18 @@ const SIGNING = '/api/v1/auth/';
 const endsSession = (path: string): boolean =>
   path.startsWith(SIGNING) || path === '/api/v1/me/erase';
 
-/** One button's worth of change. After it, everything on the screen is read again. */
+/** One button's worth of change. After it, everything on the screen is read again, and the button
+ * waits for what is on the page. */
 export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
   const api = useApi();
   const queries = useQueryClient();
   const confirm = useContext(Confirmation);
   const [state, setState] = useState<{ busy: boolean; failure?: Failure }>({ busy: false });
 
-  async function act(input: ActInput<Path>): Promise<Outcome<ActAnswer<Path>>> {
+  async function act(input: ActInput<Path>, finishing = ''): Promise<Outcome<ActAnswer<Path>>> {
     const lost = lostIn(queries);
-    const text = `${path} ${JSON.stringify(input)}`;
-    const key = lost.get(text) ?? crypto.randomUUID();
+    const text = `${path} ${finishing} ${JSON.stringify(input)}`;
+    const key = lost.get(text) ?? `${finishing}${crypto.randomUUID()}`;
     setState({ busy: true });
     let outcome = await api.act(path, input, key);
     const needs = needed(outcome);
@@ -270,7 +328,7 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
       if (endsSession(path)) {
         forget(queries);
       }
-      await queries.invalidateQueries();
+      await readAgain(queries);
       setState({ busy: false });
     } else {
       setState({ busy: false, failure: outcome });

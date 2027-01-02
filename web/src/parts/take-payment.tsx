@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
-import type { Schemas } from '../../api/client.ts';
-import { useReadIf } from '../../api/hooks.ts';
-import { type Cents, cents, ZERO } from '../../domain/cents.ts';
-import { amountOf, moneyText } from '../../domain/money.ts';
-import type { Typed } from '../../domain/typed.ts';
-import { useLanguage, useMessages } from '../../i18n/context.ts';
-import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { WithReader } from '../../parts/card-reader.tsx';
-import { creditAt } from '../../parts/credit.tsx';
-import { SelectField, TextField } from '../../parts/form.tsx';
-import { Note, Row, Section } from '../../ui/page.tsx';
+import type { Schemas } from '../api/client.ts';
+import { useReadIf } from '../api/hooks.ts';
+import { type Cents, cents, ZERO } from '../domain/cents.ts';
+import { amountOf, moneyText } from '../domain/money.ts';
+import type { Typed } from '../domain/typed.ts';
+import { useLanguage, useMessages } from '../i18n/context.ts';
+import { ActButton, ActForm, OpenForm } from './act.tsx';
+import { WithReader } from './card-reader.tsx';
+import { creditAt } from './credit.tsx';
+import { TextField } from './form.tsx';
+import { Note, Row, Section } from '../ui/page.tsx';
 
 type Order = Schemas['OrderInfo'];
 
@@ -33,10 +33,13 @@ export function TakePayment({
   order,
   more,
   onPaid,
+  onAsking,
 }: {
   order: Order;
   more?: ReactNode;
   onPaid: (order: Order) => void;
+  /** As with `WithReader`. */
+  onAsking?: (isAsking: boolean) => void;
 }) {
   const texts = useMessages().salesPage;
   const language = useLanguage();
@@ -53,24 +56,20 @@ export function TakePayment({
     );
   }
   return (
-    <WithReader order={order} onPaid={onPaid}>
-      <Section title={texts.toPay}>
-        <ActForm
-          path={PAY}
-          submit={texts.took(moneyText(total, currency, language))}
-          read={(typed) => ({
-            order_id,
-            payments: [{ with: wayOf(typed.text('with')), amount: total }],
-          })}
-          onDone={onPaid}
-        >
-          <SelectField
-            name="with"
-            label={texts.with}
-            value="cash"
-            choices={waysWith(credit, total).map((way) => [way, texts.waysOf[way]])}
-          />
-        </ActForm>
+    <WithReader order={order} onPaid={onPaid} onAsking={onAsking}>
+      <Section title={texts.howPaid(moneyText(total, currency, language))}>
+        <Row>
+          {waysWith(credit, total).map((way) => (
+            <ActButton
+              key={way}
+              path={PAY}
+              input={{ order_id, payments: [{ with: way, amount: total }] }}
+              onDone={onPaid}
+            >
+              {texts.waysOf[way]}
+            </ActButton>
+          ))}
+        </Row>
         <Row>
           <InSeveralWays order={order} credit={credit} onPaid={onPaid} />
           {more}
@@ -79,8 +78,6 @@ export function TakePayment({
     </WithReader>
   );
 }
-
-const wayOf = (text: string): Schemas['DeskTender'] => WAYS.find((way) => way === text) ?? 'cash';
 
 const paidIn = (typed: Typed, currency: string) =>
   WAYS.filter((way) => typed.text(way) !== '').map((way) => ({

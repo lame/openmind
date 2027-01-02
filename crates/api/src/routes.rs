@@ -1,7 +1,7 @@
 //! From a request to an action of `openmind-app`, and back.
 
 use crate::breath;
-use crate::caller::cookie;
+use crate::caller::cookies;
 use crate::made_up_cards::MadeUpCards;
 use crate::settings;
 use openmind_adapters::amazon::{self, news::Heard};
@@ -629,8 +629,8 @@ pub fn respond(outcome: Outcome) -> Result<Response> {
     let (status, body) = match outcome {
         Ok(answer) => {
             let response = json(200, answer.body)?;
-            if let Some(cookie) = cookie(&answer.session) {
-                response.headers().set("Set-Cookie", &cookie)?;
+            for cookie in cookies(&answer.session) {
+                response.headers().append("Set-Cookie", &cookie)?;
             }
             return Ok(response);
         }

@@ -63,7 +63,7 @@ It has the **root secret**. Every backup is locked with it. If your Cloudflare a
 Openmind sends codes to sign in, confirmations and receipts. It cannot do that until you say from which address.
 
 1. At Cloudflare, open **Email Service**, then **Email Sending**, and add your domain. Cloudflare adds what the domain needs.
-2. In Openmind, open **Settings**, then **Variables and secrets**, and set `EMAIL_FROM` to an address of that domain, such as `hello@example.com`.
+2. In Openmind, open **Settings**, then **Variables and secrets** in the group **Technical** (`/settings/variables` at your installation's address), and set `EMAIL_FROM` to an address of that domain, such as `hello@example.com`.
 
 The plan includes 3,000 emails a month. After that Cloudflare charges for each thousand ([prices](https://developers.cloudflare.com/email-service/platform/pricing/)).
 
@@ -124,13 +124,13 @@ npx openmind-host go-back
 
 Your data stays as it is. Now and then a release changes something that cannot be put back in this way. The installer tells you before it installs such a release.
 
-Before an upgrade changes your database, Openmind notes where your data was, as a **bookmark** of Cloudflare. `upgrade` and `doctor` show it for 30 days. You need it only if an upgrade damaged something and the backup from right before it is no help. Cloudflare's own tool can then write the database as it was at that moment to a file, without changing anything. Nobody has tried this on a real account yet:
+Before an upgrade changes your database, Openmind notes where your data was, as a **bookmark** of Cloudflare. `upgrade` and `doctor` show it for 30 days. You need it only if an upgrade damaged something and the backup from right before it is no help. Cloudflare's own tool can then write the database as it was at that moment to a file, without changing anything. This worked when we tried it with a made-up studio:
 
 ```
 npx cf durable-objects export --worker openmind --class CompanyStore --name company --bookmark <bookmark>
 ```
 
-It needs version 1.2 of that tool or newer. If its answer says `incomplete`, the file lacks the end. Wait a little, and run it again.
+It needs version 1.2 of that tool or newer. If its answer says `incomplete`, the file lacks the end, and right after an upgrade it may say `Bookmark is not in cold storage yet`. Wait a minute or two, and run it again.
 
 The commands `doctor`, `upgrade`, `go-back`, `backup`, `restore` and `held` do not know an instance that was made with the button.
 
@@ -259,14 +259,13 @@ With the recovery sheet and a downloaded backup you can begin again in a new acc
 
 ## What was never tried for real
 
-The installer ran in a real Cloudflare account on 2027-01-01, used by the people who make Openmind: it installed, sent a code to sign in, made a backup and brought it back, upgraded, went back and upgraded again. That was a new studio with almost nothing in it. All of this passes its tests, but **nobody has yet tried it for real:**
+The installer ran in a real Cloudflare account on 2027-01-01, used by the people who make Openmind: it installed, sent a code to sign in, made a backup and brought it back, upgraded, went back and upgraded again. The largest studio in it was made up, with about 600 bookings and 2,200 paid orders, and the numbers stayed the same to the cent. All of this passes its tests, but **nobody has yet tried it for real:**
 
 | What | What to do about it |
 |---|---|
 | Following this guide without writing code otherwise | Tell us where you got stuck |
 | The installer on Windows | Use a Mac or Linux if you can |
 | An upgrade or a restore of a studio with years of data | Download a backup first |
-| Reading the database at a bookmark | Use a backup |
 | Taking cards, memberships and refunds with a real Stripe account | Compare with Stripe each day |
 | A whole day at the desk, and real phones | Keep your present system beside it |
 | Bringing data over from Mindbody or Arketa | Look at the report before you accept it |

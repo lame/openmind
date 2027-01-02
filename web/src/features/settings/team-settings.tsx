@@ -12,7 +12,7 @@ import { can, useMe } from '../../parts/me.ts';
 import { PersonPicker } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Page, Section } from '../../ui/page.tsx';
 
 type Roles = Schemas['Roles'];
 type Member = Schemas['TeamMember'];
@@ -26,7 +26,16 @@ function readRole(text: string, roles: Roles): RoleChoice {
     : { type: 'named', role: named.role };
 }
 
-export function TeamSettings() {
+/** Who works here, and what each may do. */
+export function TeamPage() {
+  return (
+    <Page title={useMessages().settingsPage.team}>
+      <Team />
+    </Page>
+  );
+}
+
+function Team() {
   const texts = useMessages().settingsPage;
   const me = useMe();
   const team = useRead('/api/v1/team');

@@ -5,7 +5,10 @@ import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField } from '../../parts/form.tsx';
+import { useKept } from '../../parts/kept.tsx';
 import { can, useMe } from '../../parts/me.ts';
+import { StartForm } from '../../parts/started.tsx';
+import { AnyStep, type Steps } from '../../parts/steps.tsx';
 import { Badge, Item, List, Note, Section } from '../../ui/page.tsx';
 import type { Place } from './steps-form.tsx';
 import { given, MARKS, misfitsInPlan, PlanFields, readPlan, useMetrics } from './test-plan.tsx';
@@ -66,9 +69,16 @@ function NewTest({ place }: { place: Place }) {
     return <Note>{texts.testNeedsSites}</Note>;
   }
   return (
-    <OpenForm label={texts.makeTest}>
-      {(close, cancel) => <MakeTest place={place} tested={tested} close={close} cancel={cancel} />}
-    </OpenForm>
+    <StartForm
+      label={texts.makeTest}
+      procedure="flag_test"
+      about={place.flag.key}
+      titles={texts.testSteps}
+    >
+      {(steps, close, cancel) => (
+        <MakeTest place={place} tested={tested} steps={steps} close={close} cancel={cancel} />
+      )}
+    </StartForm>
   );
 }
 
@@ -102,10 +112,16 @@ interface Opened {
   readonly cancel: ReactNode;
 }
 
-function MakeTest({ place, tested, close, cancel }: Opened & { tested: readonly Tested[] }) {
+function MakeTest({
+  place,
+  tested,
+  steps,
+  close,
+  cancel,
+}: Opened & { tested: readonly Tested[]; steps: Steps }) {
   const { texts, metrics } = useMetrics();
   const { flag, environment } = place;
-  const [id, setId] = useState(tested[0]?.id ?? '');
+  const [id, setId] = useState(useKept('rule_id')?.[0] ?? tested[0]?.id ?? '');
   const picked = tested.find((one) => one.id === id) ?? tested[0];
   if (picked === undefined || metrics.length === 0) {
     return (
@@ -120,6 +136,7 @@ function MakeTest({ place, tested, close, cancel }: Opened & { tested: readonly 
   return (
     <ActForm
       path="/api/v1/flags/tests/create"
+      steps={steps}
       marks={MARKS}
       wholes={['days', 'visitors']}
       misfits={misfitsInPlan}
@@ -132,14 +149,15 @@ function MakeTest({ place, tested, close, cancel }: Opened & { tested: readonly 
       onDone={close}
       more={cancel}
     >
-      <SelectField
-        name="rule_id"
-        label={texts.whatIsTested}
-        value={picked.id}
-        choices={tested.map((one) => [one.id, one.name])}
-        onPick={setId}
-      />
-      <PlanFields key={picked.id} flag={flag} serve={picked.serve} />
+      <PlanFields flag={flag} serve={picked.serve}>
+        <SelectField
+          name="rule_id"
+          label={texts.whatIsTested}
+          value={picked.id}
+          choices={tested.map((one) => [one.id, one.name])}
+          onPick={setId}
+        />
+      </PlanFields>
     </ActForm>
   );
 }
@@ -196,22 +214,27 @@ function ChangeTest({ test, place }: { test: Test; place: Place }) {
   return (
     <OpenForm label={texts.change} said={`${texts.change}: ${test.plan.name}`}>
       {(close, cancel) => (
-        <ActForm
-          path="/api/v1/flags/tests/change"
-          version={test.version}
-          marks={MARKS}
-          wholes={['days', 'visitors']}
-          misfits={misfitsInPlan}
-          read={(typed, version) => ({
-            flag_test_id: test.flag_test_id,
-            plan: readPlan(typed),
-            version,
-          })}
-          onDone={close}
-          more={cancel}
-        >
-          <PlanFields flag={place.flag} serve={servedTo(test, place)} plan={test.plan} />
-        </ActForm>
+        <AnyStep titles={texts.testSteps}>
+          {(steps) => (
+            <ActForm
+              path="/api/v1/flags/tests/change"
+              version={test.version}
+              steps={steps}
+              marks={MARKS}
+              wholes={['days', 'visitors']}
+              misfits={misfitsInPlan}
+              read={(typed, version) => ({
+                flag_test_id: test.flag_test_id,
+                plan: readPlan(typed),
+                version,
+              })}
+              onDone={close}
+              more={cancel}
+            >
+              <PlanFields flag={place.flag} serve={servedTo(test, place)} plan={test.plan} />
+            </ActForm>
+          )}
+        </AnyStep>
       )}
     </OpenForm>
   );

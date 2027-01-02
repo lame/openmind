@@ -22,13 +22,17 @@ One product, not a set of tools. Each person sees one home, in their words, with
 
 **One calendar** with layers: classes, shifts, rentals, posts, emails, tasks.
 
-**Main menu:** Today · Calendar · Clients · Marketing · Site · Money · Team · Settings. A role sees only what it uses. A front desk sees Today, Calendar, Clients. An instructor sees Today, My classes, My pay.
+**Main menu:** a few groups, Home · Desk · Schedule · Clients · Money · Team · Marketing · Settings, and the pages of a group only once it is open. A role sees only the groups in which it has something. What is about the person (bookings, prices, account) is behind a button with their name. On a phone and a small tablet the first four groups are under the page, in reach of the thumb, and the others behind "More". A client keeps a short menu without groups.
+
+**Where each role begins:** whoever works at the desk or teaches begins at the day, and whoever leads the studio at Home: what waits for them, then what comes next today.
+
+**Favorites:** the home page of everyone who works here begins with the actions and pages that they use most. Each role starts with six, and each person changes them.
 
 ## Owner
 
 | Moment | What happens |
 |---|---|
-| First hour | A guided set-up, or the prompt "Set up my studio" in an assistant: studio, hours, rooms, first classes, prices, Stripe, look. Everything can be skipped and is remembered. A list shows what is left before going live |
+| First hour | A guided set-up, or the prompt "Set up my studio" in an assistant: studio, hours, rooms, first classes, prices, Stripe, look. Everything can be skipped and is remembered. A list shows what is left before going live (`/settings/start`, one part at a time: [7](07-frontend.md), _Long procedures_) |
 | Moving in | The import path of section 8, as a page with a clear next step each day |
 | Each morning | Today: how full the day is, what needs an answer, approvals, anything broken. Three things to do, not thirty numbers |
 | Each month | Plan the next month: copy the schedule, see which classes to change and why, plan the posts, review it as one change set |
@@ -40,7 +44,7 @@ One product, not a set of tools. Each person sees one home, in their words, with
 ## Manager and front desk
 
 - Opens to today's classes on a tablet. Tap to check in, or the client scans a code at the door.
-- A walk-in takes four taps: find or add, class, pay, done. The waiver goes to their phone, and the desk can note one signed on paper.
+- Whoever has booked is checked in with a few letters of their name and Enter. A walk-in with a pass takes two taps, someone new who buys a pass six, and the page stays the same. The waiver goes to their phone, and the desk can note one signed on paper.
 - A missing form never stops a booking or a check-in. Staff decide, because they stand in front of the person.
 - A flag shows what matters before it is a problem: pass ran out, waiver missing, first visit, birthday, card failed.
 - Shifts, open shifts, swaps and time entries. Tasks for the day from the board (section 20), some made by playbooks: "New instructor", "Workshop in 2 weeks", "Month end".

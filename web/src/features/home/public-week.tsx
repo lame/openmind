@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead, useReadIf } from '../../api/hooks.ts';
 import { timeText } from '../../domain/days.ts';
@@ -13,7 +13,9 @@ import { Shown } from '../../parts/shown.tsx';
 import { type Place, StudioWeek, useWeek } from '../../parts/week-of-studio.tsx';
 import { Note } from '../../ui/page.tsx';
 import type { Card } from '../../ui/week.tsx';
-import { BookDialog } from '../../parts/book-dialog.tsx';
+
+const loadDialog = () => import('../../parts/book-dialog.tsx');
+const BookDialog = lazy(async () => ({ default: (await loadDialog()).BookDialog }));
 
 type Studio = Schemas['StudioInfo'];
 type Session = Schemas['PublicSession'];
@@ -146,6 +148,13 @@ function OneWeek({
       },
     }),
   });
+  const isThere = outcome?.type === 'ok';
+  useEffect(() => {
+    if (isThere) {
+      // The week comes first. Then the dialog, so that it is there at the first press.
+      void loadDialog().catch(() => undefined);
+    }
+  }, [isThere]);
   return (
     <>
       <StudioWeek
@@ -153,20 +162,22 @@ function OneWeek({
         studio={studio}
         days={days}
         cards={sessions.map(card)}
-        pending={outcome?.type === 'ok' ? null : <Shown reading={reading}>{() => null}</Shown>}
+        pending={isThere ? null : <Shown reading={reading}>{() => null}</Shown>}
         onGo={onGo}
       />
       {session !== undefined && (
-        <BookDialog
-          studioId={studio.studio_id}
-          session={session}
-          timeZone={studio.time_zone}
-          facts={facts(session)}
-          entry={entry}
-          onClose={() => {
-            setOpened(undefined);
-          }}
-        />
+        <Suspense fallback={null}>
+          <BookDialog
+            studioId={studio.studio_id}
+            session={session}
+            timeZone={studio.time_zone}
+            facts={facts(session)}
+            entry={entry}
+            onClose={() => {
+              setOpened(undefined);
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

@@ -26,7 +26,7 @@ it('shows the week by day, with what was written by someone else', async () => {
   expect(tuesday.textContent).toContain('Called the printer · 15 min');
   expect(tuesday.textContent).toContain('Written by Bo Lin');
   // Only those who look after the team see the others.
-  expect(screen.queryByRole('link', { name: 'Team' })).toBeNull();
+  expect(within(screen.getByRole('main')).queryByRole('link', { name: 'Team' })).toBeNull();
 });
 
 it('writes time down for a task, in hours', async () => {
@@ -339,7 +339,6 @@ it('lets a manager send the week of someone who has left', async () => {
 it('shows who only looks after the team no card of their own', async () => {
   open('/hours', atWork({}, ['team.view']));
   expect(await screen.findByRole('region', { name: 'Waiting to be approved' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Hours' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'My hours' })).toBeNull();
 });
 

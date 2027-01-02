@@ -5,16 +5,17 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use openmind_core::id::{Booking, Id, Order, Pass, Person, Studio};
 use openmind_core::money::Cents;
-use openmind_ports::database::{DbFault, Row, Sql};
+use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
 use openmind_ports::repos::Saved;
 use openmind_ports::repos::orders::{
-    BookingPart, GivenBack, OrderLineRow, OrderRepo, OrderRow, PaidVisit, PaymentRow, RefundRow,
-    SettledDispute, SoldLine,
+    BookingPart, GivenBack, Moved, OrderLineRow, OrderRepo, OrderRow, PaidVisit, PaymentRow,
+    RefundRow, SettledDispute, SoldLine, Span, Wanted,
 };
 use serde::Deserialize;
 
 use super::SqlRepos;
 use super::back_there::paid_back_there;
+use super::directory::range;
 use crate::columns::{
     as_json, at, cents, chosen, first, json, maybe_at, maybe_parsed, maybe_time, number, parsed,
     saved, time, word,
@@ -55,6 +56,14 @@ fn order(row: &dyn Row) -> Result<OrderRow, DbFault> {
         created_at: time(row, "created_at")?,
         paid_at: maybe_time(row, "paid_at")?,
         version: number(row, "version")?,
+    })
+}
+
+fn moved(row: &dyn Row) -> Result<Moved, DbFault> {
+    Ok(Moved {
+        at: time(row, "at")?,
+        currency: parsed(row, "currency")?,
+        amount: cents(row, "amount_cents")?,
     })
 }
 
@@ -522,6 +531,122 @@ impl<S: Sql> OrderRepo for SqlRepos<'_, S> {
         let above = above.unwrap_or(0);
         let values = [studio.as_str().into(), above.into(), i64::from(most).into()];
         self.0.rows(sql, &values, order)
+    }
+
+    fn unfinished(
+        &self,
+        studio: &Id<Studio>,
+        now: Timestamp,
+        since: Timestamp,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault> {
+        let sql = orders!(
+            "WHERE order_id IN (
+               SELECT order_id FROM orders
+               WHERE state = 'open' AND channel = 'desk' AND studio_id = ?1 AND expires_at > ?2
+               UNION SELECT order_id FROM orders AS o
+               WHERE state = 'awaiting_payment' AND channel = 'desk' AND studio_id = ?1
+                 AND created_at >= ?4 AND (expires_at > ?2 OR EXISTS (SELECT 1 FROM payments AS p
+                   WHERE p.order_id = o.order_id AND p.state IN
+                     ('starting','needs_client','processing','cancelling','uncertain'))))
+             ORDER BY number DESC LIMIT ?3"
+        );
+        let values = [
+            studio.as_str().into(),
+            at(now),
+            i64::from(most).into(),
+            at(since),
+        ];
+        self.0.rows(sql, &values, order)
+    }
+
+    fn paid_within(
+        &self,
+        studio: &Id<Studio>,
+        within: Span,
+        after: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault> {
+        let sql = orders!(
+            "WHERE studio_id = ?1 AND paid_at >= ?2 AND paid_at < ?3 AND
+               (paid_at, number) < (coalesce((SELECT paid_at FROM orders WHERE number = ?4), ?3), ?4)
+             ORDER BY paid_at DESC, number DESC LIMIT ?5"
+        );
+        let values = [
+            studio.as_str().into(),
+            at(within.since),
+            at(within.before),
+            after.unwrap_or(ABOVE_ALL).min(ABOVE_ALL).into(),
+            i64::from(most).into(),
+        ];
+        self.0.rows(sql, &values, order)
+    }
+
+    fn found(
+        &self,
+        studio: &Id<Studio>,
+        wanted: &Wanted,
+        below: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault> {
+        let below = below.unwrap_or(ABOVE_ALL).min(ABOVE_ALL);
+        match wanted {
+            Wanted::Number(number) => {
+                let sql = orders!(
+                    "WHERE number = ? AND studio_id = ? AND paid_at IS NOT NULL AND number < ?"
+                );
+                let number = (*number).min(ABOVE_ALL);
+                let values = [number.into(), studio.as_str().into(), below.into()];
+                self.0.rows(sql, &values, order)
+            }
+            Wanted::Buyer(starts) if starts.is_empty() => Ok(Vec::new()),
+            Wanted::Buyer(starts) => {
+                // Nothing of `studio_id` and `number` is looked up, so that it reads the sales of these
+                // people and not all of the studio.
+                let sql = orders!(
+                    "WHERE buyer_id IN (
+                       SELECT person_id FROM person_words AS w
+                       WHERE word >= ?1 AND word < ?2
+                         AND EXISTS (SELECT 1 FROM person_words
+                           WHERE person_id = w.person_id AND word >= ?3 AND word < ?4)
+                         AND EXISTS (SELECT 1 FROM person_words
+                           WHERE person_id = w.person_id AND word >= ?5 AND word < ?6)
+                         AND EXISTS (SELECT 1 FROM person_words
+                           WHERE person_id = w.person_id AND word >= ?7 AND word < ?8))
+                       AND studio_id || '' = ?9 AND number + 0 < ?10 AND paid_at IS NOT NULL
+                     ORDER BY number + 0 DESC LIMIT ?11"
+                );
+                // Each word begins with nothing, so a start that is not given fits everyone.
+                let nothing = String::new();
+                let starts = (0..4_usize)
+                    .flat_map(|place| range(Some(starts.get(place).unwrap_or(&nothing))));
+                let rest = [studio.as_str().into(), below.into(), i64::from(most).into()];
+                let values: Vec<SqlValue> = starts.chain(rest).collect();
+                self.0.rows(sql, &values, order)
+            }
+        }
+    }
+
+    fn taken(&self, studio: &Id<Studio>, within: Span) -> Result<Vec<Moved>, DbFault> {
+        self.0.rows(
+            "SELECT paid_at AS at, currency, total_cents AS amount_cents FROM orders
+             WHERE studio_id = ? AND paid_at >= ? AND paid_at < ?",
+            &[studio.as_str().into(), at(within.since), at(within.before)],
+            moved,
+        )
+    }
+
+    /// Money that came too late was never counted as sold, so its way back does not count either.
+    fn given_back(&self, studio: &Id<Studio>, within: Span) -> Result<Vec<Moved>, DbFault> {
+        self.0.rows(
+            "SELECT r.created_at AS at, o.currency, r.amount_cents
+             FROM refunds AS r JOIN payments AS p USING (payment_id)
+             JOIN orders AS o USING (order_id)
+             WHERE r.created_at >= ? AND r.created_at < ? AND r.state <> 'failed'
+               AND (p.failure IS NULL OR p.failure <> 'sent_back') AND o.studio_id = ?",
+            &[at(within.since), at(within.before), studio.as_str().into()],
+            moved,
+        )
     }
 
     fn of_studio(

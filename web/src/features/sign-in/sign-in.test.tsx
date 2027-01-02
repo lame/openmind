@@ -57,14 +57,14 @@ it('signs in with a code by email', async () => {
   expect(sent[1]?.key).not.toBe(sent[2]?.key);
 });
 
-it('leads the staff to their day, unless they came for something else', async () => {
+it('leads the staff to their start, unless they came for something else', async () => {
   const answers = {
     '/api/v1/me': manager,
     '/api/v1/auth/password/sign-in': signedIn,
   };
   open('/sign-in', answers);
   await withPassword();
-  expect(await screen.findByRole('heading', { name: 'Today' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy();
   cleanup();
   open('/sign-in?to=%2Faccount', answers);
   await withPassword();
@@ -391,5 +391,15 @@ it('goes on where someone was before, and never to another site', async () => {
   // The page to pay in has to be loaded anew.
   await waitFor(() => {
     expect(leave).toHaveBeenCalledWith('/pay/ord_1');
+  });
+});
+
+it('loads the page with the videos anew after a sign-in, because of its own rules', async () => {
+  const leave = vi.fn();
+  open('/sign-in?to=%2Fvideos%2Fmanage', { '/api/v1/auth/password/sign-in': signedIn }, { leave });
+  await withPassword();
+  // The player is refused otherwise, so it has to be loaded anew.
+  await waitFor(() => {
+    expect(leave).toHaveBeenCalledWith('/videos/manage');
   });
 });

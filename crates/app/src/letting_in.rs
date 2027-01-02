@@ -3,7 +3,8 @@
 
 use openmind_contract::me::Done;
 use openmind_contract::people::LetClientIn;
-use openmind_contract::problem::ProblemCode;
+use openmind_contract::problem::{FieldCode, ProblemCode};
+use openmind_contract::typed::Held;
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::contact::Email;
 use openmind_core::id::{ContactPoint, Id, Merchant, Person};
@@ -13,8 +14,9 @@ use openmind_ports::effects::Notice;
 use openmind_ports::repos::directory::{ContactRow, Reach, Written};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Risk, RuledBy, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, RuledBy, Stop};
 use crate::contacts::{contact, emails, tell_each};
+use crate::form::Form;
 use crate::people::{known, reached};
 use crate::run::require;
 use crate::saved_cards::forget_all_of;
@@ -116,6 +118,7 @@ pub(crate) fn end_ways_in(
 ) -> Result<(), Stop> {
     repos.directory().close_emails(person, but)?;
     repos.factors().remove_password(person)?;
+    repos.desk_computers().remove_pin(person)?;
     recovery::take_all(person, repos)?;
     for service in repos.accounts().services_of(person)? {
         repos.outside().remove_identities(person, service)?;
@@ -124,13 +127,26 @@ pub(crate) fn end_ways_in(
     Ok(end_all(person, repos, ask)?)
 }
 
+/// The email of someone who works here, as they told it to who asks, where one is needed.
+pub(crate) fn own_email(
+    typed: &impl Held<Value = Option<Email>>,
+    is_needed: bool,
+) -> Result<Option<Email>, Refusal> {
+    match (Form::default().take("email", typed)?, is_needed) {
+        (Some(email), true) => Ok(Some(email)),
+        (None, true) => Err(Refusal::fields(&[("email", FieldCode::Missing)])),
+        (Some(_), false) => Err(Refusal::fields(&[("email", FieldCode::WrongForm)])),
+        (None, false) => Ok(None),
+    }
+}
+
 /// From now on this email opens the account, and nothing else does that did before. All of their
 /// addresses hear of it.
 pub(crate) fn open_only_with(
     person: &Id<Person>,
     email: &Email,
-    repos: &dyn Repos,
-    ask: &Ask<'_>,
+    notice: &Notice,
+    (repos, ask): (&dyn Repos, &Ask<'_>),
 ) -> Result<(), Stop> {
     let holder = repos.people().who_signs_in(email)?;
     let opened_already = holder.as_ref() == Some(person);
@@ -157,7 +173,7 @@ pub(crate) fn open_only_with(
     end_ways_in(person, Some(&row.id), repos, ask)?;
     directory.let_in(person, &row.id)?;
     directory.make_main(person, &row)?;
-    tell_each(person, &emails(own), &Notice::WorksHere, (repos, ask))?;
+    tell_each(person, &emails(own), notice, (repos, ask))?;
     let person = person.clone();
     let event = DomainEvent::ContactsChanged { person };
     Ok(repos.events().add(&event, ask.actor, ask.now)?)

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ana, open, press } from '../testing/screen.tsx';
 
 afterEach(cleanup);
@@ -32,6 +32,17 @@ it('leads from a staff page to the staff side once, and stays after Later', asyn
   expect(await screen.findByText(line)).toBeTruthy();
   const link = await screen.findByRole('link', { name: 'Open the staff side' });
   expect(toOf(link)).toBe('/today');
+});
+
+it('stays after Later on a page that is loaded anew, and is not led around for ever', async () => {
+  const leave = vi.fn();
+  const answers = { '/api/v1/me': held, '/api/v1/auth/second-step/start': second };
+  open('/videos/manage', answers, { leave });
+  expect(await screen.findByText(staffSideWords)).toBeTruthy();
+  await press('Later');
+  const link = await screen.findByRole('link', { name: 'Open the staff side' });
+  expect(toOf(link)).toBe('/videos/manage');
+  expect(leave).not.toHaveBeenCalled();
 });
 
 it('does not leave the account, but shows the line there', async () => {

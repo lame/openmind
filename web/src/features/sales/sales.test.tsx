@@ -144,7 +144,7 @@ it('sells to a client, for someone they look after', async () => {
   await type('Discount, in USD or percent, or a code', '10%');
   await type('Tip, in USD', '2');
   await press('Work out the total');
-  await press('They paid $101.00');
+  await press('Cash');
   expect(inputs(sent, START)).toEqual([
     {
       studio_id: 'stu_1',
@@ -235,13 +235,13 @@ it('takes money in several ways', async () => {
     'Tip · $2.00',
     'Total · $101.00',
   ]);
-  await press('They paid in several ways');
+  await press('Several ways');
   await pressLast('They paid $101.00');
   expect(inputs(sent, PAY)).toEqual([]);
   await type('Cash', '40');
   await type('Card machine, or another way', '61');
   await pressLast('They paid $101.00');
-  await screen.findByRole('button', { name: 'They paid in several ways' });
+  await screen.findByRole('button', { name: 'Several ways' });
   expect(inputs(sent, PAY)).toEqual([
     {
       order_id: 'ord_1',
@@ -307,8 +307,22 @@ it('says who brought the buyer, and what became of their credit', async () => {
   expect(screen.getByText(/· \$20.00 of credit given$/)).toBeTruthy();
 });
 
-it('lists what members owe, and the sales page by page', async () => {
-  const bill = { ...started, order_id: 'ord_9', number: 9, state: 'awaiting_payment' };
+const SALES = '/api/v1/desk/sales';
+const FIND = 'Number of the sale, or name, email or phone of who bought';
+const DAYS = '/api/v1/desk/sales/days';
+const nothingUnpaid = {
+  '/api/v1/desk/owed': { items: [] },
+  '/api/v1/desk/sales/unfinished': { items: [] },
+};
+const sold = (day: string, sales: number, total: number, back = 0): Schemas['SalesDay'] => ({
+  day,
+  currency: 'USD',
+  sales,
+  total: cents(total),
+  paid_back: cents(back),
+});
+
+it('begins with today: what it brought in, and its sales page by page', async () => {
   const many = Array.from({ length: 50 }, (_, place) => ({
     ...paid,
     order_id: `ord_${100 - place}`,
@@ -316,36 +330,103 @@ it('lists what members owe, and the sales page by page', async () => {
   }));
   open('/sales', {
     ...counter,
-    '/api/v1/desk/owed': { items: [bill] },
-    '/api/v1/desk/sales': { items: many },
-    '/api/v1/desk/sales?studio_id=stu_1&below=51': { items: [paid] },
+    ...nothingUnpaid,
+    [`${DAYS}?studio_id=stu_1&from=2027-01-05&to=2027-01-05`]: {
+      items: [sold('2027-01-05', 51, 51_050, 2_000)],
+    },
+    [`${SALES}?studio_id=stu_1&on=2027-01-05`]: { items: many },
+    [`${SALES}?studio_id=stu_1&on=2027-01-05&below=51`]: { items: [paid] },
   });
-  expect(await screen.findByText(/Waits to be paid/)).toBeTruthy();
+  expect(await screen.findByText('51 sales · $510.50')).toBeTruthy();
+  expect(screen.getByText('$20.00 was paid back')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Day after' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Unpaid' })).toBeTruthy();
   await press('Older ones');
   expect(await screen.findByRole('link', { name: 'Sale 7' })).toBeTruthy();
-  expect(screen.queryByText(/Waits to be paid/)).toBeNull();
   await press('The newest');
   expect(await screen.findByRole('link', { name: 'Sale 100' })).toBeTruthy();
 });
 
-it('shows open bills page by page, so none is left out', async () => {
-  const bills = Array.from({ length: 100 }, (_, place) => ({
-    ...started,
-    order_id: `ord_${place + 1}`,
-    number: place + 1,
-    state: 'awaiting_payment',
-  }));
-  const last = { ...bills[0], order_id: 'ord_101', number: 101 };
-  open('/sales', {
+it('says how many are unpaid, and lists what was left at the desk before what clients owe', async () => {
+  const bill = { ...started, order_id: 'ord_9', number: 9, state: 'awaiting_payment' };
+  open('/sales?show=unpaid', {
     ...counter,
-    '/api/v1/desk/owed': { items: bills },
-    '/api/v1/desk/owed?studio_id=stu_1&above=100': { items: [last] },
-    '/api/v1/desk/sales': { items: [] },
+    '/api/v1/desk/owed': { items: [bill] },
+    '/api/v1/desk/sales/unfinished': { items: [started] },
   });
-  await press('Newer ones');
-  expect(await screen.findByRole('link', { name: 'Sale 101' })).toBeTruthy();
-  await press('The oldest');
-  expect(await screen.findByRole('link', { name: 'Sale 1' })).toBeTruthy();
+  const tab = await screen.findByRole('link', { name: 'Unpaid (2)' });
+  expect(tab.getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('link', { name: 'Today' }).getAttribute('aria-current')).toBeNull();
+  const headings = screen.getAllByRole('heading', { level: 2 });
+  expect(headings.map((one) => one.textContent)).toEqual(['Begun at the desk', 'What clients owe']);
+  const links = screen.getAllByRole('link', { name: /^Sale / });
+  expect(links.map((one) => one.getAttribute('href'))).toEqual(['/sales/ord_1', '/sales/ord_9']);
+});
+
+it('still lists what clients owe when it can’t read what was left at the desk', async () => {
+  const bill = { ...started, order_id: 'ord_9', number: 9, state: 'awaiting_payment' };
+  open('/sales?show=unpaid', { ...counter, '/api/v1/desk/owed': { items: [bill] } });
+  expect(await screen.findByRole('link', { name: 'Sale 9' })).toBeTruthy();
+});
+
+it('says so when everything is paid', async () => {
+  open('/sales?show=unpaid', { ...counter, ...nothingUnpaid });
+  expect(await screen.findByText('Everything is paid.')).toBeTruthy();
+});
+
+it('goes from a month to one of its days and back', async () => {
+  open('/sales?show=all', {
+    ...counter,
+    ...nothingUnpaid,
+    [`${DAYS}?studio_id=stu_1&from=2027-01-01&to=2027-01-31`]: {
+      items: [sold('2027-01-04', 2, 5_000), sold('2027-01-02', 1, 1_001)],
+    },
+    [`${DAYS}?studio_id=stu_1&from=2026-12-01&to=2026-12-31`]: { items: [] },
+    [`${DAYS}?studio_id=stu_1&from=2027-01-04&to=2027-01-04`]: {
+      items: [sold('2027-01-04', 2, 5_000)],
+    },
+    [`${SALES}?studio_id=stu_1&on=2027-01-04`]: { items: [paid] },
+  });
+  expect(await screen.findByText('3 sales · $60.01')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Month after' })).toBeNull();
+  await press('Month before');
+  expect(await screen.findByText('Nothing was sold in this month.')).toBeTruthy();
+  await press('Month after');
+  fireEvent.click(await screen.findByRole('link', { name: 'Monday, January 4' }));
+  expect(await screen.findByRole('link', { name: 'Sale 7' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Day after' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'All of January 2027' }));
+  expect(await screen.findByText('3 sales · $60.01')).toBeTruthy();
+});
+
+it('adds up no amounts of two currencies', async () => {
+  open('/sales?show=all', {
+    ...counter,
+    ...nothingUnpaid,
+    [DAYS]: {
+      items: [sold('2027-01-04', 2, 5_000), { ...sold('2027-01-04', 1, 700), currency: 'EUR' }],
+    },
+  });
+  expect(await screen.findAllByText('2 sales · $50.00')).toHaveLength(2);
+  expect(screen.getAllByText('1 sale · €7.00')).toHaveLength(2);
+});
+
+it('finds a sale by its number or its buyer', async () => {
+  open('/sales?show=all', {
+    ...counter,
+    ...nothingUnpaid,
+    [DAYS]: { items: [] },
+    [`${SALES}?studio_id=stu_1&search=Eve`]: { items: [paid] },
+    [`${SALES}?studio_id=stu_1&search=8`]: { items: [] },
+  });
+  await type(FIND, 'Eve');
+  await press('Search');
+  expect(await screen.findByRole('link', { name: 'Sale 7' })).toBeTruthy();
+  await type(FIND, '8');
+  await press('Search');
+  expect(await screen.findByText('No paid sale was found.')).toBeTruthy();
+  await press('Back to the months');
+  expect(await screen.findByText('Nothing was sold in this month.')).toBeTruthy();
 });
 
 it('has nothing for someone who may not sell here', async () => {
@@ -425,7 +506,9 @@ it('still shows the sales of a studio that has closed, and sells nothing there',
   const closed = {
     ...counter,
     '/api/v1/places': { items: [{ ...bay, state: 'closed' }] },
-    '/api/v1/desk/sales': { items: [paid] },
+    ...nothingUnpaid,
+    [DAYS]: { items: [] },
+    [SALES]: { items: [paid] },
   };
   open('/sales', closed);
   // At nine in the morning in New York, wherever this is read.

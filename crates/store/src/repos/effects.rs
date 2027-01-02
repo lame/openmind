@@ -10,6 +10,7 @@ use openmind_ports::service::ServiceFault;
 
 use super::SqlRepos;
 use crate::columns::{at, first, json, maybe_time, number, parsed, time};
+use crate::replace::RESTORED;
 
 /// The [`Lanes`] of an effect, from what stands in its row. `APP_LANE` is the "connection:" in it.
 macro_rules! lanes_of {
@@ -28,6 +29,7 @@ macro_rules! lanes_of {
          END"
     };
 }
+pub(crate) use lanes_of;
 
 /// For how far ahead the next question about a payment can be planned.
 const HOUR_MS: i64 = 3_600_000;
@@ -35,6 +37,33 @@ const HOUR_MS: i64 = 3_600_000;
 fn fault_json(fault: &ServiceFault) -> SqlValue {
     let text = serde_json::json!({ "v": 1, "fault": fault.to_string() }).to_string();
     SqlValue::Text(text)
+}
+
+/// Long enough for an alert, and too short for an email to the owners.
+const HALF_AN_HOUR_MS: i64 = 1_800_000;
+
+/// No email helps for longer, and the index needs an end to go by.
+const LONGEST_HELP_MS: i64 = 30 * 86_400_000;
+
+fn long_ago(now: i64) -> i64 {
+    now.saturating_sub(LONGEST_HELP_MS)
+}
+
+/// How the fault of what is held after a restore is written.
+fn held() -> SqlValue {
+    SqlValue::Text(format!("%\"{RESTORED}\"%"))
+}
+
+/// Whoever still wants a code that was over by then asked for a new one.
+fn forget_codes(sql: &impl Sql, over_by: i64) -> Result<(), DbFault> {
+    sql.run(
+        "UPDATE effects SET state = 'dropped'
+         WHERE state = 'needs_person' AND give_up_at <= ?1 AND run_after > ?3
+           AND coalesce(fault_json, '') NOT LIKE ?2
+           AND kind IN ('SendSignInCode', 'SendSiteCode', 'SendAddressCode', 'SendCardCode')",
+        &[over_by.into(), held(), long_ago(over_by).into()],
+    )?;
+    Ok(())
 }
 
 /// Then the other side does it, or nobody until it is settled.
@@ -138,6 +167,36 @@ impl<S: Sql> EffectRepo for SqlRepos<'_, S> {
             )?;
         }
         Ok(due)
+    }
+
+    fn try_mail_again(&self, now: Timestamp) -> Result<(), DbFault> {
+        self.0.run(
+            concat!(
+                "UPDATE effects SET state = 'waiting', attempt = 0, run_after = ?1
+             WHERE state = 'needs_person' AND give_up_at > ?1
+               AND run_after > ?3 AND coalesce(fault_json, '') NOT LIKE ?2 AND ",
+                lanes_of!(),
+                " = 'mail'"
+            ),
+            &[at(now), held(), long_ago(now.as_millisecond()).into()],
+        )?;
+        forget_codes(self.0, now.as_millisecond().saturating_sub(HALF_AN_HOUR_MS))
+    }
+
+    fn mail_works(&self, now: Timestamp) -> Result<(), DbFault> {
+        self.try_mail_again(now)?;
+        forget_codes(self.0, now.as_millisecond())?;
+        self.0.run(
+            concat!(
+                "UPDATE effects SET state = 'failed'
+             WHERE state = 'needs_person' AND run_after > ?1
+               AND coalesce(fault_json, '') NOT LIKE ?2 AND ",
+                lanes_of!(),
+                " = 'mail'"
+            ),
+            &[long_ago(now.as_millisecond()).into(), held()],
+        )?;
+        Ok(())
     }
 
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault> {

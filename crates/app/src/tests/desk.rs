@@ -1,13 +1,13 @@
 //! A day at the front desk, and what becomes of it a day later.
 
 use openmind_contract::bookings::{
-    BookForClient, BookingCancelled, BookingMade, Bookings, CancelForClient, CheckIn,
-    ForgiveBooking, GetRoster, ListClientBookings, MarkNoShow, Payment, Roster, UndoCheckIn,
-    UsePass, WhenFull,
+    AtDesk, BookForClient, BookingCancelled, BookingMade, Bookings, CancelForClient, CheckIn,
+    FindAtDesk, ForgiveBooking, GetRoster, ListClientBookings, MarkNoShow, Payment, PersonAtDesk,
+    Roster, UndoCheckIn, UsePass, WhenFull,
 };
 use openmind_core::booking::BookingState;
 use openmind_core::booking::policy::{BookingPolicy, MissedRule};
-use openmind_core::id::{Booking, Session, Studio as StudioKind};
+use openmind_core::id::{Booking, Person, Session, Studio as StudioKind};
 
 use super::booking::{Desk, EVE, FLO, GUS};
 use super::office::{BO, CY};
@@ -385,4 +385,88 @@ fn who_cancels_late_and_then_pays_at_the_desk_does_not_pay_twice() {
     };
     assert!(desk.act(CY, &pays).is_ok());
     assert_eq!(desk.left(EVE), Some(0));
+}
+
+impl Desk {
+    fn finds(&self, by: u8, who: &str) -> Outcome {
+        let asked = format!("studio_id={}&{who}", id::<StudioKind>(1));
+        self.classes.office.ask::<FindAtDesk>(by, pairs(&asked))
+    }
+}
+
+/// The bookings of whoever is found, each with whether they can be checked in now.
+fn booked(found: &AtDesk) -> Vec<(BookingState, bool)> {
+    let of_one = |person: &PersonAtDesk| {
+        let told = person.bookings.iter();
+        told.map(|one| (one.visit.state, one.check_in_open))
+            .collect::<Vec<_>>()
+    };
+    found.items.iter().flat_map(of_one).collect()
+}
+
+#[test]
+fn a_few_letters_find_a_person_with_their_passes_and_what_they_booked() {
+    let mut desk = Desk::open();
+    desk.give_pass(EVE, 5);
+    let [today, soon, later] =
+        ["2027-01-05", "2027-01-08", "2027-01-20"].map(|day| desk.class(day, 5));
+    for class in [&today, &soon, &later] {
+        desk.books(EVE, class);
+    }
+    desk.at("2027-01-05T22:50:00Z");
+    let found: AtDesk = read(desk.finds(CY, "search=ev"));
+    assert_eq!(found.items.len(), 1);
+    let eve = &found.items[0];
+    assert_eq!(eve.person.person_id, id(EVE));
+    assert_eq!(
+        eve.passes.iter().map(|pass| pass.left).collect::<Vec<_>>(),
+        [Some(2)]
+    );
+    // That of the twentieth is too far away to matter at the desk.
+    let open = [(BookingState::Booked, true), (BookingState::Booked, false)];
+    assert_eq!(booked(&found), open);
+    let booking = eve.bookings[0].visit.booking_id.clone();
+    assert!(desk.check_in(CY, &booking).is_ok());
+    let same: AtDesk = read(desk.finds(CY, &format!("person_id={}", id::<Person>(EVE))));
+    assert_eq!(same.items[0].person, eve.person);
+    assert_eq!(booked(&same)[0], (BookingState::Attended, true));
+}
+
+/// People pay on their way out, and staff set right who came.
+#[test]
+fn a_class_that_is_over_is_told_at_the_desk_until_the_day_ends() {
+    let mut desk = Desk::open();
+    let class = desk.class("2027-01-05", 5);
+    desk.books(EVE, &class);
+    desk.at("2027-01-06T04:50:00Z");
+    let found: AtDesk = read(desk.finds(CY, "search=eve"));
+    assert_eq!(booked(&found), [(BookingState::Booked, true)]);
+    desk.at("2027-01-06T05:10:00Z");
+    let found: AtDesk = read(desk.finds(CY, "search=eve"));
+    assert_eq!(booked(&found), []);
+}
+
+#[test]
+fn a_pass_that_is_used_up_is_not_told_at_the_desk() {
+    let desk = Desk::open();
+    desk.give_pass(EVE, 1);
+    let class = desk.class("2027-01-05", 5);
+    desk.books(EVE, &class);
+    let found: AtDesk = read(desk.finds(CY, "search=eve"));
+    assert_eq!(found.items[0].passes, []);
+}
+
+#[test]
+fn the_desk_finds_by_letters_or_one_person_and_not_both() {
+    let desk = Desk::open();
+    let both = format!("search=ev&person_id={}", id::<Person>(EVE));
+    assert!(desk.finds(CY, &both).is_err());
+    assert!(desk.finds(CY, "").is_err());
+    for letters in ["e", "zz"] {
+        let nobody: AtDesk = read(desk.finds(CY, &format!("search={letters}")));
+        assert_eq!(nobody.items, []);
+    }
+    // An instructor looks nobody up, and a client neither.
+    assert!(desk.finds(BO, "search=ev").is_err());
+    assert!(desk.finds(EVE, "search=ev").is_err());
 }

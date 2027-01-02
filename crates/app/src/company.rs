@@ -12,6 +12,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
+use crate::desk_computers::computer_here;
 use crate::form::Form;
 use crate::sign_in::offered;
 use crate::try_out::FEATURE;
@@ -78,6 +79,7 @@ impl Query for GetInstance {
             api: API,
             connection: ask.connection,
             features,
+            desk_computer: computer_here(repos, ask)?.is_some(),
         })
     }
 }

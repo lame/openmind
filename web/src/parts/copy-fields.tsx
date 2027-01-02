@@ -2,13 +2,15 @@ import { Fragment, type ReactNode } from 'react';
 import type { Typed } from '../domain/typed.ts';
 import { useLanguage } from '../i18n/context.ts';
 import { useOwnLanguage } from './company.ts';
+import { useKeptLanguages } from './kept.tsx';
 
 /** The languages a text is asked for in: the company's own, then the reader's, then those it has. */
 export function useCopyLanguages(now: Readonly<Record<string, unknown>>): string[] {
   const own = useOwnLanguage();
   const language = useLanguage();
   const others = own.startsWith(language) ? [] : [language];
-  return [...new Set([own, ...others, ...Object.keys(now)])];
+  const typed = useKeptLanguages();
+  return [...new Set([own, ...others, ...Object.keys(now), ...typed])];
 }
 
 /** The first language has the names that the server uses, so its mistakes are shown there. */

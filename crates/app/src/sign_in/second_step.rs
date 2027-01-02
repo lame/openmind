@@ -68,6 +68,10 @@ pub(super) fn begin(
 
 fn subject(person: &Id<Person>, ask: &Ask<'_>) -> String {
     let root = &ask.secrets.root;
+    // Counted apart, so that whoever knows a PIN keeps nobody out anywhere else.
+    if ask.actor.is_at_desk() {
+        return root.mark_text(Purpose::SecondStep, &format!("{} desk", person.as_str()));
+    }
     root.mark_text(Purpose::SecondStep, person.as_str())
 }
 

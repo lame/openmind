@@ -7,6 +7,7 @@ import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { SearchForm } from '../../parts/person-picker.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { useAsked } from '../../parts/asked.ts';
 import { useTags } from '../../parts/tags.ts';
 import { Select } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Page, Row, Stack } from '../../ui/page.tsx';
@@ -28,9 +29,10 @@ export function ClientsPage({
   onFilter: (filter: Filter) => void;
   onOpen: (personId: string) => void;
 }) {
-  const { clientsPage: texts, joiningPage, accountsPage } = useMessages();
+  const { clientsPage: texts, joiningPage, accountsPage, settingsPage } = useMessages();
   const bornLater = useBornLater();
   const me = useMe();
+  const asked = useAsked('add');
   const isFiltered = filter.search !== undefined || filter.tag !== undefined;
   return (
     <Page title={texts.title}>
@@ -57,8 +59,9 @@ export function ClientsPage({
           )}
           {can(me, 'people.edit') && <Link to="/accounts">{accountsPage.title}</Link>}
           {can(me, 'people.edit') && <Link to="/clients/doubles">{joiningPage.doubles}</Link>}
+          {can(me, 'people.edit') && <Link to="/clients/tags">{settingsPage.clients}</Link>}
           {can(me, 'people.edit') && (
-            <OpenForm label={texts.add}>
+            <OpenForm label={texts.add} asked={asked}>
               {(_, cancel) => (
                 <ActForm
                   path="/api/v1/people/create"

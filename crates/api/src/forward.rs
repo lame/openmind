@@ -12,7 +12,7 @@ use openmind_core::moving::PassedOn;
 use worker::js_sys::Uint8Array;
 use worker::{Fetch, Headers, Method, Request, RequestInit, RequestRedirect, Response, Result};
 
-use crate::caller::{COOKIE as SESSION_COOKIE, PASSED_ON};
+use crate::caller::{COOKIE, DESK_COOKIE, PASSED_ON};
 
 /// The addresses that belong to websites and to other services, and not to the app itself.
 const SITE_SESSION: &str = "/api/v1/sites/session/";
@@ -67,20 +67,19 @@ fn keeps_header(name: &str) -> bool {
     !is_ours && !lower.starts_with("cf-") && !is_hop(&lower)
 }
 
-fn without_session_cookie(cookies: &str) -> String {
-    cookies
-        .split(';')
-        .map(str::trim)
-        .filter(|pair| !pair.is_empty())
-        .filter(|pair| pair.split('=').next().unwrap_or_default().trim() != SESSION_COOKIE)
-        .collect::<Vec<_>>()
-        .join("; ")
+fn without_our_cookies(cookies: &str) -> String {
+    let pairs = cookies.split(';').map(str::trim);
+    let others = pairs.filter(|pair| {
+        let name = pair.split('=').next().unwrap_or_default().trim();
+        !pair.is_empty() && ![COOKIE, DESK_COOKIE].contains(&name)
+    });
+    others.collect::<Vec<_>>().join("; ")
 }
 
 fn copy_headers(from: &Headers, to: &Headers) -> std::result::Result<(), ForwardError> {
     for (header, value) in from.entries() {
         if header.eq_ignore_ascii_case("cookie") {
-            let kept = without_session_cookie(&value);
+            let kept = without_our_cookies(&value);
             if !kept.is_empty() {
                 to.set("Cookie", &kept)
                     .map_err(|_| ForwardError::NoAnswer)?;

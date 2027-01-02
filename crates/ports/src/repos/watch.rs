@@ -4,6 +4,7 @@ use std::fmt;
 
 use jiff::Timestamp;
 use openmind_core::telemetry::Plain;
+use openmind_core::watch::Outgoing;
 
 use super::jobs::JobName;
 use crate::database::DbFault;
@@ -45,6 +46,18 @@ pub struct SendingLook {
     pub needs_person: u64,
 }
 
+/// What of one kind did not go out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unsent {
+    pub what: Outgoing,
+    /// It is late, or was tried many times, and is tried again.
+    pub waits: u64,
+    /// Given up, or a person has to do something first.
+    pub given_up: u64,
+    /// When the newest of those was last to go out.
+    pub given_up_at: Option<Timestamp>,
+}
+
 /// How the copy of every change at another company stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LedgerLook {
@@ -80,6 +93,13 @@ pub trait WatchRepo {
         many_tries: u32,
         failed_since: Timestamp,
     ) -> Result<SendingLook, DbFault>;
+    /// The same things by their kind, without those that are fine.
+    fn unsent(
+        &self,
+        late_since: Timestamp,
+        many_tries: u32,
+        failed_since: Timestamp,
+    ) -> Result<Vec<Unsent>, DbFault>;
     /// When the company was set up. `None` before that.
     fn set_up_at(&self) -> Result<Option<Timestamp>, DbFault>;
     fn size_bytes(&self) -> Result<u64, DbFault>;

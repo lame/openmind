@@ -8,17 +8,18 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { at, type Reachable } from '../../worker/studio.ts';
+import { at, type Owner, type Reachable } from '../../worker/studio.ts';
 import { Budget } from '../budget.ts';
 import { databases, instance, keepWithin, send, sendTo, start } from '../instance.ts';
 import { isStudio } from '../seed.ts';
 import type { Client } from './clients.ts';
 import { fill } from './fill.ts';
 import { person, secretOf } from './ids.ts';
-import { addClient, openModel, sellPass } from './opening.ts';
+import { addClient, type Model, openModel, sellPass } from './opening.ts';
 import { Crowd, type Place, play, type Rush } from './plan.ts';
 import { judge, type Outcome, summary, tell } from './report.ts';
 import { openOffers } from './ways.ts';
+import { signsIn, whoSignsIn } from './signing.ts';
 import { LARGE_COMPANY, LARGE_STUDIO, TEACHERS, WANTED_CLASSES } from './size.ts';
 
 const { values } = parseArgs({
@@ -66,6 +67,9 @@ const needed = rushes
   .map(({ people, withinMs: ms }) => people + 3 * Math.floor(ms / 2_000))
   .reduce((sum, count) => sum + count, 0);
 
+/** Elsewhere only a few sign in, and the desk books for the others. */
+const signed = whoSignsIn(rushes);
+
 /**
  * About how often all of this asks elsewhere: three times to enter each person with a pass, five for each who
  * books with the looks before and after, and 24 times a second as long as people come. Counted once,
@@ -73,7 +77,7 @@ const needed = rushes
  */
 const expected = rushes
   .map(({ people, withinMs: ms }) => 5 * people + 24 * Math.ceil(ms / 1_000) + 200)
-  .reduce((sum, count) => sum + count, 3 * needed);
+  .reduce((sum, count) => sum + count, 3 * needed + 20 * signed.size);
 
 interface Ready extends Omit<Place, 'offers'> {
   /** Ends it. Answers what the made-up provider of cards has taken, where that can be seen. */
@@ -161,9 +165,39 @@ function chargesIn(file: string): readonly number[] {
     .map((sale) => Number(at(sale, ['amount'])));
 }
 
+/** Enters everyone who comes, one after the other, each with a pass. */
+async function enters(server: Reachable, owner: Owner, model: Model): Promise<readonly Client[]> {
+  const { studio_id, product_id } = model;
+  const clients: Client[] = [];
+  for (let number = 1; number <= needed; number += 1) {
+    const person_id = await addClient(owner, number);
+    await sellPass(owner, { studio_id, product_id, person_id });
+    if (signed.has(number - 1)) {
+      const cookie = await signsIn(server, number);
+      clients.push({ person_id, cookie, ip: null, hasBrowser: true });
+      continue;
+    }
+    // The owner's browser gets another one when they show again who they are.
+    clients.push({
+      person_id,
+      get cookie() {
+        return owner.cookie();
+      },
+      ip: null,
+      hasBrowser: false,
+    });
+  }
+  if (signed.size > 0) {
+    // The last sign-ins no longer count for the limit of this network then.
+    await setTimeout(60_000);
+  }
+  return clients;
+}
+
 /**
- * At an empty try-out studio that runs somewhere else, such as at Cloudflare. Nobody can sign in there
- * as a made-up client, so the desk books for everyone: the same decision, by another door.
+ * At an empty try-out studio that runs somewhere else, such as at Cloudflare. A few clients sign in
+ * there, book for themselves and pay online. For the others the desk books: the same decision, by another
+ * door.
  */
 async function elsewhere(address: string): Promise<Ready> {
   const { origin } = new URL(address);
@@ -201,21 +235,7 @@ async function elsewhere(address: string): Promise<Ready> {
     throw new Error('SETUP_CODE is missing: the set-up code of that try-out studio');
   }
   const { owner, model } = await openModel(server, now, code);
-  const { studio_id, product_id } = model;
-  const clients: Client[] = [];
-  for (let number = 1; number <= needed; number += 1) {
-    const person_id = await addClient(owner, number);
-    await sellPass(owner, { studio_id, product_id, person_id });
-    // The owner's browser gets another one when they show again who they are.
-    clients.push({
-      person_id,
-      get cookie() {
-        return owner.cookie();
-      },
-      ip: null,
-      hasBrowser: false,
-    });
-  }
+  const clients = await enters(server, owner, model);
   const close = () => {
     say(`It asked ${String(budget.asked)} times.`);
     return Promise.resolve(null);

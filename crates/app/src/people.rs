@@ -91,6 +91,31 @@ pub(crate) fn line(row: DirectoryLine) -> PersonLine {
     }
 }
 
+/// The same line for one person. For a record that was joined with another, it is the other one.
+pub(crate) fn one(person: &Id<Person>, repos: &dyn Repos) -> Result<PersonLine, Stop> {
+    let id = repos.joining().now_of(person)?;
+    let row = known(&id, repos)?;
+    let contacts = repos.directory().contacts(&id)?;
+    let main = || contacts.iter().filter(|contact| contact.is_main);
+    let email = main().find_map(|contact| match &contact.reach {
+        Reach::Email(email) => Some(email.as_str().to_owned()),
+        Reach::Phone(_) => None,
+    });
+    let phone = main().find_map(|contact| match &contact.reach {
+        Reach::Phone(phone) => Some(phone.as_str().to_owned()),
+        Reach::Email(_) => None,
+    });
+    Ok(PersonLine {
+        given_name: row.details.name.given,
+        family_name: row.details.name.family,
+        email,
+        phone,
+        tag_ids: repos.tags().of(&id)?,
+        archived: row.presence == Presence::Archived,
+        person_id: id,
+    })
+}
+
 /// One more than was asked for says that there is a page after this one.
 fn page(mut rows: Vec<DirectoryLine>, most: u32) -> People {
     let most = usize::try_from(most).unwrap_or(usize::MAX);
@@ -142,7 +167,7 @@ impl Query for ListPeople {
 }
 
 /// The best of what was found. There is no next page: more letters find the right one sooner.
-fn found(typed: &str, most: u32, repos: &dyn Repos) -> Result<People, DbFault> {
+pub(crate) fn found(typed: &str, most: u32, repos: &dyn Repos) -> Result<People, DbFault> {
     let starts = starts(typed);
     let rows = if starts.is_empty() {
         Vec::new()

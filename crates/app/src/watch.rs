@@ -3,7 +3,7 @@
 use std::fmt;
 
 use jiff::{SignedDuration, Timestamp};
-use openmind_contract::health::{Health, WorkHealth};
+use openmind_contract::health::{Health, UnsentHealth, WorkHealth};
 use openmind_core::access::{Need, Permission, Scope};
 use openmind_core::ledger::{COPY_EVERY, SIGN_OF_LIFE};
 use openmind_core::sign_in::after;
@@ -14,7 +14,7 @@ use openmind_core::watch::{
 };
 use openmind_ports::database::DbFault;
 use openmind_ports::repos::jobs::JobName;
-use openmind_ports::repos::watch::{JobLook, LedgerLook, SendingLook};
+use openmind_ports::repos::watch::{JobLook, LedgerLook, SendingLook, Unsent};
 use openmind_ports::repos::{Repos, Store};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -117,6 +117,16 @@ pub fn look(repos: &dyn Repos, now: Timestamp) -> Result<Option<Looked>, DbFault
         backup_at,
         ledger,
     }))
+}
+
+/// What did not go out, by its kind, and what matters most first.
+pub(crate) fn unsent(repos: &dyn Repos, now: Timestamp) -> Result<Vec<Unsent>, DbFault> {
+    let late = after(now, -LATE_WORK);
+    let mut all = repos
+        .watch()
+        .unsent(late, MANY_TRIES, after(now, A_DAY_AGO))?;
+    all.sort_unstable_by_key(|one| one.what);
+    Ok(all)
 }
 
 /// Whether changes wait to be sent to the ledger.
@@ -257,7 +267,15 @@ impl Query for GetHealth {
             late_minutes: minutes(late_by(job.next_at, ask.now)),
             faults_in_a_row: job.faults_in_a_row,
         });
+        let unsent = unsent(repos, ask.now)?.into_iter();
+        let unsent = unsent.map(|one| UnsentHealth {
+            what: one.what,
+            waits: one.waits,
+            given_up: one.given_up,
+            given_up_at: one.given_up_at,
+        });
         Ok(Health {
+            unsent: unsent.collect(),
             troubles: troubles(&seen),
             backup_at,
             ledger_at: ledger.and_then(|look| look.arrived_at),

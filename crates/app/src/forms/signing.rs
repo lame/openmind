@@ -69,6 +69,23 @@ fn signed_forms(
     Ok(items.collect())
 }
 
+/// What they still have to sign before what they have booked.
+pub(crate) fn missing(
+    person: &Id<Person>,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<Vec<MissingForm>, DbFault> {
+    let asked = repos.forms().asked_of(person, ask.now)?.into_iter();
+    let forms = asked.map(|row| MissingForm {
+        title: titles(&row.edition.body),
+        form_id: row.edition.form,
+        edition: row.edition.edition,
+        kind: row.kind,
+        before: row.before,
+    });
+    Ok(forms.collect())
+}
+
 impl Query for ListMyForms {
     type Answer = MyForms;
     const FACTS: Facts = Facts {
@@ -397,16 +414,8 @@ impl Query for ListClientForms {
         setting(&self.studio_id, repos, ask)?;
         sees(&self.person_id, &self.studio_id, repos, ask)?;
         let person = known(&self.person_id, repos)?.id;
-        let asked = repos.forms().asked_of(&person, ask.now)?.into_iter();
-        let missing = asked.map(|row| MissingForm {
-            title: titles(&row.edition.body),
-            form_id: row.edition.form,
-            edition: row.edition.edition,
-            kind: row.kind,
-            before: row.before,
-        });
         Ok(ClientForms {
-            missing: missing.collect(),
+            missing: missing(&person, repos, ask)?,
             signed: signed_forms(&person, repos, ask)?,
         })
     }

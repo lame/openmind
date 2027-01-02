@@ -18,7 +18,7 @@ export const time = both(
   {
     title: 'Hours',
     which: 'Which hours',
-    views: { card: 'My hours', team: 'Team', pay: 'Pay' },
+    views: { card: 'My hours', team: 'Team', pay: 'For payroll' },
     states,
     hours: (hours: string) => `${hours} h`,
     cardOf: (name: string) => `The hours of ${name}`,
@@ -27,6 +27,7 @@ export const time = both(
     earlierWeeks: 'Weeks before',
     open: 'Open',
     add: 'Add time',
+    addNone: 'This week is approved, so no time can be added to it. Pick another week.',
     addThis: 'Add',
     addOne: (name: string) => `Add time: ${name}`,
     change: 'Change',
@@ -94,7 +95,7 @@ export const time = both(
   {
     title: 'Horas',
     which: 'Qué horas',
-    views: { card: 'Mis horas', team: 'Equipo', pay: 'Pago' },
+    views: { card: 'Mis horas', team: 'Equipo', pay: 'Para la nómina' },
     states: estados,
     hours: (hours: string) => `${hours} h`,
     cardOf: (name: string) => `Las horas de ${name}`,
@@ -103,6 +104,7 @@ export const time = both(
     earlierWeeks: 'Semanas anteriores',
     open: 'Abrir',
     add: 'Agregar tiempo',
+    addNone: 'Esta semana está aprobada y ya no se le puede agregar tiempo. Elige otra semana.',
     addThis: 'Agregar',
     addOne: (name: string) => `Agregar tiempo: ${name}`,
     change: 'Cambiar',

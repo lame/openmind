@@ -120,6 +120,11 @@ pub struct AllowSignIn {
 #[serde(deny_unknown_fields)]
 pub struct ResetSecondFactor {
     pub person_id: Id<Person>,
+    /// Needed for someone who works here, and only then: the email with which they sign in, as they
+    /// told it. The account may list one that is not theirs. It is added if they do not have it yet,
+    /// and every other way into their account ends.
+    #[serde(default, deserialize_with = "or_blank")]
+    pub email: Option<Typed<Email>>,
 }
 
 /// Signs the person who asks out everywhere but here.

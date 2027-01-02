@@ -208,7 +208,9 @@ it('lets someone who may only look change nothing', async () => {
   const me = { ...ana, permissions: [{ permission: 'people.view', studio_id: 'stu_1' }] };
   open('/clients/per_5', { ...answers, '/api/v1/me': me });
   expect(await screen.findByText('dee@example.com')).toBeTruthy();
-  const buttons = screen.queryAllByRole('button').map((one) => one.textContent);
+  const buttons = within(screen.getByRole('main'))
+    .queryAllByRole('button')
+    .map((one) => one.textContent);
   expect(buttons).toEqual(['Show what happened']);
 });
 
@@ -217,7 +219,7 @@ it('makes tags and puts levels in order', async () => {
     client_level_id: `lev_${String(at)}`,
     name,
   }));
-  const sent = open('/settings/clients', {
+  const sent = open('/clients/tags', {
     ...answers,
     '/api/v1/me': { ...desk, permissions: [...desk.permissions, { permission: 'company.edit' }] },
     '/api/v1/client-levels': { items: levels },

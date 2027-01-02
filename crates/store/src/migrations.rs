@@ -433,6 +433,18 @@ pub const ALL: &[Migration] = &[
         name: "own_address",
         sql: include_str!("../migrations/0260_own_address.sql"),
     },
+    Migration {
+        name: "favorites",
+        sql: include_str!("../migrations/0265_favorites.sql"),
+    },
+    Migration {
+        name: "kept_steps",
+        sql: include_str!("../migrations/0267_kept_steps.sql"),
+    },
+    Migration {
+        name: "desk_computers",
+        sql: include_str!("../migrations/0270_desk_computers.sql"),
+    },
 ];
 
 /// The fewest steps a release must know to work with a database of this release. New steps leave it

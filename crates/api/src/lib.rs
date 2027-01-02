@@ -36,6 +36,7 @@ use openmind_app::marketing::sending::{STOP_AT_ONCE, STOP_PAGE};
 use openmind_app::online::guests::ListWebinars;
 use openmind_app::sign_in::openid::server;
 use openmind_app::variables::FOR_TEST;
+use openmind_contract::desk_computers::StayAtDesk;
 use openmind_contract::older_browsers::NoteBrowser;
 use openmind_contract::online::SignUpForWebinar;
 use openmind_contract::problem::ProblemCode;
@@ -392,7 +393,8 @@ fn limit_for(method: &Method, path: &str) -> Option<&'static str> {
 ///
 /// Reading a list of the account page gives nothing to guess, and the page does it often. Reading
 /// what a program asks, or allowing it, makes us call its site. Asking for a passkey gives nothing to
-/// guess either, and the page to sign in does it by itself.
+/// guess either, and the page to sign in does it by itself, as a computer at the front desk does each
+/// minute while someone is there.
 fn guesses(path: &str, method: &Method) -> bool {
     const ASKS: [&str; 2] = ["/api/v1/agents/asked", "/api/v1/agents/allow"];
     const TRIES: [&str; 8] = [
@@ -407,7 +409,7 @@ fn guesses(path: &str, method: &Method) -> bool {
         "/api/v1/set-up",
     ];
     const FOLDERS: [&str; 2] = ["/api/v1/auth/", "/oauth/"];
-    if path == PASSKEY_START {
+    if path == PASSKEY_START || path == StayAtDesk::FACTS.path {
         return false;
     }
     let is_try = TRIES.contains(&path) || FOLDERS.iter().any(|start| path.starts_with(start));

@@ -8,13 +8,15 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { useOwnLanguage } from '../../parts/company.ts';
 import { InLanguages, readCopies } from '../../parts/copy-fields.tsx';
-import { LongTextField, MoreFields, SelectField, TextField } from '../../parts/form.tsx';
+import { LongTextField, MoreFields, SelectField, TextField, TickField } from '../../parts/form.tsx';
+import { useKept } from '../../parts/kept.tsx';
 import { useMe } from '../../parts/me.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { useStaff } from '../../parts/staff.ts';
+import { Step } from '../../parts/steps.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { type Choice, Tick } from '../../ui/field.tsx';
+import type { Choice } from '../../ui/field.tsx';
 import { Note } from '../../ui/page.tsx';
 
 type Plan = Schemas['LivePlan'];
@@ -97,17 +99,39 @@ export const wholesOf = ({ kind, isNow }: About): string[] => [
   ...(kind === 'webinar' ? ['seats'] : []),
 ];
 
+/** A meeting is short. For a webinar, all of it stands in `Step`s. */
 export function PlanFields({ about }: { about: About }): ReactNode {
   const { kind, now, isNow } = about;
-  return (
+  return kind === 'webinar' ? (
+    <WebinarFields about={about} />
+  ) : (
     <>
       <Words about={about} />
       {!isNow && <WhenFields about={about} />}
-      {kind === 'webinar' && <SeatsField seats={now?.seats} />}
       <HostField about={about} />
       <SpokenField about={about} />
-      {kind === 'webinar' && <GiftFields now={now?.gift ?? undefined} />}
       <ElsewhereField now={now?.elsewhere ?? ''} />
+    </>
+  );
+}
+
+function WebinarFields({ about }: { about: About }) {
+  const { now } = about;
+  return (
+    <>
+      <Step at={0}>
+        <Words about={about} />
+      </Step>
+      <Step at={1}>
+        <WhenFields about={about} />
+        <SeatsField seats={now?.seats} />
+        <HostField about={about} />
+        <SpokenField about={about} />
+      </Step>
+      <Step at={2}>
+        <GiftFields now={now?.gift ?? undefined} />
+        <ElsewhereField now={now?.elsewhere ?? ''} />
+      </Step>
     </>
   );
 }
@@ -227,11 +251,12 @@ function GiftFields({ now }: { now: Schemas['LiveGift'] | undefined }) {
   const texts = useMessages().onlinePage;
   const language = useLanguage();
   const own = useOwnLanguage();
-  const [hasGift, setHasGift] = useState(now !== undefined);
+  const kept = useKept('has_gift');
+  const [hasGift, setHasGift] = useState(kept === undefined ? now !== undefined : kept.length > 0);
   const products = useRead('/api/v1/products/office');
   return (
     <>
-      <Tick name="has_gift" label={texts.giftAsked} on={hasGift} onTick={setHasGift} />
+      <TickField name="has_gift" label={texts.giftAsked} on={hasGift} onTick={setHasGift} />
       {hasGift && (
         <Shown reading={products}>
           {({ items }) => {
@@ -255,8 +280,12 @@ function GiftFields({ now }: { now: Schemas['LiveGift'] | undefined }) {
                   label={texts.giftStays}
                   value={now?.stays_for ?? USUAL_STAY}
                 />
-                <Tick name="gift.needs_news" label={texts.giftNews} on={now?.needs_news ?? false} />
-                <Tick name="gift.only_new" label={texts.giftNew} on={now?.only_new ?? true} />
+                <TickField
+                  name="gift.needs_news"
+                  label={texts.giftNews}
+                  on={now?.needs_news ?? false}
+                />
+                <TickField name="gift.only_new" label={texts.giftNew} on={now?.only_new ?? true} />
               </>
             );
           }}

@@ -524,8 +524,13 @@ fn minutes(number: u32) -> SignedDuration {
 
 /// Whether staff can say now who came.
 pub fn can_check_in(session: &SessionFacts, now: Timestamp) -> bool {
-    let took_place = matches!(session.state, SessionState::Open | SessionState::Finished);
-    took_place && now >= earlier(session.starts_at, EARLY)
+    check_in_open(session.state, session.starts_at, now)
+}
+
+/// The same, for whoever knows only this much of a session.
+pub fn check_in_open(state: SessionState, starts_at: Timestamp, now: Timestamp) -> bool {
+    let took_place = matches!(state, SessionState::Open | SessionState::Finished);
+    took_place && now >= earlier(starts_at, EARLY)
 }
 
 /// Whether the outcome of a session can still change without touching the books.

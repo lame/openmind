@@ -26,9 +26,9 @@ use openmind_contract::board::{
 };
 use openmind_contract::bookings::{
     BookForClient, BookSession, CancelBooking, CancelForClient, ChangeClass, ChangeClassForClient,
-    CheckIn, ForgiveBooking, GetBookingOptions, GetBookingRules, GetFeeTerms, GetLateCost,
-    GetRoster, GoLive, ListClassesToChangeTo, ListClientBookings, ListClientPasses, ListMyBookings,
-    ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
+    CheckIn, FindAtDesk, ForgiveBooking, GetBookingOptions, GetBookingRules, GetFeeTerms,
+    GetLateCost, GetRoster, GoLive, ListClassesToChangeTo, ListClientBookings, ListClientPasses,
+    ListMyBookings, ListMyPasses, MarkNoShow, SetBookingRules, UndoCheckIn, UsePass,
 };
 use openmind_contract::books::{CloseMonth, CountCash};
 use openmind_contract::campaigns::{
@@ -56,6 +56,10 @@ use openmind_contract::courses::{
     ListCoursePeople, ListCourseRuns, ListCourses, OpenCourseRun,
 };
 use openmind_contract::credit::{ChangeCredit, ListClientCredit, ListMyCredit};
+use openmind_contract::desk_computers::{
+    ChangeDeskComputer, EndDeskComputer, OpenDeskComputer, RegisterDeskComputer, RemoveDeskPin,
+    SetDeskPin, StayAtDesk, UnlockDesk,
+};
 use openmind_contract::discounts::{ChangeDiscount, CreateDiscount};
 use openmind_contract::erasing::{
     EraseMe, ErasePerson, ListErasures, LookAtErasure, LookAtMyErasure,
@@ -66,6 +70,7 @@ use openmind_contract::experiments::{
     NoteGoalReached, NoteVersionSeen, PauseExperiment, StartExperiment,
 };
 use openmind_contract::exports::{ListExports, ReadAllTables, ReadExport, StartExport};
+use openmind_contract::favorites::{GetMyFavorites, SetMyFavorites};
 use openmind_contract::feeds::{ChangeFeed, CreateFeed, HideFeedPost, RemoveFeed};
 use openmind_contract::flag_tests::{
     ChangeFlagTest, ChangeMetric, CreateFlagTest, CreateMetric, NoteFlagSeen, StartFlagTest,
@@ -153,8 +158,9 @@ use openmind_contract::requests::{
     WithdrawRequest,
 };
 use openmind_contract::sales::{
-    DropSale, GetDeskRules, GetOrder, LetBillGo, ListClientOrders, ListMyBills, ListMyOrders,
-    ListSales, PaySale, RefundOrder, SetDeskRules, SettleDispute, StartSale,
+    DropSale, GetDeskRules, GetOrder, GetSalesDays, LetBillGo, ListClientOrders, ListMyBills,
+    ListMyOrders, ListSales, ListUnfinishedSales, PaySale, RefundOrder, SetDeskRules,
+    SettleDispute, StartSale,
 };
 use openmind_contract::saved_cards::{
     CheckMyCards, GetSaveCardForm, PayMyBill, RemoveMyCard, UseMyCard,
@@ -216,8 +222,10 @@ use crate::cash::GetCashDrawer;
 use crate::checkout::in_box::ShowBox;
 use crate::company::{GetCompany, GetInstance};
 use crate::consents::GetMyConsents;
+use crate::desk_computers::{GetDesk, ListDeskComputers};
 use crate::discounts::ListDiscounts;
 use crate::expenses::ListExpenses;
+use crate::first_steps::GetFirstSteps;
 use crate::flags::ListFlags;
 use crate::flags::asking::{EvaluateFlags, TryFlags};
 use crate::flags::comparing::{GetFlagTestResults, ListFlagTests};
@@ -266,6 +274,7 @@ use crate::sign_in::on_site::{GetSiteHere, GetSiteVisitor};
 use crate::sign_in::{ListPasskeys, ListSignInProviders};
 use crate::site_facts::GetSiteFacts;
 use crate::sites::ListSites;
+use crate::started::ListStarted;
 use crate::substitutes::rules::ListTeachers;
 use crate::tags::ListTags;
 use crate::team::{ListRoles, ListTeam};
@@ -275,9 +284,11 @@ use crate::variables::ListVariables;
 use crate::videos::{ListOfficeVideos, ListVideos, WatchVideo};
 use crate::watch::GetHealth;
 use crate::webhooks::ListWebhooks;
+use openmind_contract::first_steps::LeaveOutFirstStep;
 use openmind_contract::flags::NoteFlagsShown;
 use openmind_contract::older_browsers::{NoteBrowser, SetOlderClients};
 use openmind_contract::snapshot::GetSnapshot;
+use openmind_contract::started::{DropStarted, KeepStarted};
 use openmind_contract::webhooks::{
     AddWebhook, ListEvents, RemoveWebhook, ReplaceWebhookSecret, ResumeWebhook,
 };
@@ -291,6 +302,8 @@ pub trait Visit {
 /// A new action is added to its part of the list, and nowhere else.
 pub fn visit(visitor: &mut impl Visit) {
     sign_in(visitor);
+    company_itself(visitor);
+    desk_computers(visitor);
     websites(visitor);
     roles(visitor);
     offer(visitor);
@@ -390,6 +403,7 @@ fn bookings(visitor: &mut impl Visit) {
     visitor.query::<ListMyBookings>();
     visitor.query::<ListMyPasses>();
     visitor.query::<GetRoster>();
+    visitor.query::<FindAtDesk>();
     visitor.command::<BookForClient>();
     visitor.command::<CancelForClient>();
     visitor.command::<ChangeClassForClient>();
@@ -414,6 +428,8 @@ fn sales(visitor: &mut impl Visit) {
     visitor.query::<GetMyReferrals>();
     visitor.command::<StartReferring>();
     visitor.query::<ListSales>();
+    visitor.query::<GetSalesDays>();
+    visitor.query::<ListUnfinishedSales>();
     visitor.query::<GetOrder>();
     visitor.query::<ListClientOrders>();
     visitor.query::<ListClientCredit>();
@@ -526,6 +542,11 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.query::<GetBrowserUse>();
     visitor.command::<SetOlderClients>();
     visitor.command::<SetUp>();
+    visitor.query::<GetFirstSteps>();
+    visitor.command::<LeaveOutFirstStep>();
+    visitor.query::<ListStarted>();
+    visitor.command::<KeepStarted>();
+    visitor.command::<DropStarted>();
     visitor.command::<StartEmailSignIn>();
     visitor.command::<FinishEmailSignIn>();
     visitor.command::<PasswordSignIn>();
@@ -546,6 +567,8 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<RemoveAuthenticator>();
     visitor.query::<GetMe>();
     visitor.command::<UpdateMe>();
+    visitor.query::<GetMyFavorites>();
+    visitor.command::<SetMyFavorites>();
     visitor.query::<ListSessions>();
     visitor.command::<EndSession>();
     visitor.command::<SignOutElsewhere>();
@@ -558,6 +581,10 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<RemoveMyEmail>();
     visitor.command::<RemoveMyService>();
     visitor.command::<SignOut>();
+}
+
+/// The company, and what it is connected to.
+fn company_itself(visitor: &mut impl Visit) {
     visitor.query::<GetCompany>();
     visitor.command::<ChangeCompany>();
     visitor.query::<ListSignInProviders>();
@@ -574,6 +601,19 @@ fn sign_in(visitor: &mut impl Visit) {
     visitor.command::<DisconnectApp>();
     visitor.command::<SetSignInProvider>();
     visitor.command::<RemoveSignInProvider>();
+}
+
+fn desk_computers(visitor: &mut impl Visit) {
+    visitor.query::<GetDesk>();
+    visitor.command::<UnlockDesk>();
+    visitor.command::<StayAtDesk>();
+    visitor.command::<SetDeskPin>();
+    visitor.command::<RemoveDeskPin>();
+    visitor.query::<ListDeskComputers>();
+    visitor.command::<RegisterDeskComputer>();
+    visitor.command::<ChangeDeskComputer>();
+    visitor.command::<OpenDeskComputer>();
+    visitor.command::<EndDeskComputer>();
 }
 
 fn websites(visitor: &mut impl Visit) {
