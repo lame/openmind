@@ -157,8 +157,11 @@ async function pass(minutes: number): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(minutes * 60_000));
 }
 
+/** The middle of a day at the studio: at its midnight, every page is read anew. */
+const NOON = new Date('2027-01-05T17:00:00Z');
+
 async function withClock(run: (now: () => Date) => Promise<void>): Promise<void> {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOON });
   try {
     await run(() => new Date(vi.getMockedSystemTime() ?? 0));
   } finally {

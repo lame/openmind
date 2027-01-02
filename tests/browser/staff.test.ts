@@ -147,6 +147,8 @@ test('the desk takes in a walk-in without leaving the page', async ({ desk }) =>
   }
   await hands.press(inDialog(page, /^Book: Wes Wood, .*Walk flow/));
   await expect(button(page, /^Cancel the booking: .*Walk flow/)).toBeVisible();
+  // Under an open dialog, what is typed is lost.
+  await expect(page.getByRole('dialog')).toBeHidden();
   await hands.type(search, 'wes');
   await expect(button(page, /^Check in: Wes Wood/)).toBeVisible();
   await check('who is found');
