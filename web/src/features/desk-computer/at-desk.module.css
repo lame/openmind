@@ -1,0 +1,19 @@
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem var(--gap);
+  border-bottom: 1px solid var(--line);
+}
+
+.strip > span:first-child {
+  margin-inline-end: auto;
+  font-weight: 600;
+}
+
+.strip > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}

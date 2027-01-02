@@ -4,8 +4,10 @@ import { useAct } from '../api/hooks.ts';
 import type { Typed } from '../domain/typed.ts';
 import { useMessages } from '../i18n/context.ts';
 import { Button, Dialog } from '../ui/page.tsx';
+import type { Asked } from './asked.ts';
 import { Failed, Form } from './form.tsx';
 import type { Check } from './live-check.ts';
+import type { Steps } from './steps.tsx';
 import { found, useRules } from './use-rules.ts';
 
 /** So many digits as every number of ours has, or fewer. */
@@ -37,6 +39,7 @@ export function ActForm<Path extends ActPath>({
   onDone,
   onTyped,
   more,
+  steps,
   children,
 }: {
   path: Path;
@@ -65,6 +68,8 @@ export function ActForm<Path extends ActPath>({
   onDone?: (answer: ActAnswer<Path>) => void;
   onTyped?: () => void;
   more?: ReactNode;
+  /** For a long one that is filled in step by step. Its fields stand in `Step`s. */
+  steps?: Steps | undefined;
   children: ReactNode;
 }) {
   const messages = useMessages();
@@ -72,9 +77,12 @@ export function ActForm<Path extends ActPath>({
   const acting = useAct(path);
   const byRules = useRules(path, (typed) => read(typed, opened));
   const send = async (input: ActInput<Path>) => {
-    const outcome = await acting.act(input);
+    const finishing = steps === undefined ? '' : await steps.finishing();
+    const outcome = await acting.act(input, finishing);
     if (outcome.type === 'ok') {
       onDone?.(outcome.value);
+    } else {
+      steps?.onRefused(outcome);
     }
   };
   return (
@@ -97,6 +105,7 @@ export function ActForm<Path extends ActPath>({
       }}
       onTyped={onTyped}
       more={more}
+      steps={steps}
     >
       {children}
     </Form>
@@ -134,12 +143,25 @@ export function ActButton<Path extends ActPath>({
   );
 }
 
+function Close({ isShow, onPress }: { isShow: boolean; onPress: () => void }) {
+  const messages = useMessages();
+  return (
+    <Button quiet onPress={onPress}>
+      {isShow ? messages.close : messages.cancel}
+    </Button>
+  );
+}
+
 /** A button that opens a form over the page. */
 export function OpenForm({
   label,
   said,
   title = said ?? label,
   isShow = false,
+  asked,
+  isOpenAtFirst = false,
+  isHeld = false,
+  onClose,
   children,
 }: {
   label: string;
@@ -147,19 +169,22 @@ export function OpenForm({
   title?: string;
   /** It shows something, so there is nothing to cancel, only to close. */
   isShow?: boolean;
+  /** From `useAsked`, where a link may open it too. */
+  asked?: Asked;
+  isOpenAtFirst?: boolean;
+  /** It can't be closed now, as with `Dialog`. */
+  isHeld?: boolean;
+  onClose?: () => void;
   /** Gets how to close it, and a button that does. */
   children: (close: () => void, cancel: ReactNode) => ReactNode;
 }) {
-  const messages = useMessages();
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isOpenAtFirst);
   const close = () => {
     setIsOpen(false);
+    asked?.onClosed();
+    onClose?.();
   };
-  const cancel = (
-    <Button quiet onPress={close}>
-      {isShow ? messages.close : messages.cancel}
-    </Button>
-  );
+  const cancel = !isHeld && <Close isShow={isShow} onPress={close} />;
   return (
     <>
       <Button
@@ -171,8 +196,8 @@ export function OpenForm({
       >
         {label}
       </Button>
-      {isOpen && (
-        <Dialog title={title} onClose={close}>
+      {(isOpen || asked?.isAsked === true) && (
+        <Dialog title={title} isHeld={isHeld} onClose={close}>
           {children(close, cancel)}
         </Dialog>
       )}

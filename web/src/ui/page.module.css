@@ -16,6 +16,38 @@
   text-wrap: balance;
 }
 
+.back {
+  margin: 0;
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  color: var(--ink);
+}
+
+.back a::before {
+  margin-inline-end: 0.4rem;
+  content: "‹";
+}
+
+/* Read aloud, the arrow says nothing. */
+@supports (content: "*" / "") {
+  .back a::before {
+    content: "‹" / "";
+  }
+}
+
+.first h2 {
+  font-size: 1.2rem;
+}
+
+.first > p:first-child {
+  margin-top: 0;
+}
+
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -98,6 +130,13 @@
   gap: 0 1.25rem;
   margin-bottom: var(--gap);
   border-bottom: 1px solid var(--line);
+}
+
+/* The line of the tabs is enough above the first part. */
+.tabs + .section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .tabs[data-folded] {

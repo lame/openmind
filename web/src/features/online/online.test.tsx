@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { manager, office } from '../../testing/harbour-week.ts';
-import { harbour, open, press, pressLast, type } from '../../testing/screen.tsx';
+import { goOn, harbour, open, press, pressLast, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -87,11 +87,13 @@ const isGone = () =>
 it('plans a webinar with a promise, and meets at once', async () => {
   const sent = open('/online', { ...answers, '/api/v1/live/plan': { live_event_id: 'liv_3' } });
   await press('Plan a webinar');
-  await pressLast('Plan it');
-  expect(await screen.findAllByText('This is missing.')).toHaveLength(2);
+  await press('Next');
+  expect(await screen.findAllByText('This is missing.')).toHaveLength(1);
   await type('Title', 'Knees');
+  await goOn(2);
   await type('Day', '2027-02-02');
   await type('Time', '19:30');
+  await goOn(3);
   fireEvent.click(screen.getByLabelText('Promise a pass to those who stay'));
   await type('After how many minutes', '20');
   await pressLast('Plan it');

@@ -297,6 +297,7 @@ it('decides about names, and sends only what is new', async () => {
 
 it('shows what comes over, and what both systems say', async () => {
   shows(applied);
+  await press('What comes over');
   const people = await screen.findByRole('row', { name: /^Clients 7 0 90 0 0 2$/ });
   expect(people).toBeTruthy();
   expect(screen.getByRole('row', { name: 'Clients 99 90 -9' })).toBeTruthy();
@@ -318,6 +319,7 @@ it('shows the rows to look at, a page at a time', async () => {
     },
     '/api/v1/imports/rows?import_id=imp_1&part=people&after=1': { items: [row('2', {})] },
   });
+  await press('What comes over');
   await press('Look at: Clients');
   expect(await screen.findByText('Eve')).toBeTruthy();
   expect(screen.getByText('Birth date: cannot be read')).toBeTruthy();
@@ -339,6 +341,7 @@ it('brings it over, and takes it back, after it said what that does', async () =
 it('says how much will be taken away before it does it', async () => {
   const gone = { part: 'bookings' as const, verdict: 'gone' as const, rows: 3, troubled: 0 };
   shows({ state: 'applied', counts: [gone] });
+  await press('What comes over');
   expect(await screen.findByRole('row', { name: 'Bookings to come 0 3 0 0 0 0' })).toBeTruthy();
   await press('Bring the changes over');
   expect(await screen.findByText(/^3 rows are not in the old system any more/)).toBeTruthy();
@@ -799,4 +802,17 @@ it('makes a new key and ends it, after saying what that does', async () => {
   await pressLast('End the key');
   await isSent(sent, 'answer-key/end', { import_id: 'imp_1' });
   expect(await screen.findByRole('button', { name: 'Make a key' })).toBeTruthy();
+});
+
+it('shows one stage at a time, and lets one look back', async () => {
+  const files = [{ ...passes, read: true, layout: passes.likely ?? null }];
+  shows({ ...names, files });
+  expect(await screen.findByRole('button', { name: 'Save the names' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add a file' })).toBeNull();
+  expect(screen.getByText('Names').getAttribute('aria-current')).toBe('step');
+  // Nothing was brought over yet, so there is nothing to compare.
+  expect(screen.queryByRole('button', { name: 'Changing over' })).toBeNull();
+  await press('Your files');
+  expect(await screen.findByRole('button', { name: 'Add a file' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save the names' })).toBeNull();
 });

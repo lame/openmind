@@ -195,13 +195,13 @@ impl Query for GetRoster {
 }
 
 /// What a visit is told with.
-struct Known {
+pub(super) struct Known {
     studios: BTreeMap<Id<Studio>, (StudioRow, StudioRules)>,
     shown: BTreeSet<Id<Person>>,
     sellers: Sellers,
 }
 
-fn known(repos: &dyn Repos) -> Result<Known, Stop> {
+pub(super) fn known(repos: &dyn Repos) -> Result<Known, Stop> {
     let mut studios = BTreeMap::new();
     for studio in repos.places().studios()? {
         let rules = repos.places().rules(&studio.id)?;
@@ -285,7 +285,7 @@ fn late(
     late_did_cost(&row.booking.id, seller, repos, ask).map(Some)
 }
 
-fn visit(
+pub(super) fn visit(
     row: VisitRow,
     known: &Known,
     repos: &dyn Repos,

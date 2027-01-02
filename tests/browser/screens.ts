@@ -30,6 +30,12 @@ const hours = (view: string, tab: string): Screen => ({
   title: 'Hours',
   tab,
 });
+const client = (part: string, tab: string): Screen => ({
+  path: '/clients/$person',
+  search: `?part=${part}`,
+  title: `${tab} · Nell Client`,
+  tab,
+});
 const reports = (view: string, part: string): Screen => ({
   path: '/reports',
   search: `?view=${view}`,
@@ -39,6 +45,7 @@ const reports = (view: string, part: string): Screen => ({
 /** Every screen that only the staff open. `tools/gates/screens.test.ts` fails when one is missing. */
 export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   'of the day': [
+    { path: '/home', title: 'Home' },
     { path: '/today', search: '?day=$day', title: 'Today' },
     { path: '/calendar', search: '?day=$day', title: 'Calendar' },
     { path: '/substitutes', title: 'Substitutes' },
@@ -51,17 +58,26 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   ],
   'of clients and money': [
     { path: '/clients', title: 'Clients' },
-    { path: '/clients/$person', title: 'Nell Client' },
+    { path: '/clients', search: '?team=too', title: 'Clients', tab: 'The team too' },
+    { path: '/clients/$person', title: 'Visits · Nell Client', tab: 'Visits' },
+    client('purchases', 'Purchases'),
+    client('notes', 'Notes'),
+    client('about', 'About'),
+    client('account', 'Account'),
     { path: '/clients/doubles', title: 'Possible doubles' },
+    { path: '/clients/tags', title: 'Tags and levels' },
     { path: '/accounts', title: 'Accounts' },
     { path: '/accounts', search: '?show=blocked', title: 'Accounts' },
     { path: '/sell', search: '?person=$person', title: 'Sell' },
     { path: '/sales', title: 'Sales' },
+    { path: '/sales', search: '?show=unpaid', title: 'Sales' },
+    { path: '/sales', search: '?show=all', title: 'Sales' },
     { path: '/sales/$order', title: 'Sale 1' },
     { path: '/cash', title: 'Cash drawer' },
     { path: '/books', title: 'Books' },
   ],
   'of the team': [
+    { path: '/team', title: 'People and roles' },
     board('board', 'Board'),
     board('week', 'This week'),
     board('backlog', 'Backlog'),
@@ -71,21 +87,22 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
     board('lists', 'Rows and kinds'),
     hours('card', 'My hours'),
     hours('team', 'Team'),
-    hours('pay', 'Pay'),
+    hours('pay', 'For payroll'),
     { path: '/staff-pay', title: 'Pay periods · Pay' },
     { path: '/staff-pay', search: '?view=terms', title: 'What was agreed · Pay' },
     { path: '/staff-pay', search: '?view=own', title: 'My pay · Pay' },
     { path: '/staff-pay', search: '?day=$day&person=$teacher', title: 'Pay periods · Pay' },
   ],
   'of marketing': [
-    { path: '/marketing', search: '?day=$day', title: 'Posts · Marketing' },
+    { path: '/marketing/', title: 'Marketing' },
+    { path: '/marketing/posts', search: '?day=$day', title: 'Posts · Marketing' },
     marketing('plans', 'Plans'),
-    marketing('plans/$plan', 'Plans'),
+    marketing('plans/$plan', 'May · Plans'),
     marketing('ideas', 'Ideas'),
     marketing('media', 'Pictures and videos'),
     marketing('emails', 'Emails'),
-    marketing('codes', 'Discount codes'),
-    marketing('friends', 'Friends'),
+    marketing('codes', 'What codes brought in'),
+    marketing('friends', 'Clients who bring a friend'),
     marketing('channels', 'Channels'),
   ],
   'of reports and tests': [
@@ -96,15 +113,17 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
     marketing('feeds', 'Website feed'),
     marketing('tests', 'A/B tests'),
     marketing('flags', 'Flags'),
-    marketing('flags/$flag', 'Flags'),
-    marketing('segments', 'Flags'),
-    marketing('metrics', 'Flags'),
+    marketing('flags/$flag', 'New page · Flags'),
+    marketing('segments', 'Segments'),
+    marketing('metrics', 'Metrics'),
   ],
   'of the offer': [
+    { path: '/settings/', title: 'Settings' },
+    settings('start', 'Set up your studio'),
     settings('company', 'Business'),
     settings('studios', 'Studios and rooms'),
     settings('offer', 'What you offer'),
-    settings('private', 'Private sessions'),
+    settings('private', 'How private sessions are booked'),
     settings('rules', 'Booking rules'),
     settings('forms', 'Forms and waivers'),
     settings('products', 'What is sold'),
@@ -113,8 +132,8 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
   ],
   'of the settings': [
     settings('connections', 'Connected apps'),
-    settings('team', 'Team'),
-    settings('clients', 'Tags and levels'),
+    settings('sign-in', 'Signing in'),
+    settings('desks', 'Desk computers'),
     settings('websites', 'Websites'),
     settings('programs', 'Assistants'),
     settings('import', 'Move here'),
@@ -127,7 +146,6 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
 
 /** What `routes.tsx` has besides, and why nobody opens it here. */
 export const NOT_HERE: Readonly<Record<string, string>> = {
-  '/settings/': 'It leads to the first part at once',
   '/settings/moving': 'A try-out studio cannot move, so there it only says so',
   '/': 'For clients',
   '/bookings': 'For clients',

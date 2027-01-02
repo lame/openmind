@@ -1,76 +1,59 @@
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { type Schemas } from '../../api/client.ts';
+import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
-import { dateText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
-import { useLanguage, useMessages } from '../../i18n/context.ts';
-import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { SelectField, TextField } from '../../parts/form.tsx';
+import { useMessages } from '../../i18n/context.ts';
+import { ActButton } from '../../parts/act.tsx';
+import { WithFace } from '../../parts/face.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { NotesOf } from '../../parts/notes.tsx';
 import { PhotoOf } from '../../parts/photo.tsx';
-import { Face } from '../../parts/face.tsx';
 import { Shown } from '../../parts/shown.tsx';
-import { useTags } from '../../parts/tags.ts';
-import { Item, List, Note, Page, Row, Section } from '../../ui/page.tsx';
+import { Badge, Page, Row, Section, Tabs } from '../../ui/page.tsx';
+import { type About, Contacts, Details, Levels, PersonTags } from './about.tsx';
 import { AnswersOf } from './answers-of.tsx';
 import { CreditOf } from './credit.tsx';
+import { EraseClient } from './erasing.tsx';
+import { Family } from './family.tsx';
+import { HistoryOf } from './history.tsx';
+import { JoinWith, type OnJoined } from './joining.tsx';
 import { MembershipsOf } from './memberships.tsx';
 import { NewsOf } from './news-of.tsx';
+import { NowOf } from './now.tsx';
+import { type Part, PARTS } from './part.ts';
 import { PassesOf } from './passes.tsx';
 import { PurchasesOf } from './purchases.tsx';
-import { DetailFields, readDetails, useBornLater } from './details.tsx';
-import { HistoryOf } from './history.tsx';
-import { Family } from './family.tsx';
-import { EraseClient } from './erasing.tsx';
-import { JoinWith, type OnJoined } from './joining.tsx';
 import { SignInOf } from './sign-in-of.tsx';
 import { BookingsOf, FormsOf, PastVisitsOf } from './visits.tsx';
 
 type Person = Schemas['PersonRecord'];
-export interface About {
-  readonly person: Person;
-  readonly canEdit: boolean;
+
+interface Leaving {
+  readonly onJoined: OnJoined;
+  readonly onErased: () => void;
 }
 
+/** One client: who they are and what is needed at once, and the rest in parts. */
 export function ClientPage({
   personId,
-  onJoined,
-  onErased,
-}: {
-  personId: string;
-  onJoined: OnJoined;
-  onErased: () => void;
-}) {
+  part = PARTS[0],
+  ...leaving
+}: Leaving & { personId: string; part?: Part | undefined }) {
   const canEdit = can(useMe(), 'people.edit');
+  const texts = useMessages().clientsPage;
   const reading = useRead('/api/v1/people/one', { person_id: personId });
   const { outcome } = reading;
   const title = outcome?.type === 'ok' ? fullName(outcome.value.details) : '';
   return (
-    <Page title={title}>
+    <Page title={title} part={texts.parts[part]}>
       <Shown reading={reading}>
         {(person) => (
           <>
-            <Details person={person} canEdit={canEdit} />
-            <Contacts person={person} canEdit={canEdit} />
-            {canEdit && <SignInOf person={person.person_id} />}
-            <NotesOf person={person.person_id} />
-            <NewsOf person={person.person_id} canEdit={canEdit} />
-            <AnswersOf person={person.person_id} />
-            <BookingsOf person={person.person_id} />
-            <PastVisitsOf person={person.person_id} />
-            <MembershipsOf person={person.person_id} />
-            <PassesOf person={person.person_id} isHere={!person.archived} />
-            <PurchasesOf person={person.person_id} isHere={!person.archived} />
-            <CreditOf person={person.person_id} isHere={!person.archived} />
-            <FormsOf person={person.person_id} />
-            <Family person={person} canEdit={canEdit} />
-            <PersonTags person={person} canEdit={canEdit} />
-            <Levels person={person} canEdit={canEdit} />
-            <HistoryOf person={person.person_id} />
-            {canEdit && <JoinWith person={person.person_id} onJoined={onJoined} />}
-            {canEdit && <PutAway person={person} />}
-            <EraseClient person={person} onErased={onErased} />
+            <Who person={person} canEdit={canEdit} />
+            <NowOf person={personId} isHere={!person.archived} />
+            <Parts person={personId} open={part} />
+            <OnePart part={part} person={person} canEdit={canEdit} {...leaving} />
           </>
         )}
       </Shown>
@@ -78,303 +61,152 @@ export function ClientPage({
   );
 }
 
-function Details({ person, canEdit }: About) {
-  const bornLater = useBornLater();
-  const messages = useMessages();
-  const texts = messages.clientsPage;
-  const { details, person_id, version } = person;
-  const language = useLanguage();
-  const facts = [
-    person.archived ? texts.archived : '',
-    details.pronouns,
-    details.born_on == null ? '' : dateText(details.born_on, language),
-    details.language ?? '',
-  ].filter((fact) => fact !== '');
+/** What they look like, and how to reach them. */
+function Who(about: About) {
+  const { person_id, details, photo } = about.person;
+  return about.canEdit ? (
+    <PhotoOf personId={person_id} name={details} photo={photo} by="desk">
+      <Reached {...about} />
+    </PhotoOf>
+  ) : (
+    <WithFace name={details} photo={photo} size="large">
+      <Reached {...about} />
+    </WithFace>
+  );
+}
+
+/** How to write to them or call them, or bring them back, without opening anything. */
+function Reached({ person: { person_id, archived, contacts }, canEdit }: About) {
+  const texts = useMessages().clientsPage;
+  const main = contacts.filter((contact) => contact.main);
+  return (
+    (archived || main.length > 0) && (
+      <Row>
+        {archived && <Badge>{texts.archived}</Badge>}
+        {archived && canEdit && (
+          <ActButton path="/api/v1/people/restore" input={{ person_id }}>
+            {texts.restore}
+          </ActButton>
+        )}
+        {main.map(({ contact_point_id, address }) =>
+          address.type === 'email' ? (
+            <a
+              key={contact_point_id}
+              href={`mailto:${encodeURIComponent(address.email).replace('%40', '@')}`}
+            >
+              {address.email}
+            </a>
+          ) : (
+            <a key={contact_point_id} href={`tel:${address.phone}`}>
+              {address.phone}
+            </a>
+          ),
+        )}
+      </Row>
+    )
+  );
+}
+
+function Parts({ person, open }: { person: string; open: Part }) {
+  const texts = useMessages().clientsPage;
+  return (
+    <Tabs label={texts.whichPart} open={texts.parts[open]}>
+      {PARTS.map((one) => {
+        const current = one === open ? 'page' : undefined;
+        return (
+          <Link
+            key={one}
+            to="/clients/$person"
+            params={{ person }}
+            search={{ part: one }}
+            aria-current={current}
+            activeProps={{ 'aria-current': current }}
+          >
+            {texts.parts[one]}
+          </Link>
+        );
+      })}
+    </Tabs>
+  );
+}
+
+const SHOWS: Readonly<Record<Part, (about: About & Leaving) => ReactNode>> = {
+  visits: Visits,
+  purchases: Purchases,
+  notes: Notes,
+  about: AboutThem,
+  account: Account,
+};
+
+function OnePart({ part, ...about }: About & Leaving & { part: Part }) {
+  const Shows = SHOWS[part];
+  return <Shows {...about} />;
+}
+
+function Visits({ person: { person_id } }: About) {
   return (
     <>
-      {canEdit ? (
-        <PhotoOf personId={person_id} name={details} photo={person.photo} by="desk" />
-      ) : (
-        person.photo != null && <Face name={details} photo={person.photo} size="large" />
-      )}
-      {facts.length > 0 && <p>{facts.join(' · ')}</p>}
-      {canEdit && (
-        <OpenForm label={messages.settingsPage.change} title={texts.details}>
-          {(close, cancel) => (
-            <ActForm
-              path="/api/v1/people/change"
-              version={version}
-              read={(typed, opened) => ({
-                person_id,
-                version: opened,
-                details: readDetails(typed),
-              })}
-              check={bornLater}
-              onDone={close}
-              more={cancel}
-            >
-              <DetailFields now={details} />
-            </ActForm>
-          )}
-        </OpenForm>
-      )}
+      <BookingsOf person={person_id} />
+      <PastVisitsOf person={person_id} />
     </>
   );
 }
 
-function Contacts({ person, canEdit }: About) {
-  const texts = useMessages().clientsPage;
-  const isManager = can(useMe(), 'passes.adjust');
-  const isLockedOut =
-    person.guardians.length === 0 && person.contacts.every(({ signs_in }) => !signs_in);
+function Purchases({ person: { person_id, archived } }: About) {
+  return (
+    <>
+      <MembershipsOf person={person_id} />
+      <PassesOf person={person_id} isHere={!archived} />
+      <PurchasesOf person={person_id} isHere={!archived} />
+      <CreditOf person={person_id} isHere={!archived} />
+    </>
+  );
+}
+
+function Notes({ person: { person_id } }: About) {
+  return (
+    <>
+      <NotesOf person={person_id} />
+      <AnswersOf person={person_id} />
+    </>
+  );
+}
+
+function AboutThem(about: About) {
+  const { person_id } = about.person;
+  return (
+    <>
+      <Details {...about} />
+      <Contacts {...about} />
+      <FormsOf person={person_id} />
+      <Family {...about} />
+      <PersonTags {...about} />
+      <Levels {...about} />
+      <NewsOf person={person_id} canEdit={about.canEdit} />
+    </>
+  );
+}
+
+function Account({ person, canEdit, onJoined, onErased }: About & Leaving) {
   const { person_id } = person;
   return (
-    <Section title={texts.contacts}>
-      {person.is_staff && <Note>{texts.staffOnly}</Note>}
-      <List>
-        {person.contacts.map((contact) => (
-          <OneContact
-            key={contact.contact_point_id}
-            personId={person_id}
-            contact={contact}
-            canEdit={canEdit}
-            isManager={isManager}
-          >
-            {isManager && isLockedOut && contact.kept_closed && (
-              <LetIn input={{ person_id, contact_point_id: contact.contact_point_id }} />
-            )}
-          </OneContact>
-        ))}
-      </List>
-      {isManager && !isLockedOut && person.contacts.some((one) => one.kept_closed) && (
-        <Note>{texts.lostOld}</Note>
-      )}
-      {canEdit && (
-        <Row>
-          <OpenForm label={texts.addEmail}>
-            {(close, cancel) => (
-              <ActForm
-                path="/api/v1/people/contacts/add"
-                read={(typed) => ({
-                  person_id,
-                  address: { type: 'email', email: typed.text('address') },
-                })}
-                onDone={close}
-                more={cancel}
-              >
-                <TextField name="address" type="email" label={texts.email} />
-              </ActForm>
-            )}
-          </OpenForm>
-          <OpenForm label={texts.addPhone}>
-            {(close, cancel) => (
-              <ActForm
-                path="/api/v1/people/contacts/add"
-                read={(typed) => ({
-                  person_id,
-                  address: { type: 'phone', phone: typed.text('address') },
-                })}
-                onDone={close}
-                more={cancel}
-              >
-                <TextField name="address" type="tel" label={texts.phone} hint={texts.phoneHint} />
-              </ActForm>
-            )}
-          </OpenForm>
-        </Row>
-      )}
-    </Section>
+    <>
+      {canEdit && <SignInOf person={person_id} worksHere={person.is_staff} />}
+      <HistoryOf person={person_id} />
+      {canEdit && <JoinWith person={person_id} onJoined={onJoined} />}
+      {canEdit && !person.archived && <PutAway person={person} />}
+      <EraseClient person={person} onErased={onErased} />
+    </>
   );
 }
 
-/** For someone whose old email is lost. Whoever still has one that works confirms the new one. */
-function LetIn({ input }: { input: Schemas['LetClientIn'] }) {
+function PutAway({ person: { person_id } }: { person: Person }) {
   const texts = useMessages().clientsPage;
   return (
-    <OpenForm label={texts.letIn}>
-      {(close, cancel) => (
-        <ActForm
-          path="/api/v1/people/contacts/let-in"
-          submit={texts.letInNow}
-          read={() => input}
-          onDone={close}
-          more={cancel}
-        >
-          <Note>{texts.letInWhy}</Note>
-        </ActForm>
-      )}
-    </OpenForm>
-  );
-}
-
-function OneContact({
-  personId,
-  contact,
-  canEdit,
-  isManager,
-  children,
-}: {
-  personId: string;
-  contact: Schemas['Contact'];
-  canEdit: boolean;
-  isManager: boolean;
-  children: ReactNode;
-}) {
-  const messages = useMessages();
-  const texts = messages.clientsPage;
-  const { address, main, signs_in, kept_closed, contact_point_id } = contact;
-  const input = { person_id: personId, contact_point_id };
-  // Only a manager takes away what opens the account.
-  const maySayWhoGetsIn = isManager || !signs_in;
-  const facts = [main ? texts.main : '', signs_in ? texts.signsIn : ''].filter(Boolean);
-  return (
-    <Item
-      actions={
-        canEdit && (
-          <>
-            {!main && (
-              <ActButton path="/api/v1/people/contacts/make-main" input={input}>
-                {texts.makeMain}
-              </ActButton>
-            )}
-            {maySayWhoGetsIn && (
-              <ActButton path="/api/v1/people/contacts/remove" input={input}>
-                {messages.remove}
-              </ActButton>
-            )}
-            {children}
-          </>
-        )
-      }
-    >
-      {address.type === 'email' ? address.email : address.phone}
-      {facts.length > 0 && <Note>{facts.join(' · ')}</Note>}
-      {kept_closed && <Note>{texts.keptClosed}</Note>}
-    </Item>
-  );
-}
-
-function PersonTags({ person, canEdit }: About) {
-  const texts = useMessages().clientsPage;
-  const tags = useTags();
-  const { person_id, tag_ids } = person;
-  const own = tags.filter(({ tag_id }) => tag_ids.includes(tag_id));
-  const others = tags.filter(({ tag_id }) => !tag_ids.includes(tag_id));
-  const [first] = others;
-  return (
-    <Section title={texts.tags}>
-      <List>
-        {own.map(({ tag_id, name }) => (
-          <Item
-            key={tag_id}
-            actions={
-              canEdit && (
-                <ActButton path="/api/v1/people/tags/remove" input={{ person_id, tag_id }}>
-                  {texts.takeTag(name)}
-                </ActButton>
-              )
-            }
-          >
-            {name}
-          </Item>
-        ))}
-      </List>
-      {tags.length === 0 && <Note>{texts.noTags}</Note>}
-      {canEdit && first !== undefined && (
-        <OpenForm label={texts.addTag}>
-          {(close, cancel) => (
-            <ActForm
-              path="/api/v1/people/tags/add"
-              read={(typed) => ({ person_id, tag_id: typed.text('tag_id') })}
-              onDone={close}
-              more={cancel}
-            >
-              <SelectField
-                name="tag_id"
-                label={texts.tags}
-                value={first.tag_id}
-                choices={others.map(({ tag_id, name }) => [tag_id, name])}
-              />
-            </ActForm>
-          )}
-        </OpenForm>
-      )}
-    </Section>
-  );
-}
-
-function Levels({ person, canEdit }: About) {
-  const texts = useMessages().clientsPage;
-  const language = useLanguage();
-  const { outcome } = useRead('/api/v1/client-levels');
-  const all = outcome?.type === 'ok' ? outcome.value.items : [];
-  const [first] = all;
-  const { person_id } = person;
-  return first === undefined ? null : (
-    <Section title={texts.levels}>
-      <List>
-        {person.levels.map(({ person_level_id, name, last_day }) => (
-          <Item
-            key={person_level_id}
-            actions={
-              canEdit && (
-                <ActButton path="/api/v1/client-levels/end" input={{ person_level_id }}>
-                  {texts.endLevel}
-                </ActButton>
-              )
-            }
-          >
-            {name} {last_day != null && texts.levelUntil(dateText(last_day, language))}
-          </Item>
-        ))}
-      </List>
-      {canEdit && (
-        <OpenForm label={texts.giveLevel}>
-          {(close, cancel) => (
-            <ActForm
-              path="/api/v1/client-levels/give"
-              read={(typed) => ({
-                person_id,
-                client_level_id: typed.text('client_level_id'),
-                last_day: typed.maybe('last_day'),
-              })}
-              onDone={close}
-              more={cancel}
-            >
-              <SelectField
-                name="client_level_id"
-                label={texts.level}
-                value={first.client_level_id}
-                choices={all.map(({ client_level_id, name }) => [client_level_id, name])}
-              />
-              <TextField
-                name="last_day"
-                type="date"
-                label={texts.lastDay}
-                hint={texts.lastDayHint}
-              />
-            </ActForm>
-          )}
-        </OpenForm>
-      )}
-    </Section>
-  );
-}
-
-function PutAway({ person }: { person: Person }) {
-  const texts = useMessages().clientsPage;
-  const { person_id } = person;
-  return (
-    <Section title={person.archived ? texts.archived : texts.archive}>
-      {person.archived ? (
-        <ActButton path="/api/v1/people/restore" input={{ person_id }}>
-          {texts.restore}
-        </ActButton>
-      ) : (
-        <ActButton path="/api/v1/people/archive" input={{ person_id }}>
-          {texts.archive}
-        </ActButton>
-      )}
+    <Section title={texts.archive}>
+      <ActButton path="/api/v1/people/archive" input={{ person_id }}>
+        {texts.archive}
+      </ActButton>
     </Section>
   );
 }

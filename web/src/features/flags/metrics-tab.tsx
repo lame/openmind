@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
@@ -10,7 +9,7 @@ import { LongTextField, SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Badge, Item, List, Note, Onward, Section } from '../../ui/page.tsx';
+import { Badge, Item, List, Note, Section } from '../../ui/page.tsx';
 
 type Metric = Schemas['MetricInfo'];
 type Counting = Schemas['MetricCounting'];
@@ -29,9 +28,6 @@ export function MetricsTab() {
   const makes = can(useMe(), 'marketing.edit');
   return (
     <Section title={texts.metrics}>
-      <Onward>
-        <Link to="/marketing/flags">{texts.all}</Link>
-      </Onward>
       <Note>{texts.metricsMean}</Note>
       <Shown reading={useRead('/api/v1/flags/metrics')}>
         {({ items }) => (

@@ -122,6 +122,7 @@ const COMPARED: &str = concat!(
 /// says which. Whatever a table keeps of `?2` as staff is no part of it, because nobody who works
 /// here goes into another.
 pub(super) const MOVES: &[&str] = &[
+    "DELETE FROM desk_pins WHERE person_id = ?2 AND ?1 <> ?2",
     // Only one of them signs in, and with all that they have for it. What the other had left of an
     // earlier way in goes.
     concat!(
@@ -200,6 +201,9 @@ pub(super) const MOVES: &[&str] = &[
     "DELETE FROM reminder_wishes WHERE person_id = ?2",
     "UPDATE OR IGNORE message_wishes SET person_id = ?1 WHERE person_id = ?2",
     "DELETE FROM message_wishes WHERE person_id = ?2",
+    "INSERT INTO favorites (person_id, keys_json, changed_at)
+     SELECT ?1, keys_json, changed_at FROM favorites WHERE person_id = ?2 ON CONFLICT DO NOTHING",
+    "DELETE FROM favorites WHERE person_id = ?2 AND person_id <> ?1",
     "UPDATE message_wishes SET set_by = ?1 WHERE set_by = ?2",
     "UPDATE auto_email_people SET person_id = ?1 WHERE person_id = ?2",
     "UPDATE OR IGNORE plan_arrivals SET person_id = ?1 WHERE person_id = ?2",
@@ -352,6 +356,7 @@ impl<S: Sql> JoiningRepo for SqlRepos<'_, S> {
             "UPDATE auth_sessions SET revoked_at = ? WHERE person_id = ? AND revoked_at IS NULL",
             &[at(now), other.as_str().into()],
         )?;
+        self.end_other_turns(other, None, now)?;
         for step in MOVES {
             let pair = [keep.as_str().into(), other.as_str().into()];
             self.0.run(step, &pair)?;
@@ -430,7 +435,7 @@ mod tests {
         appointment_requests.offered_instructor_id appointment_staff.person_id
         auth_sessions.person_id auto_emails.approved_by book_closings.closed_by booking_rules.person_id
         campaigns.approved_by campaigns.author_id cash_counts.counted_by change_sets.decided_by
-        board_emails.person_id change_sets.person_id connections.person_id credit_moves.by_person_id
+        board_emails.person_id change_sets.person_id connections.person_id desk_computers.added_by desk_turns.person_id credit_moves.by_person_id
         entitlement_uses.actor_id expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by flag_plans.made_by
         flag_settings.changed_by flag_triggers.made_by flags.keeper_id form_answers.noted_by
         hour_limits.person_id live_events.host_id live_events.made_by ideas.author_id import_names.decided_by imports.started_by
@@ -440,7 +445,7 @@ mod tests {
         pay_statements.released_by people_apart.said_by person_levels.given_by
         person_tags.added_by practice.noted_by projects.led_by refunds.by_person_id report_emails.person_id role_grants.granted_by
         role_grants.person_id series.instructor_id session_staff.person_id session_staff.replaces
-        settled_disputes.by_person_id sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
+        left_out_steps.person_id started_forms.person_id settled_disputes.by_person_id sign_in_blocks.blocked_by service_teachers.person_id site_sessions.person_id social_posts.approved_by social_posts.author_id
         staff_profiles.person_id standing_appointments.instructor_id
         substitution_noes.person_id substitution_requests.asked_by
         substitution_requests.instructor_id substitution_requests.taken_by task_log.person_id

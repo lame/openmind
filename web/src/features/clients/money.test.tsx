@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { bay } from '../../testing/harbour-week.ts';
@@ -65,13 +65,13 @@ const answers = {
   [PASSES]: { items: [pass] },
   [MEMBERSHIPS]: { items: [membership] },
 };
-const AT = '/clients/per_5';
+const AT = '/clients/per_5?part=purchases';
 const isClosed = () =>
   waitFor(() => {
     expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
   });
 const buttons = () =>
-  screen
+  within(screen.getByRole('main'))
     .queryAllByRole('button')
     .map((one) => one.getAttribute('aria-label') ?? one.textContent)
     .filter((name) => name !== 'Show what happened');

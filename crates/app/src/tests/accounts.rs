@@ -255,7 +255,11 @@ fn a_reason_is_needed_and_a_fresh_sign_in() {
     });
     assert_eq!(code(refused), Some(ProblemCode::NeedsFreshSignIn));
     // Who takes a second factor away shows their own.
-    let reset = serde_json::to_string(&ResetSecondFactor { person_id: id(CY) }).unwrap();
+    let reset = serde_json::to_string(&ResetSecondFactor {
+        person_id: id(CY),
+        email: None,
+    })
+    .unwrap();
     let sent = Sent {
         input: Input::Json(&reset),
         idempotency_key: Some("another-press-of-the-button"),
@@ -304,8 +308,16 @@ fn whoever_lost_their_phone_gets_in_without_it_and_hears_of_it() {
     let person_id = desk.who(&bea);
     let reset = ResetSecondFactor {
         person_id: person_id.clone(),
+        email: None,
     };
     desk.half_way("bea@example.com");
+    // A client keeps their own addresses, so staff name none.
+    let named = ResetSecondFactor {
+        email: Some("bea@example.com".into()),
+        ..reset.clone()
+    };
+    let named = desk.staff(CY, "named", &named);
+    assert_eq!(code(named), Some(ProblemCode::WrongFields));
     assert_eq!(code(desk.staff(CY, "a", &reset)), None);
     assert_eq!(code(desk.me(&bea)), Some(ProblemCode::NeedsSignIn));
     let session = super::sign_in::cookie(desk.password("bea@example.com", GOOD));
@@ -315,7 +327,10 @@ fn whoever_lost_their_phone_gets_in_without_it_and_hears_of_it() {
     assert_eq!(code(again), Some(ProblemCode::NotFound));
     let told = desk.subjects_to("bea@example.com");
     assert!(told.last().unwrap().contains("Harbour Yoga"), "{told:?}");
-    let own = ResetSecondFactor { person_id: id(CY) };
+    let own = ResetSecondFactor {
+        person_id: id(CY),
+        email: None,
+    };
     let own = desk.staff(CY, "c", &own);
     assert_eq!(code(own), Some(ProblemCode::NotAllowed));
 }
@@ -456,6 +471,7 @@ fn every_address_hears_that_the_second_factor_is_gone() {
     desk.add_app(&bea);
     let reset = ResetSecondFactor {
         person_id: desk.who(&bea),
+        email: None,
     };
     desk.staff(CY, "a", &reset).unwrap();
     for address in ["bea@example.com", "bea@work.example"] {

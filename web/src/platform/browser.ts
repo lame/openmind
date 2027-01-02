@@ -5,7 +5,6 @@ import { listen } from './listen.ts';
 import type { Kept, NewPasskey, Platform } from './platform.ts';
 import { saveCode } from './save-code.ts';
 import { saveFile, saveText } from './save-file.ts';
-import { camera, portrait } from './portrait.ts';
 import { shrink } from './shrink.ts';
 
 /** Its length only helps, so a file that says nothing holds nobody up. */
@@ -248,8 +247,9 @@ export const browser: Platform = {
   listen: (onChange) => listen(onChange, chance),
   chance,
   shrink,
-  portrait,
-  camera,
+  // Few pages take a photo, so the first load goes without this.
+  portrait: async (from) => (await import('./portrait.ts')).portrait(from),
+  camera: async (place, facing) => (await import('./portrait.ts')).camera(place, facing),
   saveCode,
   saveFile,
   saveText,

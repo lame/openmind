@@ -23,6 +23,7 @@ import { readHoursPlace } from '../features/time/place.ts';
 import type { Wish } from '../features/booking/private-page.tsx';
 import type { DeskPlace } from '../features/desk/today-page.tsx';
 import type { AccountsShown } from '../features/accounts/accounts-page.tsx';
+import { readClientPlace } from '../features/clients/part.ts';
 import type { Filter } from '../features/clients/clients-page.tsx';
 import type { Asked } from '../features/consent/consent-page.tsx';
 import type { Asked as AskedForSite } from '../features/for-site/for-site-page.tsx';
@@ -30,7 +31,7 @@ import type { Asked as AskedOpenId } from '../features/openid/openid-page.tsx';
 import type { SignOutAsked } from '../features/openid/sign-out-page.tsx';
 import { HomePage } from '../features/home/home-page.tsx';
 import type { BooksPlace } from '../features/books/books-page.tsx';
-import type { SalesPlace } from '../features/sales/sales-page.tsx';
+import type { SalesPlace } from '../features/sales/place.ts';
 import type { SellPlace } from '../features/sales/sell-page.tsx';
 import { inAddress, placeIn } from '../features/settings/variable-place.ts';
 import { ReturnPage } from '../features/sign-in/return-page.tsx';
@@ -38,14 +39,19 @@ import { ShowSecond } from '../features/sign-in/again.tsx';
 import { cameFrom, GO_ON, NameStep, SignIn } from '../features/sign-in/sign-in.tsx';
 import { useMessages } from '../i18n/context.ts';
 import type { AskedSite } from '../features/settings/website-settings.tsx';
-import { can } from '../parts/me.ts';
+import { readDoes } from '../parts/asked.ts';
+import { isForStaff, loadsAnew, startOf } from '../parts/destinations.ts';
 import type { Place } from '../parts/week-of-studio.tsx';
 import { usePlatform } from '../platform/platform.ts';
 import { NotLoaded } from '../ui/not-loaded.tsx';
 import { Page } from '../ui/page.tsx';
 import { Shell } from './shell.tsx';
 
-const root = createRootRoute({ component: Shell, notFoundComponent: NotHere });
+const root = createRootRoute({
+  validateSearch: readDoes,
+  component: Shell,
+  notFoundComponent: NotHere,
+});
 
 function NotHere() {
   const messages = useMessages();
@@ -96,6 +102,13 @@ const home = createRoute({
       />
     );
   },
+});
+
+const OwnHome = lazyRouteComponent(() => import('../features/start/start-page.tsx'), 'StartPage');
+const ownHome = createRoute({
+  getParentRoute: () => root,
+  path: '/home',
+  component: () => <OwnHome />,
 });
 
 const Visits = lazyRouteComponent(
@@ -180,7 +193,12 @@ const today = createRoute({
   path: '/today',
   validateSearch: (search: Record<string, unknown>): DeskPlace => {
     const session = text(search['session']);
-    return { ...readPlace(search), ...(session !== '' && { session }) };
+    const person = text(search['person']);
+    return {
+      ...readPlace(search),
+      ...(session !== '' && { session }),
+      ...(person !== '' && { person }),
+    };
   },
   component: function TodayRoute() {
     const navigate = useNavigate();
@@ -249,7 +267,12 @@ const calendar = createRoute({
 
 const readFilter = (asked: Record<string, unknown>): Filter => {
   const [search, tag] = [text(asked['search']), text(asked['tag'])];
-  return { ...(search !== '' && { search }), ...(tag !== '' && { tag }) };
+  const team = text(asked['team']) === 'too' ? 'too' : undefined;
+  // One at a time, so that exactly one of the choices is open. The others are said too, because the
+  // router keeps what is not named here.
+  return search === ''
+    ? { search: undefined, tag: tag === '' ? undefined : tag, team: tag === '' ? team : undefined }
+    : { search, tag: undefined, team: undefined };
 };
 const Clients = lazyRouteComponent(
   () => import('../features/clients/clients-page.tsx'),
@@ -277,6 +300,7 @@ const Client = lazyRouteComponent(
 const client = createRoute({
   getParentRoute: () => root,
   path: '/clients/$person',
+  validateSearch: readClientPlace,
   component: function ClientRoute() {
     const { person } = client.useParams();
     const navigate = useNavigate();
@@ -284,6 +308,7 @@ const client = createRoute({
       <Client
         key={person}
         personId={person}
+        part={client.useSearch().part}
         onJoined={(kept) => void navigate({ to: '/clients/$person', params: { person: kept } })}
         onErased={() => void navigate({ to: '/clients' })}
       />
@@ -305,6 +330,20 @@ const doubles = createRoute({
       />
     );
   },
+});
+
+const tags = createRoute({
+  getParentRoute: () => root,
+  path: '/clients/tags',
+  component: lazyRouteComponent(
+    () => import('../features/settings/client-settings.tsx'),
+    'TagsPage',
+  ),
+});
+const team = createRoute({
+  getParentRoute: () => root,
+  path: '/team',
+  component: lazyRouteComponent(() => import('../features/settings/team-settings.tsx'), 'TeamPage'),
 });
 
 const Sell = lazyRouteComponent(() => import('../features/sales/sell-page.tsx'), 'SellPage');
@@ -334,8 +373,15 @@ const sales = createRoute({
   getParentRoute: () => root,
   path: '/sales',
   validateSearch: (search: Record<string, unknown>): SalesPlace => {
-    const [studio, below] = [text(search['studio']), Number(search['below'])];
-    return { ...(studio !== '' && { studio }), ...(below > 0 && { below }) };
+    const [month, wanted] = [text(search['month']), text(search['search'])];
+    const [show, below] = [search['show'], Number(search['below'])];
+    return {
+      ...readPlace(search),
+      ...((show === 'unpaid' || show === 'all') && { show }),
+      ...(isMonth(month) && { month }),
+      ...(wanted !== '' && { search: wanted }),
+      ...(below > 0 && { below }),
+    };
   },
   component: function SalesRoute() {
     const navigate = useNavigate();
@@ -578,17 +624,15 @@ const accounts = createRoute({
   },
 });
 
-const Settings = lazyRouteComponent(
-  () => import('../features/settings/settings-page.tsx'),
-  'SettingsPage',
-);
+const Hub = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubPage');
+const HubParts = lazyRouteComponent(() => import('../parts/hub.tsx'), 'HubParts');
 const settings = createRoute({
   getParentRoute: () => root,
   path: '/settings',
   component: () => (
-    <Settings>
+    <Hub hub="settings">
       <Outlet />
-    </Settings>
+    </Hub>
   ),
 });
 const Websites = lazyRouteComponent(
@@ -638,16 +682,37 @@ const variables = createRoute({
   },
 });
 
+const Start = lazyRouteComponent(
+  () => import('../features/settings/start-settings.tsx'),
+  'StartSettings',
+);
+const start = createRoute({
+  getParentRoute: () => settings,
+  path: '/start',
+  validateSearch: (search: Record<string, unknown>) => {
+    const part = text(search['part']);
+    return part === '' ? {} : { part };
+  },
+  component: function StartRoute() {
+    const navigate = useNavigate();
+    const { part } = start.useSearch();
+    return (
+      <Start
+        part={part}
+        onPart={(next) => void navigate({ to: '/settings/start', search: { part: next } })}
+      />
+    );
+  },
+});
+
 const settingsParts = [
+  start,
   websites,
   variables,
   createRoute({
     getParentRoute: () => settings,
     path: '/',
-    component: lazyRouteComponent(
-      () => import('../features/settings/settings-page.tsx'),
-      'FirstSettings',
-    ),
+    component: () => <HubParts hub="settings" />,
   }),
   createRoute({
     getParentRoute: () => settings,
@@ -655,6 +720,22 @@ const settingsParts = [
     component: lazyRouteComponent(
       () => import('../features/settings/company-settings.tsx'),
       'CompanySettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/sign-in',
+    component: lazyRouteComponent(
+      () => import('../features/settings/sign-in-settings.tsx'),
+      'SignInSettings',
+    ),
+  }),
+  createRoute({
+    getParentRoute: () => settings,
+    path: '/desks',
+    component: lazyRouteComponent(
+      () => import('../features/settings/desk-computers.tsx'),
+      'DeskComputers',
     ),
   }),
   createRoute({
@@ -731,22 +812,6 @@ const settingsParts = [
   }),
   createRoute({
     getParentRoute: () => settings,
-    path: '/team',
-    component: lazyRouteComponent(
-      () => import('../features/settings/team-settings.tsx'),
-      'TeamSettings',
-    ),
-  }),
-  createRoute({
-    getParentRoute: () => settings,
-    path: '/clients',
-    component: lazyRouteComponent(
-      () => import('../features/settings/client-settings.tsx'),
-      'ClientSettings',
-    ),
-  }),
-  createRoute({
-    getParentRoute: () => settings,
     path: '/programs',
     component: lazyRouteComponent(
       () => import('../features/settings/program-settings.tsx'),
@@ -804,7 +869,7 @@ const board = createRoute({
     const navigate = useNavigate();
     return (
       <Board
-        place={board.useSearch()}
+        place={readBoardPlace({ ...board.useSearch() })}
         onGo={(place) => void navigate({ to: '/board', search: place })}
       />
     );
@@ -842,7 +907,7 @@ const hours = createRoute({
     const navigate = useNavigate();
     return (
       <Hours
-        place={hours.useSearch()}
+        place={readHoursPlace({ ...hours.useSearch() })}
         onGo={(place) => void navigate({ to: '/hours', search: place })}
       />
     );
@@ -887,23 +952,19 @@ const staffPay = createRoute({
   },
 });
 
-const Marketing = lazyRouteComponent(
-  () => import('../features/marketing/marketing-page.tsx'),
-  'MarketingPage',
-);
 const marketing = createRoute({
   getParentRoute: () => root,
   path: '/marketing',
   component: () => (
-    <Marketing>
+    <Hub hub="marketing">
       <Outlet />
-    </Marketing>
+    </Hub>
   ),
 });
 const Posts = lazyRouteComponent(() => import('../features/marketing/posts-tab.tsx'), 'PostsTab');
 const posts = createRoute({
   getParentRoute: () => marketing,
-  path: '/',
+  path: '/posts',
   validateSearch: (search: Record<string, unknown>): { day?: string } => {
     const day = text(search['day']);
     return isDay(day) ? { day } : {};
@@ -915,7 +976,7 @@ const posts = createRoute({
         day={posts.useSearch().day}
         onGo={(day) =>
           void navigate({
-            to: '/marketing',
+            to: '/marketing/posts',
             search: day === undefined ? {} : { day },
           })
         }
@@ -942,6 +1003,11 @@ const flag = createRoute({
   },
 });
 const marketingParts = [
+  createRoute({
+    getParentRoute: () => marketing,
+    path: '/',
+    component: () => <HubParts hub="marketing" />,
+  }),
   posts,
   plan,
   flag,
@@ -1061,12 +1127,6 @@ const setUp = createRoute({
   },
 });
 
-/** Where someone goes on who wanted no page in particular: the staff to their day. */
-async function startOf(from: Parameters<typeof readEarly>[0]): Promise<string> {
-  const me = await readEarly(from, '/api/v1/me');
-  return me.type === 'ok' && can(me.value, 'schedule.view') ? '/today' : '/';
-}
-
 /** Goes where the person wanted to go before they signed in. */
 function useGoOn(): (wanted: string) => Promise<void> {
   const { history } = useRouter();
@@ -1074,8 +1134,10 @@ function useGoOn(): (wanted: string) => Promise<void> {
   const api = useApi();
   const queries = useQueryClient();
   return async (wanted) => {
-    const address = wanted === '/' ? await startOf({ api, queries }) : wanted;
-    if (address.startsWith('/pay/')) {
+    // Whoever wanted no page in particular goes to their own start.
+    const me = wanted === '/' ? await readEarly({ api, queries }, '/api/v1/me') : undefined;
+    const address = me === undefined ? wanted : startOf(me.type === 'ok' ? me.value : null);
+    if (loadsAnew(address)) {
       leave(address);
     } else {
       history.replace(address);
@@ -1201,16 +1263,27 @@ const staffSide = createRoute({
   component: function StaffSideRoute() {
     const { searchStr } = useLocation();
     const { origin } = usePlatform();
+    const { history } = useRouter();
     const goOn = useGoOn();
+    const target = staffSideTarget(searchStr, origin);
     const goTo = () => {
-      void goOn(staffSideTarget(searchStr, origin));
+      void goOn(target);
     };
-    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={goTo} />;
+    const later = () => {
+      // Loaded anew, a page of the staff would not know that they were led here, and do it again.
+      if (isForStaff(target.split(/[?#]/)[0] ?? '')) {
+        history.replace(target);
+      } else {
+        goTo();
+      }
+    };
+    return <StaffSide again={showSecond} signIn={entry.signIn} onDone={goTo} onLater={later} />;
   },
 });
 
 const routeTree = root.addChildren([
   home,
+  ownHome,
   bookings,
   book,
   today,
@@ -1225,6 +1298,8 @@ const routeTree = root.addChildren([
   clients,
   client,
   doubles,
+  tags,
+  team,
   sell,
   sales,
   books,
@@ -1282,7 +1357,8 @@ export const makeRouter = (history: RouterHistory) =>
     },
     stringifySearch: (search) => {
       const pairs = Object.entries(search).flatMap(([name, value]) =>
-        texts(value).map((one) => [name, one]),
+        // What is not chosen has no place in an address, not even an empty one.
+        value === undefined ? [] : texts(value).map((one) => [name, one]),
       );
       const query = new URLSearchParams(pairs).toString();
       return query === '' ? '' : `?${query}`;

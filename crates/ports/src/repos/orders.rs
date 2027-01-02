@@ -149,6 +149,29 @@ pub struct GivenBack {
     pub at: Timestamp,
 }
 
+/// From a moment on, and before another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub since: Timestamp,
+    pub before: Timestamp,
+}
+
+/// What someone looks for among the sales.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    Number(i64),
+    /// The starts of words of who bought, as [`super::directory::DirectoryRepo::find`] takes them.
+    Buyer(Vec<String>),
+}
+
+/// An amount that came in or went out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Moved {
+    pub at: Timestamp,
+    pub currency: Currency,
+    pub amount: Cents,
+}
+
 pub trait OrderRepo {
     /// The number of the next order.
     fn next_number(&self) -> Result<i64, DbFault>;
@@ -217,6 +240,9 @@ pub trait OrderRepo {
     fn open_bill_of(&self, pass: &Id<Pass>) -> Result<Option<OrderRow>, DbFault>;
     /// The bills of this person for private sessions, classes and fees that nobody paid yet, the oldest first.
     fn open_bills(&self, buyer: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
+    /// Every bill that this person has to pay, or that is for something of theirs, and that nobody
+    /// paid yet, the oldest first.
+    fn owed_for(&self, person: &Id<Person>, most: u32) -> Result<Vec<OrderRow>, DbFault>;
     /// The bills of a studio that nobody paid yet, the oldest first.
     fn owed_to(
         &self,
@@ -224,6 +250,36 @@ pub trait OrderRepo {
         above: Option<i64>,
         most: u32,
     ) -> Result<Vec<OrderRow>, DbFault>;
+    /// The sales begun at a desk of a studio that still hold, or whose card may yet go through, the
+    /// newest first. None that was begun before `since`.
+    fn unfinished(
+        &self,
+        studio: &Id<Studio>,
+        now: Timestamp,
+        since: Timestamp,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
+    /// Those of a studio that were paid in this time, the last one first. With the number of one of
+    /// them, those after it in this order.
+    fn paid_within(
+        &self,
+        studio: &Id<Studio>,
+        within: Span,
+        after: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
+    /// The paid ones of a studio with this number, or of a buyer who has all these starts of words.
+    fn found(
+        &self,
+        studio: &Id<Studio>,
+        wanted: &Wanted,
+        below: Option<i64>,
+        most: u32,
+    ) -> Result<Vec<OrderRow>, DbFault>;
+    /// What each sale of a studio in this time brought in.
+    fn taken(&self, studio: &Id<Studio>, within: Span) -> Result<Vec<Moved>, DbFault>;
+    /// What each refund in this time gave back, also of older sales.
+    fn given_back(&self, studio: &Id<Studio>, within: Span) -> Result<Vec<Moved>, DbFault>;
     /// The paid ones of a studio with a lower number, the newest first.
     fn of_studio(
         &self,

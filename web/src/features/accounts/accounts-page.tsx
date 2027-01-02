@@ -69,7 +69,7 @@ function Line({ line }: { line: Schemas['AccountLine'] }) {
   ].filter((fact) => fact !== '');
   return (
     <Item>
-      <Link to="/clients/$person" params={{ person: person_id }}>
+      <Link to="/clients/$person" params={{ person: person_id }} search={{ part: 'account' }}>
         {name === '' ? (email ?? person_id) : name}
       </Link>
       <Note>{facts.join(' · ')}</Note>

@@ -1,0 +1,205 @@
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.25rem;
+}
+
+.groups a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.groups a:hover,
+.over a:hover {
+  text-decoration: underline;
+}
+
+.groups a[data-here],
+.opens[data-here] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The name of the person stays at the end of the line. */
+.end {
+  display: flex;
+  align-items: center;
+  gap: 0 1rem;
+  margin-inline-start: auto;
+}
+
+.end > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.opens {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.opens::after {
+  content: " ▾";
+}
+
+/* Read aloud, the arrow says nothing. */
+@supports (content: "*" / "") {
+  .opens::after {
+    content: " ▾" / "";
+  }
+}
+
+.opens:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.over:popover-open {
+  box-sizing: border-box;
+  display: grid;
+  width: min(18rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0.5rem 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--quiet);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.over a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.over a:focus-visible {
+  outline-offset: -3px;
+}
+
+.over a[aria-current] {
+  box-shadow: inset 4px 0 var(--accent);
+  font-weight: 600;
+}
+
+/* Without this, it opens in the middle of the screen. */
+@supports (position-area: block-end) {
+  .over:popover-open {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    max-height: calc(100% - 1rem);
+    margin: 0.25rem 0;
+  }
+}
+
+.pages {
+  flex-basis: 100%;
+  gap: 0 1.25rem;
+}
+
+.pages a[aria-current="page"] {
+  box-shadow: inset 0 -3px var(--accent);
+  font-weight: 600;
+}
+
+/* With room for all groups, what the button would open stands in the line. */
+@media (width >= 62rem) {
+  .more > .opens {
+    display: none;
+  }
+
+  .more > .over,
+  .more > .over:popover-open {
+    position: static;
+    display: flex;
+    gap: 0 0.25rem;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .more .over a {
+    padding: 0 0.75rem;
+  }
+
+  .more .over a[aria-current] {
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+}
+
+/* The menu is under the page, where a thumb reaches it. */
+@media (width < 62rem) {
+  .groups {
+    position: fixed;
+    z-index: 1;
+    inset: auto 0 0;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+    padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+
+  /* It can't be used then, and would only shine through under what is open. */
+  :global(:root):has(dialog[open]) .groups {
+    visibility: hidden;
+  }
+
+  .more {
+    display: grid;
+  }
+
+  .groups .over a {
+    border-radius: 0;
+  }
+
+  .groups > a,
+  .more > .opens {
+    justify-content: center;
+    min-height: 3rem;
+    padding: 0 0.25rem;
+    border: 0;
+    font-size: 0.9rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* What is at the end of the page, or has the keyboard, is never behind the menu. */
+  :root:has(.groups) {
+    scroll-padding-bottom: 5rem;
+  }
+
+  :root:has(.groups) body {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media print {
+  .groups {
+    display: none;
+  }
+}

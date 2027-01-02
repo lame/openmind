@@ -293,6 +293,34 @@ fn with_one_factor_every_role_is_only_a_client() {
     assert!(second_factors > 0, "no answer ever needed a second factor");
 }
 
+/// Whoever learned a PIN can do all of these in the name of someone else, until they lock or leave. A
+/// new one belongs here only if it is the work of the desk.
+#[test]
+fn a_pin_at_the_desk_opens_only_what_is_written_down() {
+    let desk = Actor::Person {
+        id: id(CALLER),
+        roles: one(Role::FrontDesk, Scope::Studio(id(HERE))),
+        held_back: one(Role::FrontDesk, Scope::Studio(id(HERE))),
+        strength: Strength::Usual,
+    };
+    let visitor = Actor::Visitor;
+    let mut found = String::new();
+    for action in actions::all() {
+        let name = action.facts.name;
+        let mut door = Door {
+            office: Office::open(),
+            action,
+            tries: 0,
+            looks_first: false,
+        };
+        if door.refusal(&visitor).is_some() && door.refusal(&desk).is_none() {
+            writeln!(found, "{name}").unwrap();
+        }
+    }
+    let known = include_str!("at_desk.txt");
+    assert!(found == known, "at_desk.txt should be:\n{found}");
+}
+
 #[test]
 fn every_action_opens_to_those_it_is_for_and_to_nobody_else() {
     let mut groups: BTreeMap<String, Vec<String>> = BTreeMap::new();

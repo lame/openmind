@@ -362,6 +362,7 @@ pub enum Notice {
     ServiceRemoved,
     RecoveryCodesRenewed,
     RecoveryCodeUsed,
+    DeskPinSet,
     /// A program or an API key acts for them from now on.
     ProgramAllowed,
     Card(CardNews),
@@ -556,6 +557,11 @@ pub trait EffectRepo {
         at_most: u8,
         lanes: Lanes,
     ) -> Result<Vec<ClaimedEffect>, DbFault>;
+    /// Lets emails go out that found no sender ready, if they still help. To be asked now and then,
+    /// because nobody says when a sender is ready. Codes that are long over are forgotten.
+    fn try_mail_again(&self, now: Timestamp) -> Result<(), DbFault>;
+    /// The same once an email went out. Those that are too late now were given up, and need nobody.
+    fn mail_works(&self, now: Timestamp) -> Result<(), DbFault>;
     fn settle(&self, id: &Id<EffectRow>, result: &EffectResult) -> Result<(), DbFault>;
     /// Whether one with this key is being done, or was. A new one with the key would be left out.
     fn has_begun(&self, once_key: &str) -> Result<bool, DbFault>;

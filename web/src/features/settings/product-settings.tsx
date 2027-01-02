@@ -8,11 +8,13 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { useOwnLanguage } from '../../parts/company.ts';
-import { SelectField, TextField } from '../../parts/form.tsx';
+import { SelectField, TextField, TickField } from '../../parts/form.tsx';
+import { KeptOnlyIf, useKept, useKeptChoice } from '../../parts/kept.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
+import { StartForm } from '../../parts/started.tsx';
+import { AnyStep, Step, type Steps } from '../../parts/steps.tsx';
 import { usePlatform } from '../../platform/platform.ts';
-import { Select, Tick } from '../../ui/field.tsx';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
 import { InLanguages, readCopies, untitled, useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { CoverageField, readCoverage } from './coverage.tsx';
@@ -66,7 +68,13 @@ function Selling({ canSell, canTax }: { canSell: boolean; canTax: boolean }) {
   );
 }
 
-function Sold({ products, sellers }: { products: readonly Product[]; sellers: readonly Seller[] }) {
+export function Sold({
+  products,
+  sellers,
+}: {
+  products: readonly Product[];
+  sellers: readonly Seller[];
+}) {
   const texts = useMessages().productsPage;
   return (
     <Section title={texts.title}>
@@ -82,9 +90,21 @@ function Sold({ products, sellers }: { products: readonly Product[]; sellers: re
         ))}
       </List>
       {sellers.length > 0 && (
-        <OpenForm label={texts.add}>
-          {(close, cancel) => <NewProduct sellers={sellers} onDone={close} cancel={cancel} />}
-        </OpenForm>
+        <StartForm label={texts.add} procedure="product" titles={texts.steps}>
+          {(steps, close, cancel) => (
+            <WithLists>
+              {(listsOf) => (
+                <NewProduct
+                  sellers={sellers}
+                  listsOf={listsOf}
+                  steps={steps}
+                  onDone={close}
+                  cancel={cancel}
+                />
+              )}
+            </WithLists>
+          )}
+        </StartForm>
       )}
     </Section>
   );
@@ -105,7 +125,17 @@ function OneProduct({ product, seller }: { product: Product; seller: Seller | un
           {!isGift && <PricesOf product={product} name={name} zone={zone} />}
           <OpenForm label={messages.settingsPage.change} title={name}>
             {(close, cancel) => (
-              <ChangeProduct product={product} zone={zone} onDone={close} cancel={cancel} />
+              <WithLists>
+                {(listsOf) => (
+                  <ChangeProduct
+                    product={product}
+                    listsOf={listsOf}
+                    zone={zone}
+                    onDone={close}
+                    cancel={cancel}
+                  />
+                )}
+              </WithLists>
             )}
           </OpenForm>
           <OpenForm label={messages.remove} said={texts.removeThis(name)} title={name}>
@@ -175,26 +205,17 @@ function CopyFields({
   );
 }
 
-/** What the forms for a new one and for a change have in common. */
-function CommonFields({
-  kind,
-  currency,
-  now,
-  lists,
-}: {
-  kind: Kind;
-  currency: string;
-  now?: Product;
-  lists: Lists;
-}) {
+/** What the last step asks, for a new one as for a change. */
+function UseFields({ kind, now, lists }: { kind: Kind; now?: Product; lists: Lists }) {
   const texts = useMessages().productsPage;
   return (
     <>
-      <TermsFields kind={kind} now={now?.terms} currency={currency} />
       {lets(kind) && <CoverageField {...(now && { now: now.coverage })} />}
       {kind === 'membership' && <LevelField levels={lists.levels} now={now?.client_level_id} />}
       {kind !== 'gift_card' && <TaxField rates={lists.rates} chosen={lists.chosen} />}
-      {kind !== 'fee' && <Tick name="on_sale" label={texts.onSale} on={now?.on_sale ?? false} />}
+      {kind !== 'fee' && (
+        <TickField name="on_sale" label={texts.onSale} on={now?.on_sale ?? false} />
+      )}
     </>
   );
 }
@@ -223,92 +244,111 @@ function LevelField({ levels, now }: { levels: Levels; now: string | null | unde
 }
 
 interface Asked {
+  readonly listsOf: ListsOf;
   readonly onDone: () => void;
   readonly cancel: ReactNode;
 }
 
-function NewProduct({ sellers, ...asked }: Asked & { sellers: readonly Seller[] }) {
-  const texts = useMessages().productsPage;
-  const [picked, setPicked] = useState<string>();
-  const [kind, setKind] = useState<Made>('pack');
+const needsOfNew = (typed: Typed, kind: Made, languages: readonly string[]): string[] => [
+  'copy.name',
+  ...(hasPrice(kind) ? ['price'] : []),
+  ...(kind === 'course' ? ['run'] : (NEEDED[kind] ?? [])),
+  ...unnamed(typed, languages),
+];
+
+/** Of a gift card, the buyer chooses the amount. */
+const hasPrice = (kind: Made): boolean => kind !== 'gift_card';
+
+/** What was picked on another day, as long as it is still there. */
+function useSeller(sellers: readonly Seller[]) {
+  const [picked, setPicked] = useState(useKept('merchant_id')?.[0]);
   const seller = sellers.find(({ merchant_id }) => merchant_id === picked) ?? sellers[0];
-  return (
-    <>
-      {sellers.length > 1 && (
-        <Select
-          name="seller"
-          label={texts.seller}
-          value={seller?.merchant_id}
-          choices={sellers.map(({ merchant_id, name }) => [merchant_id, name])}
-          onPick={setPicked}
-        />
-      )}
-      <Select
-        name="kind"
-        label={texts.kind}
-        value={kind}
-        choices={KINDS.map((one) => [one, texts.kinds[one]])}
-        onPick={(one) => {
-          setKind(KINDS.find((kind) => kind === one) ?? 'pack');
-        }}
-      />
-      {seller !== undefined && (
-        <NewForm key={`${seller.merchant_id} ${kind}`} seller={seller} kind={kind} {...asked} />
-      )}
-    </>
-  );
+  return [seller, setPicked] as const;
 }
 
-function NewForm({ seller, kind, onDone, cancel }: Asked & { seller: Seller; kind: Made }) {
+function NewProduct({
+  sellers,
+  listsOf,
+  steps,
+  onDone,
+  cancel,
+}: Asked & { sellers: readonly Seller[]; steps: Steps }) {
   const texts = useMessages().productsPage;
   const languages = useCopyLanguages({});
-  const { merchant_id, currency } = seller;
-  const isEach = kind === 'membership';
-  // Of a gift card, the buyer chooses the amount.
-  const hasPrice = kind !== 'gift_card';
+  const [seller, setSeller] = useSeller(sellers);
+  const before = useKeptChoice('kind', KINDS, 'pack');
+  const [kind, setKind] = useState<Made>(before);
+  if (seller === undefined) {
+    return null;
+  }
+  const { merchant_id, currency, time_zone } = seller;
   return (
-    <WithLists seller={merchant_id} zone={seller.time_zone}>
-      {(lists) => (
-        <ActForm
-          path="/api/v1/products/create"
-          needs={(typed) => [
-            'copy.name',
-            ...(hasPrice ? ['price'] : []),
-            ...(kind === 'course' ? ['run'] : (NEEDED[kind] ?? [])),
-            ...unnamed(typed, languages),
-          ]}
-          misfits={(typed) => [
-            ...termsMisfits(typed, kind, currency),
-            ...(hasPrice && amountOf(typed.text('price'), currency) === null ? ['price'] : []),
-          ]}
-          marks={{ terms: ['run'] }}
-          read={(typed) => ({
-            merchant_id,
-            copy: readCopy(typed, languages),
-            price: hasPrice ? amountOf(typed.text('price'), currency) : null,
-            digital: 'none',
-            terms: readTerms(typed, kind, currency),
-            ...readCommon(typed, kind),
-          })}
-          onDone={onDone}
-          more={cancel}
-        >
-          <CopyFields languages={languages} />
-          {hasPrice && (
+    <ActForm
+      path="/api/v1/products/create"
+      steps={steps}
+      needs={(typed) => needsOfNew(typed, kind, languages)}
+      misfits={(typed) => [
+        ...termsMisfits(typed, kind, currency),
+        ...(hasPrice(kind) && amountOf(typed.text('price'), currency) === null ? ['price'] : []),
+      ]}
+      marks={{ terms: ['run'] }}
+      read={(typed) => ({
+        merchant_id,
+        copy: readCopy(typed, languages),
+        price: hasPrice(kind) ? amountOf(typed.text('price'), currency) : null,
+        digital: 'none',
+        terms: readTerms(typed, kind, currency),
+        ...readCommon(typed, kind),
+      })}
+      onDone={onDone}
+      more={cancel}
+    >
+      <Step at={0}>
+        {sellers.length > 1 && (
+          <SelectField
+            name="merchant_id"
+            label={texts.seller}
+            value={merchant_id}
+            choices={sellers.map((one) => [one.merchant_id, one.name])}
+            onPick={setSeller}
+          />
+        )}
+        <SelectField
+          name="kind"
+          label={texts.kind}
+          value={kind}
+          choices={KINDS.map((one) => [one, texts.kinds[one]])}
+          onPick={(one) => {
+            setKind(KINDS.find((kind) => kind === one) ?? 'pack');
+          }}
+        />
+        <CopyFields languages={languages} />
+      </Step>
+      <KeptOnlyIf is={kind === before}>
+        <Step at={1}>
+          {hasPrice(kind) && (
             <TextField
               name="price"
-              label={isEach ? texts.priceEach(currency) : texts.price(currency)}
+              label={kind === 'membership' ? texts.priceEach(currency) : texts.price(currency)}
             />
           )}
-          <CommonFields kind={kind} currency={currency} lists={lists} />
-        </ActForm>
-      )}
-    </WithLists>
+          <TermsFields key={kind} kind={kind} currency={currency} />
+        </Step>
+        <Step at={2}>
+          <UseFields
+            key={`${merchant_id} ${kind}`}
+            kind={kind}
+            lists={listsOf(merchant_id, time_zone)}
+          />
+        </Step>
+      </KeptOnlyIf>
+    </ActForm>
   );
 }
 
 function ChangeProduct({
   product,
+  listsOf,
   zone,
   onDone,
   cancel,
@@ -320,11 +360,12 @@ function ChangeProduct({
   const { product_id, version, currency, merchant_id, digital } = now;
   const kind = now.terms.type;
   return (
-    <WithLists seller={merchant_id} zone={zone} named={now.tax_rate_id}>
-      {(lists) => (
+    <AnyStep titles={texts.changeSteps}>
+      {(steps) => (
         <ActForm
           path="/api/v1/products/change"
           version={version}
+          steps={steps}
           needs={(typed) => ['copy.name', ...(NEEDED[kind] ?? []), ...unnamed(typed, languages)]}
           misfits={(typed) => termsMisfits(typed, kind, currency)}
           read={(typed, opened) => ({
@@ -338,12 +379,19 @@ function ChangeProduct({
           onDone={onDone}
           more={cancel}
         >
-          <CopyFields languages={languages} now={now.copy} />
-          <Note>{texts.termsStay}</Note>
-          <CommonFields kind={kind} currency={currency} now={now} lists={lists} />
+          <Step at={0}>
+            <CopyFields languages={languages} now={now.copy} />
+          </Step>
+          <Step at={1}>
+            <Note>{texts.termsStay}</Note>
+            <TermsFields kind={kind} now={now.terms} currency={currency} />
+          </Step>
+          <Step at={2}>
+            <UseFields kind={kind} now={now} lists={listsOf(merchant_id, zone, now.tax_rate_id)} />
+          </Step>
         </ActForm>
       )}
-    </WithLists>
+    </AnyStep>
   );
 }
 
@@ -354,22 +402,14 @@ interface Lists {
   readonly levels: Levels;
 }
 
+type ListsOf = (seller: string, zone: string, named?: string | null) => Lists;
+
 /**
  * Nothing is asked before all that can be chosen is there. Else something could be saved without its
  * tax, its level or what it is good for.
  */
-function WithLists({
-  seller,
-  zone,
-  named,
-  children,
-}: {
-  seller: string;
-  zone: string;
-  named?: string | null | undefined;
-  children: (lists: Lists) => ReactNode;
-}) {
-  const today = dayIn(zone, usePlatform().now());
+function WithLists({ children }: { children: (listsOf: ListsOf) => ReactNode }) {
+  const { now } = usePlatform();
   const taxes = useRead('/api/v1/tax-rates');
   const levels = useRead('/api/v1/client-levels');
   const services = useRead('/api/v1/services');
@@ -379,12 +419,14 @@ function WithLists({
         <Shown reading={levels}>
           {(levels) => (
             <Shown reading={services}>
-              {() => {
-                const rates = ratesOn(items, seller, today);
-                const name = items.find(({ tax_rate_id }) => tax_rate_id === named)?.name;
-                const chosen = rates.find((rate) => rate.name === name)?.tax_rate_id ?? '';
-                return children({ rates, chosen, levels: levels.items });
-              }}
+              {() =>
+                children((seller, zone, named) => {
+                  const rates = ratesOn(items, seller, dayIn(zone, now()));
+                  const name = items.find(({ tax_rate_id }) => tax_rate_id === named)?.name;
+                  const chosen = rates.find((rate) => rate.name === name)?.tax_rate_id ?? '';
+                  return { rates, chosen, levels: levels.items };
+                })
+              }
             </Shown>
           )}
         </Shown>

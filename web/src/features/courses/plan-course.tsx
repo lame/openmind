@@ -4,57 +4,43 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { type Service, useOffer } from '../../parts/company.ts';
-import { ChoicesField, Form, SelectField, TextField } from '../../parts/form.tsx';
+import { ChoicesField, SelectField, TextField, TickField } from '../../parts/form.tsx';
+import { KeptOnlyIf, useKept } from '../../parts/kept.tsx';
+import type { Check } from '../../parts/live-check.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { DAYS, PlanFields, readPlan, usualPlan } from '../../parts/plan-fields.tsx';
+import { StartForm } from '../../parts/started.tsx';
+import { Step, type Steps } from '../../parts/steps.tsx';
 import { found } from '../../parts/use-rules.ts';
 import { usePlatform } from '../../platform/platform.ts';
-import { Tick } from '../../ui/field.tsx';
-import { Button, Row, Stack } from '../../ui/page.tsx';
+import { Row, Stack } from '../../ui/page.tsx';
 import { JoinUntilFields, PLAN_MARKS, readUntil } from './change-course.tsx';
 
 const MOST_DAYS = 60;
 
-/** Asks first on which days, then how each of them is held. */
+/** Asks first on which days, then how each of them is held, and at last who can join. */
 export function PlanCourse({ studio }: { studio: Studio }) {
   const texts = useMessages().coursesPage;
-  const { services } = useOffer();
+  const { services, isRead } = useOffer();
   const joined = services.filter(({ kind }) => kind === 'course' || kind === 'workshop');
-  return (
+  if (!isRead) {
+    return null;
+  }
+  return joined.length === 0 ? (
     <OpenForm label={texts.plan}>
-      {(close, cancel) =>
-        joined.length === 0 ? (
-          <Stack>
-            <p>{texts.needsService}</p>
-            <Row>{cancel}</Row>
-          </Stack>
-        ) : (
-          <Steps studio={studio} services={joined} onDone={close} cancel={cancel} />
-        )
-      }
+      {(_, cancel) => (
+        <Stack>
+          <p>{texts.needsService}</p>
+          <Row>{cancel}</Row>
+        </Stack>
+      )}
     </OpenForm>
-  );
-}
-
-interface Planning {
-  readonly studio: Studio;
-  readonly services: readonly Service[];
-  readonly onDone: () => void;
-  readonly cancel: ReactNode;
-}
-
-function Steps(planning: Planning) {
-  const [days, setDays] = useState<readonly string[]>([]);
-  return days.length === 0 ? (
-    <WhichDays {...planning} onDays={setDays} />
   ) : (
-    <HowHeld
-      {...planning}
-      days={days}
-      onBack={() => {
-        setDays([]);
-      }}
-    />
+    <StartForm label={texts.plan} procedure="course" about={studio.studio_id} titles={texts.steps}>
+      {(steps, close, cancel) => (
+        <PlanForm studio={studio} services={joined} steps={steps} onDone={close} cancel={cancel} />
+      )}
+    </StartForm>
   );
 }
 
@@ -79,29 +65,13 @@ function daysOf(typed: Typed): string[] {
   return days;
 }
 
-function WhichDays({ studio, cancel, onDays }: Planning & { onDays: (days: string[]) => void }) {
+function DaysFields({ studio }: { studio: Studio }) {
   const messages = useMessages();
   const texts = messages.coursesPage;
   const { now } = usePlatform();
-  const check = (typed: Typed) => {
-    const { length } = daysOf(typed);
-    if (length > 0 && length <= MOST_DAYS) {
-      return [];
-    }
-    return [found('weekdays', 'wrong_form', length === 0 ? texts.noDays : texts.tooMany)];
-  };
   const tomorrow = later(dayIn(studio.time_zone, now()), 1);
   return (
-    <Form
-      acting={{ busy: false, failure: undefined }}
-      submit={texts.next}
-      needs={() => ['from', 'until']}
-      check={check}
-      onSend={(typed) => {
-        onDays(daysOf(typed));
-      }}
-      more={cancel}
-    >
+    <>
       <TextField name="from" type="date" label={texts.firstDay} value={tomorrow} />
       <TextField name="until" type="date" label={texts.lastDay} value={tomorrow} />
       <ChoicesField
@@ -111,22 +81,70 @@ function WhichDays({ studio, cancel, onDays }: Planning & { onDays: (days: strin
         chosen={DAYS.filter((_, place) => place === placeInWeek(tomorrow))}
         choices={DAYS.map((day) => [day, messages.schedulePage.weekdays[day]])}
       />
-    </Form>
+    </>
   );
 }
 
-function HowHeld({
-  studio,
-  services,
-  days,
-  cancel,
-  onBack,
-  onDone,
-}: Planning & { days: readonly string[]; onBack: () => void }) {
+/** Too few or too many days say so where the days of the week are picked. */
+function useDaysCheck(): Check {
+  const texts = useMessages().coursesPage;
+  return (typed) => {
+    const { length } = daysOf(typed);
+    if (length > 0 && length <= MOST_DAYS) {
+      return [];
+    }
+    return [found('weekdays', 'wrong_form', length === 0 ? texts.noDays : texts.tooMany)];
+  };
+}
+
+const needsOfPlan = (typed: Typed): string[] => [
+  'from',
+  'until',
+  'days',
+  'plan.time',
+  // Both, or neither.
+  ...(typed.text('join_until') === '' && typed.text('until_time') === ''
+    ? []
+    : ['join_until', 'until_time']),
+];
+
+/** The days that the first step came to. One can be left out, such as a holiday. */
+function EachDay({ days }: { days: readonly string[] }) {
   const texts = useMessages().coursesPage;
   const language = useLanguage();
+  const [before] = useState(days);
+  return (
+    <KeptOnlyIf is={String(days) === String(before)}>
+      <ChoicesField
+        key={String(days)}
+        name="days"
+        kind="any"
+        label={texts.whichDays}
+        chosen={days}
+        choices={days.map((day) => [day, dayText(day, language)])}
+      />
+    </KeptOnlyIf>
+  );
+}
+
+function PlanForm({
+  studio,
+  services,
+  steps,
+  cancel,
+  onDone,
+}: {
+  studio: Studio;
+  services: readonly Service[];
+  steps: Steps;
+  onDone: () => void;
+  cancel: ReactNode;
+}) {
+  const texts = useMessages().coursesPage;
   const { nameOf } = useOffer();
-  const [picked, setPicked] = useState<string>();
+  const check = useDaysCheck();
+  const before = useKept('service_id')?.[0] ?? services[0]?.service_id;
+  const [picked, setPicked] = useState(before);
   const service = services.find(({ service_id }) => service_id === picked) ?? services[0];
   if (service === undefined) {
     return null;
@@ -134,17 +152,12 @@ function HowHeld({
   return (
     <ActForm
       path="/api/v1/courses/create"
+      steps={steps}
       submit={texts.plan}
       wholes={['places']}
       marks={PLAN_MARKS}
-      needs={(typed) => [
-        'days',
-        'plan.time',
-        // Both, or neither.
-        ...(typed.text('join_until') === '' && typed.text('until_time') === ''
-          ? []
-          : ['join_until', 'until_time']),
-      ]}
+      needs={needsOfPlan}
+      check={check}
       read={(typed) => ({
         studio_id: studio.studio_id,
         service_id: service.service_id,
@@ -156,45 +169,41 @@ function HowHeld({
         draft: typed.isOn('draft'),
       })}
       onDone={onDone}
-      more={
-        <>
-          <Button quiet onPress={onBack}>
-            {texts.otherDays}
-          </Button>
-          {cancel}
-        </>
-      }
+      more={cancel}
     >
-      <SelectField
-        name="service_id"
-        label={texts.course}
-        value={service.service_id}
-        choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
-        onPick={setPicked}
-      />
-      <ChoicesField
-        name="days"
-        kind="any"
-        label={texts.whichDays}
-        chosen={days}
-        choices={days.map((day) => [day, dayText(day, language)])}
-      />
-      <PlanFields
-        key={service.service_id}
-        studio={studio}
-        service={service}
-        plan={usualPlan(service)}
-      />
-      <TextField
-        key={`places ${service.service_id}`}
-        name="places"
-        type="number"
-        label={texts.places}
-        value={service.default_capacity}
-      />
-      <JoinUntilFields zone={studio.time_zone} until={null} />
-      <Tick name="single_visits" label={texts.single} on={false} />
-      <Tick name="draft" label={texts.draft} on={false} />
+      <Step at={0}>
+        <DaysFields studio={studio} />
+      </Step>
+      <KeptOnlyIf is={service.service_id === before}>
+        <Step at={1}>
+          <SelectField
+            name="service_id"
+            label={texts.course}
+            value={service.service_id}
+            choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
+            onPick={setPicked}
+          />
+          {steps.now !== null && <EachDay days={daysOf(steps.now)} />}
+          <PlanFields
+            key={service.service_id}
+            studio={studio}
+            service={service}
+            plan={usualPlan(service)}
+          />
+        </Step>
+        <Step at={2}>
+          <TextField
+            key={`places ${service.service_id}`}
+            name="places"
+            type="number"
+            label={texts.places}
+            value={service.default_capacity}
+          />
+          <JoinUntilFields zone={studio.time_zone} until={null} />
+          <TickField name="single_visits" label={texts.single} on={false} />
+          <TickField name="draft" label={texts.draft} on={false} />
+        </Step>
+      </KeptOnlyIf>
     </ActForm>
   );
 }

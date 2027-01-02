@@ -51,6 +51,7 @@ pub mod cancel;
 pub mod change;
 pub mod client;
 pub mod desk;
+pub mod find;
 pub mod later;
 pub mod lists;
 pub mod options;

@@ -61,6 +61,7 @@ const answers = {
   '/api/v1/me/places': { items: [] },
   '/api/v1/me/requests': { items: [] },
   '/api/v1/me/standing-times': { items: [] },
+  '/api/v1/me/favorites': { keys: ['your-bookings'] },
   '/api/v1/me/reminders': { hours_before: 2 },
   ...childAnswers,
 };
@@ -85,6 +86,7 @@ it('downloads my data and that of the child I look after as one JSON file', asyn
     me: { person_id: 'per_1', given_name: 'Ana' },
     family: { items: [{ person_id: 'per_2', given_name: 'Eli' }] },
     bookings: { items: [{ booking_id: 'bkg_own' }] },
+    favorites: { keys: ['your-bookings'] },
     forms: { signed: [{ filled: { signed_name: 'Ana Diaz' } }] },
     people: {
       per_2: {

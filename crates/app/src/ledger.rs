@@ -83,13 +83,17 @@ pub async fn send(tools: Tools<'_>) -> Result<Timestamp, DbFault> {
             begin(tools)?;
             continue;
         };
+        if is_elsewhere(tools)? {
+            begin(tools)?;
+            continue;
+        }
         if now < sending.next_try_at {
             return Ok(sending.next_try_at);
         }
         match step(tools, &sending, now).await {
             Ok(Step::More) if now < until => {}
             Ok(Step::More) => return Ok(now),
-            Ok(Step::Rest(at)) => return Ok(at),
+            Ok(Step::Rest(at)) => return Ok(at.min(first_copy_due(tools, now)?)),
             Err(Stuck::Db(fault)) => return Err(fault),
             Err(Stuck::Service(_) | Stuck::Broken) => {
                 let next = after(tools.clock.now(), wait(sending.tries));
@@ -98,6 +102,23 @@ pub async fn send(tools: Tools<'_>) -> Result<Timestamp, DbFault> {
             }
         }
     }
+}
+
+/// Whether the settings name another place than the one it was sent to until now, also if someone
+/// changed them by hand. There nothing is, so it needs a full copy of its own. If an older release
+/// did not write down where it sent to, nobody knows, and one copy too many does no harm.
+fn is_elsewhere(tools: Tools<'_>) -> Result<bool, DbFault> {
+    Ok(tools.book.place()?.as_deref() != Some(tools.ledger.place()))
+}
+
+/// Until the first full copy is there nothing could be brought back, so the work that makes it has to
+/// run soon.
+fn first_copy_due(tools: Tools<'_>, now: Timestamp) -> Result<Timestamp, DbFault> {
+    let sending = tools.book.sending()?;
+    let due = sending.filter(|sending| sending.copied_at.is_none());
+    Ok(due.map_or(Timestamp::MAX, |sending| {
+        sending.copy_next_at.max(after(now, FIRST_COPY_AGAIN))
+    }))
 }
 
 /// A second, then twice as long each time, up to a minute.
@@ -109,7 +130,9 @@ fn wait(tries: u32) -> SignedDuration {
 fn begin(tools: Tools<'_>) -> Result<(), DbFault> {
     let id = tools.ids.next(Generation::PREFIX);
     let id = id.parse().map_err(|_| DbFault::Corrupt { column: "id" })?;
-    tools.book.begin(&id, tools.clock.now())?;
+    tools
+        .book
+        .begin(&id, tools.ledger.place(), tools.clock.now())?;
     // Then a key that may not list, or a missing trigger, shows at once.
     tools.is_compared.set(false);
     Ok(())
@@ -191,6 +214,9 @@ pub async fn copy(tools: Tools<'_>, with: CopyTools<'_>) -> Result<Timestamp, St
         // The sender begins a generation at once.
         return Ok(after(now, FIRST_COPY_AGAIN));
     };
+    if is_elsewhere(tools)? {
+        return Ok(after(now, FIRST_COPY_AGAIN));
+    }
     if now < sending.copy_next_at {
         return Ok(sending.copy_next_at);
     }

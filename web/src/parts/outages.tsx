@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Schemas } from '../api/client.ts';
-import { useRead } from '../api/hooks.ts';
+import { useAside } from '../api/hooks.ts';
 import { momentText } from '../domain/days.ts';
 import { useLanguage, useMessages } from '../i18n/context.ts';
 import { useAgainWhile } from './again-while.ts';
@@ -10,7 +10,7 @@ type Outage = Schemas['Outage'];
 
 /** What does not work now. It is asked for again while something is down, or while someone waits. */
 function useOutages(isWaiting: boolean): readonly Outage[] {
-  const { outcome, again } = useRead('/api/v1/outages');
+  const { outcome, again } = useAside(true, '/api/v1/outages');
   const items = outcome?.type === 'ok' ? outcome.value.items : [];
   useAgainWhile(isWaiting || items.length > 0, again);
   return items;

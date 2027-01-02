@@ -45,6 +45,8 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2027-01-01 | A copy of every change is kept outside Cloudflare, and built before v0.1. What was replaced goes from it after 90 days. No booking waits for it | No data may ever be lost. About the last second can be missing if someone destroys the database. [31](design/31-ledger.md), [#219](https://github.com/lame/openmind/issues/219) |
 | 2027-01-01 | The copy for reports is built before v0.1 | Reports are fully apart from the first day. Built. Its trial in a real account is still to come. [32](design/32-slow-work.md), [#231](https://github.com/lame/openmind/issues/231) |
 | 2027-01-01 | Three faults found in the rehearsal are mended before the first release: an unpaid class is forgotten, a class can't be changed in one step, a late cancel is not seen | [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270), [#271](https://github.com/lame/openmind/issues/271) |
+| 2027-01-01 | The interface is arranged around what each role wants to do, with details one level down, a home page of one's own, long procedures in kept steps, and a front desk that is quick and stays signed in. The first public release waits for the new layout | The screens are crowded, and people have to find what they need at once. [#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284) |
+| 2027-01-01 | Check-ins without a connection come after v0.1 | The desk sees that a check-in did not go through and repeats it. The first release does not wait for it. [#286](https://github.com/lame/openmind/issues/286) |
 
 ## Chosen while building, open to change
 
@@ -124,8 +126,14 @@ to change **before** the first studio.
 - Programs that act for a person stop with the first second factor, when staff sign the person out, and when staff take the second factor away.
   Signing out the other devices oneself leaves them running.
 - Changing to another authenticator app signs out everything else. Programs go on.
-- When a colleague's second factor is taken away, only a code to their main email is left to sign in with. A client keeps the other ways.
+- When a colleague's second factor is taken away, only a code to one email is left to sign in with, and whoever takes it away types that email as the colleague tells it. The account itself may list one that somebody else added. A client keeps the other ways.
 - Whoever works here adds or removes no address, and links no other service, before they have a second factor.
+- The list of clients leaves out whoever works here, until someone asks for the team too. A search or a tag finds everyone.
+- The last visit in that list is the last class that is over and that they had a place in, also if nobody checked them in.
+- The page of a client has parts, and the address says which is open: Visits, Purchases, Notes, About and Account. What is rarely
+  done and hard to undo (keep out, join, archive, delete) is together under Account.
+- On top of that page stands what is asked first: what they owe, what they come with, missing forms and what they have booked.
+  They owe what there is a bill for. A visit that only waits to be paid gets its bill a day later, and may have been paid elsewhere.
 
 ### Signing in
 
@@ -139,6 +147,9 @@ to change **before** the first studio.
 - After the set-up, the owner has a day to add the first second factor. Without email there is no other way back in.
 - Joining numbers ([#121](https://github.com/lame/openmind/issues/121)) come later, as a second check when someone new adds the first
   factor. The person is also told by email.
+- A computer at the front desk stays ready: a manager approves it once, and each person comes in with their name and a PIN.
+  A PIN opens the work of the desk at that studio and nothing else. For more, the second factor opens everything for 10 minutes.
+- It locks after 15 minutes without a touch. The studio chooses from 5 to 60.
 
 ### Team
 
@@ -148,6 +159,8 @@ to change **before** the first studio.
 - Pay for a class goes to whoever leads it. A share is taken of what visits used from passes, not of what was sold.
 - No overtime rules and no tax forms. The files go to a payroll service.
 - Managers can write bills down.
+- Favorites belong to the person and not to the computer, and there is room for 24. Until someone chooses, they see six that fit their
+  role. With several roles, each of them gives some.
 
 ### Messages and marketing
 
@@ -165,6 +178,14 @@ to change **before** the first studio.
 - A link counts for 30 days. The plan of a code beats the last link.
 - Bringing a friend counts only for people who are new, and brings credit a day after the friend's first visit.
 - Prices are never tested.
+
+### Long procedures
+
+- What is long comes in steps of a few fields, and each is kept ([7](design/07-frontend.md), _Long procedures_). What is done often and quickly, such as a class or a sale, stays on one page.
+- An unfinished form is seen only by the one who began it, and is deleted 60 days after the last change.
+- Nothing is made before the last step: there is no half product or half course for others to stumble over.
+- In the set-up, a part counts as done because it is there, never because someone ticked it. Any part but the last can be left out.
+- What is left to set up is shown until clients can book, and not after that.
 
 ### Websites, agents and connections
 
@@ -221,6 +242,8 @@ to change **before** the first studio.
 
 ### Tools
 
+- The staff have a menu of at most eight groups, and the pages of a group only once it is open. A role begins where its work is: the desk at the day, whoever leads at Home. We did not fold everything behind one button: what is used all day has to be one tap away.
+- Every page that someone goes to by itself stands once in `web/src/parts/destinations.ts`. Its key is kept for favorites, so it never changes. After an action, a button waits for what the page shows, not for the menu around it.
 - Fields have types of our own (`crates/contract/src/typed.rs`), not those of a crate such as `garde` or `validator`. Those check a
   value after it was read, and stop at the first field that can't be read. Ours say all wrong fields at once, give the limits to
   the browser through the API description, and add no crate to the Worker.
@@ -269,3 +292,22 @@ to change **before** the first studio.
 - Someone who came to a class and never paid gets a bill a day later, for the cheapest single visit that is sold for that class, because
   that is the least they would have paid at the desk. The email is on by default, as for a private session, and each studio can turn it
   off. A class for which no single visit is sold makes no bill: a share of a pack or a membership would be a price that nobody was told.
+- The page of sales opens on today. What is not paid, and everything else by its month, are one step away. A day is told with what was
+  paid on it, tax and tips included, and what went back on it stands beside that and is not taken off. Credit and gift cards count as
+  paid, so this is no count of new money: that is in the reports.
+- In the search for a sale, fewer than 7 digits are the number of a sale, and more are a phone number. An area code alone would
+  otherwise bring up everyone who lives there.
+- A sale that someone began at the desk and left is listed for the half hour that its prices hold, and then it is gone,
+  because nobody owes it. Only while a card payment is on its way does it stay, for a month at most.
+- On a phone the calendar is a list that begins with today and goes on for a week. Side by side, it stays the week from Monday.
+- At the front desk, a press on a way to pay takes the whole amount at once. A sale that was noted wrongly is paid back from its page.
+- A booking at the desk uses a pass that fits, and without one they pay there. Nobody is asked first, so whoever has a pass that fits cannot keep it and pay for this class instead.
+
+### Screens
+
+- The settings and marketing open with a list of their parts in groups. Before, 20 and 11 links stood in a row or behind a button, and on a
+  phone nobody found them.
+- The team and its roles are at `/team`, tags and levels at `/clients/tags`. They are about people, not about how the system is set up.
+  The old addresses lead nowhere, because nothing was released with them.
+- Discount codes are made under "What is sold". Marketing shows only what they brought in.
+- Posts that wait for somebody stand above the week, because they need something and the week does not.

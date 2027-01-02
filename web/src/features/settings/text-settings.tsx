@@ -32,7 +32,7 @@ function OneSender({ sender }: { sender: Sender }) {
   if (account == null) {
     return (
       <>
-        <h3>{merchant_name}</h3>
+        <h2>{merchant_name}</h2>
         <p>{texts.states.removed}</p>
         <p>{texts.needs}</p>
         <Row>
@@ -43,7 +43,7 @@ function OneSender({ sender }: { sender: Sender }) {
   }
   return (
     <>
-      <h3>{merchant_name}</h3>
+      <h2>{merchant_name}</h2>
       <Standing account={account} />
       <Row>
         <ActButton

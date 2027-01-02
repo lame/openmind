@@ -9,9 +9,13 @@ const COLOURS = ['color-contrast', 'link-in-text-block'];
 
 /**
  * A wide table has a shade at its edges, and what does not fit is cut off. Neither lets axe tell the
- * colour behind a text, which is that of the page.
+ * colour behind a text, which is that of the page. The same goes for a dialog that is longer than the
+ * screen.
  */
-function spreadTables(isSpread: boolean): void {
+function spreadOut(isSpread: boolean): void {
+  const dialog = document.querySelector<HTMLElement>('dialog:modal');
+  dialog?.style.setProperty('max-height', isSpread ? 'none' : '');
+  dialog?.style.setProperty('overflow', isSpread ? 'visible' : '');
   for (const table of document.querySelectorAll('table')) {
     table.parentElement?.style.setProperty('background-image', isSpread ? 'none' : '');
     table.parentElement?.style.setProperty('overflow', isSpread ? 'visible' : '');
@@ -25,12 +29,12 @@ function spreadTables(isSpread: boolean): void {
 async function faults(page: Page, about: 'names' | 'colours'): Promise<string[]> {
   const axe = new AxeBuilder({ page }).exclude('[aria-busy="true"]');
   const isOfColours = about === 'colours';
-  await page.evaluate(spreadTables, isOfColours);
+  await page.evaluate(spreadOut, isOfColours);
   const { violations, incomplete } = await (isOfColours
     ? axe.withRules(COLOURS)
     : axe.withTags(LEVEL).disableRules(COLOURS)
   ).analyze();
-  await page.evaluate(spreadTables, false);
+  await page.evaluate(spreadOut, false);
   // Where it can't tell the colour behind a text, somebody has to look.
   const unsure = incomplete.filter(({ id }) => id === 'color-contrast');
   return [...violations, ...unsure].flatMap(({ id, nodes }) =>

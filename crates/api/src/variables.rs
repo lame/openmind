@@ -43,6 +43,7 @@ impl Loaded {
             network: who.network.as_deref().unwrap_or_default(),
             at_box: who.at_box.as_ref(),
             session: who.session.as_ref(),
+            desk: who.desk.as_ref(),
             now,
             origin,
             ids: &IDS,

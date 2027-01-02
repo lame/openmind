@@ -35,7 +35,12 @@ export const accounts = both(
       'They are signed out here and on your websites, and can sign in again. Programs that act for them are stopped.',
     reset: 'They lost their phone',
     resets:
-      'This takes away their passkeys, their authenticator app and their recovery codes, signs them out, and stops the programs that act for them. Then a password or a code by email is enough to get in. For someone who works here, only a code to their main email is. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
+      'This takes away their passkeys, their authenticator app and their recovery codes, signs them out, and stops the programs that act for them. Then a password or a code by email is enough to get in. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
+    resetsColleague:
+      'This takes away their passkeys, their authenticator app, their recovery codes and their password, signs them out, and stops the programs that act for them. Then only a code to the email below opens their account. Be sure that it is really them who asks. Every address of theirs gets an email about it.',
+    ownEmail: 'The email they sign in with',
+    ownEmailHint:
+      'Ask them for it, and do not copy it from this page: whoever got into their account may have changed it there.',
     resetNow: 'Take them away',
     block: 'Keep them out',
     blocks:
@@ -80,7 +85,12 @@ export const accounts = both(
       'Se cierran sus sesiones aquí y en tus sitios web, y puede entrar de nuevo. Los programas que actúan por esa persona se detienen.',
     reset: 'Perdió su teléfono',
     resets:
-      'Esto quita sus llaves de acceso, su aplicación de autenticación y sus códigos de recuperación, cierra sus sesiones y detiene los programas que actúan por esa persona. Después basta una contraseña o un código por correo para entrar. Para alguien del equipo, solo sirve un código a su correo principal. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
+      'Esto quita sus llaves de acceso, su aplicación de autenticación y sus códigos de recuperación, cierra sus sesiones y detiene los programas que actúan por esa persona. Después basta una contraseña o un código por correo para entrar. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
+    resetsColleague:
+      'Esto quita sus llaves de acceso, su aplicación de autenticación, sus códigos de recuperación y su contraseña, cierra sus sesiones y detiene los programas que actúan por esa persona. Después solo un código al correo de abajo abre su cuenta. Asegúrate de que de verdad es esa persona quien lo pide. Cada correo suyo recibe un aviso.',
+    ownEmail: 'El correo con el que entra',
+    ownEmailHint:
+      'Pregúntaselo y no lo copies de esta página: quien haya entrado en su cuenta puede haberlo cambiado ahí.',
     resetNow: 'Quitarlos',
     block: 'No dejar entrar',
     blocks:

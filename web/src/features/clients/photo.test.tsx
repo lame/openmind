@@ -115,7 +115,8 @@ it('shows a photo, the letters when it does not load, and removes it', async () 
     fireEvent.error(picture);
   }
   expect(screen.getByText('DM')).toBeTruthy();
-  await press('Remove the photo: Dee Moss');
+  await press('Change the photo: Dee Moss');
+  await press('Remove the photo');
   await waitFor(() => {
     expect(sent.at(-1)).toMatchObject({
       path: '/api/v1/people/photo/remove',

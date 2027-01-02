@@ -193,7 +193,7 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
     }
 
     fn sessions_of(&self, person: &Id<Person>, now: Timestamp) -> Result<Vec<SessionRow>, DbFault> {
-        self.0.rows(
+        let mut all = self.0.rows(
             "SELECT auth_session_id, person_id, client, strength, strong_until, created_at,
                last_seen_at
              FROM auth_sessions
@@ -201,7 +201,9 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
              ORDER BY last_seen_at DESC LIMIT 100",
             &[person.as_str().into(), at(now)],
             session,
-        )
+        )?;
+        all.extend(self.turns_of(person, now)?);
+        Ok(all)
     }
 
     fn seen(
@@ -227,7 +229,7 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
             "UPDATE auth_sessions SET strength = ?, strong_until = ? WHERE auth_session_id = ?",
             &[word(&proof)?, at(strong_until), id.as_str().into()],
         )?;
-        Ok(())
+        self.strengthen_turn(id, proof, strong_until)
     }
 
     fn end_other_sessions(
@@ -236,7 +238,7 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         keep: Option<&Id<AuthSession>>,
         now: Timestamp,
     ) -> Result<Vec<Id<AuthSession>>, DbFault> {
-        self.0.rows(
+        let mut ended = self.0.rows(
             "UPDATE auth_sessions SET revoked_at = ?
              WHERE person_id = ? AND revoked_at IS NULL AND auth_session_id IS NOT ?
                AND expires_at > ?
@@ -248,7 +250,9 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
                 at(now),
             ],
             |row| parsed(row, "auth_session_id"),
-        )
+        )?;
+        ended.extend(self.end_other_turns(person, keep, now)?);
+        Ok(ended)
     }
 
     fn end_session(
@@ -257,10 +261,11 @@ impl<S: Sql> SignInRepo for SqlRepos<'_, S> {
         id: &Id<AuthSession>,
         now: Timestamp,
     ) -> Result<u64, DbFault> {
-        self.0.run(
+        let ended = self.0.run(
             "UPDATE auth_sessions SET revoked_at = ?
              WHERE auth_session_id = ? AND person_id = ? AND revoked_at IS NULL",
             &[at(now), id.as_str().into(), person.as_str().into()],
-        )
+        )?;
+        Ok(ended.saturating_add(self.end_turn(person, id, now)?))
     }
 }

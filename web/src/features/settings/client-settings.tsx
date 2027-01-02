@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import type { Typed } from '../../domain/typed.ts';
@@ -6,7 +7,7 @@ import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { TextField } from '../../parts/form.tsx';
 import { can, canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
-import { Item, List, Note, Section } from '../../ui/page.tsx';
+import { Item, List, Note, Page, Section } from '../../ui/page.tsx';
 import { ErasedClients } from './erased-clients.tsx';
 
 type Tag = Schemas['TagInfo'];
@@ -15,17 +16,24 @@ type Level = Schemas['ClientLevelInfo'];
 const NEW_TAG = '#5a626c';
 
 /** Tags and levels: what all clients are sorted by. */
-export function ClientSettings() {
-  const texts = useMessages().clientsPage;
+export function TagsPage() {
+  const { clientsPage: texts, settingsPage } = useMessages();
   const me = useMe();
   return (
-    <>
+    <Page
+      title={settingsPage.clients}
+      back={
+        <Link to="/clients" activeOptions={{ exact: true }}>
+          {texts.title}
+        </Link>
+      }
+    >
       <Section title={texts.tags}>
         <Shown reading={useRead('/api/v1/tags')}>{({ items }) => <Tags tags={items} />}</Shown>
       </Section>
       {can(me, 'company.edit') && <LevelSettings />}
       {canFor(me, 'company.edit', null) && <ErasedClients />}
-    </>
+    </Page>
   );
 }
 

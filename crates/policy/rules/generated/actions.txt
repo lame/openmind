@@ -6,6 +6,11 @@ note_browser: open.anyone people.only
 get_browser_use: at.company.edit pages.ours scope.read_studio
 set_older_clients: at.company.edit step.strong pages.ours people.only risk.serious
 set_up: open.anyone pages.ours people.only risk.serious
+get_first_steps: at.company.edit pages.ours scope.read_studio
+leave_out_first_step: at.company.edit pages.ours people.only
+list_started_forms: open.signed_in pages.ours people.only
+keep_started_form: open.signed_in pages.ours people.only
+drop_started_form: open.signed_in pages.ours people.only
 start_email_sign_in: open.anyone pages.ours people.only risk.serious
 finish_email_sign_in: open.anyone pages.ours people.only
 sign_in_with_password: open.anyone pages.ours people.only
@@ -26,6 +31,8 @@ renew_recovery_codes: open.signed_in step.strong pages.ours people.only risk.ser
 remove_authenticator: open.signed_in step.strong pages.ours people.only risk.serious
 get_me: open.signed_in pages.ours people.only
 update_me: open.signed_in people.only
+get_my_favorites: open.signed_in pages.ours people.only
+set_my_favorites: open.signed_in pages.ours people.only
 list_sessions: open.signed_in pages.ours people.only
 end_session: open.signed_in pages.ours people.only risk.serious
 sign_out_elsewhere: open.signed_in pages.ours people.only risk.serious
@@ -54,6 +61,16 @@ set_my_work_hours: any.tasks.edit pages.ours people.only
 disconnect_app: by.about hidden pages.ours people.only risk.serious
 set_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
 remove_sign_in_provider: at.connections.edit step.strong pages.ours people.only risk.serious
+get_desk: open.anyone pages.ours people.only
+unlock_desk: open.anyone pages.ours people.only
+stay_at_desk: open.signed_in pages.ours people.only
+set_desk_pin: any.bookings.edit step.strong pages.ours people.only risk.serious
+remove_desk_pin: open.signed_in pages.ours people.only risk.serious
+list_desk_computers: at.team.edit pages.ours people.only
+register_desk_computer: at.team.edit step.strong pages.ours people.only risk.serious
+change_desk_computer: at.team.edit step.fresh pages.ours people.only risk.serious
+open_desk_computer: at.team.edit step.fresh pages.ours people.only risk.serious
+end_desk_computer: at.team.edit pages.ours people.only risk.serious
 list_sites: at.company.edit pages.ours scope.read_studio
 start_site_sign_in: open.anyone people.only risk.serious
 finish_site_sign_in: open.anyone people.only
@@ -414,6 +431,7 @@ set_my_reminders: by.about of.owner of.family hidden people.only
 list_my_bookings: by.about of.owner of.family hidden scope.my_schedule
 list_my_passes: by.about of.owner of.family hidden scope.my_schedule
 get_roster: by.about pages.ours scope.read_people
+find_at_desk: at.people.view pages.ours scope.read_people
 book_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 cancel_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
 change_class_for_client: at.bookings.edit pages.ours scope.book_for_people risk.serious
@@ -435,6 +453,8 @@ list_my_credit: open.signed_in people.only
 my_referrals: open.signed_in people.only
 start_referring: open.signed_in people.only
 list_sales: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
+get_sales_days: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
+list_unfinished_sales: at.sales.create at.money.view at.money.refund pages.ours scope.read_money
 get_order: at.sales.create at.money.view at.money.refund by.about pages.ours scope.read_money
 list_client_orders: any.sales.create any.money.view any.money.refund pages.ours scope.read_money
 list_client_credit: any.sales.create any.money.view any.money.refund pages.ours scope.read_money

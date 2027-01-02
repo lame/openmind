@@ -239,6 +239,8 @@ fn many_changes_go_in_several_files() {
 #[test]
 fn without_a_change_it_says_each_hour_that_it_is_there() {
     let line = Line::begins();
+    let store = &line.studio.store;
+    store.copied(line.clock.now(), Timestamp::MAX).unwrap();
     let next = after(line.clock.now(), HOUR);
     line.clock.pass(HOUR - MINUTE);
     assert_eq!(line.sends(), next);

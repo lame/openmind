@@ -25,6 +25,7 @@ use openmind_ports::repos::connections::ConnectionRepo;
 use openmind_ports::repos::consents::ConsentRepo;
 use openmind_ports::repos::courses::CourseRepo;
 use openmind_ports::repos::credit::CreditRepo;
+use openmind_ports::repos::desk_computers::DeskComputerRepo;
 use openmind_ports::repos::directory::DirectoryRepo;
 use openmind_ports::repos::discounts::DiscountRepo;
 use openmind_ports::repos::erasing::ErasingRepo;
@@ -32,8 +33,10 @@ use openmind_ports::repos::expenses::ExpenseRepo;
 use openmind_ports::repos::experiments::{ExperimentRepo, LinkRepo};
 use openmind_ports::repos::exports::ExportRepo;
 use openmind_ports::repos::factors::FactorRepo;
+use openmind_ports::repos::favorites::FavoriteRepo;
 use openmind_ports::repos::feeds::FeedRepo;
 use openmind_ports::repos::fees::FeeRepo;
+use openmind_ports::repos::first_steps::FirstStepRepo;
 use openmind_ports::repos::flag_plans::FlagPlanRepo;
 use openmind_ports::repos::flag_tests::FlagTestRepo;
 use openmind_ports::repos::flags::FlagRepo;
@@ -81,6 +84,7 @@ use openmind_ports::repos::sign_in::SignInRepo;
 use openmind_ports::repos::site_sessions::SiteSessionRepo;
 use openmind_ports::repos::sites::SiteRepo;
 use openmind_ports::repos::standing::StandingRepo;
+use openmind_ports::repos::started::StartedRepo;
 use openmind_ports::repos::substitutes::SubstituteRepo;
 use openmind_ports::repos::tags::TagRepo;
 use openmind_ports::repos::team::TeamRepo;
@@ -118,17 +122,20 @@ mod connections;
 mod consents;
 mod courses;
 mod credit;
+mod desk_computers;
 mod directory;
 mod discounts;
-mod effects;
+pub(crate) mod effects;
 mod erasing;
 mod events;
 mod expenses;
 mod experiments;
 mod exports;
 mod factors;
+mod favorites;
 mod feeds;
 mod fees;
+mod first_steps;
 mod flag_plans;
 mod flag_tests;
 mod flags;
@@ -181,6 +188,7 @@ mod sign_in;
 mod site_sessions;
 mod sites;
 mod standing;
+mod started;
 mod substitutes;
 mod tags;
 mod team;
@@ -291,6 +299,9 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn expenses(&self) -> &dyn ExpenseRepo {
         self
     }
+    fn favorites(&self) -> &dyn FavoriteRepo {
+        self
+    }
 
     fn pay(&self) -> &dyn PayRepo {
         self
@@ -332,6 +343,12 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     }
 
     fn older_browsers(&self) -> &dyn OlderBrowserRepo {
+        self
+    }
+    fn first_steps(&self) -> &dyn FirstStepRepo {
+        self
+    }
+    fn started(&self) -> &dyn StartedRepo {
         self
     }
 
@@ -515,6 +532,10 @@ impl<S: Sql> Repos for SqlRepos<'_, S> {
     fn accounts(&self) -> &dyn AccountRepo {
         self
     }
+    fn desk_computers(&self) -> &dyn DeskComputerRepo {
+        self
+    }
+
     fn directory(&self) -> &dyn DirectoryRepo {
         self
     }

@@ -43,6 +43,7 @@ that gets no answer is given up after 15 seconds and tried again.
   tried at least once a minute, a few at a time, and what was never tried goes first, so one that can never go out holds up nobody.
   The first questions about a payment go before later ones.
 - **The first good answer** deletes the row, and all that waited goes at once.
+- **An email that went out** also lets those go that had found no sender ready, if they still help.
 - **Without a try for 15 minutes** it is no longer said, because then nobody knows.
 
 Marketing is noticed in the same way, but it is not shown, and its own waits stay, because a lost answer there can cost someone the email.

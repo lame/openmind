@@ -7,8 +7,11 @@ import { useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { type Service, useOffer, useOwnLanguage } from '../../parts/company.ts';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
+import { KeptOnlyIf, useKeptChoice } from '../../parts/kept.tsx';
 import { canFor, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
+import { StartForm } from '../../parts/started.tsx';
+import { AnyStep, Step, type Steps } from '../../parts/steps.tsx';
 import { type OfficeOption, useOfficeOptions } from '../../parts/staff.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
@@ -202,9 +205,11 @@ function Options(offered: Offered) {
       </Shown>
       {missing === false ? (
         <Row>
-          <OpenForm label={texts.add}>
-            {(close, cancel) => <OptionForm {...offered} onDone={close} cancel={cancel} />}
-          </OpenForm>
+          <StartForm label={texts.add} procedure="private_session" titles={texts.steps}>
+            {(steps, close, cancel) => (
+              <OptionForm {...offered} steps={steps} onDone={close} cancel={cancel} />
+            )}
+          </StartForm>
         </Row>
       ) : (
         <p>{missing}</p>
@@ -237,7 +242,11 @@ function OneOption({ one, ...offered }: Offered & { one: OfficeOption }) {
             title={name}
           >
             {(close, cancel) => (
-              <OptionForm {...offered} now={one} onDone={close} cancel={cancel} />
+              <AnyStep titles={texts.steps}>
+                {(steps) => (
+                  <OptionForm {...offered} now={one} steps={steps} onDone={close} cancel={cancel} />
+                )}
+              </AnyStep>
             )}
           </OpenForm>
           <ActButton
@@ -318,6 +327,7 @@ const WHOLES = [
 
 interface Changed extends Offered {
   readonly now?: OfficeOption;
+  readonly steps: Steps;
   readonly onDone: () => void;
   readonly cancel: ReactNode;
 }
@@ -343,7 +353,7 @@ interface There {
   readonly staff: Staff;
 }
 
-function OptionAsked({ now, onDone, cancel, ...offered }: Changed & There) {
+function OptionAsked({ now, steps, onDone, cancel, ...offered }: Changed & There) {
   const plan = now?.option ?? usual(offered);
   const languages = useCopyLanguages(plan.copy);
   const currency = currencyOf(offered.products);
@@ -357,7 +367,7 @@ function OptionAsked({ now, onDone, cancel, ...offered }: Changed & There) {
     ...(typed.number('option.uses') === 0 ? ['option.uses'] : []),
     ...wrongDeposit(typed, currency),
   ];
-  const checks = { needs, misfits, wholes: WHOLES };
+  const checks = { needs, misfits, steps, wholes: WHOLES };
   const fields = (
     <OptionFields {...offered} plan={plan} languages={languages} id={now?.appointment_option_id} />
   );
@@ -401,7 +411,12 @@ function OptionFields({
   const messages = useMessages();
   const texts = messages.optionsPage;
   const { nameOf } = useOffer();
-  const [service, setService] = useState(plan.service_id);
+  const before = useKeptChoice(
+    'option.service_id',
+    services.map(({ service_id }) => service_id),
+    plan.service_id,
+  );
+  const [service, setService] = useState(before);
   // One that was chosen before can stay for the same service, even if it no longer fits.
   const fitting = products.filter(covers(service, id));
   const kept = products.filter(
@@ -410,78 +425,86 @@ function OptionFields({
   const offered = [...new Set([...fitting, ...kept])];
   return (
     <>
-      <SelectField
-        name="option.service_id"
-        label={texts.service}
-        value={plan.service_id}
-        choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
-        onPick={setService}
-      />
-      <InLanguages path={COPY} languages={languages}>
-        {({ tag, fields, label }) => (
-          <>
-            <TextField
-              name={`${fields}.name`}
-              required={fields === COPY}
-              label={label(texts.name)}
-              hint={texts.nameHint}
-              value={plan.copy[tag]?.name}
-            />
-            <TextField
-              name={`${fields}.summary`}
-              label={label(messages.settingsPage.summary)}
-              value={plan.copy[tag]?.summary}
-            />
-          </>
-        )}
-      </InLanguages>
-      <TextField
-        name="option.minutes"
-        type="number"
-        label={messages.settingsPage.minutes}
-        value={plan.minutes}
-      />
-      <TextField
-        name="option.people_max"
-        type="number"
-        label={texts.peopleMax}
-        value={plan.people_max}
-      />
-      <PriceField
-        key={service}
-        chosen={plan.product_id}
-        products={offered}
-        sure={fitting.filter(surelyCovers(service, id))}
-      />
-      <SelectField
-        name="option.held_at"
-        label={texts.where}
-        value={plan.held_at}
-        choices={HELD.map((one) => [one, texts.held[one]])}
-      />
-      <SelectField
-        name="option.way"
-        label={texts.way}
-        value={plan.way}
-        choices={WAYS.map((one) => [one, texts.ways[one]])}
-      />
-      <WhenPaid plan={plan} currency={currencyOf(products)} />
-      <WhoGives plan={plan} staff={staff} products={offered} />
-      <Rooms chosen={plan.room_ids} places={places} />
-      <TextField name="option.uses" type="number" label={texts.uses} value={plan.uses} />
-      <TextField
-        name="option.before_minutes"
-        type="number"
-        label={texts.before}
-        hint={texts.aroundHint}
-        value={plan.before_minutes}
-      />
-      <TextField
-        name="option.after_minutes"
-        type="number"
-        label={texts.after}
-        value={plan.after_minutes}
-      />
+      <Step at={0}>
+        <SelectField
+          name="option.service_id"
+          label={texts.service}
+          value={plan.service_id}
+          choices={services.map(({ service_id }) => [service_id, nameOf(service_id)])}
+          onPick={setService}
+        />
+        <InLanguages path={COPY} languages={languages}>
+          {({ tag, fields, label }) => (
+            <>
+              <TextField
+                name={`${fields}.name`}
+                required={fields === COPY}
+                label={label(texts.name)}
+                hint={texts.nameHint}
+                value={plan.copy[tag]?.name}
+              />
+              <TextField
+                name={`${fields}.summary`}
+                label={label(messages.settingsPage.summary)}
+                value={plan.copy[tag]?.summary}
+              />
+            </>
+          )}
+        </InLanguages>
+        <TextField
+          name="option.minutes"
+          type="number"
+          label={messages.settingsPage.minutes}
+          value={plan.minutes}
+        />
+        <TextField
+          name="option.people_max"
+          type="number"
+          label={texts.peopleMax}
+          value={plan.people_max}
+        />
+      </Step>
+      <KeptOnlyIf is={service === before}>
+        <Step at={1}>
+          <SelectField
+            name="option.held_at"
+            label={texts.where}
+            value={plan.held_at}
+            choices={HELD.map((one) => [one, texts.held[one]])}
+          />
+          <SelectField
+            name="option.way"
+            label={texts.way}
+            value={plan.way}
+            choices={WAYS.map((one) => [one, texts.ways[one]])}
+          />
+          <Rooms chosen={plan.room_ids} places={places} />
+          <TextField
+            name="option.before_minutes"
+            type="number"
+            label={texts.before}
+            hint={texts.aroundHint}
+            value={plan.before_minutes}
+          />
+          <TextField
+            name="option.after_minutes"
+            type="number"
+            label={texts.after}
+            value={plan.after_minutes}
+          />
+        </Step>
+        <Step at={2}>
+          <PriceField
+            key={service}
+            chosen={plan.product_id}
+            products={offered}
+            sure={fitting.filter(surelyCovers(service, id))}
+          />
+          <WhenPaid plan={plan} currency={currencyOf(products)} />
+          <TextField name="option.uses" type="number" label={texts.uses} value={plan.uses} />
+          <WhoGives plan={plan} staff={staff} products={offered} />
+        </Step>
+      </KeptOnlyIf>
     </>
   );
 }

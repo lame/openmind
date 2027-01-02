@@ -12,7 +12,7 @@ import { OrderLines } from '../../parts/order-lines.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { Item, List, Note, Onward, Page, Section } from '../../ui/page.tsx';
 import { Refunds } from './refund.tsx';
-import { TakePayment } from './take-payment.tsx';
+import { TakePayment } from '../../parts/take-payment.tsx';
 
 type Order = Schemas['OrderInfo'];
 
@@ -56,7 +56,7 @@ function About({ order, seesClients }: { order: Order; seesClients: boolean }) {
       <p>{[texts.states[state], at, name].join(' · ')}</p>
       {buyer_id != null && seesClients && (
         <Onward>
-          <Link to="/clients/$person" params={{ person: buyer_id }}>
+          <Link to="/clients/$person" params={{ person: buyer_id }} search={{ part: 'purchases' }}>
             {texts.toClient(name)}
           </Link>
         </Onward>

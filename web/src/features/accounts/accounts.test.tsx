@@ -54,7 +54,7 @@ const person = {
 };
 
 const visit = (more: Record<string, unknown> = {}) =>
-  open('/clients/per_5', {
+  open('/clients/per_5?part=account', {
     '/api/v1/me': me,
     '/api/v1/people/one': person,
     '/api/v1/accounts/one': account,
@@ -110,6 +110,20 @@ it('says what a lost phone means before it takes anything away', async () => {
   expect(sent.map(({ path }) => path)).toEqual(['/api/v1/accounts/reset-second-factor']);
 });
 
+it('asks for the email of a colleague who lost their phone', async () => {
+  const sent = visit({ '/api/v1/people/one': { ...person, is_staff: true } });
+  await press('They lost their phone');
+  await type('The email they sign in with', 'bea@work.example');
+  await press('Take them away');
+  await screen.findByRole('button', { name: 'They lost their phone' });
+  expect(sent).toMatchObject([
+    {
+      path: '/api/v1/accounts/reset-second-factor',
+      input: { person_id: 'per_5', email: 'bea@work.example' },
+    },
+  ]);
+});
+
 it('says who keeps someone out, and lets them in again', async () => {
   const blocked = { reason: 'Asked for it.', by: 'Ana Diaz', at: '2027-01-04T14:00:00Z' };
   const sent = visit({ '/api/v1/accounts/one': { ...account, blocked } });
@@ -125,7 +139,7 @@ it('offers nothing to who may not change it', async () => {
   expect(screen.queryByRole('button', { name: 'Keep them out' })).toBeNull();
   cleanup();
   visit({ '/api/v1/me': { ...ana, permissions: [{ permission: 'people.view' }] } });
-  expect(await screen.findByRole('heading', { name: 'How to reach them' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'What happened' })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Sign-in' })).toBeNull();
 });
 

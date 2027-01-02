@@ -7,18 +7,20 @@ import { clockText, dayText, isDay, momentOn, timeText } from '../../domain/days
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
+import { BookAtDesk } from '../../parts/book-at-desk.tsx';
 import { useOffer } from '../../parts/company.ts';
 import { WithFace } from '../../parts/face.tsx';
-import { LateAtDesk } from '../../parts/fees.tsx';
+import { type AtDesk, FindAtDesk, FoundLine, FoundOne } from '../../parts/find-at-desk.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
+import { can, useMe } from '../../parts/me.ts';
 import { NotesAt } from '../../parts/notes.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
-import { PersonPicker } from '../../parts/person-picker.tsx';
+import { CancelAtDesk } from '../../parts/person-now.tsx';
+import { QuickSale } from '../../parts/quick-sale.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { OldAndNew, Step } from '../../parts/two-steps.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
 import { usePlatform } from '../../platform/platform.ts';
-import { Tick } from '../../ui/field.tsx';
 import { Button, Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
 import { ChangeClass } from './change-class.tsx';
 
@@ -30,30 +32,35 @@ interface About {
   readonly session: Session;
   /** They may do more than say who is there. */
   readonly worksDesk: boolean;
+  /** Opens one of those who come. */
+  readonly onPerson: (person: string) => void;
 }
 
 /** Who comes to one session. */
-export function OneSession({ onBack, ...about }: About & { onBack: () => void }) {
+export function OneSession(about: About) {
   const texts = useMessages().deskPage;
   const language = useLanguage();
   const { nameOf } = useOffer();
   const { nameOf: nameOfOption } = useOfficeOptions();
   const { studio, session, worksDesk } = about;
+  const looksUp = can(useMe(), 'people.view', studio.studio_id);
   const { day, time } = session.when;
   const { studio_id } = studio;
   const { session_id } = session;
   const isPrivate = session.appointment_option_id != null;
   const isOpen = session.state === 'open';
+  const counts = (items: readonly Line[]) => {
+    const here = items.filter(({ state }) => state === 'attended').length;
+    const { booked, kept, plan } = session;
+    return `${texts.booked(booked - kept, plan.capacity + plan.online_capacity)} · ${texts.here(here)}`;
+  };
   return (
     <Section title={nameOfOption(session.appointment_option_id) ?? nameOf(session.service_id)}>
       <p>
         {dayText(day, language)}, {timeText(time, language)}
       </p>
       <Row>
-        <Button quiet onPress={onBack}>
-          {texts.toDay}
-        </Button>
-        {worksDesk && isOpen && !isPrivate && <BookSomeone {...about} />}
+        {worksDesk && looksUp && isOpen && !isPrivate && <BookSomeone {...about} />}
         {session.client_place_id != null && <Address {...about} />}
       </Row>
       <Shown reading={useRead('/api/v1/desk/roster', { studio_id, session_id })}>
@@ -61,16 +68,19 @@ export function OneSession({ onBack, ...about }: About & { onBack: () => void })
           items.length === 0 ? (
             <p>{texts.nobody}</p>
           ) : (
-            <List>
-              {items.map((line) => (
-                <OnePerson
-                  key={line.booking_id}
-                  {...about}
-                  line={line}
-                  canCheckIn={check_in_open}
-                />
-              ))}
-            </List>
+            <>
+              <Note>{counts(items)}</Note>
+              <List>
+                {items.map((line) => (
+                  <OnePerson
+                    key={line.booking_id}
+                    {...about}
+                    line={line}
+                    canCheckIn={check_in_open}
+                  />
+                ))}
+              </List>
+            </>
           )
         }
       </Shown>
@@ -108,7 +118,7 @@ function OnePerson(row: Row1) {
   return (
     <Item actions={<Deeds {...row} />}>
       <WithFace name={line} photo={line.photo}>
-        <strong>{fullName(line)}</strong>
+        <Name {...row} />
         <Note>{facts.filter(Boolean).join(' · ')}</Note>
       </WithFace>
       {line.notes.map((note, place) => (
@@ -118,9 +128,29 @@ function OnePerson(row: Row1) {
   );
 }
 
+/** Opens who it is, for whoever may look people up. */
+function Name({ studio, line, worksDesk, onPerson }: Row1) {
+  const texts = useMessages().deskPage;
+  const looksUp = can(useMe(), 'people.view', studio.studio_id);
+  const name = fullName(line);
+  return worksDesk && looksUp ? (
+    <Button
+      plain
+      said={`${name}: ${texts.openThem}`}
+      onPress={() => {
+        onPerson(line.person_id);
+      }}
+    >
+      {name}
+    </Button>
+  ) : (
+    <strong>{name}</strong>
+  );
+}
+
 function Deeds(row: Row1) {
   const { deskPage: texts, notesPage: notes } = useMessages();
-  const { studio, line, canCheckIn, worksDesk } = row;
+  const { studio, session, line, canCheckIn, worksDesk } = row;
   const input = { studio_id: studio.studio_id, booking_id: line.booking_id };
   const name = fullName(line);
   const { state } = line;
@@ -135,6 +165,18 @@ function Deeds(row: Row1) {
         <ActButton path="/api/v1/desk/undo-check-in" input={input} said={`${texts.undo}: ${name}`}>
           {texts.undo}
         </ActButton>
+      )}
+      {worksDesk && canPay(line) && (
+        <QuickSale
+          studio={studio.studio_id}
+          person={line.person_id}
+          name={name}
+          visit={{
+            booking_id: line.booking_id,
+            service_id: session.service_id,
+            appointment_option_id: session.appointment_option_id ?? null,
+          }}
+        />
       )}
       {!worksDesk && (
         <OpenForm label={notes.title} said={notes.about(name)} title={notes.about(name)} isShow>
@@ -169,6 +211,9 @@ const canUsePass = ({ payment, state, paid_from }: Line): boolean =>
   payment === 'deposit' ||
   (payment === 'bill' && state !== 'late_cancelled') ||
   (payment === 'open' && paid_from == null);
+
+/** They came, or will, and nothing was paid yet. */
+const canPay = ({ payment, paid_from }: Line): boolean => payment === 'open' && paid_from == null;
 
 const canChange = ({ state }: Line, { appointment_option_id }: Session): boolean =>
   state === 'booked' && appointment_option_id == null;
@@ -251,31 +296,10 @@ function Rarer({
           {texts.change}
         </Button>
       )}
-      {isOne(IS_OPEN, state) && <Cancel studio={studio_id} line={line} onDone={onDone} />}
+      {isOne(IS_OPEN, state) && (
+        <CancelAtDesk studio={studio_id} booking={booking_id} state={state} onDone={onDone} />
+      )}
     </>
-  );
-}
-
-function Cancel({
-  studio,
-  line: { booking_id, state },
-  onDone,
-}: {
-  studio: string;
-  line: Line;
-  onDone: () => void;
-}) {
-  const texts = useMessages().deskPage;
-  return (
-    <ActForm
-      path="/api/v1/desk/cancel"
-      submit={texts.cancel}
-      read={(typed) => ({ studio_id: studio, booking_id, forgive: typed.isOn('forgive') })}
-      onDone={onDone}
-    >
-      {state === 'booked' && <LateAtDesk studioId={studio} booking={booking_id} />}
-      <Tick name="forgive" label={texts.forgiveToo} on={false} />
-    </ActForm>
   );
 }
 
@@ -284,7 +308,7 @@ function Move({
   session,
   booking,
   onDone,
-}: Omit<About, 'worksDesk'> & { booking: string; onDone: () => void }) {
+}: Pick<About, 'studio' | 'session'> & { booking: string; onDone: () => void }) {
   const texts = useMessages().deskPage;
   const { staff } = useStaff(studio.studio_id);
   const language = useLanguage();
@@ -339,7 +363,7 @@ function Move({
 }
 
 /** Where the session is held, asked for only when it is needed. */
-function Address({ studio, session }: About) {
+function Address({ studio, session }: Pick<About, 'studio' | 'session'>) {
   const texts = useMessages().deskPage;
   return (
     <OpenForm label={texts.address} isShow>
@@ -369,59 +393,40 @@ function WhereItIs({ studio, session }: { studio: string; session: string }) {
   );
 }
 
-const WHEN_FULL = ['refuse', 'wait', 'add_place'] as const;
-
-/** Finds someone, and books them. */
+/** Finds someone, and books them with one press. */
 function BookSomeone({ studio, session }: About) {
   const texts = useMessages().deskPage;
-  const [person, setPerson] = useState<Schemas['PersonLine']>();
+  const { studio_id } = studio;
+  const [added, setAdded] = useState<string>();
   return (
     <OpenForm label={texts.book}>
-      {(close, cancel) =>
-        person === undefined ? (
+      {(close, cancel) => {
+        const deeds = (found: AtDesk) => (
+          <BookAtDesk studio={studio_id} session={session} person={found.person} onDone={close} />
+        );
+        return (
           <Stack>
-            <PersonPicker label={texts.findPerson} onPick={setPerson} />
+            <FindAtDesk
+              studio={studio_id}
+              label={texts.findPerson}
+              isFirst
+              deeds={deeds}
+              onAdded={setAdded}
+            >
+              {added !== undefined && (
+                <FoundOne studio={studio_id} person={added}>
+                  {(found) => (
+                    <List>
+                      <FoundLine found={found}>{deeds(found)}</FoundLine>
+                    </List>
+                  )}
+                </FoundOne>
+              )}
+            </FindAtDesk>
             <Row>{cancel}</Row>
           </Stack>
-        ) : (
-          <ActForm
-            path="/api/v1/desk/book"
-            submit={texts.book}
-            read={(typed) => ({
-              studio_id: studio.studio_id,
-              session_id: session.session_id,
-              person_id: person.person_id,
-              attendance: null,
-              pass_id: null,
-              pays_at_desk: typed.isOn('pays_at_desk'),
-              when_full: WHEN_FULL.find((one) => one === typed.text('when_full')) ?? 'refuse',
-            })}
-            onDone={() => {
-              setPerson(undefined);
-              close();
-            }}
-            more={
-              <Button
-                quiet
-                onPress={() => {
-                  setPerson(undefined);
-                }}
-              >
-                {texts.other}
-              </Button>
-            }
-          >
-            <strong>{fullName(person)}</strong>
-            <Tick name="pays_at_desk" label={texts.paysHere} on={false} />
-            <SelectField
-              name="when_full"
-              label={texts.whenFull}
-              value="refuse"
-              choices={WHEN_FULL.map((one) => [one, texts.full[one]])}
-            />
-          </ActForm>
-        )
-      }
+        );
+      }}
     </OpenForm>
   );
 }

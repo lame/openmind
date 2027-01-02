@@ -782,6 +782,21 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "ChangeDeskComputer": {
+   "is": "fields",
+   "of": {
+    "lock_minutes": {
+     "is": "whole",
+     "least": 5,
+     "most": 60
+    },
+    "name": {
+     "is": "line",
+     "least": 1,
+     "most": 80
+    }
+   }
+  },
   "ChangeDiscount": {
    "is": "fields",
    "of": {
@@ -2159,6 +2174,20 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "DropStarted": {
+   "is": "fields",
+   "of": {
+    "about": {
+     "is": "line",
+     "most": 80
+    },
+    "version": {
+     "is": "whole",
+     "least": 0,
+     "most": 4294967295
+    }
+   }
+  },
   "EndPayTerms": {
    "is": "fields",
    "of": {
@@ -2692,6 +2721,25 @@ export const rules: Rules = { kinds, ...{
      "is": "whole",
      "least": 0,
      "most": 65535
+    }
+   }
+  },
+  "KeepStarted": {
+   "is": "fields",
+   "of": {
+    "about": {
+     "is": "line",
+     "most": 80
+    },
+    "step": {
+     "is": "whole",
+     "least": 1,
+     "most": 20
+    },
+    "version": {
+     "is": "whole",
+     "least": 0,
+     "most": 4294967295
     }
    }
   },
@@ -3895,6 +3943,21 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "RegisterDeskComputer": {
+   "is": "fields",
+   "of": {
+    "lock_minutes": {
+     "is": "whole",
+     "least": 5,
+     "most": 60
+    },
+    "name": {
+     "is": "line",
+     "least": 1,
+     "most": 80
+    }
+   }
+  },
   "ReleasePay": {
    "is": "fields",
    "of": {
@@ -3956,6 +4019,16 @@ export const rules: Rules = { kinds, ...{
     "message": {
      "is": "lines",
      "most": 1000
+    }
+   }
+  },
+  "ResetSecondFactor": {
+   "is": "fields",
+   "of": {
+    "email": {
+     "is": "kind",
+     "kind": "email",
+     "maybe": true
     }
    }
   },
@@ -4320,6 +4393,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "SetDeskPin": {
+   "is": "fields",
+   "of": {
+    "pin": {
+     "is": "kind",
+     "kind": "desk_pin"
+    }
+   }
+  },
   "SetDeskRules": {
    "is": "fields",
    "of": {
@@ -4429,6 +4511,18 @@ export const rules: Rules = { kinds, ...{
     "language": {
      "is": "kind",
      "kind": "language"
+    }
+   }
+  },
+  "SetMyFavorites": {
+   "is": "fields",
+   "of": {
+    "keys": {
+     "is": "list",
+     "of": {
+      "is": "kind",
+      "kind": "slug"
+     }
     }
    }
   },
@@ -5079,6 +5173,15 @@ export const rules: Rules = { kinds, ...{
     }
    }
   },
+  "UnlockDesk": {
+   "is": "fields",
+   "of": {
+    "pin": {
+     "is": "kind",
+     "kind": "desk_pin"
+    }
+   }
+  },
   "UpdateMe": {
    "is": "fields",
    "of": {
@@ -5252,6 +5355,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "BlockSignIn"
   },
+  "/api/v1/accounts/reset-second-factor": {
+   "is": "shared",
+   "name": "ResetSecondFactor"
+  },
   "/api/v1/agents/allow": {
    "is": "shared",
    "name": "AllowAgent"
@@ -5319,6 +5426,22 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/auth/authenticator/confirm": {
    "is": "shared",
    "name": "ConfirmAuthenticator"
+  },
+  "/api/v1/auth/desk/computers/change": {
+   "is": "shared",
+   "name": "ChangeDeskComputer"
+  },
+  "/api/v1/auth/desk/computers/register": {
+   "is": "shared",
+   "name": "RegisterDeskComputer"
+  },
+  "/api/v1/auth/desk/pin/set": {
+   "is": "shared",
+   "name": "SetDeskPin"
+  },
+  "/api/v1/auth/desk/unlock": {
+   "is": "shared",
+   "name": "UnlockDesk"
   },
   "/api/v1/auth/email/finish": {
    "is": "shared",
@@ -5720,6 +5843,10 @@ export const rules: Rules = { kinds, ...{
    "is": "shared",
    "name": "EraseMe"
   },
+  "/api/v1/me/favorites/set": {
+   "is": "shared",
+   "name": "SetMyFavorites"
+  },
   "/api/v1/me/forms/sign": {
    "is": "shared",
    "name": "SignForm"
@@ -5939,6 +6066,14 @@ export const rules: Rules = { kinds, ...{
   "/api/v1/sites/session/start": {
    "is": "shared",
    "name": "StartSiteSignIn"
+  },
+  "/api/v1/started/drop": {
+   "is": "shared",
+   "name": "DropStarted"
+  },
+  "/api/v1/started/keep": {
+   "is": "shared",
+   "name": "KeepStarted"
   },
   "/api/v1/studios/booking-rules/set": {
    "is": "shared",

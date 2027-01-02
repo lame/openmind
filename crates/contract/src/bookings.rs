@@ -18,6 +18,8 @@ use openmind_core::telling::EARLIEST_REMINDER_HOURS;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::forms::MissingForm;
+use crate::people::PersonLine;
 use crate::problem::ProblemCode;
 use crate::saved_cards::SavedCard;
 use crate::schedule::When;
@@ -381,6 +383,43 @@ pub struct Visit {
     pub late: Option<LateCost>,
     /// Set when it is at the client's place.
     pub client_place_id: Option<Id<ClientPlace>>,
+}
+
+/// Whoever stands at the desk now: those a search finds, or one person. One of the two is given.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FindAtDesk {
+    pub studio_id: Id<Studio>,
+    /// The start of a name, an email, or the end of a phone number. At least two letters.
+    #[serde(default)]
+    pub search: Option<String>,
+    #[serde(default)]
+    pub person_id: Option<Id<Person>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct AtDesk {
+    /// Those who fit best, at most six.
+    pub items: Vec<PersonAtDesk>,
+}
+
+/// A person with what the desk needs to know of them right now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct PersonAtDesk {
+    pub person: PersonLine,
+    /// Only those that can be used now.
+    pub passes: Vec<PassInfo>,
+    /// In this studio, from the start of today until a week from now. The soonest first.
+    pub bookings: Vec<BookingAtDesk>,
+    /// What they still have to sign before what they have booked.
+    pub missing_forms: Vec<MissingForm>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BookingAtDesk {
+    pub visit: Visit,
+    /// They can be checked in now.
+    pub check_in_open: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

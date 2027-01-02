@@ -118,9 +118,31 @@ test('a client buys visits, books with one and cancels', async ({
   await expect(page.getByText('Nothing is booked.')).toBeVisible();
 });
 
-test('the owner signs in with a second step', async ({ page, hands, studio, hasTouch }) => {
-  const { email, nextCode } = studio.owner;
+test('the owner stops half way, signs in again with a second step, and goes on', async ({
+  page,
+  hands,
+  studio,
+  hasTouch,
+}) => {
+  const { email, nextCode, cookie } = studio.owner;
   const ana = visitor({ page, studio, hasTouch }, hands, email);
+  const [name = '', value = ''] = cookie().split(/=(.*)/s);
+  const secret = { name, value, url: studio.origin, secure: true, httpOnly: true };
+  await page.context().addCookies([secret]);
+  await page.goto('/settings/products');
+  await hands.press(button(page, 'Add something to sell'));
+  await page.getByLabel('What it is').selectOption('retail');
+  await ana.check('the first step of something to sell');
+  await hands.type(page.getByLabel('Name', { exact: true }), 'Cork mat');
+  await hands.press(button(page, 'Next'));
+  await expect(page.getByRole('heading', { name: 'Step 2 of 3: Price and terms' })).toBeFocused();
+  await hands.type(page.getByLabel('Price, in USD'), '48');
+  await ana.check('the second step of something to sell');
+  await hands.press(button(page, 'Go on later'));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Another device knows nothing of this one.
+  await page.context().clearCookies();
   await page.goto('/sign-in');
   await hands.type(page.getByLabel('Email'), email);
   await hands.press(button(page, 'Email me a code'));
@@ -136,9 +158,22 @@ test('the owner signs in with a second step', async ({ page, hands, studio, hasT
   await ana.check('the second step');
   await hands.type(second, nextCode());
   await hands.press(button(page, 'Continue'));
-  // Staff who came for nothing in particular see their day.
-  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  // Whoever leads and came for nothing in particular sees what waits for them.
+  await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeVisible();
   await page.goto(`/today?day=${studio.day}`);
-  await expect(page.getByText(/Morning flow/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Morning flow: Who comes/ })).toBeVisible();
   await ana.check('today');
+
+  await page.goto('/home');
+  await ana.check('home');
+  await hands.press(page.getByRole('link', { name: 'Something new to sell' }));
+  await expect(page.getByText(/You began this/)).toBeVisible();
+  await expect(page.getByLabel('Price, in USD')).toHaveValue('48');
+  await hands.press(button(page, 'Next'));
+  await hands.press(page.getByRole('dialog').getByRole('button', { name: 'Save' }));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText('Cork mat')).toBeVisible();
+  await page.goto('/home');
+  await expect(page.getByRole('heading', { name: 'Favorites' })).toBeVisible();
+  await expect(page.getByText('Started and not finished')).toHaveCount(0);
 });

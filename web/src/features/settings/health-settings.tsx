@@ -1,8 +1,11 @@
+import { Link } from '@tanstack/react-router';
 import type { Schemas } from '../../api/client.ts';
 import { useRead } from '../../api/hooks.ts';
 import { momentText } from '../../domain/days.ts';
 import { sizeText } from '../../domain/size.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
+import { partsOf } from '../../parts/destinations.ts';
+import { useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Alert, Facts, Item, List, Note, Section } from '../../ui/page.tsx';
 
@@ -23,7 +26,7 @@ export function HealthSettings() {
 function Found({ health }: { health: Health }) {
   const texts = useMessages().healthPage;
   const language = useLanguage();
-  const { backup_at, ledger_at, database_bytes, database_percent, work } = health;
+  const { backup_at, ledger_at, database_bytes, database_percent, work, unsent } = health;
   const { sending_waits, sending_late_minutes, sending_failed } = health;
   return (
     <>
@@ -45,7 +48,43 @@ function Found({ health }: { health: Health }) {
           [texts.facts.database, texts.full(sizeText(database_bytes, language), database_percent)],
         ]}
       />
+      {unsent.length > 0 && <NotSent unsent={unsent} />}
       {work.length > 0 && <Unwell work={work} />}
+    </>
+  );
+}
+
+const PAGES = {
+  cards: '/settings/payments',
+  mail: '/settings/variables',
+  texts: '/settings/texts',
+  marketing: '/settings/variables',
+  apps: '/settings/connections',
+  websites: '/settings/websites',
+  others: null,
+} as const satisfies Record<Health['unsent'][number]['what'], string | null>;
+
+function NotSent({ unsent }: Pick<Health, 'unsent'>) {
+  const mayOpen = new Set<string | null>(partsOf('settings', useMe()).map(({ to }) => to));
+  const texts = useMessages().healthPage;
+  const language = useLanguage();
+  return (
+    <>
+      <h3>{texts.unsentTitle}</h3>
+      <List>
+        {unsent.map(({ what, waits, given_up, given_up_at }) => (
+          <Item key={what}>
+            <span>{texts.kinds[what]}</span>
+            {given_up_at != null && (
+              <Note>{texts.givenUp(given_up, momentText(given_up_at, language))}</Note>
+            )}
+            {waits > 0 && <Note>{texts.stillTried(waits)}</Note>}
+            {PAGES[what] != null && mayOpen.has(PAGES[what]) && (
+              <Link to={PAGES[what]}>{texts.look}</Link>
+            )}
+          </Item>
+        ))}
+      </List>
     </>
   );
 }
@@ -54,7 +93,7 @@ function Unwell({ work }: Pick<Health, 'work'>) {
   const texts = useMessages().healthPage;
   return (
     <>
-      <h3>{texts.workTitle}</h3>
+      <h2>{texts.workTitle}</h2>
       <List>
         {work.map(({ name, late_minutes, faults_in_a_row }) => (
           <Item key={name}>

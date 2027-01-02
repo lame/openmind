@@ -111,15 +111,13 @@ it('sells gift cards by what they are worth', async () => {
 it('takes credit that is enough, or some of it', async () => {
   const enough = { ...desk, '/api/v1/desk/sale': unpaid, '/api/v1/people/credit': credit(5_000) };
   const sent = open('/sales/ord_1', enough);
-  await screen.findByRole('option', { name: 'Their credit' });
-  fireEvent.change(screen.getByLabelText('How they paid'), { target: { value: 'credit' } });
-  await press('They paid $50.00');
+  await press('Their credit');
   expect(inputs(sent, PAY)).toMatchObject([{ payments: [{ with: 'credit', amount: 5_000 }] }]);
   cleanup();
   const some = open('/sales/ord_1', { ...enough, '/api/v1/people/credit': credit(2_000) });
-  await press('They paid in several ways');
+  await press('Several ways');
   expect(await screen.findByText('They have $20.00 of credit.')).toBeTruthy();
-  expect(screen.queryByRole('option', { name: 'Their credit' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Their credit' })).toBeNull();
   await type('Their credit', '20');
   await type('Cash', '30');
   await pressLast('They paid $50.00');

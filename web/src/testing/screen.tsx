@@ -25,7 +25,15 @@ export const refused = (
   params: Record<string, string | number> = {},
 ) => Response.json({ code, status: 409, reference: 'ref_1', fields, params }, { status: 409 });
 
-const COUNTS = '/api/v1/browsers/note';
+/**
+ * What pages send by themselves: every page counts its browser, and a long form is kept with each of
+ * its steps. Only the tests of that ask about it.
+ */
+const BY_THEMSELVES = [
+  '/api/v1/browsers/note',
+  '/api/v1/started/keep',
+  '/api/v1/started/drop',
+] as const;
 
 /** The connection is lost. */
 export const LOST = Symbol('lost');
@@ -40,6 +48,7 @@ export const harbour: Schemas['Instance'] = {
   api: { oldest: 1, newest: 1 },
   connection: 'post_quantum',
   features: [],
+  desk_computer: false,
 };
 
 export const ana: Schemas['Me'] = {
@@ -52,6 +61,7 @@ export const ana: Schemas['Me'] = {
   needs_second_factor: false,
   second_ways: [],
   strong: false,
+  has_desk_pin: false,
 };
 
 export const noPasskeys: Platform['passkeys'] = {
@@ -129,18 +139,21 @@ function reply(answer: unknown): Promise<Response> {
   return Promise.resolve(answer instanceof Response ? answer.clone() : Response.json(answer));
 }
 
+/** What a test says for an address, or for the path of it. */
+const answerAt = (all: Answers, at: string): unknown =>
+  all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found');
+
 /** A made-up server, and what it is sent. */
 export function server(all: Answers): { readonly send: typeof fetch; readonly sent: Sent[] } {
   const sent: Sent[] = [];
   const send = (path: RequestInfo | URL, request?: RequestInit): Promise<Response> => {
     const at = typeof path === 'string' ? path : '';
-    // Every page counts its browser by itself. Only the test of that asks about it.
-    if (request?.method === 'POST' && (at !== COUNTS || COUNTS in all)) {
+    const isQuiet = BY_THEMSELVES.some((one) => one === at) && !(at in all);
+    if (request?.method === 'POST' && !isQuiet) {
       const input: unknown = JSON.parse(typeof request.body === 'string' ? request.body : 'null');
       sent.push({ path: at, input, key: new Headers(request.headers).get('Idempotency-Key') });
     }
-    const answer = next(all[at] ?? all[at.split('?')[0] ?? ''] ?? refused('not_found'));
-    return reply(answer);
+    return reply(isQuiet ? { version: 1 } : next(answerAt(all, at)));
   };
   return { send, sent };
 }
@@ -170,6 +183,7 @@ export function open(
     '/api/v1/browsers': { clients: 'warn', items: [] },
     '/api/v1/change-sets': { items: [] },
     '/api/v1/outages': { items: [] },
+    '/api/v1/started': { items: [] },
     '/api/v1/me/bills': { items: [] },
     '/api/v1/me/photos': { items: [] },
     '/api/v1/me/memberships': { items: [] },
@@ -223,12 +237,18 @@ export async function type(label: string, text: string): Promise<void> {
   fireEvent.change(field, { target: { value: text } });
 }
 
-export async function press(name: string): Promise<void> {
+export async function press(name: string | RegExp): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name }));
 }
 
 export const alertText = async (): Promise<string | null> =>
   (await screen.findByRole('alert')).textContent;
+
+/** Goes on with the next step of a long form. */
+export async function goOn(step: number): Promise<void> {
+  await press('Next');
+  await screen.findByRole('heading', { name: new RegExp(`^Step ${step} of `) });
+}
 
 /** The same, where the page behind a dialog has a button of that name too. */
 export async function pressLast(name: string): Promise<void> {

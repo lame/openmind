@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
+use std::slice;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -15,7 +16,7 @@ use openmind_ports::repos::passes::{HeldUse, NamedPass, NewPass, PassRepo, UseRo
 use serde::Deserialize;
 
 use super::SqlRepos;
-use crate::columns::{at, chosen, first, json, maybe_parsed, number, parsed, time, word};
+use crate::columns::{as_json, at, chosen, first, json, maybe_parsed, number, parsed, time, word};
 
 /// A pass is only held by bookings that did not give it back, so only their days count.
 macro_rules! passes {
@@ -145,6 +146,30 @@ fn pass(row: &dyn Row) -> Result<NamedPass, DbFault> {
 }
 
 impl<S: Sql> SqlRepos<'_, S> {
+    /// All but those that were taken back, or only those in one state.
+    fn passes_of(
+        &self,
+        people: &[Id<Person>],
+        state: Option<PassState>,
+    ) -> Result<Vec<NamedPass>, DbFault> {
+        self.0.rows(
+            passes!(
+                "WHERE e.person_id IN (SELECT value FROM json_each(?1))
+                   AND e.state <> 'void' AND (?2 IS NULL OR e.state = ?2)
+                 ORDER BY e.created_at, e.entitlement_id"
+            ),
+            &[
+                as_json(people)?,
+                state
+                    .as_ref()
+                    .map(word)
+                    .transpose()?
+                    .unwrap_or(SqlValue::Null),
+            ],
+            pass,
+        )
+    }
+
     fn with_coverage(&self, mut pass: NamedPass) -> Result<NamedPass, DbFault> {
         pass.facts.covers = self.0.rows(
             "SELECT service_id, service_tag_id, appointment_option_id, studio_id
@@ -167,17 +192,15 @@ impl<S: Sql> SqlRepos<'_, S> {
 
 impl<S: Sql> PassRepo for SqlRepos<'_, S> {
     fn of(&self, person: &Id<Person>) -> Result<Vec<NamedPass>, DbFault> {
-        let found = self.0.rows(
-            passes!(
-                "WHERE e.person_id = ? AND e.state <> 'void' ORDER BY e.created_at, e.entitlement_id"
-            ),
-            &[person.as_str().into()],
-            pass,
-        )?;
+        let found = self.passes_of(slice::from_ref(person), None)?;
         found
             .into_iter()
             .map(|pass| self.with_coverage(pass))
             .collect()
+    }
+
+    fn active_of(&self, people: &[Id<Person>]) -> Result<Vec<NamedPass>, DbFault> {
+        self.passes_of(people, Some(PassState::Active))
     }
 
     fn get(&self, id: &Id<Pass>) -> Result<Option<NamedPass>, DbFault> {

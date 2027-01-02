@@ -8,13 +8,12 @@ use openmind_contract::team::{
     ArchiveRole, ChangeRole, CreateRole, CustomRoleInfo, GiveRole, GivenRole, HeldRole as Shown,
     NamedRole, RoleChoice, RoleCreated, RoleGiven, Roles, TakeRole, Team, TeamMember,
 };
-use openmind_contract::typed::Held;
 use openmind_core::access::{Actor, HeldRole, Need, Permission, Role, RoleAt, Scope};
-use openmind_core::contact::Email;
 use openmind_core::id::{CustomRole, Id, Person, Studio};
 use openmind_core::role::{CannotGive, may_give};
 use openmind_ports::database::DbFault;
 use openmind_ports::decide::About;
+use openmind_ports::effects::Notice;
 use openmind_ports::repos::team::{CustomRoleRow, Grant, NewGrant};
 use openmind_ports::repos::{DomainEvent, Repos, Saved};
 use schemars::JsonSchema;
@@ -23,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, RuledBy, Stop};
 use crate::contacts::end_with_role;
 use crate::form::Form;
-use crate::letting_in::open_only_with;
+use crate::letting_in::{open_only_with, own_email};
 
 fn sees() -> Need {
     Need::Can(Permission::RolesEdit, Scope::Company)
@@ -338,18 +337,6 @@ fn takes_email(held: &[RoleAt], new: &RoleAt) -> bool {
     held.is_empty() || is_for_owner(new) && !held.iter().any(is_for_owner)
 }
 
-fn own_email(
-    typed: &impl Held<Value = Option<Email>>,
-    is_needed: bool,
-) -> Result<Option<Email>, Refusal> {
-    match (Form::default().take("email", typed)?, is_needed) {
-        (Some(email), true) => Ok(Some(email)),
-        (None, true) => Err(Refusal::fields(&[("email", FieldCode::Missing)])),
-        (Some(_), false) => Err(Refusal::fields(&[("email", FieldCode::WrongForm)])),
-        (None, false) => Ok(None),
-    }
-}
-
 impl Command for GiveRole {
     type Done = RoleGiven;
     const FACTS: Facts = Facts {
@@ -408,7 +395,7 @@ impl Command for GiveRole {
         }
         let email = own_email(&self.email, takes_email(&held, &role))?;
         if let Some(email) = email {
-            open_only_with(person, &email, repos, ask)?;
+            open_only_with(person, &email, &Notice::WorksHere, (repos, ask))?;
         }
         let grant = NewGrant {
             id: ask.new_id()?,
@@ -486,6 +473,8 @@ impl Command for TakeRole {
         repos.team().take(&grant.id, ask.now)?;
         if repos.people().roles(&grant.person)?.is_empty() {
             end_with_role(&grant.person, repos, ask)?;
+            // It would count again with a later role.
+            repos.desk_computers().remove_pin(&grant.person)?;
         }
         let event = DomainEvent::RoleTaken {
             person: grant.person.clone(),

@@ -7,6 +7,7 @@ use openmind_core::locale::Locale;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::bookings::PassInfo;
 use crate::typed::{Line, Typed, or_blank};
 
 /// Everyone who is not archived, by family name. With `search`, those who fit best, archived or not.
@@ -19,6 +20,12 @@ pub struct ListPeople {
     /// Only those who have this tag. Not together with `search`.
     #[serde(default)]
     pub tag_id: Option<Id<Tag>>,
+    /// Leaves out whoever works here. Only for the whole list: a search or a tag finds everyone.
+    #[serde(default)]
+    pub without_staff: bool,
+    /// Each line also gets what they come with, and when they last came.
+    #[serde(default)]
+    pub at_a_glance: bool,
     /// The `next` of the page before.
     #[serde(default)]
     pub after: Option<Id<Person>>,
@@ -46,6 +53,19 @@ pub struct PersonLine {
     pub archived: bool,
     /// Where the app loads their photo from, if there is one. No program can.
     pub photo: Option<String>,
+    /// Only in a list that was asked for with `at_a_glance`.
+    pub glance: Option<Glance>,
+}
+
+/// What one wants to know of a client before opening their page.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Glance {
+    /// Those they can come with today, the oldest first. Not one that is used up, paused or still to
+    /// begin: all of them are in the passes of that person.
+    pub passes: Vec<PassInfo>,
+    /// The day, at the studio. Also from the system before this one.
+    #[schemars(with = "Option<String>")]
+    pub last_visit: Option<Date>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

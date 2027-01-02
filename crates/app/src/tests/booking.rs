@@ -34,6 +34,10 @@ impl Desk {
              VALUES ('per_00000000050000000000000000', 'Eve', 'Hill', 'active', 0, 0),
                ('per_00000000060000000000000000', 'Flo', 'Ives', 'active', 0, 0),
                ('per_00000000070000000000000000', 'Gus', 'Hill', 'active', 0, 0);
+             INSERT INTO person_words (word, person_id)
+             VALUES ('eve', 'per_00000000050000000000000000'),
+               ('flo', 'per_00000000060000000000000000'),
+               ('gus', 'per_00000000070000000000000000');
              INSERT INTO products
              VALUES ('prd_00000000010000000000000000', 'mer_00000000010000000000000000', 'pack',
                '{"en":{"name":"Ten classes"}}',

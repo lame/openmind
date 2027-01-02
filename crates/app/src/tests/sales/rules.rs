@@ -7,7 +7,7 @@ use super::*;
 use crate::products::ListAtDesk;
 
 /// A second studio of the same owner, where the front desk is Cy's.
-const SECOND: &str = "INSERT INTO studios VALUES
+pub const SECOND: &str = "INSERT INTO studios VALUES
    ('stu_00000000020000000000000000', 'both', 'mer_00000000010000000000000000', 'y', 'Y',
     'America/New_York', 'en', '{}', 'open', 0, 1);";
 

@@ -29,11 +29,15 @@ import {
   More,
   Select,
   TextArea,
+  Tick,
   toWrong,
   FileInput,
 } from '../ui/field.tsx';
 import { Alert, Button, Row } from '../ui/page.tsx';
+import { isInStep, stepOfWrong } from '../ui/step-of.ts';
+import { useKept } from './kept.tsx';
 import { type Check, type Marks, nameOf, placesOf, useLive } from './live-check.ts';
+import type { Steps } from './steps.tsx';
 
 /** What the server found wrong, by the name of the field. */
 const Wrong = createContext<ReadonlyMap<string, string>>(new Map());
@@ -170,6 +174,86 @@ function useNeeded(
 
 const NOTHING: Check = () => [];
 
+/** An answer can take a while, and whoever went on meanwhile must not be moved. */
+const isStillAt = (from: Element): boolean => {
+  const at = document.activeElement;
+  return at === from || at === document.body;
+};
+
+const NO_STEPS: Pick<Steps, 'at' | 'onShow'> = { at: 0, onShow: () => undefined };
+
+/**
+ * After a try to send, goes to the first field that something is wrong with. It may be in another
+ * step than the one that is open.
+ */
+function useGoingToWrong(
+  place: RefObject<HTMLFormElement | null>,
+  isWrong: boolean,
+  steps: Steps | undefined,
+) {
+  // Where the person was when they sent it, until they type on.
+  const sentFrom = useRef<Element | null>(null);
+  const isOnTheWay = useRef(false);
+  const { at, onShow } = steps ?? NO_STEPS;
+  useEffect(() => {
+    const from = sentFrom.current;
+    const form = place.current;
+    if (from === null || !isWrong || form === null) {
+      return;
+    }
+    // What had the focus may be hidden since its step was left.
+    const mayMove = isOnTheWay.current || isStillAt(from);
+    const step = stepOfWrong(form) ?? at;
+    isOnTheWay.current = mayMove && step !== at;
+    if (isOnTheWay.current) {
+      // The field can be reached once its step is open, so this comes here again.
+      onShow(step);
+      return;
+    }
+    sentFrom.current = null;
+    if (mayMove) {
+      toWrong(form);
+    }
+  });
+  return useCallback((from: Element | null) => {
+    sentFrom.current = from;
+  }, []);
+}
+
+/** Sends the form, or goes on with its next step, and what else can be done. */
+function FormButtons({
+  submit,
+  isBusy,
+  steps,
+  onLater,
+  more,
+}: {
+  submit: string;
+  isBusy: boolean;
+  steps: Steps | undefined;
+  onLater: () => void;
+  more: ReactNode;
+}) {
+  const texts = useMessages().steps;
+  return (
+    <Row>
+      <Button busy={isBusy}>{steps?.isLast === false ? texts.next : submit}</Button>
+      {steps !== undefined && !steps.isFree && steps.at > 0 && (
+        <Button quiet busy={isBusy} onPress={steps.onBack}>
+          {texts.back}
+        </Button>
+      )}
+      {steps?.canWait === true ? (
+        <Button quiet busy={isBusy} onPress={onLater}>
+          {texts.later}
+        </Button>
+      ) : (
+        more
+      )}
+    </Row>
+  );
+}
+
 /** A form that sends one action. Its fields have the names that the server uses. */
 export function Form({
   acting,
@@ -180,6 +264,7 @@ export function Form({
   onSend,
   onTyped,
   more,
+  steps,
   children,
 }: {
   acting: Pick<Acting<ActPath>, 'busy' | 'failure'>;
@@ -195,6 +280,8 @@ export function Form({
   onTyped?: (() => void) | undefined;
   /** Other things to do, next to the main button. */
   more?: ReactNode;
+  /** Where one is, in a long form that is filled in step by step. */
+  steps?: Steps | undefined;
   children: ReactNode;
 }) {
   const messages = useMessages();
@@ -221,27 +308,15 @@ export function Form({
   ]);
   const isMended = isStopped ? live.shown.size === 0 : all.size > 0 && told.length === 0;
   const heard = useSaidAloud(place, live.latest, wrong);
-  // Where the person was when they sent it, until they type on.
-  const sentFrom = useRef<Element | null>(null);
-  useEffect(() => {
-    const from = sentFrom.current;
-    if (from === null || acting.busy || failure === undefined || place.current === null) {
-      return;
-    }
-    sentFrom.current = null;
-    const at = document.activeElement;
-    // An answer can take a while, and whoever went on meanwhile must not be moved.
-    if (at === from || at === document.body) {
-      toWrong(place.current);
-    }
-  });
+  const setSentFrom = useGoingToWrong(place, !acting.busy && failure !== undefined, steps);
+  const isBusy = acting.busy || steps?.isBusy === true;
   return (
     <form
       ref={place}
       noValidate
       onInput={(event) => {
         onTyped?.();
-        sentFrom.current = null;
+        setSentFrom(null);
         const name = nameOf(event.target);
         if (name !== null) {
           setChanged({ since: acting.failure, changed: isMine ? [...changed, name] : [name] });
@@ -254,11 +329,17 @@ export function Form({
       }}
       onSubmit={(event) => {
         event.preventDefault();
-        sentFrom.current = document.activeElement;
-        const isRight = live.onTry();
+        const form = event.currentTarget;
+        setSentFrom(document.activeElement);
+        const isNext = steps?.isLast === false;
+        // What is in the other steps is looked at when all of it is sent.
+        const isRight = live.onTry(isNext ? (name) => isInStep(form, steps.at, name) : undefined);
         setIsStopped(!isRight);
-        if (isRight) {
-          onSend(typed(new FormData(event.currentTarget)));
+        if (isRight && isNext) {
+          setSentFrom(null);
+          steps.onNext(form);
+        } else if (isRight) {
+          onSend(typed(new FormData(form)));
         }
       }}
     >
@@ -271,10 +352,17 @@ export function Form({
       </Showers>
       <Heard>{heard}</Heard>
       <Failed failure={isMended ? undefined : failure} />
-      <Row>
-        <Button busy={acting.busy}>{submit}</Button>
-        {more}
-      </Row>
+      <FormButtons
+        submit={submit}
+        isBusy={isBusy}
+        steps={steps}
+        onLater={() => {
+          if (place.current !== null) {
+            steps?.onLater(place.current);
+          }
+        }}
+        more={more}
+      />
     </form>
   );
 }
@@ -292,6 +380,11 @@ function useStanding({ name, required = false }: { name: string; required?: bool
   return { wrong: useWrongIn(name), required: required || needed.includes(name) };
 }
 
+/** What was typed on another day comes before what would stand there. */
+function useTextKept<V>({ name, value }: { name: string; value?: V }) {
+  return { value: useKept(name)?.[0] ?? value };
+}
+
 /** Fields under a title that opens them, and one that is wrong opens it too. */
 export function MoreFields({
   fields,
@@ -302,17 +395,25 @@ export function MoreFields({
 }
 
 export const TextField = (facts: ComponentProps<typeof Input>) => (
-  <Input {...facts} {...useStanding(facts)} />
+  <Input {...facts} {...useStanding(facts)} {...useTextKept(facts)} />
 );
 export const FileField = (facts: ComponentProps<typeof FileInput>) => (
   <FileInput {...facts} {...useStanding(facts)} />
 );
 export const LongTextField = (facts: ComponentProps<typeof TextArea>) => (
-  <TextArea {...facts} {...useStanding(facts)} />
+  <TextArea {...facts} {...useStanding(facts)} {...useTextKept(facts)} />
 );
-export const SelectField = (facts: ComponentProps<typeof Select>) => (
-  <Select {...facts} {...useStanding(facts)} />
-);
-export const ChoicesField = (facts: ComponentProps<typeof Choices>) => (
-  <Choices {...facts} {...useStanding(facts)} />
-);
+export const SelectField = (facts: ComponentProps<typeof Select>) => {
+  const kept = useKept(facts.name)?.[0];
+  // What was picked may be gone since.
+  const isThere = facts.choices.some(([value]) => value === kept);
+  return <Select {...facts} {...useStanding(facts)} {...(isThere && { value: kept })} />;
+};
+export const ChoicesField = (facts: ComponentProps<typeof Choices>) => {
+  const chosen = useKept(facts.name) ?? facts.chosen;
+  return <Choices {...facts} {...useStanding(facts)} chosen={chosen} />;
+};
+export const TickField = (facts: ComponentProps<typeof Tick>) => {
+  const kept = useKept(facts.name);
+  return <Tick {...facts} on={kept === undefined ? facts.on : kept.length > 0} />;
+};

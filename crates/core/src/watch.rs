@@ -106,6 +106,27 @@ impl Trouble {
     }
 }
 
+/// What kind of thing goes out to another service. What matters most comes first.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Outgoing {
+    /// Payments, refunds and saved cards.
+    Cards,
+    /// Emails that people asked for or wait for.
+    Mail,
+    Texts,
+    /// News and offers.
+    Marketing,
+    /// Changes in connected apps.
+    Apps,
+    /// News for a website of the studio's own.
+    Websites,
+    /// Files, videos, live rooms and the rest.
+    Others,
+}
+
 /// What is known of an installation now. Only numbers, so nothing about a person fits in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Seen {

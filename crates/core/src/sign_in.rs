@@ -55,6 +55,8 @@ pub enum Proof {
     Passkey,
     Authenticator,
     RecoveryCode,
+    /// A PIN at a computer that the studio trusts. It opens the work at the desk, and never more.
+    DeskPin,
 }
 
 /// How many factors a sign-in showed.
@@ -69,7 +71,8 @@ impl Proof {
     pub fn factors(self) -> Factors {
         match self {
             Self::Passkey | Self::Authenticator | Self::RecoveryCode => Factors::Two,
-            Self::EmailCode | Self::Password | Self::Outside => Factors::One,
+            // A PIN counts only together with its computer, where `desk_computer` decides.
+            Self::EmailCode | Self::Password | Self::Outside | Self::DeskPin => Factors::One,
         }
     }
 }
@@ -288,6 +291,7 @@ mod tests {
             (Proof::Passkey, Factors::Two),
             (Proof::Authenticator, Factors::Two),
             (Proof::RecoveryCode, Factors::Two),
+            (Proof::DeskPin, Factors::One),
         ] {
             assert_eq!(proof.factors(), expected, "{proof:?}");
         }

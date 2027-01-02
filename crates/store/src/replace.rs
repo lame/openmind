@@ -26,13 +26,14 @@ use crate::exchange;
 use crate::ledger;
 use crate::migrations::{self, MigrateFault};
 use crate::repos::SqlStore;
+use crate::repos::effects::lanes_of;
 use crate::repos::{STANDS_STILL, SqlRepos};
 use today::Today;
 
 mod today;
 
 /// What a held effect says of itself. Nothing else writes this.
-const RESTORED: &str = "restored";
+pub(crate) const RESTORED: &str = "restored";
 /// Whoever lets a message go gives it at least this long.
 const TO_GO_OUT_MS: i64 = 24 * 3_600_000;
 /// More than may have happened since the copy was made, where nobody can tell.
@@ -94,15 +95,21 @@ fn note_restore(tx: &impl Sql, manifest: &Manifest, now: Timestamp) -> Result<()
     Ok(())
 }
 
-/// What is due by now may have been done after the copy was made. What is due later was not, but for
+/// What is due by now may have been done after the copy was made, and so may an email that found no
+/// sender ready then. What is due later was not, but for
 /// a campaign, which may have been sent earlier or called off since.
 fn hold_messages(tx: &impl Sql, now: Timestamp) -> Result<(), DbFault> {
     tx.run(
-        "UPDATE effects SET state = 'needs_person', lease_until = NULL,
+        concat!(
+            "UPDATE effects SET state = 'needs_person', lease_until = NULL,
            fault_json = json_object('v', 1, 'fault', ?2)
          WHERE kind <> 'TellOldSide'
            AND (state IN ('running', 'uncertain')
-             OR (state = 'waiting' AND (run_after <= ?1 OR kind = 'SendCampaign')))",
+             OR (state = 'waiting' AND (run_after <= ?1 OR kind = 'SendCampaign'))
+             OR (state = 'needs_person' AND give_up_at > ?1 AND ",
+            lanes_of!(),
+            " = 'mail'))"
+        ),
         &[at(now), RESTORED.into()],
     )?;
     // News that waits belongs to the email that is held, and not to the next one.
@@ -211,6 +218,17 @@ fn end_sessions(tx: &impl Sql, now: Timestamp) -> Result<(), DbFault> {
         &now,
     )?;
     tx.run("DELETE FROM api_tokens", &[])?;
+    // One that was ended since, or a PIN that was taken away, would count again. So the computers at
+    // the desk are set up anew, and everyone there chooses a PIN again.
+    tx.run(
+        "UPDATE desk_computers SET ended_at = ? WHERE ended_at IS NULL",
+        &now,
+    )?;
+    tx.run(
+        "UPDATE desk_turns SET ended_at = ? WHERE ended_at IS NULL",
+        &now,
+    )?;
+    tx.run("DELETE FROM desk_pins", &[])?;
     Ok(())
 }
 

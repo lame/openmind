@@ -9,6 +9,7 @@ import { ActForm, OpenForm } from '../../parts/act.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
+import { AnyStep, Step } from '../../parts/steps.tsx';
 import { readSpan, SpanField, useSpanText } from '../../parts/span-field.tsx';
 import { DeskRules } from './desk-rules.tsx';
 import { SubstituteRules } from './substitute-rules.tsx';
@@ -73,23 +74,34 @@ function RulesOf({ studio: { studio_id, name } }: { studio: Schemas['StudioInfo'
             <Row>
               <OpenForm label={messages.settingsPage.change} title={`${texts.title} · ${name}`}>
                 {(close, cancel) => (
-                  <ActForm
-                    path="/api/v1/studios/booking-rules/set"
-                    version={version}
-                    wholes={WHOLES}
-                    read={(typed, opened) => ({
-                      studio_id,
-                      version: opened,
-                      rules: readRules(typed, rules, currency),
-                    })}
-                    onDone={close}
-                    more={cancel}
-                  >
-                    <Note>{texts.countNow}</Note>
-                    <WhenFields rules={rules} />
-                    <FeeFields rules={rules} currency={currency} />
-                    <WaitFields rules={rules} />
-                  </ActForm>
+                  <AnyStep titles={texts.steps}>
+                    {(steps) => (
+                      <ActForm
+                        path="/api/v1/studios/booking-rules/set"
+                        version={version}
+                        steps={steps}
+                        wholes={WHOLES}
+                        read={(typed, opened) => ({
+                          studio_id,
+                          version: opened,
+                          rules: readRules(typed, rules, currency),
+                        })}
+                        onDone={close}
+                        more={cancel}
+                      >
+                        <Note>{texts.countNow}</Note>
+                        <Step at={0}>
+                          <WhenFields rules={rules} />
+                        </Step>
+                        <Step at={1}>
+                          <FeeFields rules={rules} currency={currency} />
+                        </Step>
+                        <Step at={2}>
+                          <WaitFields rules={rules} />
+                        </Step>
+                      </ActForm>
+                    )}
+                  </AnyStep>
                 )}
               </OpenForm>
             </Row>

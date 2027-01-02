@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { alertText, ana, NEVER, open, press, type } from '../../testing/screen.tsx';
+import { alertText, ana, goOn, NEVER, open, press, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -108,14 +108,16 @@ it('adds a membership', async () => {
   const sent = open('/settings/products', { ...office, '/api/v1/products/create': {} });
   await press('Add something to sell');
   await pick('What it is', 'membership');
-  await press('Save');
+  await press('Next');
   expect(await alertText()).toContain('marked fields');
   expect(sent).toHaveLength(0);
   await type('Name', 'Every day');
+  await goOn(2);
   await type('Price each time, in USD', '120');
   await type('Paid once to join, in USD', '20.50');
   await type('Months they agree to stay', '3');
   await type('Unused visits that move on to the next time, at most', '4');
+  await goOn(3);
   await tick('All classes, courses and workshops');
   await pick('Level it gives', 'lev_1');
   await pick('Tax on it', 'tax_2');
@@ -149,7 +151,9 @@ it('adds things, which let nobody into a class', async () => {
   await press('Add something to sell');
   await pick('What it is', 'retail');
   await type('Name', 'Mat');
+  await goOn(2);
   await type('Price, in USD', '30,5');
+  await goOn(3);
   expect(screen.queryByText('Can be used for')).toBeNull();
   await press('Save');
   await isClosed();
@@ -165,9 +169,10 @@ it('refuses a number that is none', async () => {
   const sent = open('/settings/products', office);
   await press('Add something to sell');
   await type('Name', 'Pack');
+  await goOn(2);
   await type('Price, in USD', '90');
   await type('How many visits', '0');
-  await press('Save');
+  await press('Next');
   expect(await alertText()).toContain('marked fields');
   expect(screen.getByLabelText('How many visits').getAttribute('aria-invalid')).toBe('true');
   expect(sent).toHaveLength(0);
@@ -192,8 +197,10 @@ it('sells a course that is planned', async () => {
   await press('Add something to sell');
   await pick('What it is', 'course');
   await type('Name', 'Four weeks');
+  await goOn(2);
   await type('Price, in USD', '200');
   expect(await screen.findByText('Flow, from February 1, 2027')).toBeTruthy();
+  await goOn(3);
   await press('Save');
   await isClosed();
   expect(sent[0]?.input).toMatchObject({ terms: { type: 'course', run: 'run_1' } });
@@ -395,16 +402,18 @@ it('makes a gift card of amounts to choose from, and changes it', async () => {
   await press('Add something to sell');
   await pick('What it is', 'gift_card');
   await type('Name', 'Gift card');
+  await goOn(2);
   expect(screen.queryByLabelText('Price, in USD')).toBeNull();
-  await press('Save');
+  await press('Next');
   expect(await screen.findByText('This is missing.')).toBeTruthy();
   await type('Amounts to choose from, in USD', '25 50');
   await type('Or any amount from, in USD', '20');
   await type('up to, in USD', '10');
-  await press('Save');
+  await press('Next');
   expect(await screen.findAllByText('This does not fit here.')).toHaveLength(2);
   await type('up to, in USD', '');
   await type('Or any amount from, in USD', '');
+  await goOn(3);
   await press('Save');
   await isClosed();
   await press('Change');

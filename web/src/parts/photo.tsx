@@ -23,7 +23,7 @@ const REMOVE = { desk: '/api/v1/people/photo/remove', self: '/api/v1/me/photo/re
 /** A photo of someone, and what changes it. */
 export function PhotoOf({ children, ...of }: PhotoFacts & { children?: ReactNode }) {
   const texts = useMessages().photos;
-  const { personId, name, photo, by } = of;
+  const { name, photo, by } = of;
   const has = photo != null;
   const label = has ? texts.change : texts.add;
   return (
@@ -34,15 +34,6 @@ export function PhotoOf({ children, ...of }: PhotoFacts & { children?: ReactNode
           <OpenForm label={label} said={`${label}: ${fullName(name)}`}>
             {(close, cancel) => <TakePhoto {...of} onDone={close} cancel={cancel} />}
           </OpenForm>
-          {has && (
-            <ActButton
-              path={REMOVE[by]}
-              input={{ person_id: personId }}
-              said={`${texts.remove}: ${fullName(name)}`}
-            >
-              {texts.remove}
-            </ActButton>
-          )}
           {has && by === 'self' && (
             <a href={photo} download="photo.jpg" aria-label={`${texts.save}: ${fullName(name)}`}>
               {texts.save}
@@ -95,6 +86,7 @@ function useIsOpen() {
 function TakePhoto({
   personId,
   by,
+  photo,
   onDone,
   cancel,
 }: PhotoFacts & { onDone: () => void; cancel: ReactNode }) {
@@ -113,11 +105,11 @@ function TakePhoto({
       return;
     }
     isKeeping.current = true;
-    const photo = await portrait(from);
+    const taken = await portrait(from);
     // Whoever cancelled meanwhile wants none.
     if (isOpen.current) {
-      setUnread(photo === null);
-      if (photo !== null && (await send(photo))) {
+      setUnread(taken === null);
+      if (taken !== null && (await send(taken))) {
         onDone();
       }
     }
@@ -157,6 +149,11 @@ function TakePhoto({
           </Button>
         )}
         {cancel}
+        {photo != null && (
+          <ActButton path={REMOVE[by]} input={{ person_id: personId }} onDone={onDone}>
+            {texts.remove}
+          </ActButton>
+        )}
       </Row>
     </Stack>
   );

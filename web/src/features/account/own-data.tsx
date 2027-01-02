@@ -85,6 +85,7 @@ async function readMine(get: Getter) {
   const consents = await get('/api/v1/me/consents');
   const texts = await get('/api/v1/me/texts');
   const referrals = await get('/api/v1/me/referrals');
+  const favorites = await get('/api/v1/me/favorites');
   return {
     me,
     family,
@@ -103,6 +104,7 @@ async function readMine(get: Getter) {
     consents,
     texts,
     referrals,
+    favorites,
   };
 }
 
