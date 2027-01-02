@@ -222,7 +222,10 @@ test('the desk leaves a sale, and finds it again to take the money', async ({ de
   await expect(line(page, 'Lena')).toContainText('$150.00 · Paid');
 });
 
-test('the calendar says how full a class is, and leads to who comes', async ({ desk }) => {
+test('the calendar says how full a class is, and leads to who comes', async ({
+  desk,
+  hasTouch,
+}) => {
   const { page, hands, cast, check, sitsDown } = desk;
   const { owner, studio_id } = cast;
   const service_id = await makeService(owner, { name: 'Full flow' });
@@ -237,18 +240,22 @@ test('the calendar says how full a class is, and leads to who comes', async ({ d
   await book(owner, { studio_id, session_id, person_id: await makeClient(owner, 'Gil') });
   await sitsDown(await cast.hires('Dot', 'front_desk'), '/calendar');
   const card = button(page, /Full flow/);
-  await expect(card).toContainText('1 of 3 booked');
-  // Under each other, the days begin with today. Side by side, they are the week.
-  const isNarrow = (page.viewportSize()?.width ?? 0) < 1024;
-  await expect(page.getByRole('heading', { name: 'From today' })).toBeVisible({
-    visible: isNarrow,
-  });
-  const days = page.getByRole('region', { name: /day, / }).filter({ visible: true });
-  await expect(days).toHaveCount(7);
-  await expect(isNarrow ? days.first() : days.filter({ has: card })).toContainText('Full flow');
+  // So late, it is too low for a second line. What is said tells it all.
+  await expect(card).toHaveAccessibleName(/1 of 3 booked/);
+  // A phone shows one day. A wide screen shows the week, with seven day heads.
+  const days = page.getByRole('group', { name: /^[A-Z][a-z]+day, / });
+  await expect(days).toHaveCount(hasTouch ? 1 : 7);
+  const heads = page.getByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d+, / });
+  if (hasTouch) {
+    await expect(heads).toHaveCount(0);
+  } else {
+    await expect(heads).toHaveCount(7);
+  }
   await check('the calendar of this week');
   await hands.press(card);
-  await hands.press(page.getByRole('dialog').getByRole('link', { name: 'Who comes' }));
+  const panel = page.getByRole('complementary', { name: 'Full flow' });
+  await expect(panel).toBeVisible();
+  await hands.press(panel.getByRole('link', { name: 'Who comes' }));
   await expect(line(page, 'Gil')).toBeVisible();
 });
 
@@ -294,11 +301,13 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   // On a phone it is away while something is open over the page.
   await expectMenu(page, 'instructor');
   await hands.press(button(page, /Cover flow/));
-  await hands.press(button(page, 'Find a substitute'));
-  await hands.type(page.getByLabel('Note'), 'I have a cold');
+  const panel = page.getByRole('complementary', { name: 'Cover flow' });
+  await expect(panel).toBeVisible();
+  await hands.press(panel.getByRole('button', { name: 'Find a substitute' }));
+  await hands.type(panel.getByLabel('Note'), 'I have a cold');
   await check('asking for a substitute');
-  await hands.press(button(page, 'Ask everyone who can'));
-  await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
+  await hands.press(panel.getByRole('button', { name: 'Ask everyone who can' }));
+  await expect(panel.getByText('1 person can give it and is asked.')).toBeVisible();
 
   await sitsDown(uma, '/today');
   await goTo(desk, 'Schedule', 'Substitutes');
@@ -344,15 +353,18 @@ test('a manager calls a class off and gives money back', async ({ desk }) => {
 
   await sitsDown(await cast.hires('Mona', 'manager'), `/calendar?day=${day}`);
   await hands.press(button(page, /Evening flow/));
+  const panel = page.getByRole('complementary', { name: 'Evening flow' });
+  await expect(panel).toBeVisible();
   await check('a class, for a manager');
-  await hands.press(button(page, 'Cancel this one'));
+  await hands.press(panel.getByRole('button', { name: 'Cancel this one' }));
   await expect(
-    page.getByText(/One person has a place. They get an email that it is cancelled/),
+    panel.getByText(/One person has a place. They get an email that it is cancelled/),
   ).toBeVisible();
-  await hands.type(page.getByLabel('Reason, for staff'), 'The heating is broken');
+  await hands.type(panel.getByLabel('Reason, for staff'), 'The heating is broken');
   await check('calling a class off');
-  await hands.press(button(page, 'Cancel this one'));
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await hands.press(panel.getByRole('button', { name: 'Cancel this one' }));
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('status')).toHaveText('Saved.');
   await expect(button(page, /Evening flow/)).toContainText('Cancelled');
 
   await page.goto(`/sales/${order_id}`);

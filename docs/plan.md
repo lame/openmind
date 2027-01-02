@@ -191,6 +191,7 @@ Photos of clients, so that the desk knows who is there ([#291](https://github.co
 
 - [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
 - [#307](https://github.com/lame/openmind/issues/307) v0.1: clients check themselves in with a tap at the desk
+- [#318](https://github.com/lame/openmind/issues/318) v0.1: a calendar that staff can work in. Its first part is built: the grid, the views, the filters and the panel. Left are dragging, planning in an empty place, free hours, and the client's page
 
 **Design:** [2](design/02-domain.md), [18](design/18-private-sessions.md)
 

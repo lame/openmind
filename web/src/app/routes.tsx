@@ -17,6 +17,8 @@ import { readEarly } from '../api/hooks.ts';
 import { isDay } from '../domain/days.ts';
 import { isMonth } from '../domain/months.ts';
 import { readBoardPlace } from '../features/board/place.ts';
+import { readCalendarPlace } from '../features/calendar/place.ts';
+import type { CalendarPlace } from '../features/calendar/place.ts';
 import { readReportsPlace } from '../features/reports/place.ts';
 import { readPayPlace } from '../features/staff-pay/place.ts';
 import { readHoursPlace } from '../features/time/place.ts';
@@ -253,7 +255,10 @@ const Calendar = lazyRouteComponent(
 const calendar = createRoute({
   getParentRoute: () => root,
   path: '/calendar',
-  validateSearch: readPlace,
+  validateSearch: (search: Record<string, unknown>): CalendarPlace => ({
+    ...readPlace(search),
+    ...readCalendarPlace(search),
+  }),
   component: function CalendarRoute() {
     const navigate = useNavigate();
     return (

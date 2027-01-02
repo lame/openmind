@@ -22,6 +22,20 @@ function spreadOut(isSpread: boolean): void {
   }
 }
 
+/** What scrolls under a head that stays goes back to its start, so that no text is half under it. */
+function toStart(isSpread: boolean): void {
+  for (const one of document.querySelectorAll<HTMLElement>('main [role="group"], main aside')) {
+    const { wasAt } = one.dataset;
+    if (isSpread) {
+      one.dataset['wasAt'] = String(one.scrollTop);
+      one.scrollTop = 0;
+    } else if (wasAt !== undefined) {
+      one.scrollTop = Number(wasAt);
+      delete one.dataset['wasAt'];
+    }
+  }
+}
+
 /**
  * What axe finds: names, labels, contrast, order of headings, landmarks and more. A button that is
  * busy does nothing, so it may be pale.
@@ -30,11 +44,13 @@ async function faults(page: Page, about: 'names' | 'colours'): Promise<string[]>
   const axe = new AxeBuilder({ page }).exclude('[aria-busy="true"]');
   const isOfColours = about === 'colours';
   await page.evaluate(spreadOut, isOfColours);
+  await page.evaluate(toStart, isOfColours);
   const { violations, incomplete } = await (isOfColours
     ? axe.withRules(COLOURS)
     : axe.withTags(LEVEL).disableRules(COLOURS)
   ).analyze();
   await page.evaluate(spreadOut, false);
+  await page.evaluate(toStart, false);
   // Where it can't tell the colour behind a text, somebody has to look.
   const unsure = incomplete.filter(({ id }) => id === 'color-contrast');
   return [...violations, ...unsure].flatMap(({ id, nodes }) =>

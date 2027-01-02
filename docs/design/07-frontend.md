@@ -112,6 +112,22 @@ After each action everything on the screen is read again, and its button is busy
 
 **Favorites.** Everyone who works here has some of that list on the home page (`parts/favorites.tsx`), and can add, remove and order them. The server keeps only the keys, for each person and not for the computer. It does not know what they mean, so a key never changes. Whoever chose nothing sees the start of their role (`parts/own-favorites.ts`), which may get better with each release. What someone may not use now is not shown and not lost: it is there again once they may.
 
+## The calendar of the staff
+
+`/calendar` is a grid with the hours, and beside it a panel with the session that was pressed. It is made in five parts ([#318](https://github.com/lame/openmind/issues/318)). The first is built: the grid, the views, the filters and the panel. Nothing can be dragged yet, and a press on an empty place does nothing.
+
+- **The address says all that is shown:** `view` (`day`, `week`, `month` or `list`), `day`, `studio`, `by` (`teacher`, `room` or `one`, for the columns of a day), `teacher` (several, with commas), `room` and `session`. Without `view` it is the week, and on a phone the day. `features/calendar/place.ts` reads it and says which days that means. A week on a phone is three days.
+- **What only needs numbers is in `domain`,** with tests: who stands beside whom (`side-by-side.ts`), the hours and the height of a session (`day-grid.ts`), where the arrow keys lead (`arrows.ts`) and who has which color (`teacher-color.ts`). What stands in which column is in `features/calendar/columns.ts`. No session gets lost there: one without a teacher, or with one who left, has a column of its own.
+- **Only the grid scrolls,** not the page: `fills` of `Page`. An hour is as high as fits, between 46 and 64 pixels. A session stays on the day it begins, and a day always has 24 hours, also when the clock changes.
+- **The tools take one line** from 1,024 pixels on, and two on a phone. Where the filters do not fit, they are behind "Filter".
+- **The grid is one stop for Tab,** and the arrows go from session to session. The list is the view in which each session is a stop of its own, and the best one for a screen reader.
+- **The colors of teachers** are eight tokens (`--teacher-1` to `--teacher-8`). They are only a stripe and a light ground, and the name always stands beside them. Who gets which follows from the order of `person_id`, so it stays when someone is renamed.
+- **The panel** (`ui/side-panel.tsx`) is not modal. On a phone it comes from below, and the menu there is away meanwhile. Escape closes it and gives the focus back to the session. Before something typed in it gives way to another session or other days, it asks. It does not ask when somebody leaves the calendar altogether, as no page does. Another view or a filter keeps the panel and what was typed. Day, time, minutes, teacher and room are changed right there, by the same form and command as before, and after saving it stays open.
+- **Who comes** is in the panel for those who may see it at the desk too. Check-in and "Book someone" are one code for both (`parts/roster.tsx`). Paying, notes and the rest stay on the page of the desk.
+- "2 left", "3 waiting" and "Draft" are one small component each (`parts/marks.tsx`), because the new look ([#317](https://github.com/lame/openmind/issues/317)) replaces what is inside.
+
+`ui/week.tsx` is the week of the public page and of marketing.
+
 ## Three areas, one app
 
 | Area | For | Notes |

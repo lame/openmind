@@ -7,16 +7,15 @@ import { clockText, dayIn, dayText, isDay, momentOn, timeText } from '../../doma
 import { fullName } from '../../domain/names.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
-import { BookAtDesk } from '../../parts/book-at-desk.tsx';
 import { useOffer } from '../../parts/company.ts';
 import { WithFace } from '../../parts/face.tsx';
-import { type AtDesk, FindAtDesk, FoundLine, FoundOne } from '../../parts/find-at-desk.tsx';
 import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { NotesAt } from '../../parts/notes.tsx';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { CancelAtDesk } from '../../parts/person-now.tsx';
 import { QuickSale } from '../../parts/quick-sale.tsx';
+import { BookSomeone, CheckIn } from '../../parts/roster.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { OldAndNew, Step } from '../../parts/two-steps.tsx';
 import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
@@ -157,21 +156,10 @@ function Deeds(row: Row1) {
   const { deskPage: texts, notesPage: notes } = useMessages();
   const { now } = usePlatform();
   const { studio, session, line, canCheckIn, worksDesk } = row;
-  const input = { studio_id: studio.studio_id, booking_id: line.booking_id };
   const name = fullName(line);
-  const { state } = line;
   return (
     <>
-      {state === 'booked' && canCheckIn && (
-        <ActButton path="/api/v1/desk/check-in" input={input} said={`${texts.checkIn}: ${name}`}>
-          {texts.checkIn}
-        </ActButton>
-      )}
-      {state === 'attended' && (
-        <ActButton path="/api/v1/desk/undo-check-in" input={input} said={`${texts.undo}: ${name}`}>
-          {texts.undo}
-        </ActButton>
-      )}
+      <CheckIn studio={studio} line={line} isOpen={canCheckIn} />
       {worksDesk && canPay(line) && (
         <QuickSale
           studio={studio.studio_id}
@@ -400,43 +388,5 @@ function WhereItIs({ studio, session }: { studio: string; session: string }) {
         </p>
       )}
     </Shown>
-  );
-}
-
-/** Finds someone, and books them with one press. */
-function BookSomeone({ studio, session }: About) {
-  const texts = useMessages().deskPage;
-  const { studio_id } = studio;
-  const [added, setAdded] = useState<string>();
-  return (
-    <OpenForm label={texts.book}>
-      {(close, cancel) => {
-        const deeds = (found: AtDesk) => (
-          <BookAtDesk studio={studio_id} session={session} person={found.person} onDone={close} />
-        );
-        return (
-          <Stack>
-            <FindAtDesk
-              studio={studio_id}
-              label={texts.findPerson}
-              isFirst
-              deeds={deeds}
-              onAdded={setAdded}
-            >
-              {added !== undefined && (
-                <FoundOne studio={studio_id} person={added}>
-                  {(found) => (
-                    <List>
-                      <FoundLine found={found}>{deeds(found)}</FoundLine>
-                    </List>
-                  )}
-                </FoundOne>
-              )}
-            </FindAtDesk>
-            <Row>{cancel}</Row>
-          </Stack>
-        );
-      }}
-    </OpenForm>
   );
 }

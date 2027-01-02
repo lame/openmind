@@ -301,12 +301,16 @@ to change **before** the first studio.
   otherwise bring up everyone who lives there.
 - A sale that someone began at the desk and left is listed for the half hour that its prices hold, and then it is gone,
   because nobody owes it. Only while a card payment is on its way does it stay, for a month at most.
-- On a phone the calendar is a list that begins with today and goes on for a week. Side by side, it stays the week from Monday.
 - At the front desk, a press on a way to pay takes the whole amount at once. A sale that was noted wrongly is paid back from its page.
 - A booking at the desk uses a pass that fits, and without one they pay there. Nobody is asked first, so whoever has a pass that fits cannot keep it and pay for this class instead.
 
 ### Screens
 
+- The calendar of the staff opens on the week, and on a phone on the day. What it shows is in the address, so a colleague can be sent a link to it.
+- A class that is over is pale, and its fields are behind "Change this one". It can still be put right, such as who taught it, but not by accident.
+- A short class is drawn at least 44 pixels high where a finger presses, also when that is longer than it lasts. What would be under it then stands beside it.
+- A day by teacher has a column for everyone who teaches there, also for who is free that day, because that is what one looks for.
+- A private session says "Private" in the calendar, without the client. Who may see who comes finds them in the panel. The server tells the name only with part 2 of [#318](https://github.com/lame/openmind/issues/318).
 - On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
 - The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
   of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.

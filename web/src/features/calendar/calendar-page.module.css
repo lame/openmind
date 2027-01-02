@@ -1,0 +1,48 @@
+.content,
+.content > div,
+.office {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.work {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.grid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.grid > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.zone {
+  flex: none;
+  margin: 0 0 0.25rem;
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.heard {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}

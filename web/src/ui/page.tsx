@@ -48,6 +48,7 @@ export function Page({
   back,
   head,
   wide = false,
+  fills = false,
   beside,
   children,
 }: {
@@ -65,6 +66,8 @@ export function Page({
   head?: ReactNode;
   /** For what has columns. Text is easier to read in a narrow page. */
   wide?: boolean;
+  /** It takes the height of the window, and what is long in it scrolls by itself. */
+  fills?: boolean;
   /** In short, on the line of the title where there is room. */
   beside?: ReactNode;
   children: ReactNode;
@@ -79,19 +82,27 @@ export function Page({
     }
   }, [said]);
   return (
-    <main id="page" ref={onPage} className={style[wide || head !== undefined ? 'wide' : 'page']}>
+    <main
+      id="page"
+      ref={onPage}
+      data-fills={fills || undefined}
+      className={style[wide || head !== undefined ? 'wide' : 'page']}
+    >
       {back !== undefined && <p className={style['back']}>{back}</p>}
       <TitleLine title={shown} isHeard={head !== undefined} beside={beside} />
       {head}
       <SetPageTitle value={setOwn}>
         <PageTitle value={shown}>
           {/* Always there: with another parent, all that is typed on the page would be gone. */}
-          <div className={head === undefined || wide ? undefined : style['narrow']}>{children}</div>
+          <div className={contentLook(head, wide, fills)}>{children}</div>
         </PageTitle>
       </SetPageTitle>
     </main>
   );
 }
+
+const contentLook = (head: ReactNode, wide: boolean, fills: boolean): string | undefined =>
+  head === undefined || wide ? (fills ? style['fills'] : undefined) : style['narrow'];
 
 function TitleLine(line: { title: string | undefined; isHeard: boolean; beside: ReactNode }) {
   return (
@@ -211,14 +222,30 @@ export function TitleTabs({ label, children }: { label: string; children: ReactN
 export function StepTo({
   to,
   said,
+  off = false,
   onPress,
 }: {
   to: 'before' | 'after';
   said: string;
+  /** It can't do anything now. It stays where it is, so that nobody loses their place. */
+  off?: boolean;
   onPress: () => void;
 }) {
   return (
-    <button type="button" className={style[to]} aria-label={said} title={said} onClick={onPress} />
+    <button
+      type="button"
+      className={style[to]}
+      aria-label={said}
+      title={said}
+      aria-disabled={off || undefined}
+      onClick={(event) => {
+        if (off) {
+          event.preventDefault();
+        } else {
+          onPress();
+        }
+      }}
+    />
   );
 }
 
@@ -315,7 +342,7 @@ export function Alert({ children }: { children: ReactNode }) {
 }
 
 /** Asked once, before what someone typed is gone. */
-function Losing({
+export function Losing({
   onStay,
   onBack,
   onLeave,
@@ -331,7 +358,7 @@ function Losing({
     place.current?.querySelector('button')?.focus();
   }, []);
   useEffect(() => {
-    const dialog = place.current?.closest('dialog');
+    const dialog = place.current?.closest<HTMLElement>('dialog, aside');
     const onFocus = ({ target }: FocusEvent) => {
       if (target instanceof Node && place.current?.contains(target) === false) {
         onBack();

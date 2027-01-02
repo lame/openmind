@@ -62,15 +62,12 @@ export function AskForSubstitute({
   studioId,
   session,
   back,
-  onClose,
 }: {
   studioId: string;
   session: Session;
   back: ReactNode;
-  onClose: () => void;
 }) {
-  const messages = useMessages();
-  const texts = messages.substitutesPage;
+  const texts = useMessages().substitutesPage;
   const [asked, setAsked] = useState<number>();
   if (asked !== undefined) {
     return (
@@ -80,9 +77,7 @@ export function AskForSubstitute({
           <Link to="/substitutes" search={{ studio: studioId }}>
             {texts.toList}
           </Link>
-          <Button quiet onPress={onClose}>
-            {messages.close}
-          </Button>
+          {back}
         </Row>
       </>
     );
