@@ -49,6 +49,8 @@ A pull request that decides something adds a line here. A choice that Ryan confi
 | 2027-01-01 | Check-ins without a connection come after v0.1 | The desk sees that a check-in did not go through and repeats it. The first release does not wait for it. [#286](https://github.com/lame/openmind/issues/286) |
 | 2027-01-01 | Clients can check themselves in with a tap at the desk, and it is part of v0.1 | Ryan wants it in the release. A studio turns it on. [#307](https://github.com/lame/openmind/issues/307) |
 | 2027-01-01 | What a client signed is kept until the client is deleted: forms, their answers, and scans of paper | No signed document may disappear by itself. This ends the rule that answers go two years after the last visit |
+| 2027-01-01 | The staff get a calendar that they can work in, and the first public release waits for it | The one there is can be read, but not worked in. Ideas come from Cal.diy, no code. [#318](https://github.com/lame/openmind/issues/318) |
+| 2027-01-01 | Openmind gets a look of its own, which takes the color of the studio | Each studio sets a color already. [#317](https://github.com/lame/openmind/issues/317) |
 
 ## Chosen while building, open to change
 
