@@ -34,7 +34,7 @@ was seen to work for real.
 | # | Question | Today | Issue |
 |---|---|---|---|
 | 1 | Has someone who does not write code installed a signed release in a real Cloudflare account, with only [the guide](guide/host-it-yourself.md)? | No. Built. On trial in a real account since 2027-01-01, installed from the source with a key made for the trial. No signed release exists, and nobody who does not write code has tried it | [#131](https://github.com/lame/openmind/issues/131), [#130](https://github.com/lame/openmind/issues/130) |
-| 2 | Was that instance upgraded once, and restored once from its own backup, with nothing lost? | No. Built. In the trial it was restored, upgraded, taken back and upgraded again, and nothing was lost. It held no bookings and no money yet, and no upgrade changed its database | [#132](https://github.com/lame/openmind/issues/132) |
+| 2 | Was that instance upgraded once, and restored once from its own backup, with nothing lost? | Yes, in the trial, with releases signed by the trial's own key. A second installation there, with 624 made-up bookings and 2,209 paid orders, was upgraded over a step of the database, taken back, upgraded again and restored from its own backup, and the books were the same to the cent ([how](trial-at-cloudflare.md)) | [#132](https://github.com/lame/openmind/issues/132) |
 | 3 | Did an owner, someone at the desk, an instructor and a client each sign in on their own phone, in Safari and in Chrome, with a code that came by email? | No. Built. In the trial a code came by email to the owner. The other three people are left, and both phones | [#109](https://github.com/lame/openmind/issues/109) |
 | 4 | Was a whole day played through there: a class and a private session booked, a place given from the waitlist, a cancel, check-in, a waiver, a pass sold for cash, a class called off, and the emails about them? | No. Built | [#109](https://github.com/lame/openmind/issues/109) |
 | 5 | Did a real Stripe account take a card, renew a membership, get a declined card and pay money back, and do the books match Stripe's balance to the cent? | No. Built | [#110](https://github.com/lame/openmind/issues/110) |
@@ -124,7 +124,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
    [#229](https://github.com/lame/openmind/issues/229), [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270) and [#271](https://github.com/lame/openmind/issues/271) are **built**.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
-4. Try v0.1 for real, in [this order](trial-at-cloudflare.md): install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132)), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
+4. Try v0.1 for real, in [this order](trial-at-cloudflare.md): install ([#131](https://github.com/lame/openmind/issues/131)), upgrade and restore ([#132](https://github.com/lame/openmind/issues/132), **done**), a whole day ([#109](https://github.com/lame/openmind/issues/109)), Stripe ([#110](https://github.com/lame/openmind/issues/110)).
    The trial in a real account runs ([its order](trial-at-cloudflare.md)). Stripe waits for an account.
 5. The review of the whole ([#118](https://github.com/lame/openmind/issues/118)) is **done**. The first signed release ([#130](https://github.com/lame/openmind/issues/130)) waits for the clearer interface. Then the rehearsal ([#125](https://github.com/lame/openmind/issues/125)) and
    the practice week ([#126](https://github.com/lame/openmind/issues/126)).
@@ -274,12 +274,12 @@ Backups of a database of any size, made while the studio works, and a list of ev
 ([#108](https://github.com/lame/openmind/issues/108)). A restore
 of two years of a large studio, 1.5 GB, in which only the names of the large tables change at the end
 ([#238](https://github.com/lame/openmind/issues/238)).
+An upgrade, going back and a restore in a real account, with bookings and money in it ([#132](https://github.com/lame/openmind/issues/132)).
 
 **For v0.1:**
 
 - [#130](https://github.com/lame/openmind/issues/130) v0.1: make the first signed release
 - [#131](https://github.com/lame/openmind/issues/131) v0.1: install Openmind in a real Cloudflare account
-- [#132](https://github.com/lame/openmind/issues/132) v0.1: upgrade and restore a real installation
 - [#219](https://github.com/lame/openmind/issues/219) v0.1: keep a copy of every change outside Cloudflare, to rebuild the database at any moment. Its first piece is
   built ([#108](https://github.com/lame/openmind/issues/108)), and so are sending the changes (#252) and reading them back: a rebuild to any moment, a proof each week, and the clearing. The set-up at the storage company is built too, with a [guide](guide/second-copy.md), and not yet tried there. Uploaded files go there as well, and come back by themselves. Left are a look from outside each month with the recovery sheet alone, and going back inside Cloudflare. To prove it takes an account at Cloudflare and one at the storage company
 
