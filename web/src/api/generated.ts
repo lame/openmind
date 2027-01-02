@@ -20648,9 +20648,10 @@ export interface components {
             readonly opens_days: number;
             /**
              * @description Whether clients can check themselves in with their phone, from a tag or a code at the desk.
-             * @default off
+             *     Left out, it stays as it is. An answer always names it.
+             * @default null
              */
-            readonly own_check_in: components["schemas"]["OwnCheckIn"];
+            readonly own_check_in: components["schemas"]["OwnCheckIn"] | null;
             /** @description In these last minutes nobody is moved up from the waitlist. */
             readonly quiet_minutes: number;
             /**

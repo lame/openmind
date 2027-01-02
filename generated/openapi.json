@@ -29946,9 +29946,16 @@
             "x-typed": "whole"
           },
           "own_check_in": {
-            "$ref": "#/components/schemas/OwnCheckIn",
-            "default": "off",
-            "description": "Whether clients can check themselves in with their phone, from a tag or a code at the desk."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnCheckIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Whether clients can check themselves in with their phone, from a tag or a code at the desk.\nLeft out, it stays as it is. An answer always names it."
           },
           "quiet_minutes": {
             "description": "In these last minutes nobody is moved up from the waitlist.",

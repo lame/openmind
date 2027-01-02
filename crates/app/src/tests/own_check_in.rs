@@ -1,16 +1,22 @@
 //! Clients check themselves in, with their phone at the desk.
 
 use openmind_contract::bookings::{
-    ArrivalStep, BookForClient, BookSession, BookingMade, CheckIn, CheckMyselfIn, GetMyArrival,
-    GetRoster, MarkNoShow, MyArrival, Roster, RosterLine, UndoCheckIn,
+    ArrivalStep, BookForClient, BookSession, BookingMade, BookingRules, CheckIn, CheckMyselfIn,
+    GetBookingRules, GetMyArrival, GetRoster, MarkNoShow, MyArrival, Payment, Roster, RosterLine,
+    SetBookingRules, UndoCheckIn,
 };
 use openmind_contract::people::SetGuardian;
+use openmind_core::appointment::DepositKept;
 use openmind_core::booking::policy::{BookingPolicy, OwnCheckIn};
 use openmind_core::booking::{Attendance, BookingState};
 use openmind_core::id::{Booking, Session, Studio as StudioKind};
 
 use super::booking::{Desk, EVE, FLO, GUS, booking};
+use super::deposits::booked_for;
+use super::forms::Asking;
+use super::homes::at_home;
 use super::office::{ANA, CY};
+use super::private::NINE;
 use super::schedule::pairs;
 use super::second_factor::read;
 use super::*;
@@ -18,13 +24,16 @@ use super::*;
 /// The class begins at 23:00 in this zone.
 const IN_TIME: &str = "2027-01-05T22:30:00Z";
 
-fn letting_in() -> Desk {
-    let desk = Desk::open();
-    let rules = BookingPolicy {
+fn turned_on() -> BookingPolicy {
+    BookingPolicy {
         own_check_in: OwnCheckIn::On,
         ..BookingPolicy::default()
-    };
-    assert!(desk.rules(rules).is_ok());
+    }
+}
+
+fn letting_in() -> Desk {
+    let desk = Desk::open();
+    assert!(desk.rules(turned_on()).is_ok());
     for person in [EVE, FLO, GUS] {
         desk.give_pass(person, 5);
     }
@@ -43,9 +52,19 @@ impl Desk {
     }
 
     fn arrival(&self, person: u8) -> MyArrival {
-        let asked = format!("studio_id={}", id::<StudioKind>(1));
+        self.arrival_in(1, person)
+    }
+
+    fn arrival_in(&self, studio: u8, person: u8) -> MyArrival {
+        let asked = format!("studio_id={}", id::<StudioKind>(studio));
         let office = &self.classes.office;
         read(office.ask::<GetMyArrival>(person, pairs(&asked)))
+    }
+
+    fn rules_of(&self, studio: u8) -> BookingRules {
+        let asked = format!("studio_id={}", id::<StudioKind>(studio));
+        let office = &self.classes.office;
+        read(office.ask::<GetBookingRules>(ANA, pairs(&asked)))
     }
 
     fn steps(&self, person: u8) -> Vec<(String, ArrivalStep)> {
@@ -201,4 +220,152 @@ fn what_is_still_to_pay_is_said_and_keeps_nobody_out() {
     desk.at(IN_TIME);
     assert!(desk.arrival(EVE).items[0].to_pay);
     assert_eq!(desk.taps(EVE, &made.booking_id), None);
+}
+
+#[test]
+fn a_rule_left_out_stays_as_it_is_and_an_answer_names_it() {
+    let desk = letting_in();
+    let mut value = serde_json::to_value(SetBookingRules::example()).unwrap();
+    value["version"] = desk.rules_of(1).version.into();
+    value["rules"]["cancel_minutes"] = 30.into();
+    let rules = value["rules"].as_object_mut().unwrap();
+    assert!(rules.remove("own_check_in").is_some());
+    let command = serde_json::from_value::<SetBookingRules>(value).unwrap();
+    assert!(desk.act(ANA, &command).is_ok());
+    let got = desk.rules_of(1);
+    assert_eq!(got.rules.own_check_in, Some(OwnCheckIn::On));
+    assert_eq!(got.rules.cancel_minutes.get(), 30);
+    assert!(desk.arrival(EVE).is_on);
+    let mut value = serde_json::to_value(SetBookingRules::example()).unwrap();
+    value["version"] = desk.rules_of(1).version.into();
+    value["rules"]["own_check_in"] = "off".into();
+    let command = serde_json::from_value::<SetBookingRules>(value).unwrap();
+    assert!(desk.act(ANA, &command).is_ok());
+    assert_eq!(desk.rules_of(1).rules.own_check_in, Some(OwnCheckIn::Off));
+    assert!(!desk.arrival(EVE).is_on);
+}
+
+#[test]
+fn a_visit_at_the_clients_home_has_nothing_to_check_in_to() {
+    let mut private = at_home();
+    assert!(private.desk.rules(turned_on()).is_ok());
+    let home = private.home_of(EVE);
+    assert!(private.visits(EVE, NINE, &home).is_ok());
+    let booking_id = private.desk.bookings(EVE).coming[0].booking_id.clone();
+    private.desk.at(NINE);
+    assert_eq!(private.desk.steps(EVE), []);
+    assert_eq!(
+        private.desk.taps(EVE, &booking_id),
+        Some(ProblemCode::NotOpen)
+    );
+}
+
+#[test]
+fn a_studio_that_is_not_live_has_nothing_to_check_in_to() {
+    let mut desk = letting_in();
+    let class = desk.class("2027-01-05", 5);
+    let booking_id = desk.has_booked(EVE, &class);
+    desk.at(IN_TIME);
+    desk.classes
+        .office
+        .studio
+        .script("UPDATE merchants SET state = 'paused'");
+    assert_eq!(desk.arrival(EVE).items, []);
+    assert_eq!(desk.taps(EVE, &booking_id), Some(ProblemCode::NotOpen));
+}
+
+#[test]
+fn a_booking_in_another_studio_does_not_show() {
+    let mut desk = letting_in();
+    let class = desk.class("2027-01-05", 5);
+    let booking_id = desk.has_booked(EVE, &class);
+    desk.at(IN_TIME);
+    desk.classes.office.studio.script(
+        "INSERT INTO studios VALUES ('stu_00000000020000000000000000', 'both',
+           'mer_00000000010000000000000000', 'y', 'Y', 'America/New_York', 'en', '{}', 'open', 0, 1);",
+    );
+    let on = SetBookingRules {
+        studio_id: id(2),
+        rules: turned_on().into(),
+        version: desk.rules_of(2).version,
+    };
+    assert!(desk.act(ANA, &on).is_ok());
+    let other = desk.arrival_in(2, EVE);
+    assert!(other.is_on);
+    assert_eq!(other.items, []);
+    assert_eq!(desk.steps(EVE), [("Eve".to_owned(), ArrivalStep::Open)]);
+    assert_eq!(desk.arrival(EVE).items[0].booking_id, booking_id);
+}
+
+#[test]
+fn a_class_shortly_after_midnight_shows_before_midnight() {
+    let mut desk = letting_in();
+    let class = desk.classes.planned("2027-01-06", "00:10");
+    let booking_id = desk.has_booked(EVE, &class);
+    desk.at("2027-01-06T04:30:00Z");
+    assert_eq!(desk.steps(EVE), []);
+    assert_eq!(desk.taps(EVE, &booking_id), Some(ProblemCode::NotOpen));
+    desk.at("2027-01-06T04:45:00Z");
+    assert_eq!(desk.steps(EVE), [("Eve".to_owned(), ArrivalStep::Open)]);
+    assert_eq!(desk.taps(EVE, &booking_id), None);
+}
+
+#[test]
+fn a_missing_form_is_said_and_keeps_nobody_out() {
+    let mut asking = Asking::open();
+    assert!(asking.desk.rules(turned_on()).is_ok());
+    assert!(asking.desk.book(EVE, &asking.class).is_ok());
+    let booking_id = asking.desk.bookings(EVE).coming[0].booking_id.clone();
+    asking.desk.at("2027-01-08T22:30:00Z");
+    let items = asking.desk.arrival(EVE).items;
+    assert_eq!(items.len(), 1);
+    assert!(items[0].form_missing);
+    assert_eq!(asking.desk.taps(EVE, &booking_id), None);
+}
+
+#[test]
+fn a_tap_after_staff_checked_them_in_is_not_their_own() {
+    let mut desk = letting_in();
+    let class = desk.class("2027-01-05", 5);
+    let [eve, flo] = [EVE, FLO].map(|person| desk.has_booked(person, &class));
+    desk.at(IN_TIME);
+    for booking_id in [&eve, &flo] {
+        let check_in = CheckIn {
+            studio_id: id(1),
+            booking_id: booking_id.clone(),
+        };
+        assert!(desk.act(CY, &check_in).is_ok());
+    }
+    assert_eq!(desk.taps(EVE, &eve), None);
+    desk.at("2027-01-05T22:31:00Z");
+    assert_eq!(desk.taps(FLO, &flo), None);
+    for line in desk.who_comes(&class) {
+        assert!(!line.by_themselves, "{}", line.given_name);
+    }
+}
+
+#[test]
+fn a_deposit_leaves_the_rest_to_pay_before_and_after_they_check_themselves_in() {
+    let mut room = booked_for(3_000, DepositKept::LateOrNoShow);
+    assert!(room.private.desk.rules(turned_on()).is_ok());
+    room.pays();
+    room.at("2027-01-08T13:45:00Z");
+    assert!(room.private.desk.arrival(FLO).items[0].to_pay);
+    assert_eq!(room.private.desk.taps(FLO, &room.booking), None);
+    assert!(room.private.desk.arrival(FLO).items[0].to_pay);
+    assert_eq!(room.owes(), [6_000]);
+    assert_eq!(room.payment(FLO), Payment::Bill);
+}
+
+#[test]
+fn a_deposit_that_pays_the_whole_price_leaves_nothing_to_pay() {
+    let mut room = booked_for(9_000, DepositKept::LateOrNoShow);
+    assert!(room.private.desk.rules(turned_on()).is_ok());
+    room.pays();
+    room.at("2027-01-08T13:45:00Z");
+    assert!(!room.private.desk.arrival(FLO).items[0].to_pay);
+    assert_eq!(room.private.desk.taps(FLO, &room.booking), None);
+    assert!(!room.private.desk.arrival(FLO).items[0].to_pay);
+    room.comes_to(super::bills::NEXT_DAY);
+    assert_eq!(room.owes(), Vec::<i64>::new());
 }

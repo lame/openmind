@@ -710,8 +710,9 @@ pub struct RuleSet {
     #[serde(default = "usual_reminder")]
     pub remind_hours: Within<u16, 0, { EARLIEST_REMINDER_HOURS }>,
     /// Whether clients can check themselves in with their phone, from a tag or a code at the desk.
-    #[serde(default = "usual_own_check_in")]
-    pub own_check_in: OwnCheckIn,
+    /// Left out, it stays as it is. An answer always names it.
+    #[serde(default)]
+    pub own_check_in: Option<OwnCheckIn>,
 }
 
 fn usual_fee_for() -> FeeFor {
@@ -726,64 +727,69 @@ fn usual_reminder() -> Within<u16, 0, { EARLIEST_REMINDER_HOURS }> {
     BookingPolicy::default().remind_hours.into()
 }
 
-fn usual_own_check_in() -> OwnCheckIn {
-    BookingPolicy::default().own_check_in
-}
-
 macro_rules! same_rules {
-    ($from:ident, $to:ident, |$number:ident| $read:expr) => {
-        impl From<$from> for $to {
-            fn from(rules: $from) -> Self {
-                Self {
-                    opens_days: {
-                        let $number = rules.opens_days;
-                        $read
-                    },
-                    closes_minutes: {
-                        let $number = rules.closes_minutes;
-                        $read
-                    },
-                    cancel_minutes: {
-                        let $number = rules.cancel_minutes;
-                        $read
-                    },
-                    late_cancel: rules.late_cancel,
-                    no_show: rules.no_show,
-                    late_fee: rules.late_fee,
-                    no_show_fee: rules.no_show_fee,
-                    fee_for: rules.fee_for,
-                    waitlist: rules.waitlist,
-                    waitlist_most: {
-                        let $number = rules.waitlist_most;
-                        $read
-                    },
-                    offer_minutes: {
-                        let $number = rules.offer_minutes;
-                        $read
-                    },
-                    quiet_minutes: {
-                        let $number = rules.quiet_minutes;
-                        $read
-                    },
-                    extra_days: {
-                        let $number = rules.extra_days;
-                        $read
-                    },
-                    without_pass: rules.without_pass,
-                    unpaid_class: rules.unpaid_class,
-                    remind_hours: {
-                        let $number = rules.remind_hours;
-                        $read
-                    },
-                    own_check_in: rules.own_check_in,
-                }
-            }
+    ($to:ident, $source:ident, $own:expr, |$number:ident| $read:expr) => {
+        $to {
+            opens_days: {
+                let $number = $source.opens_days;
+                $read
+            },
+            closes_minutes: {
+                let $number = $source.closes_minutes;
+                $read
+            },
+            cancel_minutes: {
+                let $number = $source.cancel_minutes;
+                $read
+            },
+            late_cancel: $source.late_cancel,
+            no_show: $source.no_show,
+            late_fee: $source.late_fee,
+            no_show_fee: $source.no_show_fee,
+            fee_for: $source.fee_for,
+            waitlist: $source.waitlist,
+            waitlist_most: {
+                let $number = $source.waitlist_most;
+                $read
+            },
+            offer_minutes: {
+                let $number = $source.offer_minutes;
+                $read
+            },
+            quiet_minutes: {
+                let $number = $source.quiet_minutes;
+                $read
+            },
+            extra_days: {
+                let $number = $source.extra_days;
+                $read
+            },
+            without_pass: $source.without_pass,
+            unpaid_class: $source.unpaid_class,
+            remind_hours: {
+                let $number = $source.remind_hours;
+                $read
+            },
+            own_check_in: $own,
         }
     };
 }
-same_rules!(BookingPolicy, RuleSet, |number| number.into());
-// Whoever reads a request has held it against its limits before.
-same_rules!(RuleSet, BookingPolicy, |number| number.get());
+
+impl From<BookingPolicy> for RuleSet {
+    fn from(rules: BookingPolicy) -> Self {
+        same_rules!(RuleSet, rules, Some(rules.own_check_in), |number| number
+            .into())
+    }
+}
+
+impl RuleSet {
+    /// The policy, with a rule that was left out taken from before.
+    pub fn over(self, before: &BookingPolicy) -> BookingPolicy {
+        let own_check_in = self.own_check_in.unwrap_or(before.own_check_in);
+        // Whoever reads a request has held it against its limits before.
+        same_rules!(BookingPolicy, self, own_check_in, |number| number.get())
+    }
+}
 
 /// From now on this merchant runs on Openmind: its clients can book.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

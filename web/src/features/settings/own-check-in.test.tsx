@@ -51,3 +51,12 @@ it('prints the code, saves it and copies the address', async () => {
   await press('Copy the address');
   expect(copy).toHaveBeenCalledWith(ADDRESS);
 });
+
+it('says the address must match what clients use, before the print button', async () => {
+  open('/settings/check-in', { ...answers, [RULES]: at('on') });
+  const about = await screen.findByText(
+    'Check that this is the address your clients use, because a printed code or a locked tag keeps it. If the address of your studio changes, make new ones.',
+  );
+  const print = screen.getByRole('button', { name: 'Print it' });
+  expect(about.compareDocumentPosition(print) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

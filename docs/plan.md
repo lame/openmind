@@ -190,6 +190,7 @@ and long procedures in steps that are kept ([#281](https://github.com/lame/openm
 **For v0.1:**
 
 - [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
+- [#307](https://github.com/lame/openmind/issues/307) v0.1: clients check themselves in with a tap at the desk. Built. Still to try: a real tag with a real phone
 
 **Open, and not decided whether it belongs to v0.1:**
 

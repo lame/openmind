@@ -5,7 +5,7 @@ export const ownCheckIn = both(
   {
     title: 'Check-in by phone',
     why: 'Clients hold their phone to a tag at your desk, or scan a code there, and check themselves in.',
-    when: 'It works for their own booking of that day, from 30 minutes before the start to 15 minutes after it.',
+    when: 'It works for their own booking of that day, and for those they may book for, from 30 minutes before the start to 15 minutes after it.',
     trust:
       'The address on the tag never changes. Whoever keeps it could check in without being there, so the list of who comes says who did it by themselves.',
     isOn: 'It is on',
@@ -14,7 +14,9 @@ export const ownCheckIn = both(
     turnOff: 'Turn it off',
     sheet: 'The code for your desk',
     scan: 'Check in here',
-    how: 'Hold your phone here, or scan the code with its camera.',
+    how: 'Scan the code with the camera of your phone.',
+    address:
+      'Check that this is the address your clients use, because a printed code or a locked tag keeps it. If the address of your studio changes, make new ones.',
     codeOf: (studio: string) => `The code to check in at ${studio}`,
     print: 'Print it',
     save: 'Save the code as a picture',
@@ -33,7 +35,7 @@ export const ownCheckIn = both(
   {
     title: 'Llegada con el teléfono',
     why: 'Los clientes acercan su teléfono a una etiqueta en tu recepción, o escanean un código, y registran su llegada.',
-    when: 'Funciona para su propia reserva de ese día, desde 30 minutos antes del inicio hasta 15 minutos después.',
+    when: 'Funciona para su propia reserva de ese día y la de las personas por las que pueden reservar, desde 30 minutos antes del inicio hasta 15 minutos después.',
     trust:
       'La dirección de la etiqueta nunca cambia. Quien la guarde podría registrarse sin estar allí, así que la lista de quién viene dice quién lo hizo por su cuenta.',
     isOn: 'Está activado',
@@ -42,7 +44,9 @@ export const ownCheckIn = both(
     turnOff: 'Desactivar',
     sheet: 'El código para tu recepción',
     scan: 'Registra tu llegada aquí',
-    how: 'Acerca tu teléfono, o escanea el código con la cámara.',
+    how: 'Escanea el código con la cámara de tu teléfono.',
+    address:
+      'Comprueba que esta sea la dirección que usan tus clientes, porque un código impreso o una etiqueta bloqueada la guarda. Si cambia la dirección de tu estudio, haz nuevos códigos y etiquetas.',
     codeOf: (studio) => `El código para registrar la llegada en ${studio}`,
     print: 'Imprimir',
     save: 'Guardar el código como imagen',

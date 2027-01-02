@@ -387,6 +387,20 @@ it('keeps that people pay online when another rule changes', async () => {
   expect(sent.at(-1)?.input).toMatchObject({ rules: { without_pass: 'pay_online' } });
 });
 
+it('keeps that clients check themselves in when another rule changes', async () => {
+  const on = { ...rules, own_check_in: 'on' };
+  const sent = open('/settings/rules', {
+    ...answers,
+    '/api/v1/studios/booking-rules': { rules: on, version: 5, currency: 'USD' },
+    '/api/v1/studios/booking-rules/set': {},
+  });
+  expect(await screen.findByText('12 hours')).toBeTruthy();
+  await press('Change');
+  await pick('Cancelling is free until this long before the start: in', 'days');
+  await press('Save');
+  expect(sent.at(-1)?.input).toMatchObject({ rules: { own_check_in: 'on' } });
+});
+
 it('keeps the bill of an unpaid class off the email when the studio says so', async () => {
   const sent = open('/settings/rules', {
     ...answers,

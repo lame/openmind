@@ -76,6 +76,8 @@ function Sheet({ studio: { studio_id, name, slug } }: { studio: Studio }) {
           <p>{name}</p>
         </div>
         {!worked && <Alert>{texts.notSaved}</Alert>}
+        <Note>{texts.address}</Note>
+        <Note>{address}</Note>
         <Row>
           <Button onPress={print}>{texts.print}</Button>
           <Button
@@ -85,7 +87,6 @@ function Sheet({ studio: { studio_id, name, slug } }: { studio: Studio }) {
             {texts.save}
           </Button>
         </Row>
-        <Note>{address}</Note>
         <CopyButton text={address} label={texts.copy} />
       </Section>
       <Section title={texts.tag}>

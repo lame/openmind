@@ -66,6 +66,11 @@ test('someone new books a class and pays for it', async ({ page, keys, studio, h
   await expect(page.getByRole('heading', { name: 'Your bookings' })).toBeVisible();
   await expect(page.getByText(/Morning flow/)).toBeVisible();
   await check('the bookings');
+  await page.goto(`/here?studio=${studio.id}`);
+  await expect(
+    page.getByText(/There is nothing here that you can check in to right now\./),
+  ).toBeVisible();
+  await check('checking in, from the tag at the desk');
 });
 
 test('the keyboard passes the menu, opens a class and comes back', async ({

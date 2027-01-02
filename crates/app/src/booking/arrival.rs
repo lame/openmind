@@ -11,6 +11,7 @@ use openmind_core::access::Need;
 use openmind_core::booking::policy::OwnCheckIn;
 use openmind_core::booking::{Attendance, BookingState, OwnCheckInTime};
 use openmind_core::id::{Id, Person};
+use openmind_core::money::Cents;
 use openmind_core::schedule::{SessionState, Slot};
 use openmind_ports::decide::About;
 use openmind_ports::repos::Repos;
@@ -24,6 +25,7 @@ use super::lists::{MOST_COMING, paid_from, payment};
 use super::{Place, Sellers};
 use crate::about;
 use crate::action::{Ask, CalledFrom, Command, Facts, Query, Risk, RuledBy, Stop};
+use crate::deposits::{deposit_of, rest_after_deposit};
 use crate::family::on_behalf_of;
 use crate::plan::{Setting, setting, when};
 
@@ -102,11 +104,10 @@ impl Here<'_> {
         };
         let slot = &session.slot;
         let payment = payment(&booking, paid);
-        let limit = self.rules.booking.cancel_until(slot.starts_at);
         let unsigned = self.repos.forms().unsigned(&session.id, self.now)?;
+        let to_pay = self.has_to_pay(&booking, &session, payment)?;
         Ok(Some(ArrivingFor {
-            to_pay: matches!(payment, Payment::Open | Payment::Bill)
-                && paid_from(&session, payment, limit, self.now).is_none(),
+            to_pay,
             form_missing: unsigned.contains(&booking.person),
             booking_id: booking.id,
             person_id: booking.person,
@@ -118,6 +119,32 @@ impl Here<'_> {
             service_id: session.service,
             appointment_option_id: session.private.map(|private| private.option),
         }))
+    }
+
+    fn has_to_pay(
+        &self,
+        row: &BookingRow,
+        session: &SessionRow,
+        payment: Payment,
+    ) -> Result<bool, Stop> {
+        let limit = self.rules.booking.cancel_until(session.slot.starts_at);
+        if paid_from(session, payment, limit, self.now).is_some() {
+            return Ok(false);
+        }
+        match payment {
+            Payment::Open | Payment::Bill => Ok(true),
+            Payment::Deposit => self.rest_is_owed(row, session),
+            Payment::Pass | Payment::Order | Payment::NotNeeded => Ok(false),
+        }
+    }
+
+    fn rest_is_owed(&self, row: &BookingRow, session: &SessionRow) -> Result<bool, Stop> {
+        let Some(deposit) = deposit_of(&row.id, self.repos)? else {
+            return Ok(false);
+        };
+        let place = Place::of(session.clone(), self.repos)?;
+        let rest = rest_after_deposit(row, &place, &deposit, self.repos, self.now)?;
+        Ok(rest > Cents::ZERO)
     }
 }
 

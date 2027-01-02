@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useAct, useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -35,17 +35,18 @@ function Arrival({ studioId }: { studioId: string }) {
   const texts = useMessages().herePage;
   const reading = useRead('/api/v1/me/arrival', { studio_id: studioId });
   const { outcome, again } = reading;
-  const isEarly =
-    outcome?.type === 'ok' && outcome.value.items.some(({ step }) => step === 'early');
+  const isWaiting =
+    outcome?.type === 'ok' &&
+    outcome.value.items.some(({ step }) => step === 'early' || step === 'open');
   useEffect(() => {
-    if (!isEarly) {
+    if (!isWaiting) {
       return;
     }
     const timer = setInterval(again, LOOK);
     return () => {
       clearInterval(timer);
     };
-  }, [isEarly, again]);
+  }, [isWaiting, again]);
   return (
     <Shown reading={reading}>
       {({ studio_name, is_on, items }) => (
@@ -53,7 +54,7 @@ function Arrival({ studioId }: { studioId: string }) {
           {items.length > 0 ? (
             <List>
               {items.map((one) => (
-                <One key={one.booking_id} one={one} />
+                <One key={one.booking_id} one={one} again={again} />
               ))}
             </List>
           ) : (
@@ -70,12 +71,33 @@ function Arrival({ studioId }: { studioId: string }) {
   );
 }
 
-function One({ one }: { one: Arriving }) {
+/** Moves the focus to the status line after this item's own press, if the focus was lost. */
+function useFocusAfterPress(
+  step: string,
+  placeRef: RefObject<HTMLDivElement | null>,
+  pressedRef: RefObject<boolean>,
+): void {
+  useEffect(() => {
+    if (!pressedRef.current) {
+      return;
+    }
+    pressedRef.current = false;
+    const active = document.activeElement;
+    if (step === 'here' && (active === null || active === document.body)) {
+      placeRef.current?.focus();
+    }
+  }, [step, placeRef, pressedRef]);
+}
+
+function One({ one, again }: { one: Arriving; again: () => void }) {
   const texts = useMessages().herePage;
   const { timeIn, momentIn } = useClock();
   const what = `${timeIn(one.time_zone, one.when.time)} ${useOptionNames()(one)}`;
   const { act, busy, failure } = useAct('/api/v1/bookings/check-in');
   const { step, booking_id, given_name } = one;
+  const placeRef = useRef<HTMLDivElement>(null);
+  const pressedRef = useRef(false);
+  useFocusAfterPress(step, placeRef, pressedRef);
   return (
     <Item
       actions={
@@ -83,7 +105,15 @@ function One({ one }: { one: Arriving }) {
           <Button
             busy={busy}
             said={`${texts.checkIn}: ${given_name}, ${what}`}
-            onPress={() => void act({ booking_id })}
+            onPress={() => {
+              pressedRef.current = true;
+              void act({ booking_id }).then((outcome) => {
+                if (outcome.type !== 'ok') {
+                  pressedRef.current = false;
+                  again();
+                }
+              });
+            }}
           >
             {texts.checkIn}
           </Button>
@@ -92,7 +122,9 @@ function One({ one }: { one: Arriving }) {
     >
       <strong>{given_name}</strong>
       <div>{what}</div>
-      <div role="status">{step === 'here' && <Badge look="good">{texts.isHere}</Badge>}</div>
+      <div ref={placeRef} role="status" tabIndex={-1}>
+        {step === 'here' && <Badge look="good">{texts.isHere}</Badge>}
+      </div>
       {step === 'early' && <Note>{texts.early(momentIn(one.time_zone, one.opens_at))}</Note>}
       {step === 'late' && <Note>{texts.late}</Note>}
       {one.to_pay && <Note>{texts.toPay}</Note>}
@@ -101,7 +133,7 @@ function One({ one }: { one: Arriving }) {
           {texts.formMissing} <Link to="/bookings">{texts.toForms}</Link>
         </Note>
       )}
-      <Failed failure={failure} />
+      {step === 'open' && <Failed failure={failure} />}
     </Item>
   );
 }

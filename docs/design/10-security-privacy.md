@@ -26,6 +26,7 @@
 | Text written by a stranger steers an agent | Client text is marked as untrusted in tool answers, and serious steps still need a person (section 15) |
 | Someone listens to live updates | A browser uses its cookie and the origin check. A phone asks for a one-use ticket, good for 30 seconds, and connects with it |
 | A public sign-up flood | Rate limits. No check for robots yet ([section 13](13-open-points.md)) |
+| Someone checks in without being there | Accepted. The address on a tag is fixed, so whoever keeps it can use it from elsewhere, but only for a booking that they may book for, and only from 30 minutes before the start to 15 after it. The list of who comes says who checked in by themselves, so the desk can look, and undo it. The address holds the id of the studio, and nothing secret |
 | Stolen cards tried in the payment box | After five declined cards of a person in a day, or ten on a network in an hour, the box asks for a Turnstile check before each try, and `pay` refuses without its yes (`needs_robot_check`). Without the two keys nobody is asked |
 
 ## Signing in

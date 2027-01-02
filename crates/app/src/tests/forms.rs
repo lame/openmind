@@ -25,10 +25,10 @@ use crate::jobs::run_at_once;
 const SECRET: &str = "A sore marked knee";
 
 /// A live studio that asks for health questions before every visit.
-struct Asking {
-    desk: Desk,
+pub struct Asking {
+    pub desk: Desk,
     form: Id<ClientForm>,
-    class: Id<Session>,
+    pub class: Id<Session>,
 }
 
 fn answers() -> Answers {
@@ -40,7 +40,7 @@ fn answers() -> Answers {
 }
 
 impl Asking {
-    fn open() -> Self {
+    pub fn open() -> Self {
         let desk = Desk::open();
         desk.give_pass(EVE, 5);
         desk.give_pass(GUS, 5);

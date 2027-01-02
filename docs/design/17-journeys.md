@@ -43,7 +43,7 @@ One product, not a set of tools. Each person sees one home, in their words, with
 
 ## Manager and front desk
 
-- Opens to today's classes on a tablet. Tap to check in, or the client scans a code at the door.
+- Opens to today's classes on a tablet. Tap to check in, or clients do it themselves: they hold their phone to a tag at the desk or scan a code there (`/here`, built on the web).
 - Whoever has booked is checked in with a few letters of their name and Enter. A walk-in with a pass takes two taps, someone new who buys a pass six, and the page stays the same. The waiver goes to their phone, and the desk can note one signed on paper.
 - A missing form never stops a booking or a check-in. Staff decide, because they stand in front of the person.
 - A flag shows what matters before it is a problem: pass ran out, waiver missing, first visit, birthday, card failed.

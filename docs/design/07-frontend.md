@@ -102,6 +102,8 @@ After each action everything on the screen is read again, and its button is busy
 
 **An action can be opened by its address.** `?do=add` opens the form that the page is for, such as a new task on the board. `useAsked('add')` of `parts/asked.ts` says so, and `OpenForm` takes it. Closing the form takes it out of the address. In the list such an entry has the kind `action`, and `under` names its page.
 
+**Clients check themselves in at `/here?studio=…`** (`features/here`). **This address must never change,** neither the path nor the name of the value: it is on printed codes, and on tags that were locked and cannot be written again. It reads again every 30 seconds while someone waits for the time to come or can check in now. `/settings/check-in` turns it on for a studio, prints the code, and says how to write a tag.
+
 **Favorites.** Everyone who works here has some of that list on the home page (`parts/favorites.tsx`), and can add, remove and order them. The server keeps only the keys, for each person and not for the computer. It does not know what they mean, so a key never changes. Whoever chose nothing sees the start of their role (`parts/own-favorites.ts`), which may get better with each release. What someone may not use now is not shown and not lost: it is there again once they may.
 
 ## Three areas, one app

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from '@testing-library/react';
-import { afterEach, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { client, outside } from '../../testing/harbour-visits.ts';
 import { open, press, refused } from '../../testing/screen.tsx';
@@ -61,7 +61,11 @@ it('tells each of a family what there is to do', async () => {
 
 it('sends whoever it can not help to the desk', async () => {
   open('/here?studio=stu_1', { ...client, [ARRIVAL]: with_() });
-  expect(await screen.findByText(/nothing booked here for the rest of today/)).toBeTruthy();
+  expect(
+    await screen.findByText(
+      'There is nothing here that you can check in to right now. The front desk can help.',
+    ),
+  ).toBeTruthy();
   cleanup();
   open('/here?studio=stu_1', { ...client, [ARRIVAL]: { ...with_(), is_on: false } });
   expect(await screen.findByText('Here you check in at the front desk.')).toBeTruthy();
@@ -78,6 +82,69 @@ it('says why it did not work', async () => {
   });
   await press(/^I'm here/);
   expect(await screen.findByRole('alert')).toBeTruthy();
+});
+
+it('says it has begun when a refusal finds it too late', async () => {
+  open('/here?studio=stu_1', {
+    ...client,
+    [ARRIVAL]: [with_(one), with_({ ...one, step: 'late' })],
+    [CHECK_IN]: refused('not_open'),
+  });
+  await press(/^I'm here/);
+  expect(await screen.findByText('It has begun. Please check in at the front desk.')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^I'm here/ })).toBeNull();
+});
+
+it('reads the list again after 30 seconds while the step is open', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  try {
+    open('/here?studio=stu_1', {
+      ...client,
+      [ARRIVAL]: [with_(one), with_({ ...one, step: 'late' })],
+    });
+    expect(await screen.findByRole('button', { name: /^I'm here/ })).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(
+      await screen.findByText('It has begun. Please check in at the front desk.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^I'm here/ })).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('moves the focus to the line that says they are checked in', async () => {
+  open('/here?studio=stu_1', {
+    ...client,
+    [ARRIVAL]: [with_(one), with_({ ...one, step: 'here' })],
+    [CHECK_IN]: {},
+  });
+  const button = await screen.findByRole('button', { name: /^I'm here/ });
+  button.focus();
+  fireEvent.click(button);
+  const line = await screen.findByText('You are checked in');
+  const status = line.closest('[role="status"]');
+  await waitFor(() => {
+    expect(document.activeElement).toBe(status);
+  });
+});
+
+it('leaves the focus alone when something else has it', async () => {
+  const gus = { ...one, booking_id: 'bok_2', given_name: 'Gus' };
+  open('/here?studio=stu_1', {
+    ...client,
+    [ARRIVAL]: [with_(one, gus), with_({ ...one, step: 'here' }, gus)],
+    [CHECK_IN]: {},
+  });
+  const gusButton = await screen.findByRole('button', { name: /^I'm here: Gus/ });
+  const button = screen.getByRole('button', { name: /^I'm here: Ana/ });
+  gusButton.focus();
+  fireEvent.click(button);
+  expect(await screen.findByText('You are checked in')).toBeTruthy();
+  expect(document.activeElement).toBe(gusButton);
 });
 
 it('lets a visitor sign in right there', async () => {

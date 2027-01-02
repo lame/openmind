@@ -7,7 +7,7 @@ export const here = both(
     signIn: 'Sign in, and check in with one press. Your email is enough.',
     noStudio: 'Hold your phone to the tag at the front desk, or scan the code there.',
     isOff: 'Here you check in at the front desk.',
-    nothing: 'You have nothing booked here for the rest of today. The front desk can help.',
+    nothing: 'There is nothing here that you can check in to right now. The front desk can help.',
     toBookings: 'My bookings',
     checkIn: "I'm here",
     isHere: 'You are checked in',
@@ -22,7 +22,8 @@ export const here = both(
     signIn: 'Inicia sesión y avisa que llegaste con un toque. Tu correo es suficiente.',
     noStudio: 'Acerca tu teléfono a la etiqueta de la recepción, o escanea el código.',
     isOff: 'Aquí la llegada se registra en la recepción.',
-    nothing: 'No tienes nada reservado aquí para lo que queda del día. En la recepción te ayudan.',
+    nothing:
+      'Aquí no hay nada en lo que puedas registrar tu llegada ahora. En la recepción te ayudan.',
     toBookings: 'Mis reservas',
     checkIn: 'Ya llegué',
     isHere: 'Tu llegada está registrada',
