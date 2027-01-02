@@ -337,8 +337,8 @@ fn over(told: &Told, since: &str, header: &Header<'_>) -> (String, Vec<String>) 
     if told.troubles.contains(&Trouble::SendingFailed) {
         // They count for a day only, so nobody may have done anything about them.
         let part = header.say(
-            &format!("Since we wrote to you on {since}, nothing more went wrong. But what had been given up may never have been sent, and what waited for you still does. The email that told you of it says what it was, and where to look."),
-            &format!("Desde que te escribimos el {since}, no falló nada más. Pero puede que lo que se abandonó nunca se haya enviado, y lo que te esperaba sigue esperando. El correo que te avisó dice qué era y dónde mirar."),
+            &format!("Since we wrote to you on {since}, nothing more went wrong. But what had been given up may never have been sent, and what waited for you may still do so. The email that told you of it says what it was, and where to look."),
+            &format!("Desde que te escribimos el {since}, no falló nada más. Pero puede que lo que se abandonó nunca se haya enviado, y lo que te esperaba quizá siga esperando. El correo que te avisó dice qué era y dónde mirar."),
         );
         return (
             header.say("nothing more went wrong", "no falló nada más"),
