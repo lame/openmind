@@ -59,6 +59,9 @@ macro_rules! is_shut {
             ") OR EXISTS (SELECT 1 FROM form_answers AS kept WHERE kept.answers_sealed IS NOT NULL
                 AND kept.signed_by = ",
             $who,
+            ") OR EXISTS (SELECT 1 FROM form_answers AS kept JOIN form_pages USING (form_answer_id)
+                WHERE kept.person_id = ",
+            $who,
             ") OR ",
             $crate::repos::saved_cards::works_here!($who),
             ")"

@@ -45,7 +45,6 @@ pub mod practice;
 mod practise;
 mod reading;
 mod round;
-pub(crate) mod sealed;
 mod settle;
 mod undo;
 pub mod view;

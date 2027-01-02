@@ -28,7 +28,7 @@ Booking is not built twice. Its steps and states are a part of the SDK without a
 
 A card is filled in under `/pay/`, in a form that Stripe shows inside our page, so no card number comes near our code. Only those pages may load anything from Stripe (`web/public/_headers`). The payment box, `/pay/box`, is a small page of its own (`web/pay-box.html`, `web/src/box`), which the Worker sends with the list of the websites that may show it. The rules of a page count from when it is loaded, so every link to them loads the page anew. Before the form, the page says when the card is kept and what it will be used for (`keeps_card`). What became of the payment is always asked from the server, never believed from the page.
 
-The live room, `/live`, is a small page of its own too (`web/live.html`, `web/src/live`). It is the only one that may use the microphone. The camera is also for the app itself, for [the photo of a client](10-security-privacy.md#personal-and-health-data). The meeting itself is Cloudflare's kit, which `web/live-kit.ts` puts under a path with its version, and which loads only when someone goes in ([section 26](26-video-live.md)).
+The live room, `/live`, is a small page of its own too (`web/live.html`, `web/src/live`). It is the only one that may use the microphone. The camera is also for the app itself, for [the photo of a client](10-security-privacy.md#personal-and-health-data) and for scanning a form signed on paper. The meeting itself is Cloudflare's kit, which `web/live-kit.ts` puts under a path with its version, and which loads only when someone goes in ([section 26](26-video-live.md)).
 
 `features` may use everything above it, but never another feature. `parts` may use all but `features`. `ui` and `domain` use nothing, and `api` only `domain`, for the type of an amount. `dependency-cruiser` checks this in the hooks.
 
@@ -107,8 +107,11 @@ After each action everything on the screen is read again, and its button is busy
 - `parts/person-now.tsx` shows one person with what can be done for them. `parts/book-at-desk.tsx` books with one press, and `parts/quick-sale.tsx` sells one thing: what, then how they pay. Discounts, tips and gift cards stay on `/sell`.
 - `ui/panes.tsx` puts a list and what is open beside each other, or shows one of them where there is no room for both.
 - No key alone is a shortcut, because that gets in the way of who speaks to the computer (WCAG 2.1.4). The line has the keyboard when the page opens, and gets it back after a check-in.
+- `parts/scan-paper.tsx` scans a paper that a client signed (camera or files, several pages, one upload; a page is a whole picture of at most 2,000 pixels), `parts/filled-form.tsx` shows a signed form again to staff and to the client, and pictures not sent yet are drawn on a canvas because the rules of the page allow no `blob:` address.
 
 **An action can be opened by its address.** `?do=add` opens the form that the page is for, such as a new task on the board. `useAsked('add')` of `parts/asked.ts` says so, and `OpenForm` takes it. Closing the form takes it out of the address. In the list such an entry has the kind `action`, and `under` names its page.
+
+**Clients check themselves in at `/here?studio=…`** (`features/here`). **This address must never change,** neither the path nor the name of the value: it is on printed codes, and on tags that were locked and cannot be written again. It reads again every 30 seconds while someone waits for the time to come or can check in now. `/settings/check-in` turns it on for a studio, prints the code, and says how to write a tag.
 
 **Favorites.** Everyone who works here has some of that list on the home page (`parts/favorites.tsx`), and can add, remove and order them. The server keeps only the keys, for each person and not for the computer. It does not know what they mean, so a key never changes. Whoever chose nothing sees the start of their role (`parts/own-favorites.ts`), which may get better with each release. What someone may not use now is not shown and not lost: it is there again once they may.
 

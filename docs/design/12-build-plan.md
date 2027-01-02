@@ -72,7 +72,9 @@ Plans, ideas, composer, queue, approval, media, inbox, results. Instagram and Fa
 
 ## M9. Phone apps (medium; may start after M5)
 
-Capacitor shells, studio picker, push through the relay, links, offline roster, clients who check themselves in with a code at the door, Tap to Pay and pocket card readers for staff, store listings.
+Capacitor shells, studio picker, push through the relay, links, offline roster, Tap to Pay and pocket card readers for staff, store listings.
+
+Clients who check themselves in with a tag or a code at the desk were planned here. That is built on the web, and needs no app.
 
 **Done when:** both apps are accepted by the stores; a phone with two studios gets the right pushes; an app one release behind works with a newer instance, and the reverse.
 

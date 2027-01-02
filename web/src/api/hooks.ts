@@ -275,6 +275,29 @@ const PHOTOS = { desk: '/api/v1/people/photo', self: '/api/v1/me/photo' } as con
 export const useSendPhoto = (by: keyof typeof PHOTOS, personId: string) =>
   useSending((api, photo: Blob) => api.send(PHOTOS[by], { person_id: personId }, photo));
 
+/** Which paper the pages are of: one that was noted already, or one still missing, which notes it too. */
+export type PaperOf =
+  | { readonly form_answer_id: string }
+  | { readonly person_id: string; readonly form_id: string; readonly edition: number };
+
+const scanAbout = (studioId: string, paper: PaperOf, pages: readonly Blob[]) => ({
+  studio_id: studioId,
+  ...('form_answer_id' in paper
+    ? { form_answer_id: paper.form_answer_id }
+    : {
+        person_id: paper.person_id,
+        form_id: paper.form_id,
+        edition: String(paper.edition),
+      }),
+  sizes: pages.map(({ size }) => String(size)).join(','),
+});
+
+/** Sends the pages of a form that was signed on paper, in one upload. */
+export const useSendScan = (studioId: string, paper: PaperOf) =>
+  useSending((api, pages: readonly Blob[]) =>
+    api.send('/api/v1/people/forms/scan', scanAbout(studioId, paper, pages), new Blob([...pages])),
+  );
+
 /** What is on the screen is older than what the server has. */
 const isBehind = (failure: Failure): boolean =>
   failure.type === 'offline' ||

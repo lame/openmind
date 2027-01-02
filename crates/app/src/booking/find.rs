@@ -14,6 +14,7 @@ use openmind_ports::repos::bookings::VisitRow;
 use super::is_over;
 use super::lists::{Known, MOST_COMING, known, visit};
 use crate::action::{Ask, CalledFrom, Facts, Query, Refusal, Stop};
+use crate::forms::scans::unscanned;
 use crate::forms::signing::missing;
 use crate::passes::held_by;
 use crate::people::{found, one};
@@ -76,6 +77,7 @@ impl Desk<'_> {
             passes,
             bookings: self.bookings(&person.person_id)?,
             missing_forms: missing(&person.person_id, self.repos, self.ask)?,
+            to_scan: unscanned(&person.person_id, self.ask.now, self.repos)?,
             person,
         })
     }

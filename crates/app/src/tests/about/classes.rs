@@ -1,9 +1,10 @@
 //! Classes: what clients book, and who sees who comes.
 
 use openmind_contract::bookings::{
-    BookSession, BookingMade, CancelBooking, ChangeClass, CheckIn, GetBookingOptions, GetRoster,
-    ListClassesToChangeTo, ListMyBookings, MarkNoShow, UndoCheckIn,
+    BookSession, BookingMade, CancelBooking, ChangeClass, CheckIn, CheckMyselfIn,
+    GetBookingOptions, GetRoster, ListClassesToChangeTo, ListMyBookings, MarkNoShow, UndoCheckIn,
 };
+use openmind_core::booking::policy::{BookingPolicy, OwnCheckIn};
 use openmind_core::id::{Booking, Session};
 
 use super::super::booking::{Desk, EVE, FLO, GUS, booking};
@@ -18,6 +19,11 @@ pub fn scene() -> Scene {
         desk.give_pass(person, 5);
     }
     look_after(&desk);
+    let rules = BookingPolicy {
+        own_check_in: OwnCheckIn::On,
+        ..BookingPolicy::default()
+    };
+    assert!(desk.rules(rules).is_ok());
     let class = desk.class("2027-01-08", 9);
     let of_eve: BookingMade = read(desk.book(EVE, &class));
     let for_gus = BookSession {
@@ -64,6 +70,9 @@ fn cases(class: &Id<Session>, of_eve: &Id<Booking>, of_gus: &Id<Booking>) -> Vec
             // Of whom it is comes before whether it fits.
             session_id: class.clone(),
             ..ChangeClass::example()
+        }));
+        cases.push(command(&CheckMyselfIn {
+            booking_id: booking_id.clone(),
         }));
         cases.push(command(&CancelBooking { booking_id }));
     }

@@ -8,10 +8,10 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 |---|---|
 | Company and places | company, merchants, merchant_lines, studios, locations, rooms, tax_rates |
 | People and access | people, person_photos, contact_points, person_words, guardianships, custom_roles, role_grants, client_levels, person_levels, auth_challenges, sign_in_blocks, passwords, passkeys, authenticators, recovery_codes, favorites, desk_computers, desk_pins, desk_turns, sign_in_providers, outside_identities, auth_sessions, devices |
-| Client record | tags, person_tags, notes, forms, form_editions, form_answers, files |
+| Client record | tags, person_tags, notes, forms, form_editions, form_answers, form_pages, files |
 | Offer | services, service_tags, service_forms, series, course_runs, sessions, staff_profiles, session_staff, allocations, availability, substitution_requests, substitution_noes, service_teachers |
 | Private sessions | appointment_options, appointment_rooms, appointment_staff, booking_orders, appointment_bills, booking_rules, fee_agreements, fees_due, fee_products, standing_appointments, appointment_requests, client_places |
-| Bookings | bookings, course_enrolments, room_rentals |
+| Bookings | bookings, own_check_ins, course_enrolments, room_rentals |
 | Products and passes | products, prices, product_coverage, stock_moves, discounts, discount_uses, memberships, billing_periods, entitlements, entitlement_uses, entitlement_freezes |
 | Money | orders, order_lines, payments, refunds, refund_parts, balance_lines, balance_reads, settled_disputes, payouts, payment_customers, payment_methods, card_readers, reader_payments, gift_cards, credit_moves |
 | Books and pay | journal_entries, journal_lines, book_closings, book_checks, cash_counts, cash_banked, expenses, pay_agreements, pay_extras, pay_holds, pay_statements, pay_lines |
@@ -36,6 +36,8 @@ The full tables are in [schema.sql](schema.sql) (the instance) and [control-sche
 **Merchant, studio, location.** The merchant is who gets the money. A single studio has one of each. A franchise has a merchant per franchisee, and roles limited to a studio.
 
 **Facts are added, not edited.** Pass uses, stored value, journal entries and events are append-only. Balances are sums. A cached balance is not stored until a measurement shows it is needed.
+
+**Who checked in by themselves** is in `own_check_ins`, one row for a booking. It counts only while its `at` equals `checked_in_at` of the booking. So nobody has to delete it: when staff undo the check-in, or do it again, the two differ. A restore carries it over where it carries the check-in.
 
 **Agreements are copied.** An order line keeps the price it used. A membership keeps the terms agreed that day. Changing a product never changes what someone already bought.
 
@@ -81,7 +83,7 @@ Besides that:
 | Message text | 180 days, then only that it was sent | Company |
 | Web visits | 400 days | Company |
 | Which plan brought a client in | 400 days | Fixed |
-| Health answers in forms | 730 days after the last visit, or after signing if they never came. That a form was signed stays | Later: company, shorter or longer |
+| Forms that were signed, with their answers and the scans of paper | Until the client is erased. Ryan decided that on 2027-01-01 | Nobody |
 | Guests of webinars and meetings, and when they were in the room | 90 days, then only counts. Cloudflare's own record of a past session keeps the first name and the times ([section 26](26-video-live.md)) | Fixed |
 | Events | 400 days in the database, then R2 archive for 7 years | Company |
 | Command receipts | 30 days, because an answer can name a person | Fixed |

@@ -162,6 +162,24 @@ pub fn used_for(
     Ok(pick(&held_by(row, repos)?, place, wish))
 }
 
+/// Checks someone in, with all that follows for what they pay.
+pub(super) fn came(
+    row: BookingRow,
+    place: &Place,
+    repos: &dyn Repos,
+    ask: &Ask<'_>,
+) -> Result<BookingRow, Stop> {
+    let was_missing = row.state == BookingState::NoShow;
+    let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
+    take_again(&row, place, repos, ask)?;
+    if was_missing {
+        no_fee(&row.id, repos, ask)?;
+        is_there_after_all(&row, place, repos, ask)?;
+    }
+    ask_for_the_rest(&row, place, repos, ask)?;
+    Ok(row)
+}
+
 impl Command for CheckIn {
     type Done = Done;
     const FACTS: Facts = Facts {
@@ -203,14 +221,7 @@ impl Command for CheckIn {
         if is_settled(&place, repos)? {
             return Err(ProblemCode::NotOpen.into());
         }
-        let was_missing = row.state == BookingState::NoShow;
-        let row = step(row, BookingEvent::CheckedIn, None, repos, ask)?;
-        take_again(&row, &place, repos, ask)?;
-        if was_missing {
-            no_fee(&row.id, repos, ask)?;
-            is_there_after_all(&row, &place, repos, ask)?;
-        }
-        ask_for_the_rest(&row, &place, repos, ask)?;
+        came(row, &place, repos, ask)?;
         Ok(Done {})
     }
 }

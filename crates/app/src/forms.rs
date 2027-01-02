@@ -1,6 +1,7 @@
 //! Waivers and questions before a visit. A missing form never stops a booking or a visit: the
 //! client is asked for it, and the desk sees that it is missing.
 
+pub mod scans;
 pub mod signing;
 
 use std::collections::{BTreeMap, BTreeSet};

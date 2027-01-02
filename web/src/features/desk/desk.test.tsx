@@ -24,6 +24,7 @@ const eve: Schemas['RosterLine'] = {
   family_name: 'Hill',
   attendance: 'in_person',
   state: 'booked',
+  by_themselves: false,
   payment: 'open',
   paid_from: null,
   notes: ['Likes a place near the door'],
@@ -112,6 +113,7 @@ const eveHere: Schemas['PersonAtDesk'] = {
   passes: [ten],
   bookings: [{ visit, check_in_open: true }],
   missing_forms: [],
+  to_scan: [],
 };
 const answers = {
   ...office,
@@ -418,7 +420,8 @@ it('shows one person with what is to do for them', async () => {
     '/api/v1/people/forms/on-paper': {},
     '/api/v1/desk/use-pass': {},
   });
-  await press('I saw it signed on paper: Waiver');
+  await press('Scan the paper: Waiver');
+  await press('Scan later: Waiver');
   await press(/^Take payment: 9:30.*Slow Flow$/);
   await press('Use a visit of their pass');
   expect(sent).toMatchObject([
@@ -989,7 +992,7 @@ it('says after the check-in too that a form is missing, and leads to it', async 
   expect(await screen.findByText(/^Eve Hill is here: 9:30/)).toBeTruthy();
   expect(screen.getAllByText('A form is missing').length).toBeGreaterThan(0);
   await press(/^Open: Eve Hill$/);
-  expect(await screen.findByRole('button', { name: /signed on paper: Waiver/ })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Scan the paper: Waiver' })).toBeTruthy();
   expect(screen.queryByText(/^Eve Hill is here/)).toBeNull();
 });
 

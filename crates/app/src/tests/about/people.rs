@@ -1,6 +1,8 @@
 //! What staff wrote down about a client, and what a client signed.
 
-use openmind_contract::forms::{FormSigned, GetClientForm, ListClientForms, SignForm};
+use openmind_contract::forms::{
+    FormSigned, GetClientForm, ListClientForms, NotePaperForm, RemoveFormScan, SignForm,
+};
 use openmind_contract::notes::{ChangeNote, ListNotes, NoteContent, RemoveNote, WriteNote};
 use openmind_core::id::{FormAnswer, Note};
 use openmind_core::note::Audience;
@@ -19,12 +21,24 @@ pub fn scene() -> Scene {
     assert!(desk.book(EVE, &class).is_ok());
     let form_id = clients::form(&desk);
     let sign = SignForm {
-        form_id,
+        form_id: form_id.clone(),
         edition: 1,
         ..SignForm::example()
     };
     let signed: FormSigned = read(desk.act(EVE, &sign));
     let mut cases = of_clients(&signed.form_answer_id);
+    let paper = NotePaperForm {
+        studio_id: id(1),
+        person_id: id(EVE),
+        form_id,
+        edition: 1,
+    };
+    let noted: FormSigned = read(desk.act(ANA, &paper));
+    cases.push(staff_command(&RemoveFormScan {
+        studio_id: id(1),
+        form_answer_id: noted.form_answer_id,
+        never_signed: true,
+    }));
     cases.extend(notes(&desk));
     Scene {
         office: desk.classes.office,

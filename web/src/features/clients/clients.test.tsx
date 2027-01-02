@@ -495,7 +495,13 @@ it('says on top what they owe in every studio, and who works the desk acts there
     ...desk,
     permissions: [...desk.permissions, ...rights.map((permission) => ({ permission, studio_id }))],
   });
-  const found = { person: line('per_5', 'Dee'), passes: [], bookings: [], missing_forms: [] };
+  const found = {
+    person: line('per_5', 'Dee'),
+    passes: [],
+    bookings: [],
+    missing_forms: [],
+    to_scan: [],
+  };
   const all = {
     ...office,
     ...answers,
@@ -584,7 +590,7 @@ it('says in the list and on top of their page that a pass is on hold', async () 
       some_hidden: false,
     },
     '/api/v1/desk/find': {
-      items: [{ person, passes: [], bookings: booked, missing_forms: [] }],
+      items: [{ person, passes: [], bookings: booked, missing_forms: [], to_scan: [] }],
     },
   });
   expect(await screen.findByText('Ten visits · 6 visits left · On hold')).toBeTruthy();

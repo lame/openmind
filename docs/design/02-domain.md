@@ -181,6 +181,17 @@ Until a line has changed over, it *follows*: in a merchant that is live, the rul
   - A booking that came with an import gets none, because nobody knows whether it was paid in the old system. Once it is changed to another class, that holds for the new one too, and no pass pays for it by itself.
 - When the studio cancels a class, every use is returned, and a pass that would run out within 7 days is extended by the policy's days.
 
+### Clients who check themselves in
+
+A tag or a printed code at the front desk opens `/here`, and one press there is a check-in (`OwnCheckInTime`, `booking/arrival.rs`).
+
+- **When:** from 30 minutes before the start until 15 minutes after it, or until the end if that is sooner. Staff have longer: from 12 hours before.
+- **What:** a booked place, in person, in that studio. Not a session at the client's home, not one online, nobody on the waitlist, and nobody who was marked as missing: they talk to the desk.
+- **Who:** the client, or whoever may book for them.
+- **Where:** in a studio that is live and has turned it on. It is off at first (`own_check_in` in the booking rules). A program that saves the rules without naming it leaves it as it is.
+- A missing form or an open payment keeps nobody out. The page says so, also when only a deposit is paid and a rest will be due.
+- It has the same effects as a check-in by staff, such as the bill for the rest after a deposit. The desk can undo it, and then they can check in again. Once staff checked someone in, a tap changes nothing.
+
 ### Courses
 
 A course or workshop is planned with all of its days, and people join it as a whole.

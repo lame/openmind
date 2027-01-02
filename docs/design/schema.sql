@@ -486,6 +486,13 @@ CREATE TABLE service_tags (
   PRIMARY KEY (service_id, tag_id)
 ) STRICT, WITHOUT ROWID;
 
+-- The pages of a form signed on paper, as the desk scanned them. Their bytes are sealed in the bucket.
+CREATE TABLE form_pages (
+  form_answer_id TEXT NOT NULL REFERENCES form_answers ON DELETE CASCADE,
+  place INTEGER NOT NULL CHECK (place > 0),
+  page_file_id TEXT NOT NULL UNIQUE REFERENCES files ON DELETE CASCADE,
+  PRIMARY KEY (form_answer_id, place)
+) STRICT, WITHOUT ROWID;
 CREATE TABLE service_forms (
   service_id TEXT NOT NULL REFERENCES services,
   form_id TEXT NOT NULL REFERENCES forms,
@@ -776,6 +783,13 @@ CREATE INDEX bookings_session ON bookings (session_id, state);
 CREATE INDEX bookings_by ON bookings (booked_by, created_at) WHERE booked_by IS NOT NULL;
 CREATE INDEX bookings_waiting ON bookings (session_id) WHERE state = 'waitlisted';
 CREATE INDEX bookings_holds ON bookings (hold_expires_at) WHERE hold_expires_at IS NOT NULL;
+
+-- Who checked in by themselves, with their phone at the desk. It counts while it is of the same moment as
+-- checked_in_at of the booking: once staff took it back, a later check-in is theirs.
+CREATE TABLE own_check_ins (
+  booking_id TEXT PRIMARY KEY REFERENCES bookings,
+  at INTEGER NOT NULL
+) STRICT;
 
 -- What people are still to be told about bookings. Rows are taken by the one effect that tells them.
 CREATE TABLE booking_news (

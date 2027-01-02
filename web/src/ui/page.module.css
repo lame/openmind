@@ -384,8 +384,13 @@
 }
 
 .dialog {
+  /* Its top stays where it is when what it shows gets longer or shorter. In the middle of the screen,
+   * a button would move away from under the finger. */
+  --top: min(10dvh, 6rem);
   width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--top) - 1rem);
   box-sizing: border-box;
+  margin: var(--top) auto auto;
   padding: calc(var(--gap) * 1.5);
   border: 1px solid var(--line);
   border-radius: 0.75rem;

@@ -111,7 +111,9 @@ it('takes no photo where the code for it cannot be had', async () => {
     throw new Error('no connection');
   });
   const { browser } = await import('./browser.ts');
-  expect(await browser.camera(document.createElement('video'), 'user')).toBeNull();
+  expect(await browser.camera(document.createElement('video'), 'user', 'photo')).toBeNull();
   expect(await browser.portrait(new Blob())).toBeNull();
+  expect(await browser.page(new Blob())).toBeNull();
+  await browser.sketch(document.createElement('canvas'), new Blob());
   vi.doUnmock('./portrait.ts');
 });

@@ -132,6 +132,13 @@ const SETTINGS = [
     may: needs('offer.edit'),
   },
   {
+    key: 'settings-check-in',
+    bucket: 'offer',
+    to: '/settings/check-in',
+    name: ({ ownCheckInPage }) => ownCheckInPage.title,
+    may: needs('offer.edit'),
+  },
+  {
     key: 'settings-forms',
     bucket: 'offer',
     to: '/settings/forms',

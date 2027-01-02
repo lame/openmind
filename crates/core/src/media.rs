@@ -18,15 +18,18 @@ pub const LARGEST_FILE_PART: usize = 10 * 1024 * 1024;
 pub enum MediaKind {
     Picture(PictureKind),
     Clip(ClipKind),
+    /// Only as a page of a scanned form.
+    Pdf,
 }
 
 impl MediaKind {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Picture(PictureKind::Jpeg),
         Self::Picture(PictureKind::Png),
         Self::Picture(PictureKind::Webp),
         Self::Clip(ClipKind::Mp4),
         Self::Clip(ClipKind::Mov),
+        Self::Pdf,
     ];
 
     pub fn media_type(self) -> &'static str {
@@ -36,6 +39,7 @@ impl MediaKind {
             Self::Picture(PictureKind::Webp) => "image/webp",
             Self::Clip(ClipKind::Mp4) => "video/mp4",
             Self::Clip(ClipKind::Mov) => "video/quicktime",
+            Self::Pdf => "application/pdf",
         }
     }
 
@@ -43,6 +47,15 @@ impl MediaKind {
         let mut kinds = Self::ALL.into_iter();
         kinds.find(|kind| kind.media_type() == text)
     }
+}
+
+/// Whether these are the bytes of a whole PDF. What is in it is not looked at, and the browser that
+/// shows it gives it no way to our pages.
+pub fn is_pdf(bytes: &[u8]) -> bool {
+    const END: &[u8] = b"%%EOF";
+    let tail = bytes.get(bytes.len().saturating_sub(1024)..);
+    let has_end = tail.is_some_and(|tail| tail.windows(END.len()).any(|part| part == END));
+    bytes.starts_with(b"%PDF-") && has_end
 }
 
 /// The most bytes an email should ask someone to load for one picture.

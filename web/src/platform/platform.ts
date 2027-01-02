@@ -27,13 +27,20 @@ export interface Platform {
   readonly shrink: (picture: Blob) => Promise<Blob | null>;
   /** The middle of a picture, or of what the camera shows, as a small square. `null` if it can't. */
   readonly portrait: (from: Blob | HTMLVideoElement) => Promise<Blob | null>;
+  /** A whole page of paper, small enough to send. `null` if this device can't read the picture. */
+  readonly page: (from: Blob | HTMLVideoElement) => Promise<Blob | null>;
+  /** Draws a small copy of a whole picture into a canvas. Leaves it as it was if it can't. */
+  readonly sketch: (place: HTMLCanvasElement, picture: Blob) => Promise<void>;
   /** Shows what the camera sees. Answers how to turn it off. `null` if it may not be used. */
   readonly camera: (
     place: HTMLVideoElement,
     facing: 'user' | 'environment',
+    size: 'photo' | 'paper',
   ) => Promise<(() => void) | null>;
   /** Saves a QR code, given by its rows of dark dots, as a picture. Answers whether that worked. */
   readonly saveCode: (rows: readonly (readonly boolean[])[], name: string) => Promise<boolean>;
+  /** Opens the window of the browser to print the page. */
+  readonly print: () => void;
   /** Saves a file for the person, under a name. */
   readonly saveFile: (file: Blob, name: string) => void;
   /** Saves a table for a spreadsheet as a file. */

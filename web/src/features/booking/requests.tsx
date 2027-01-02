@@ -8,7 +8,7 @@ import { useInstructors } from '../../parts/instructors.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { Item, List, Note, Section } from '../../ui/page.tsx';
-import { useOptionNames } from './options.ts';
+import { useOptionNames } from '../../parts/option-names.ts';
 
 type Request = Schemas['RequestInfo'];
 

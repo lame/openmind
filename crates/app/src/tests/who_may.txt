@@ -526,6 +526,7 @@ agents: never
   set_hour_limits
   set_pay_period
   set_desk_rules
+  remove_form_scan *
 
 people: Owner Admin Manager; of the studio: Owner Admin Manager; of another: nobody
 sign-in: usual
@@ -880,6 +881,8 @@ agents: never
   set_my_consents
   set_we_miss_you
   note_arrival
+  get_my_arrival
+  check_myself_in *
   list_my_photos *
   remove_my_photo
   set_my_reminders
