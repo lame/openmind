@@ -284,7 +284,8 @@ function ScanActions({
           {keep}
         </Button>
       )}
-      {'form_id' in paper && !busy && (
+      {/* With pages it would throw them away. */}
+      {'form_id' in paper && pages.length === 0 && (
         <ActButton
           path="/api/v1/people/forms/on-paper"
           input={{

@@ -162,13 +162,15 @@ function FilledPages({ pages }: { pages: readonly Schemas['FormPage'][] }) {
             </a>
           </Onward>
         ) : (
-          <img
-            key={at}
-            loading="lazy"
-            src={page.address}
-            alt={texts.page(at + 1, all)}
-            className={style['page']}
-          />
+          // The dialog is narrow for small writing. Alone in a tab it can be as large as it is.
+          <a key={at} href={page.address} target="_blank" rel="noreferrer">
+            <img
+              loading="lazy"
+              src={page.address}
+              alt={texts.page(at + 1, all)}
+              className={style['page']}
+            />
+          </a>
         ),
       )}
     </>

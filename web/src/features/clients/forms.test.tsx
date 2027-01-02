@@ -273,6 +273,7 @@ it('opens a paper with a picture and a PDF', async () => {
   expect(await dialog.findByText('It was signed on paper.')).toBeTruthy();
   const picture = await dialog.findByRole('img', { name: 'Page 1 of 2' });
   expect(picture.getAttribute('src')).toBe('/api/v1/media/page-1');
+  expect(picture.closest('a')?.getAttribute('href')).toBe('/api/v1/media/page-1');
   const link = dialog.getByRole('link', {
     name: 'Page 2 of 2: a PDF, opens in a new tab',
   });
@@ -322,6 +323,19 @@ it('removes a scan, and says whether they never signed it', async () => {
   ]);
 });
 
+it('takes back a signature that was noted for the wrong client, without a scan', async () => {
+  const paper = signed({ on_paper: true });
+  const sent = open('/clients/per_5?part=about', withForms({ signed: [paper] }, { [REMOVE]: {} }));
+  await press('Take back the signature: Waiver');
+  expect(screen.getByText('They are asked for this form again.')).toBeTruthy();
+  await press('Take back the signature');
+  await closed();
+  expect(screen.queryByRole('button', { name: 'Remove the scan: Waiver' })).toBeNull();
+  expect(sent.filter(({ path }) => path === REMOVE).map(({ input }) => input)).toEqual([
+    { studio_id: 'stu_1', form_answer_id: 'fan_1', never_signed: true },
+  ]);
+});
+
 it('hides the scan and removal buttons for those who may not do them', async () => {
   const me: Schemas['Me'] = {
     ...ana,
@@ -343,7 +357,7 @@ it('hides the scan and removal buttons for those who may not do them', async () 
   );
   expect(await screen.findByRole('button', { name: 'Open: Waiver' })).toBeTruthy();
   expect(
-    screen.queryByRole('button', { name: /Scan the paper|Add pages|Remove the scan/ }),
+    screen.queryByRole('button', { name: /Scan the paper|Add pages|Remove the scan|Take back/ }),
   ).toBeNull();
 });
 

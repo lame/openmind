@@ -233,7 +233,7 @@ function SignedAt({
   const language = useLanguage();
   const own = useOwnLanguage();
   const title = inLanguage(form.title, language, own) ?? '';
-  const canRemove = mayRemove && form.on_paper && form.pages > 0;
+  const undone = { studio, title, answer: form.form_answer_id };
   return (
     <Item
       actions={
@@ -247,7 +247,9 @@ function SignedAt({
               has={form.pages}
             />
           )}
-          {canRemove && <RemoveScan studio={studio} title={title} answer={form.form_answer_id} />}
+          {mayRemove &&
+            form.on_paper &&
+            (form.pages > 0 ? <RemoveScan {...undone} /> : <TakeBack {...undone} />)}
         </>
       }
     >
@@ -257,7 +259,33 @@ function SignedAt({
   );
 }
 
-function RemoveScan({ studio, title, answer }: { studio: string; title: string; answer: string }) {
+interface Undone {
+  readonly studio: string;
+  readonly title: string;
+  readonly answer: string;
+}
+
+/** Someone noted it for the wrong client, and there is no scan to remove. */
+function TakeBack({ studio, title, answer }: Undone) {
+  const texts = useMessages().scanPage;
+  return (
+    <OpenForm label={texts.takeBack} said={`${texts.takeBack}: ${title}`}>
+      {(close, cancel) => (
+        <ActForm
+          path="/api/v1/people/forms/scan/remove"
+          submit={texts.takeBack}
+          read={() => ({ studio_id: studio, form_answer_id: answer, never_signed: true })}
+          onDone={close}
+          more={cancel}
+        >
+          <Note>{texts.askAgain}</Note>
+        </ActForm>
+      )}
+    </OpenForm>
+  );
+}
+
+function RemoveScan({ studio, title, answer }: Undone) {
   const texts = useMessages().scanPage;
   return (
     <OpenForm label={texts.remove} said={`${texts.remove}: ${title}`}>

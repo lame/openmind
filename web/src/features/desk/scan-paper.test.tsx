@@ -96,8 +96,11 @@ it('takes pages from the camera and from files, in the order they were picked', 
   };
   const sent = open('/today?person=per_5', answers, device);
   await press('Scan the paper: Waiver');
+  expect(screen.getByRole('button', { name: 'Scan later: Waiver' })).toBeTruthy();
   await press('Take this page: Waiver');
   await screen.findByText('1 page');
+  // It would throw the page away.
+  expect(screen.queryByRole('button', { name: 'Scan later: Waiver' })).toBeNull();
   expect(was).toMatchObject({ on: 1, facing: 'environment', size: 'paper' });
   choose(new File(['pic'], 'one.jpg', { type: 'image/jpeg' }));
   choose(new File(['pdf!'], 'waiver.pdf', { type: 'application/pdf' }));
