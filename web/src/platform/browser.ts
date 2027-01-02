@@ -249,7 +249,10 @@ export const browser: Platform = {
   shrink,
   // Few pages take a photo, so the first load goes without this.
   portrait: async (from) => (await import('./portrait.ts')).portrait(from),
-  camera: async (place, facing) => (await import('./portrait.ts')).camera(place, facing),
+  page: async (from) => (await import('./portrait.ts')).page(from),
+  sketch: async (place, picture) => (await import('./portrait.ts')).sketch(place, picture),
+  camera: async (place, facing, size) =>
+    (await import('./portrait.ts')).camera(place, facing, size),
   saveCode,
   saveFile,
   saveText,

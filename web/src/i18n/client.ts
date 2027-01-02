@@ -6,6 +6,7 @@ import { courses } from './texts/courses.ts';
 import { credit } from './texts/credit.ts';
 import { discounts } from './texts/discounts.ts';
 import { emailsPage } from './texts/emails.ts';
+import { filled } from './texts/filled.ts';
 import { erasing } from './texts/erasing.ts';
 import { general } from './texts/general.ts';
 import { held } from './texts/held.ts';
@@ -38,6 +39,7 @@ export const client = (language: AppLanguage) => ({
   websitesPage: websites[language],
   openIdPage: openId[language],
   bookingPage: booking[language],
+  filledPage: filled[language],
   coursesPage: courses[language],
   schedulePage: schedule[language],
   emailsPage: emailsPage[language],

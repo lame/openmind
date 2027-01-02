@@ -24,6 +24,7 @@ import { products } from './texts/products.ts';
 import { proposals } from './texts/proposals.ts';
 import { rules } from './texts/rules.ts';
 import { sales } from './texts/sales.ts';
+import { scan } from './texts/scan.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
 import { start } from './texts/start.ts';
@@ -85,6 +86,7 @@ export const staff = (language: AppLanguage) => ({
   practicePage: practice[language],
   readerPage: readers[language],
   reportsPage: reports[language],
+  scanPage: scan[language],
   staffPayPage: staffPay[language],
   videosOfficePage: videosOffice[language],
   onlinePage: online[language],

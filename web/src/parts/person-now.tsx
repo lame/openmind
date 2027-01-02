@@ -16,6 +16,7 @@ import { type AtDesk, FoundOne } from './find-at-desk.tsx';
 import { can, useMe } from './me.ts';
 import { usePassText } from './passes.ts';
 import { QuickSale } from './quick-sale.tsx';
+import { ScanPaper } from './scan-paper.tsx';
 import { Shown } from './shown.tsx';
 import { useOfficeOptions } from './staff.ts';
 
@@ -195,30 +196,50 @@ export function CancelAtDesk({
   );
 }
 
-function Forms({ studio: { studio_id }, found: { person, missing_forms } }: Now) {
-  const texts = useMessages().deskPage;
+function Forms({ studio: { studio_id }, found: { person, missing_forms, to_scan } }: Now) {
+  const { deskPage: texts, scanPage: scan } = useMessages();
   const language = useLanguage();
   const own = useOwnLanguage();
+  const me = useMe();
   const { person_id } = person;
-  return missing_forms.map(({ form_id, edition, title }) => {
-    const name = inLanguage(title, language, own) ?? '';
-    return (
-      <Item
-        key={form_id}
-        actions={
-          <ActButton
-            path="/api/v1/people/forms/on-paper"
-            input={{ studio_id, person_id, form_id, edition }}
-            said={`${texts.onPaper}: ${name}`}
+  const mayEdit = can(me, 'bookings.edit', studio_id);
+  return (
+    <>
+      {missing_forms.map(({ form_id, edition, title }) => {
+        const name = inLanguage(title, language, own) ?? '';
+        return (
+          <Item
+            key={form_id}
+            actions={
+              mayEdit && (
+                <ScanPaper
+                  studio={studio_id}
+                  title={name}
+                  paper={{ person_id, form_id, edition }}
+                />
+              )
+            }
           >
-            {texts.onPaper}
-          </ActButton>
-        }
-      >
-        <Note urgent>{texts.toSign(name)}</Note>
-      </Item>
-    );
-  });
+            <Note urgent>{texts.toSign(name)}</Note>
+          </Item>
+        );
+      })}
+      {to_scan.map(({ form_answer_id, title }) => {
+        const name = inLanguage(title, language, own) ?? '';
+        return (
+          <Item
+            key={form_answer_id}
+            actions={
+              mayEdit && <ScanPaper studio={studio_id} title={name} paper={{ form_answer_id }} />
+            }
+          >
+            {name}
+            <Note>{scan.missing}</Note>
+          </Item>
+        );
+      })}
+    </>
+  );
 }
 
 /** Classes that still can be booked, without those this person has booked. */

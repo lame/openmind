@@ -494,7 +494,13 @@ it('says on top what they owe in every studio, and who works the desk acts there
     ...desk,
     permissions: [...desk.permissions, ...rights.map((permission) => ({ permission, studio_id }))],
   });
-  const found = { person: line('per_5', 'Dee'), passes: [], bookings: [], missing_forms: [] };
+  const found = {
+    person: line('per_5', 'Dee'),
+    passes: [],
+    bookings: [],
+    missing_forms: [],
+    to_scan: [],
+  };
   const all = {
     ...office,
     ...answers,

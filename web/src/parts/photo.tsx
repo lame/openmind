@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useSendPhoto } from '../api/hooks.ts';
 import { fullName } from '../domain/names.ts';
 import { useMessages } from '../i18n/context.ts';
@@ -6,6 +6,7 @@ import { usePlatform } from '../platform/platform.ts';
 import { FileInput } from '../ui/field.tsx';
 import { Alert, Button, Note, Row, Stack } from '../ui/page.tsx';
 import { ActButton, OpenForm } from './act.tsx';
+import { useCamera, useIsOpen } from './camera.ts';
 import style from './face.module.css';
 import { type Named, WithFace } from './face.tsx';
 import { Failed } from './form.tsx';
@@ -45,44 +46,6 @@ export function PhotoOf({ children, ...of }: PhotoFacts & { children?: ReactNode
   );
 }
 
-/** What the camera sees, as long as this is on the screen. */
-function useCamera(facing: 'user' | 'environment') {
-  const view = useRef<HTMLVideoElement>(null);
-  const [works, setWorks] = useState<boolean>();
-  const { camera } = usePlatform();
-  useEffect(() => {
-    const place = view.current;
-    let isGone = false;
-    let turnOff: (() => void) | null = null;
-    if (place !== null) {
-      void camera(place, facing).then((opened) => {
-        turnOff = opened;
-        if (isGone) {
-          opened?.();
-        } else {
-          setWorks(opened !== null);
-        }
-      });
-    }
-    return () => {
-      isGone = true;
-      turnOff?.();
-    };
-  }, [camera, facing]);
-  return { view, works };
-}
-
-function useIsOpen() {
-  const isOpen = useRef(false);
-  useEffect(() => {
-    isOpen.current = true;
-    return () => {
-      isOpen.current = false;
-    };
-  }, []);
-  return isOpen;
-}
-
 function TakePhoto({
   personId,
   by,
@@ -93,7 +56,7 @@ function TakePhoto({
   const texts = useMessages().photos;
   const { portrait } = usePlatform();
   // At the desk the client stands on the other side of a tablet.
-  const { view, works } = useCamera(by === 'desk' ? 'environment' : 'user');
+  const { view, works } = useCamera(by === 'desk' ? 'environment' : 'user', 'photo');
   const { send, busy, failure } = useSendPhoto(by, personId);
   const [unread, setUnread] = useState(false);
   const isOpen = useIsOpen();

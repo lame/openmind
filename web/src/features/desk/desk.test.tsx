@@ -419,7 +419,8 @@ it('shows one person with what is to do for them', async () => {
     '/api/v1/people/forms/on-paper': {},
     '/api/v1/desk/use-pass': {},
   });
-  await press('I saw it signed on paper: Waiver');
+  await press('Scan the paper: Waiver');
+  await press('Scan later: Waiver');
   await press(/^Take payment: 9:30.*Slow Flow$/);
   await press('Use a visit of their pass');
   expect(sent).toMatchObject([
