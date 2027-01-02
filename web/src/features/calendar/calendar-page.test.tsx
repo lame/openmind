@@ -216,6 +216,40 @@ it('shows a draft, a private session, a called off one and one that is over', as
   expect(await screen.findByRole('button', { name: /Over/ })).toBeTruthy();
 });
 
+it('shows the client of a private session, and says both the client and that it is private', async () => {
+  const privateSession = session('ses_1', {
+    appointment_option_id: 'apo_1',
+    client: { booking_id: 'bok_1', person_id: 'per_5', given_name: 'Eve', family_name: 'Hill' },
+  });
+  open('/calendar', withOffice([privateSession]));
+  const box = await screen.findByRole('button', { name: /Private, Eve Hill/ });
+  expect(box.textContent).toContain('Eve Hill');
+  expect(box.textContent).not.toContain('Private');
+});
+
+it('shows Private when a private session has no named client, and no client on a class', async () => {
+  const unnamed = session('ses_1', {
+    appointment_option_id: 'apo_1',
+    client: { booking_id: 'bok_1', person_id: 'per_5', given_name: '', family_name: '' },
+  });
+  open('/calendar', withOffice([unnamed]));
+  const box = await screen.findByRole('button', { name: /Private/ });
+  expect(box.textContent).toContain('Private');
+  cleanup();
+  const noClient = session('ses_1', { appointment_option_id: 'apo_1' });
+  open('/calendar', withOffice([noClient]));
+  const plain = await screen.findByRole('button', { name: /Private/ });
+  expect(plain.textContent).toContain('Private');
+  cleanup();
+  const classWithClient = session('ses_1', {
+    client: { booking_id: 'bok_1', person_id: 'per_5', given_name: 'Eve', family_name: 'Hill' },
+  });
+  open('/calendar', withOffice([classWithClient]));
+  const classBox = await screen.findByRole('button', { name: /0\/10/ });
+  expect(classBox.textContent).not.toContain('Eve Hill');
+  expect(classBox.getAttribute('aria-label')).not.toContain('Eve Hill');
+});
+
 it('says which class is the reader’s own', async () => {
   const own = session('ses_1', { plan: { ...plan, instructor_id: 'per_1' } });
   open('/calendar', {

@@ -99,6 +99,29 @@ impl Days {
     pub fn list(self) -> Vec<Day> {
         Day::ALL.into_iter().filter(|day| self.has(*day)).collect()
     }
+
+    /// The same days, moved by so many days of the week, around Sunday and back.
+    #[must_use]
+    pub fn shifted(self, by: i32) -> Self {
+        let bits = Day::ALL.into_iter().zip(0_u8..);
+        let bits = bits.filter(|(day, _)| self.has(*day));
+        let bits = bits.fold(0_u8, |bits, (_, at)| {
+            let day = Day::ALL.get(usize::from(moved_day(at, by)));
+            let bit = day.map_or(0, |day| day.bit());
+            bits | bit
+        });
+        Self(bits)
+    }
+}
+
+/// Which day of the week a day moves to, counting from Monday.
+fn moved_day(at: u8, by: i32) -> u8 {
+    let from = i32::from(at);
+    let moved = from
+        .checked_add(by)
+        .and_then(|day| day.checked_rem_euclid(7));
+    let moved = moved.and_then(|day| u8::try_from(day).ok());
+    moved.unwrap_or(at)
 }
 
 /// One time that something is held: what the clock on the wall shows, and when that is.
@@ -173,6 +196,14 @@ impl Rule {
             .checked_div(24 * 7);
         let in_turn = weeks.and_then(|weeks| weeks.checked_rem(i64::from(self.every_weeks)));
         in_turn == Some(0) && self.days.has(day.weekday().into())
+    }
+
+    /// The first day after moving by `by` that the moved rule does not hold, from `from` to `to`.
+    pub fn first_lost(&self, moved: &Rule, (from, to): (Date, Date), by: i32) -> Option<Date> {
+        self.days_between(from, to)
+            .into_iter()
+            .map(|day| day.saturating_add(by.days()))
+            .find(|day| moved.days_between(*day, *day).is_empty())
     }
 }
 
@@ -298,5 +329,64 @@ mod tests {
         assert!(changed.has(Changed::ROOM) && changed.has(Changed::PLACES));
         assert!(!changed.has(Changed::TIME) && !changed.has(Changed::INSTRUCTOR));
         assert_eq!(Changed::from_bits(changed.bits()), changed);
+    }
+
+    #[test]
+    fn days_move_around_the_week_and_back() {
+        let days = Days::of(&[Day::Monday, Day::Friday, Day::Sunday]).unwrap();
+        assert_eq!(
+            days.shifted(1).list(),
+            [Day::Monday, Day::Tuesday, Day::Saturday]
+        );
+        assert_eq!(
+            days.shifted(-1).list(),
+            [Day::Thursday, Day::Saturday, Day::Sunday]
+        );
+        assert_eq!(days.shifted(7), days);
+        assert_eq!(days.shifted(-13), days.shifted(1));
+        let all = Days::from_bits(127).unwrap();
+        assert_eq!(all.shifted(3), all);
+    }
+
+    #[test]
+    fn a_week_of_days_moved_then_moved_back_is_the_same() {
+        proptest!(|(bits in 1_u8..=127, by in -20_i32..=20)| {
+            let days = Days::from_bits(bits).unwrap();
+            let back = by.checked_neg().unwrap();
+            prop_assert_eq!(days.shifted(by).shifted(back), days);
+            prop_assert_eq!(
+                days.shifted(by).bits().count_ones(),
+                days.bits().count_ones()
+            );
+        });
+    }
+
+    #[test]
+    fn a_weekly_rule_that_moves_never_loses_a_day() {
+        proptest!(|(bits in 1_u8..=127, by in -6_i32..=6)| {
+            let old = Rule {
+                days: Days::from_bits(bits).unwrap(),
+                ..rule(&[Day::Monday], 1)
+            };
+            let moved = Rule {
+                days: old.days.shifted(by),
+                from_on: old.from_on.saturating_add(by.days()),
+                ..old.clone()
+            };
+            let days = (old.from_on, old.from_on.saturating_add(150.days()));
+            prop_assert_eq!(old.first_lost(&moved, days, by), None);
+        });
+    }
+
+    #[test]
+    fn a_move_that_finds_no_day_says_which() {
+        let old = rule(&[Day::Saturday, Day::Sunday], 2);
+        let moved = Rule {
+            days: old.days.shifted(1),
+            from_on: date(2027, 1, 10),
+            ..old.clone()
+        };
+        let days = (date(2027, 1, 9), date(2027, 2, 28));
+        assert_eq!(old.first_lost(&moved, days, 1), Some(date(2027, 1, 11)));
     }
 }

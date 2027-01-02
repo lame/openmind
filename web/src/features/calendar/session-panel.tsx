@@ -541,6 +541,8 @@ function ChangeSeries({
           from: typed.text('from'),
           repeats: readRepeats(typed, series.repeats.every_weeks),
           plan: readPlan(typed),
+          // Other days in this form are other days, and not the same ones moved.
+          shift_days: 0,
           version: opened,
         })}
         onDone={onDone}

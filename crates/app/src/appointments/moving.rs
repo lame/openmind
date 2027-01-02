@@ -258,7 +258,7 @@ impl Command for MoveAppointmentForClient {
         let row = found(&self.booking_id, repos)?;
         Place::in_studio(&row.session, &self.studio_id, repos)?;
         let (place, option) = coming(&row, repos)?;
-        leads_it(&place, ask)?;
+        leads_it(&place.session, ask)?;
         let with = instructor(self.instructor_id.as_ref(), &place)?;
         if place.session.staging.instructor.as_ref() != Some(with) {
             // Into the calendar of someone else.

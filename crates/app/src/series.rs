@@ -6,17 +6,18 @@ use jiff::civil::Date;
 use openmind_contract::me::Done;
 use openmind_contract::problem::ProblemCode;
 use openmind_contract::schedule::{
-    ChangeSeries, CreateSeries, EndSeries, Plan, Repeats, SeriesCreated,
+    ChangeSeries, CreateSeries, EndSeries, GetSeriesReach, Plan, Repeats, SeriesCreated,
+    SeriesReach,
 };
 use openmind_contract::typed::Typed;
-use openmind_core::access::{ApiScope, Need};
+use openmind_core::access::{ApiScope, Need, Permission, Scope};
 use openmind_core::id::{Id, Series, Service, Studio};
 use openmind_core::schedule::{Changed, Day, Days, Rule, SessionState};
 use openmind_core::zone::Zone;
 use openmind_ports::repos::schedule::{InSeries, SeriesRow, SessionRow, Staging};
 use openmind_ports::repos::{DomainEvent, Repos};
 
-use crate::action::{Ask, CalledFrom, Command, Facts, Refusal, Risk, Stop};
+use crate::action::{Ask, CalledFrom, Command, Facts, Query, Refusal, Risk, Stop};
 use crate::appointments::times::{DAYS_TO_MEET, StandingNeeds};
 use crate::booking::waitlist;
 use crate::form::Form;
@@ -37,6 +38,12 @@ pub fn horizon(today: Date) -> Date {
     today.saturating_add(DAYS_AHEAD.days())
 }
 
+/// The series as it is, and how far its days move.
+struct Changing<'a> {
+    series: &'a SeriesRow,
+    shift_days: i32,
+}
+
 /// What a person says about a series.
 struct Said<'a> {
     from: &'a Typed<Date>,
@@ -45,6 +52,74 @@ struct Said<'a> {
     repeats: &'a Repeats,
     plan: &'a Plan,
     service: &'a Id<Service>,
+    /// Set when a series changes and its days may move.
+    changing: Option<Changing<'a>>,
+}
+
+/// The series as it was described, and the day that the request named.
+struct SeriesRead {
+    series: SeriesRow,
+    from: Date,
+}
+
+/// Where the new rule of a series that moves begins, and up to when it is made.
+struct Moved {
+    from_on: Date,
+    made_until: Date,
+}
+
+fn first_held(rule: &Rule, from: Date) -> Option<Date> {
+    let last = from.saturating_add(DAYS_CHECKED.days());
+    let last = rule.until_on.map_or(last, |until| until.min(last));
+    rule.days_between(from, last).into_iter().next()
+}
+
+/// Checks that every old day finds its moved day, and gives where the new rule begins.
+fn read_shift(
+    form: &mut Form,
+    said: &Said<'_>,
+    (from, days, until): (Date, Option<Days>, Option<Date>),
+) -> Result<Option<Moved>, ProblemCode> {
+    let Some(changing) = &said.changing else {
+        return Ok(None);
+    };
+    let by = changing.shift_days;
+    let fits = (-6..=6).contains(&by);
+    form.check("shift_days", fits);
+    if !fits || by == 0 {
+        return Ok(None);
+    }
+    let old = &changing.series;
+    let expected = old.rule.days.shifted(by);
+    if let Some(days) = days {
+        form.check("repeats.days", days == expected);
+    }
+    let Some(first) = first_held(&old.rule, from) else {
+        return Err(ProblemCode::NotOpen);
+    };
+    let from_on = first.saturating_add(by.days());
+    form.check("from", from < said.earliest || from_on >= said.earliest);
+    let moved_rule = Rule {
+        days: expected,
+        every_weeks: said.repeats.every_weeks.get(),
+        time: old.rule.time,
+        from_on,
+        until_on: until,
+    };
+    let lost = old.rule.first_lost(&moved_rule, (from, old.made_until), by);
+    if let Some(day) = lost {
+        let field = if until.is_some_and(|until| day > until) {
+            "repeats.until"
+        } else {
+            "shift_days"
+        };
+        form.check(field, false);
+    }
+    let made_until = old.made_until.saturating_add(by.days());
+    Ok(Some(Moved {
+        from_on,
+        made_until,
+    }))
 }
 
 /// The series as it was described, not kept yet.
@@ -53,34 +128,40 @@ fn read(
     setting: &Setting,
     repos: &dyn Repos,
     ask: &Ask<'_>,
-) -> Result<SeriesRow, Stop> {
+) -> Result<SeriesRead, Stop> {
     let (studio, repeats) = (&setting.studio, said.repeats);
     let mut form = Form::default();
     let from: Date = form.take("from", said.from).unwrap_or(said.earliest);
     form.check("from", from >= said.earliest);
-    let days = Days::of(&repeats.days);
-    form.check("repeats.days", days.is_ok());
+    let days = Days::of(&repeats.days).ok();
+    form.check("repeats.days", days.is_some());
     let until = form.take("repeats.until", &repeats.until).ok().flatten();
     let planned = read_plan(&mut form, said.plan, said.service, &studio.id, repos)?;
+    let moved = read_shift(&mut form, said, (from, days, until));
     form.finish()?;
+    let moved = moved?;
+    let (from_on, made_until) = match &moved {
+        Some(moved) => (moved.from_on, horizon(setting.today).max(moved.made_until)),
+        None => (from, horizon(setting.today)),
+    };
     let row = SeriesRow {
         id: ask.new_id()?,
         service: said.service.clone(),
         studio: studio.id.clone(),
         rule: Rule {
-            days: days.map_err(|_| ProblemCode::WrongFields)?,
+            days: days.ok_or(ProblemCode::WrongFields)?,
             every_weeks: repeats.every_weeks.get(),
             time: planned.time,
-            from_on: from,
+            from_on,
             until_on: until,
         },
         minutes: planned.minutes,
         staging: planned.staging,
-        made_until: horizon(setting.today),
+        made_until,
         version: 1,
     };
     check_days(&row, &studio.time_zone)?;
-    Ok(row)
+    Ok(SeriesRead { series: row, from })
 }
 
 /// It is held at least once, and never at a time that the clocks skip or show twice.
@@ -198,8 +279,10 @@ impl Command for CreateSeries {
             repeats: &self.repeats,
             plan: &self.plan,
             service: &self.service_id,
+            changing: None,
         };
-        let row = read(&said, &setting, repos, ask)?;
+        let read = read(&said, &setting, repos, ask)?;
+        let row = read.series;
         let done = made(&row, &setting.studio.time_zone, repos, ask)?;
         note(&DomainEvent::SeriesStarted { series: row.id }, repos, ask)?;
         Ok(done)
@@ -268,25 +351,28 @@ fn renewed(old: SessionRow, new: SessionRow) -> SessionRow {
     }
 }
 
+/// The new day of a session that was planned, when its series moves by this many days.
+fn moved_day(row: &SessionRow, by: i32) -> Option<Date> {
+    let place = row.in_series.as_ref()?;
+    Some(place.day.saturating_add(by.days()))
+}
+
 /// Splits what is planned into what stays on a day of the new series, and what does not.
-fn sorted(rows: Vec<SessionRow>, days: &[Date]) -> (Vec<SessionRow>, Vec<SessionRow>) {
-    let has_day = |row: &SessionRow| {
-        let day = row.in_series.as_ref().map(|place| place.day);
-        day.is_some_and(|day| days.contains(&day))
-    };
+fn sorted(rows: Vec<SessionRow>, days: &[Date], by: i32) -> (Vec<SessionRow>, Vec<SessionRow>) {
+    let has_day = |row: &SessionRow| moved_day(row, by).is_some_and(|day| days.contains(&day));
     rows.into_iter().partition(has_day)
 }
 
 /// Gives the days of `new` to the sessions that were planned, and plans the others.
 fn replan(
     planned: Vec<SessionRow>,
-    (new, was): (&SeriesRow, &SeriesRow),
+    (new, was, by): (&SeriesRow, &SeriesRow, i32),
     zone: &Zone,
     repos: &dyn Repos,
     ask: &Ask<'_>,
 ) -> Result<(), Stop> {
     let days = days_to_make(new);
-    let (mut staying, leaving) = sorted(planned, &days);
+    let (mut staying, leaving) = sorted(planned, &days, by);
     for row in leaving.iter().filter(|row| is_coming(row)) {
         take_out(row, repos, ask)?;
     }
@@ -296,7 +382,7 @@ fn replan(
     }
     for day in days {
         let session = on_day(new, day, zone, ask)?;
-        let own = |row: &SessionRow| row.in_series.as_ref().is_some_and(|it| it.day == day);
+        let own = |row: &SessionRow| moved_day(row, by) == Some(day);
         let old = staying
             .iter()
             .position(own)
@@ -366,7 +452,7 @@ impl Command for ChangeSeries {
         name: "change_series",
         path: "/api/v1/series/change",
         title: "Change what repeats",
-        description: "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.",
+        description: "Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays. With `shift_days`, booked times move along.",
         from: CalledFrom::OwnPages,
         scope: Some(ApiScope::EditSchedule),
     };
@@ -379,6 +465,7 @@ impl Command for ChangeSeries {
             from: "2027-02-02".into(),
             repeats: example_repeats(),
             plan: example_plan(),
+            shift_days: 0,
             version: 1,
         }
     }
@@ -397,9 +484,15 @@ impl Command for ChangeSeries {
             repeats: &self.repeats,
             plan: &self.plan,
             service: &old.service,
+            changing: Some(Changing {
+                series: &old,
+                shift_days: self.shift_days,
+            }),
         };
-        let new = read(&said, &setting, repos, ask)?;
-        let from = new.rule.from_on;
+        let read = read(&said, &setting, repos, ask)?;
+        let from = read.from;
+        let new = read.series;
+        let by = self.shift_days;
         if old.rule.until_on.is_some_and(|until| until < from) {
             return Err(ProblemCode::NotOpen.into());
         }
@@ -415,7 +508,13 @@ impl Command for ChangeSeries {
             .map_or(last_day, |until| until.min(last_day));
         kept(repos.schedule().end_series(&old, last_day)?)?;
         repos.schedule().add_series(&new)?;
-        replan(planned, (&new, &old), &setting.studio.time_zone, repos, ask)?;
+        replan(
+            planned,
+            (&new, &old, by),
+            &setting.studio.time_zone,
+            repos,
+            ask,
+        )?;
         note(&DomainEvent::SeriesEnded { series: old.id }, repos, ask)?;
         let series = new.id.clone();
         note(&DomainEvent::SeriesStarted { series }, repos, ask)?;
@@ -423,6 +522,43 @@ impl Command for ChangeSeries {
             sessions: u32::try_from(days_to_make(&new).len()).unwrap_or(u32::MAX),
             series_id: new.id,
         })
+    }
+}
+
+impl Query for GetSeriesReach {
+    type Answer = SeriesReach;
+    const FACTS: Facts = Facts {
+        name: "get_series_reach",
+        path: "/api/v1/series/reach",
+        title: "What a change reaches",
+        description: "How many times that are planned and not cancelled, places taken in them and people who wait, a change of a series from a day on reaches.",
+        from: CalledFrom::OwnPages,
+        scope: Some(ApiScope::ReadStudio),
+    };
+
+    fn example() -> Self {
+        Self {
+            studio_id: Id::example(1),
+            series_id: Id::example(1),
+            from: "2027-02-02".into(),
+        }
+    }
+
+    fn needs(&self) -> Need {
+        Need::Can(
+            Permission::ScheduleView,
+            Scope::Studio(self.studio_id.clone()),
+        )
+    }
+
+    fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<SeriesReach, Stop> {
+        let setting = setting(&self.studio_id, repos, ask)?;
+        let row = going_on(&self.series_id, (&self.studio_id, setting.today), repos)?;
+        let mut form = Form::default();
+        let from: Date = form.take("from", &self.from).unwrap_or(setting.today);
+        form.check("from", from > setting.today);
+        form.finish()?;
+        Ok(repos.bookings().series_reach(&row.id, from, ask.now)?)
     }
 }
 

@@ -63,6 +63,7 @@ list_course_runs
 list_course_people
 leave_course
 list_series
+get_series_reach
 get_late_cost
 remove_photo
 get_roster

@@ -9673,7 +9673,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Change what repeats
-         * @description Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays.
+         * @description Changes a series from a day on. It goes on as a new series. A booked time that has no day in it is cancelled, and the visit is given back. What was changed on a single time by hand stays. With `shift_days`, booked times move along.
          */
         readonly post: operations["change_series"];
         readonly delete?: never;
@@ -9716,6 +9716,26 @@ export interface paths {
          * @description Takes every time after a last day out of the schedule. One that somebody booked is cancelled, and they get the visit back.
          */
         readonly post: operations["end_series"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/series/reach": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * What a change reaches
+         * @description How many times that are planned and not cancelled, places taken in them and people who wait, a change of a series from a day on reaches.
+         */
+        readonly get: operations["get_series_reach"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -13908,11 +13928,17 @@ export interface components {
         };
         /** @description Changes a series from a day on. What was before keeps its shape. */
         readonly ChangeSeries: {
-            /** @description A day after today. */
+            /** @description A day after today. In the days of the series as it is now: what is planned on it or later changes. */
             readonly from: string;
             readonly plan: components["schemas"]["Plan"];
             readonly repeats: components["schemas"]["Repeats"];
             readonly series_id: string;
+            /**
+             * Format: int32
+             * @description Moves every time by so many days, from -6 to 6, so that Fridays become Thursdays and everyone keeps their booking. `repeats` is then as it is after the move, also its last day.
+             * @default 0
+             */
+            readonly shift_days: number;
             readonly studio_id: string;
             /** Format: uint32 */
             readonly version: number;
@@ -18267,6 +18293,8 @@ export interface components {
             readonly cancelled_reason?: string | null;
             /** @description Someone changed it apart from its series. */
             readonly changed: boolean;
+            /** @description Who has a private session. Only for whoever may see who comes to it: everyone else, and an agent that may not read about people, gets nothing here. */
+            readonly client?: components["schemas"]["SessionClient"] | null;
             /** @description Set when it is at the client's place. */
             readonly client_place_id?: string | null;
             /**
@@ -21274,6 +21302,23 @@ export interface components {
         readonly SeriesList: {
             readonly items: readonly components["schemas"]["SeriesInfo"][];
         };
+        readonly SeriesReach: {
+            /**
+             * Format: uint32
+             * @description Places that are taken in them, counted like `booked` of a session.
+             */
+            readonly bookings: number;
+            /**
+             * Format: uint32
+             * @description Times that are planned and not cancelled.
+             */
+            readonly sessions: number;
+            /**
+             * Format: uint32
+             * @description People who wait for a place in them, each counted once.
+             */
+            readonly waiting: number;
+        };
         /** @description What those get whom a rule fits. */
         readonly Serve: {
             /** @constant */
@@ -21365,6 +21410,13 @@ export interface components {
         readonly ServiceTeachers: {
             readonly person_ids: readonly string[];
             readonly service_id: string;
+        };
+        /** @description Who has a private session. */
+        readonly SessionClient: {
+            readonly booking_id: string;
+            readonly family_name: string;
+            readonly given_name: string;
+            readonly person_id: string;
         };
         readonly SessionCreated: {
             readonly session_id: string;
@@ -42678,6 +42730,7 @@ export interface operations {
                  *         "until": null
                  *       },
                  *       "series_id": "ser_00000000010000000000000000",
+                 *       "shift_days": 0,
                  *       "studio_id": "stu_00000000010000000000000000",
                  *       "version": 1
                  *     }
@@ -42796,6 +42849,39 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description A problem */
+            readonly default: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    readonly get_series_reach: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly series_id: string;
+                readonly studio_id: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Done */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SeriesReach"];
                 };
             };
             /** @description A problem */

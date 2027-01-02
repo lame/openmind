@@ -84,6 +84,10 @@ function labelOf(facts: BoxFacts, words: Words, layout: BoxLayout, messages: Mes
   return [...seen, facts.said].filter((one) => one !== '').join(', ');
 }
 
+function extraClass(facts: BoxFacts, isClient: boolean): string | undefined {
+  return facts.isPrivate && isClient ? style['who'] : style['fixed'];
+}
+
 function SecondLine({
   facts,
   who,
@@ -106,7 +110,7 @@ function SecondLine({
               ·
             </span>
           )}
-          <span className={style['fixed']}>{word}</span>
+          <span className={extraClass(facts, place === extra.length - 1)}>{word}</span>
         </Fragment>
       ))}
       {mark !== undefined && hasWords && ' '}

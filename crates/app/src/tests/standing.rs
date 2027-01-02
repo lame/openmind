@@ -647,6 +647,7 @@ fn a_series_that_was_there_first_can_still_be_changed_but_not_into_more() {
             capacity,
             ..private.desk.classes.plan(time)
         },
+        shift_days: 0,
         version: 1,
     };
     let moved = private.desk.act(ANA, &change("10:15", 8.into()));

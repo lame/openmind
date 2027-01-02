@@ -4,8 +4,9 @@ use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use jiff::civil::Date;
+use openmind_contract::schedule::{SeriesReach, SessionClient};
 use openmind_core::booking::{Attendance, PayWish, Places};
-use openmind_core::id::{AppointmentOption, Booking, Id, Order, Person, Session, Studio};
+use openmind_core::id::{AppointmentOption, Booking, Id, Order, Person, Series, Session, Studio};
 use openmind_core::pass::Wish;
 use openmind_core::schedule::Slot;
 use openmind_ports::database::{DbFault, Row, Sql, SqlValue};
@@ -411,6 +412,80 @@ impl<S: Sql> BookingRepo for SqlRepos<'_, S> {
             |row| Ok((parsed(row, "session_id")?, filled(row)?)),
         )?;
         Ok(found.into_iter().collect())
+    }
+
+    fn series_reach(
+        &self,
+        series: &Id<Series>,
+        from: Date,
+        now: Timestamp,
+    ) -> Result<SeriesReach, DbFault> {
+        let found = self.0.rows(
+            "SELECT count(DISTINCT s.session_id) AS sessions,
+               count(DISTINCT CASE WHEN b.state IN ('booked', 'attended', 'no_show')
+                 OR b.hold_expires_at > ?3 THEN b.booking_id END) AS bookings,
+               count(DISTINCT CASE WHEN b.state = 'waitlisted' THEN b.person_id END) AS waiting
+             FROM sessions AS s LEFT JOIN bookings AS b USING (session_id)
+             WHERE s.series_id = ?1 AND s.series_on >= ?2
+               AND s.state IN ('draft', 'open')",
+            &[
+                series.as_str().into(),
+                SqlValue::Text(from.to_string()),
+                at(now),
+            ],
+            |row| {
+                Ok(SeriesReach {
+                    sessions: number(row, "sessions")?,
+                    bookings: number(row, "bookings")?,
+                    waiting: number(row, "waiting")?,
+                })
+            },
+        )?;
+        Ok(first(found).unwrap_or(SeriesReach {
+            sessions: 0,
+            bookings: 0,
+            waiting: 0,
+        }))
+    }
+
+    fn private_clients(
+        &self,
+        studio: &Id<Studio>,
+        (from, to): (Date, Date),
+        now: Timestamp,
+    ) -> Result<BTreeMap<Id<Session>, SessionClient>, DbFault> {
+        let found = self.0.rows(
+            "SELECT s.session_id, b.booking_id, b.person_id, p.given_name, p.family_name
+             FROM sessions AS s JOIN bookings AS b USING (session_id)
+             JOIN people AS p USING (person_id)
+             WHERE s.studio_id = ?1 AND s.local_on BETWEEN ?2 AND ?3
+               AND s.appointment_option_id IS NOT NULL
+               AND (b.state IN ('booked', 'attended', 'no_show') OR b.hold_expires_at > ?4)
+               AND b.state NOT IN ('cancelled', 'late_cancelled', 'waitlisted')
+             ORDER BY s.session_id, b.created_at DESC, b.booking_id DESC",
+            &[
+                studio.as_str().into(),
+                SqlValue::Text(from.to_string()),
+                SqlValue::Text(to.to_string()),
+                at(now),
+            ],
+            |row| {
+                Ok((
+                    parsed::<Id<Session>>(row, "session_id")?,
+                    SessionClient {
+                        booking_id: parsed(row, "booking_id")?,
+                        person_id: parsed(row, "person_id")?,
+                        given_name: row.text("given_name")?,
+                        family_name: row.text("family_name")?,
+                    },
+                ))
+            },
+        )?;
+        let mut clients = BTreeMap::new();
+        for (session, client) in found {
+            clients.entry(session).or_insert(client);
+        }
+        Ok(clients)
     }
 
     fn clash(

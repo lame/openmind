@@ -321,7 +321,8 @@ to change **before** the first studio.
 - A class that is over is pale, and its fields are behind "Change this one". It can still be put right, such as who taught it, but not by accident.
 - A short class is drawn at least 44 pixels high where a finger presses, also when that is longer than it lasts. What would be under it then stands beside it.
 - A day by teacher has a column for everyone who teaches there, also for who is free that day, because that is what one looks for.
-- A private session says "Private" in the calendar, without the client. Who may see who comes finds them in the panel. The server tells the name only with part 2 of [#318](https://github.com/lame/openmind/issues/318).
+- A private session in the calendar shows its client to whoever may see who comes to it: the desk, and the instructor who leads it. To everyone else it says "Private", and the server does not send the name. An agent also needs the right to read about people ([#318](https://github.com/lame/openmind/issues/318)).
+- A series can move to other days of the week with `shift_days`, and then nobody loses a booking. Such a move cancels nothing: where a booked time would find no day in the new series, such as after a last day that did not move along, or every second week across a Sunday, the server refuses it and names the field. Without `shift_days`, a day that is left out is cancelled, as before ([#318](https://github.com/lame/openmind/issues/318)).
 - On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
 - The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
   of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.

@@ -507,6 +507,7 @@ fn a_change_of_the_whole_series_leaves_the_substitute_and_a_removed_class_leaves
             until: None,
         },
         plan: cover.desk.classes.plan("10:00"),
+        shift_days: 0,
         version: 1,
     };
     assert!(cover.desk.act(ANA, &change).is_ok());

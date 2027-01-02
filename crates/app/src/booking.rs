@@ -768,9 +768,9 @@ pub fn sees_who_comes(studio: &Id<Studio>) -> Need {
 }
 
 /// An instructor sees and checks in the people of their own sessions, not of others.
-pub fn leads_it(place: &Place, ask: &Ask<'_>) -> Result<(), Stop> {
-    if place.session.staging.instructor.as_ref() == ask.person().ok() {
+pub fn leads_it(session: &SessionRow, ask: &Ask<'_>) -> Result<(), Stop> {
+    if session.staging.instructor.as_ref() == ask.person().ok() {
         return Ok(());
     }
-    require(ask.actor, &works_the_desk(&place.studio.id))
+    require(ask.actor, &works_the_desk(&session.studio))
 }

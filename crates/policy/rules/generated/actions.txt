@@ -412,6 +412,7 @@ open_course_run: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 cancel_course_run: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 leave_course: at.bookings.edit pages.ours scope.book_for_people risk.serious
 list_series: at.schedule.view pages.ours scope.read_studio
+get_series_reach: at.schedule.view pages.ours scope.read_studio
 create_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 change_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious
 end_series: at.schedule.edit pages.ours scope.edit_schedule risk.serious

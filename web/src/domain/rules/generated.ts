@@ -1203,6 +1203,11 @@ export const rules: Rules = { kinds, ...{
      "is": "shared",
      "name": "Repeats"
     },
+    "shift_days": {
+     "is": "whole",
+     "least": -6,
+     "most": 6
+    },
     "version": {
      "is": "whole",
      "least": 0,

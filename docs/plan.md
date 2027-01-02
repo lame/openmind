@@ -123,7 +123,7 @@ Points 1, 3 and 6 were decided, and that PostgreSQL comes after v0.1. The rest o
 2. Build what v0.1 lacks: the second factor for all staff ([#116](https://github.com/lame/openmind/issues/116), **built**) and deleting a client's data ([#117](https://github.com/lame/openmind/issues/117), **built**).
    Then backups of a large database ([#108](https://github.com/lame/openmind/issues/108), **built**), no slow task that holds up bookings ([#214](https://github.com/lame/openmind/issues/214), **built**), monitoring
    ([#220](https://github.com/lame/openmind/issues/220), **built**), and safe upgrades of a large database ([#221](https://github.com/lame/openmind/issues/221), **built**). The check of new SQL ([#199](https://github.com/lame/openmind/issues/199)) is done.
-   Still to build: the rest of the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and the calendar of the staff ([#318](https://github.com/lame/openmind/issues/318), part 1 of 4 is built). Tap check-in ([#307](https://github.com/lame/openmind/issues/307)) is **built**. The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284)) is **built**.
+   Still to build: the rest of the copy outside Cloudflare ([#219](https://github.com/lame/openmind/issues/219)), and the calendar of the staff ([#318](https://github.com/lame/openmind/issues/318), parts 1 and 2 of 4 are built). Tap check-in ([#307](https://github.com/lame/openmind/issues/307)) is **built**. The clearer interface ([#280](https://github.com/lame/openmind/issues/280) to [#284](https://github.com/lame/openmind/issues/284)) is **built**.
    [#229](https://github.com/lame/openmind/issues/229), [#269](https://github.com/lame/openmind/issues/269), [#270](https://github.com/lame/openmind/issues/270) and [#271](https://github.com/lame/openmind/issues/271) are **built**.
 3. Beside it, because it was already planned to follow at once: made-up cards on our own pages, open bills in the payment box, and the bot check.
    **Done** ([#177](https://github.com/lame/openmind/pull/177)).
@@ -195,7 +195,7 @@ Clients check themselves in with a tap at the desk, where a studio turns it on (
 **For v0.1:**
 
 - [#109](https://github.com/lame/openmind/issues/109) v0.1: play a whole day through on a real installation
-- [#318](https://github.com/lame/openmind/issues/318) v0.1: a calendar to work in. Parts 1 to 4, for the staff, come before the first public release, and part 5, the page of the clients, after [#317](https://github.com/lame/openmind/issues/317). Part 1 is built: the grid, the views, the filters and the panel
+- [#318](https://github.com/lame/openmind/issues/318) v0.1: a calendar to work in. Parts 1 to 4, for the staff, come before the first public release, and part 5, the page of the clients, after [#317](https://github.com/lame/openmind/issues/317). Part 1 is built: the grid, the views, the filters and the panel. Part 2 is built: on the server, a series moves to other days with its bookings, and says before how much that reaches, and a private session has its client's name
 
 **Open, and not decided whether it belongs to v0.1:**
 

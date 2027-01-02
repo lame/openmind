@@ -89,17 +89,23 @@ const colorOf = (id: string | null, staff: readonly StaffLine[]): string => {
   );
 };
 
+function privateWordOf(session: Session, texts: Messages['calendarPage']): string {
+  const name = session.client == null ? '' : fullName(session.client);
+  return name === '' ? texts.isPrivate : name;
+}
+
 function fillOf(input: {
   readonly isPrivate: boolean;
+  readonly privateWord: string;
   readonly isCancelled: boolean;
   readonly isDraft: boolean;
   readonly booked: number;
   readonly places: number;
   readonly messages: Messages;
 }): string | undefined {
-  const { calendarPage, schedulePage } = input.messages;
+  const { schedulePage } = input.messages;
   if (input.isPrivate) {
-    return calendarPage.isPrivate;
+    return input.privateWord;
   }
   if (input.isCancelled) {
     return schedulePage.cancelled;
@@ -143,8 +149,10 @@ export function useBoxFacts(studio: Studio): FactsOf {
       isRead,
       texts,
     });
+    const privateWord = privateWordOf(session, texts);
     const fill = fillOf({
       isPrivate,
+      privateWord,
       isCancelled,
       isDraft,
       booked: booked - kept,
@@ -163,6 +171,7 @@ export function useBoxFacts(studio: Studio): FactsOf {
       isOwn: own,
       language,
       messages,
+      privateWord,
     });
     return {
       time,
@@ -232,11 +241,13 @@ interface SaidInput {
   readonly isOwn: boolean;
   readonly language: string;
   readonly messages: Messages;
+  readonly privateWord: string;
 }
 
-function fullSaid(session: Session, messages: Messages): string {
+function fullSaid(session: Session, messages: Messages, privateWord: string): string {
   if (session.appointment_option_id != null) {
-    return messages.calendarPage.isPrivate;
+    const word = messages.calendarPage.isPrivate;
+    return privateWord === word ? word : `${word}, ${privateWord}`;
   }
   if (session.state === 'cancelled') {
     return messages.schedulePage.cancelled;
@@ -264,7 +275,7 @@ function saidOf(input: SaidInput): string {
   if (input.room !== undefined) {
     parts.push(input.room);
   }
-  parts.push(fullSaid(session, messages));
+  parts.push(fullSaid(session, messages, input.privateWord));
   if (input.waiting > 0) {
     parts.push(messages.deskPage.waiting(input.waiting));
   }

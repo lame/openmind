@@ -204,6 +204,7 @@ agents: with ReadStudio
   get_substitute_rules
   list_course_runs
   list_series
+  get_series_reach *
   get_bookable_hours
 
 people: Owner Admin Manager FrontDesk; of the studio: Owner Admin Manager FrontDesk; of another: Owner Admin Manager FrontDesk
