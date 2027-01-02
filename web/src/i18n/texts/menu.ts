@@ -38,6 +38,9 @@ export const menu = both(
         : `${number} people ask for a private session`,
     substitutes: (number: number) =>
       number === 1 ? '1 class needs a substitute' : `${number} classes need a substitute`,
+    weeks: (number: number) =>
+      number === 1 ? '1 week of hours to approve' : `${number} weeks of hours to approve`,
+    posts: (number: number) => (number === 1 ? '1 post to approve' : `${number} posts to approve`),
   },
   {
     groups: grupos,
@@ -54,5 +57,9 @@ export const menu = both(
         : `${number} personas piden una sesión privada`,
     substitutes: (number) =>
       number === 1 ? '1 clase necesita reemplazo' : `${number} clases necesitan reemplazo`,
+    weeks: (number) =>
+      number === 1 ? '1 semana de horas por aprobar' : `${number} semanas de horas por aprobar`,
+    posts: (number) =>
+      number === 1 ? '1 publicación por aprobar' : `${number} publicaciones por aprobar`,
   },
 );

@@ -229,12 +229,13 @@ test('an instructor finds a substitute, and a manager agrees', async ({ desk }) 
   });
 
   await sitsDown(ivo, `/calendar?day=${day}`);
+  // On a phone it is away while something is open over the page.
+  await expectMenu(page, 'instructor');
   await hands.press(button(page, /Cover flow/));
   await hands.press(button(page, 'Find a substitute'));
   await hands.type(page.getByLabel('Note'), 'I have a cold');
   await check('asking for a substitute');
   await hands.press(button(page, 'Ask everyone who can'));
-  await expectMenu(page, 'instructor');
   await expect(page.getByText('1 person can give it and is asked.')).toBeVisible();
 
   await sitsDown(uma, '/today');

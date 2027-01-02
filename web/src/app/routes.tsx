@@ -436,15 +436,17 @@ const Shop = lazyRouteComponent(() => import('../features/shop/shop-page.tsx'), 
 const prices = createRoute({
   getParentRoute: () => root,
   path: '/prices',
-  validateSearch: (search: Record<string, unknown>): { studio?: string } => {
-    const studio = text(search['studio']);
-    return studio === '' ? {} : { studio };
+  validateSearch: (search: Record<string, unknown>): { studio?: string; only?: string } => {
+    const [studio, only] = [text(search['studio']), text(search['only'])];
+    return { ...(studio !== '' && { studio }), ...(only !== '' && { only }) };
   },
   component: function PricesRoute() {
     const navigate = useNavigate();
+    const { studio: chosen, only } = prices.useSearch();
     return (
       <Shop
-        studio={prices.useSearch().studio}
+        studio={chosen}
+        only={only}
         onStudio={(studio) => void navigate({ to: '/prices', search: { studio } })}
       />
     );

@@ -103,7 +103,7 @@ it('says why something cannot be booked', async () => {
   open('/', { ...client, [OPTIONS]: { ...no, problem: 'no_usable_pass', offers: ['prd_1'] } });
   await openTheClass();
   const toPrices = await screen.findByRole('link', { name: 'See the prices' });
-  expect(toPrices.getAttribute('href')).toBe('/prices?studio=stu_1');
+  expect(toPrices.getAttribute('href')).toBe('/prices?studio=stu_1&only=prd_1');
   expect(screen.queryByText(/ask the studio/)).toBeNull();
   cleanup();
   const early = { problem: 'not_open_yet', opens_at: '2027-02-01T14:00:00Z' };

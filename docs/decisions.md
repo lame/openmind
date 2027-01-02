@@ -289,6 +289,9 @@ to change **before** the first studio.
 
 ### Screens
 
+- On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
+- The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
+  of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.
 - The settings and marketing open with a list of their parts in groups. Before, 20 and 11 links stood in a row or behind a button, and on a
   phone nobody found them.
 - The team and its roles are at `/team`, tags and levels at `/clients/tags`. They are about people, not about how the system is set up.

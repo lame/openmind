@@ -202,3 +202,31 @@ it('offers to open what is closed with a PIN alone', async () => {
   });
   expect(await screen.findByText(/only the work of the desk is open/)).toBeTruthy();
 });
+
+it('lets the next person begin at their own page, and the same one go on', async () => {
+  const bo = { ...atDesk, person_id: 'per_2', given_name: 'Bo' };
+  const comesIn = async (who: string, next: typeof atDesk) => {
+    // What it answers changes with what was done, however often it is asked.
+    const me: unknown[] = [atDesk];
+    open('/calendar', {
+      ...desk,
+      '/api/v1/me': me,
+      '/api/v1/auth/sign-out': {},
+      [UNLOCK]: { person_id: next.person_id },
+    });
+    expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeTruthy();
+    me[0] = out;
+    await press('Lock or switch');
+    await screen.findByRole('heading', { name: 'Front desk' });
+    await press(who);
+    await screen.findByLabelText(`PIN of ${who}`);
+    me[0] = next;
+    await type(`PIN of ${who}`, '204918');
+  };
+  await comesIn('Bo', bo);
+  expect(await screen.findByRole('heading', { name: 'Today' })).toBeTruthy();
+  cleanup();
+  await comesIn('Ana', atDesk);
+  expect(await screen.findByText('Ana is at Front desk.')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Calendar' })).toBeTruthy();
+});
