@@ -4,7 +4,7 @@ import type { Messages } from '../../i18n/messages.ts';
 import { DraftMark, FewLeft, Waiting } from '../../parts/marks.tsx';
 import type { BoxFacts, MarkFacts } from './box-facts.tsx';
 import type { Session } from './columns.ts';
-import { type Held, type Reach, type Store, useHeldPart } from './held.ts';
+import { type Lifted, type Reach, type Watched, useHeldPart } from './held.ts';
 import style from './session-box.module.css';
 import { toneStyle } from './tone.ts';
 
@@ -175,14 +175,11 @@ export function SessionBox({
 }
 
 interface HeldBoxProps extends BoxProps {
-  readonly store: Store<Held | undefined>;
+  readonly store: Watched<Lifted | undefined>;
 }
 
 /** A box that turns pale only while its own session is held. */
 export function HeldBox({ store, ...props }: HeldBoxProps) {
-  const isLifted = useHeldPart(
-    store,
-    (held) => held?.session.session_id === props.session.session_id,
-  );
+  const isLifted = useHeldPart(store, (held) => held?.id === props.session.session_id);
   return <SessionBox {...props} isLifted={isLifted} />;
 }

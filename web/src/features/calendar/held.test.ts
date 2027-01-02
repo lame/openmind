@@ -9,7 +9,15 @@ afterEach(cleanup);
 
 const held = (by: 'pointer' | 'keys'): Held => {
   const spot = spotOf(tuesday);
-  return { session: tuesday, from: spot, to: spot, by, clash: undefined, stage: 'held' };
+  return {
+    id: tuesday.session_id,
+    session: tuesday,
+    from: spot,
+    to: spot,
+    by,
+    clash: undefined,
+    stage: 'held',
+  };
 };
 
 it('reads where a session stands as a spot', () => {

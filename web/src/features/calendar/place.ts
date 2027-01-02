@@ -12,6 +12,8 @@ export interface CalendarPlace extends Place {
   readonly teacher?: string | undefined;
   readonly room?: string | undefined;
   readonly session?: string | undefined;
+  /** The person whose free hours are shown. */
+  readonly hours?: string | undefined;
 }
 
 const textAt = (search: Record<string, unknown>, name: string): string | undefined => {
@@ -28,12 +30,14 @@ export function readCalendarPlace(
   const teacher = textAt(search, 'teacher');
   const room = textAt(search, 'room');
   const session = textAt(search, 'session');
+  const hours = textAt(search, 'hours');
   return {
     ...(view !== undefined && { view }),
     ...(by !== undefined && { by }),
     ...(teacher !== undefined && { teacher }),
     ...(room !== undefined && { room }),
     ...(session !== undefined && { session }),
+    ...(hours !== undefined && { hours }),
   };
 }
 

@@ -7,12 +7,12 @@ import type { Typed } from '../../domain/typed.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import { ActButton, ActForm, OpenForm } from '../../parts/act.tsx';
 import { ChoicesField, SelectField, TextField } from '../../parts/form.tsx';
-import { can, useMe } from '../../parts/me.ts';
+import { useMe } from '../../parts/me.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { DAYS } from '../../parts/plan-fields.tsx';
 import { Shown } from '../../parts/shown.tsx';
 import { readSpan, SpanField } from '../../parts/span-field.tsx';
-import { useOfficeOptions, useStaff } from '../../parts/staff.ts';
+import { useWhoseHours } from '../../parts/whose-hours.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Select } from '../../ui/field.tsx';
 import { Item, List, Note, Row, Section } from '../../ui/page.tsx';
@@ -28,15 +28,8 @@ interface Whose {
 export function Hours({ studio }: { studio: Studio }) {
   const texts = useMessages().rulesPage;
   const me = useMe();
-  const { staff } = useStaff(studio.studio_id);
-  const { options } = useOfficeOptions();
   const [picked, setPicked] = useState<string>();
-  const plansAll = can(me, 'schedule.edit', studio.studio_id);
-  const gives = (person: string): boolean =>
-    options.some(({ option }) => option.staff.some(({ person_id }) => person_id === person));
-  const own = staff.filter(
-    ({ person_id }) => gives(person_id) && (plansAll || person_id === me?.person_id),
-  );
+  const own = useWhoseHours(studio).people;
   const one = own.find(({ person_id }) => person_id === picked) ?? own[0];
   return one === undefined ? null : (
     <Section title={texts.hours}>

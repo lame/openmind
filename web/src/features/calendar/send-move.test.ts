@@ -85,7 +85,15 @@ const series = (changes: Partial<Series> = {}): Series => ({
 const heldAt = (to: Partial<Spot> = {}, changes: Partial<Session> = {}): Held => {
   const session = { ...tuesday, ...changes };
   const from = spotOf(session);
-  return { session, from, to: { ...from, ...to }, by: 'keys', clash: undefined, stage: 'held' };
+  return {
+    id: session.session_id,
+    session,
+    from,
+    to: { ...from, ...to },
+    by: 'keys',
+    clash: undefined,
+    stage: 'held',
+  };
 };
 
 const moved = (day: string, changes: Partial<Spot> = {}): Held =>

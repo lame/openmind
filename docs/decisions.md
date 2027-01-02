@@ -329,6 +329,10 @@ to change **before** the first studio.
 - A whole series moves by at most six days, from tomorrow on, and not from a session that was changed by itself. One that was moved alone and put back counts as changed.
 - A session that is held leaves a pale one with a dashed edge in its old place. It is pale by its colors and not see-through, so that its words can still be read.
 - A press in an empty place plans once, and the button "Plan a class" every week as before. The usual teacher and room are filled in only if they are free then.
+- Free hours that are pulled in the calendar change every week where they count every week, without a question, because nobody is booked by them and "Undo" puts them back. For one day only, one chooses so in the panel. What is booked stays in every case ([#318](https://github.com/lame/openmind/issues/318)).
+- "Only January 5" changes that day alone. It is kept as a difference from the usual week, as the server does, so a later change of the usual week is seen on that day too, where the day says nothing else.
+- A press in the free hours opens the panel and writes nothing until one saves, as for a class. New hours begin with two hours every week.
+- Putting a private session outside of its teacher's hours is allowed. The time is hatched and said in words, as the studio may have agreed it with them.
 - On a computer of the front desk, whoever comes in after someone else begins at their own page. Only the same person goes on where they were.
 - The price list says what each price can be used for only where a few words are the whole truth. Of one that is for a tag, for one studio
   of several or for a service and something else, it says nothing. From a class that needs a pass it shows only what fits it, with a link to all.

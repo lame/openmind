@@ -17,6 +17,7 @@ import { teacherColor } from '../../domain/teacher-color.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import { useMedia } from '../../parts/narrow.ts';
+import { useMe } from '../../parts/me.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Button, StepTo } from '../../ui/page.tsx';
 import { Opens } from '../../ui/fold-down.tsx';
@@ -38,8 +39,10 @@ interface ToolsProps {
   readonly mayBook: boolean;
   readonly staff: readonly StaffLine[];
   readonly sessionDay?: string | undefined;
+  readonly hoursPeople: readonly StaffLine[];
   readonly onGo: (change: Partial<CalendarPlace>) => void;
   readonly onPlan: (opener: HTMLElement | undefined) => void;
+  readonly onHours: (personId: string) => void;
 }
 
 function useTooWide(ref: RefObject<HTMLDivElement | null>, measure: boolean): boolean {
@@ -79,7 +82,7 @@ function useTooWide(ref: RefObject<HTMLDivElement | null>, measure: boolean): bo
   return tooWide;
 }
 
-function SmallSelect(input: {
+export function SmallSelect(input: {
   readonly label: string;
   readonly value: string;
   readonly choices: readonly (readonly [string, string])[];
@@ -128,10 +131,14 @@ interface ViewsProps {
   readonly view: View;
   readonly isNarrow: boolean;
   readonly texts: Messages['calendarPage'];
+  readonly hasHours: boolean;
   readonly onView: (value: string) => void;
 }
 
-function ViewChoices({ view, isNarrow, texts, onView }: ViewsProps) {
+/** What the picker of a phone has beside the views, where a button would need a third line. */
+const HOURS = 'hours';
+
+function ViewChoices({ view, isNarrow, texts, hasHours, onView }: ViewsProps) {
   if (isNarrow) {
     return (
       <SmallSelect
@@ -142,6 +149,7 @@ function ViewChoices({ view, isNarrow, texts, onView }: ViewsProps) {
           ['week', texts.threeDays],
           ['month', texts.views.month],
           ['list', texts.views.list],
+          ...(hasHours ? [[HOURS, texts.hours.open] as const] : []),
         ]}
         onPick={onView}
       />
@@ -253,6 +261,18 @@ function PlanButton({
   );
 }
 
+/** Whose hours come first: of the one teacher who is shown, else one's own. */
+function useFirstWithHours(people: readonly StaffLine[], place: CalendarPlace): string | undefined {
+  const me = useMe();
+  const teachers = teachersOf(place);
+  const only = teachers.length === 1 ? teachers[0] : undefined;
+  return (
+    people.find((one) => one.person_id === only) ??
+    people.find((one) => one.person_id === me?.person_id) ??
+    people[0]
+  )?.person_id;
+}
+
 interface StepsProps {
   readonly view: View;
   readonly day: string;
@@ -261,7 +281,7 @@ interface StepsProps {
   readonly onGo: (change: Partial<CalendarPlace>) => void;
 }
 
-function Steps({ view, day, isNarrow, texts, onGo }: StepsProps) {
+export function Steps({ view, day, isNarrow, texts, onGo }: StepsProps) {
   const stepTexts = texts.steps[view === 'week' && isNarrow ? 'days' : view];
   const go = (by: 1 | -1) => {
     onGo({ day: dayBeside(view, day, by, isNarrow), session: undefined });
@@ -386,7 +406,17 @@ export function Tools(props: ToolsProps) {
     wide90,
     texts,
   });
+  const firstHours = useFirstWithHours(props.hoursPeople, props.place);
+  const toHours = () => {
+    if (firstHours !== undefined) {
+      props.onHours(firstHours);
+    }
+  };
   const onView = (value: string) => {
+    if (value === HOURS) {
+      toHours();
+      return;
+    }
     const view = VIEWS.find((one) => one === value);
     if (view !== undefined) {
       props.onGo({
@@ -418,7 +448,13 @@ export function Tools(props: ToolsProps) {
         />
         <h2 className={style['title']}>{heading}</h2>
       </div>
-      <ViewChoices view={props.view} isNarrow={props.isNarrow} texts={texts} onView={onView} />
+      <ViewChoices
+        view={props.view}
+        isNarrow={props.isNarrow}
+        texts={texts}
+        hasHours={firstHours !== undefined}
+        onView={onView}
+      />
       {props.view === 'day' && !props.isNarrow && (
         <ByChoice
           by={by}
@@ -439,6 +475,11 @@ export function Tools(props: ToolsProps) {
         onGo={props.onGo}
       />
       <FilterArea {...filterFacts} folded={folded} label={filterLabel} />
+      {firstHours !== undefined && !props.isNarrow && (
+        <Button quiet onPress={toHours}>
+          {texts.hours.open}
+        </Button>
+      )}
       <PlanButton canEdit={props.canEdit} mayBook={props.mayBook} onPlan={props.onPlan} />
     </div>
   );

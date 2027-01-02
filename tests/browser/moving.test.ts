@@ -1,4 +1,4 @@
-import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
   book,
   type Cast,
@@ -11,6 +11,7 @@ import {
   makeService,
 } from '../worker/journeys/cast.ts';
 import { numberAt, textAt } from '../worker/studio.ts';
+import { fingerOn } from './finger.ts';
 import { test } from './team.ts';
 import { button } from './visitor.ts';
 
@@ -222,26 +223,6 @@ test('where its teacher is busy, a class stays where it was and says who is in t
   await expect(button(page, /^9 First flow/)).toBeVisible();
   await expect(button(page, 'Undo')).toHaveCount(0);
 });
-
-/** A real finger, as the browser takes it from the screen. */
-async function fingerOn(page: Page) {
-  const client: CDPSession = await page.context().newCDPSession(page);
-  const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
-    client.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
-    });
-  return {
-    down: (x: number, y: number) => send('touchStart', x, y),
-    up: () => send('touchEnd'),
-    slide: async (x: number, from: number, to: number) => {
-      for (let step = 1; step <= 10; step += 1) {
-        await send('touchMove', x, from + ((to - from) * step) / 10);
-        await page.waitForTimeout(20);
-      }
-    },
-  };
-}
 
 test('a finger that stays lifts a class, and one that swipes only scrolls', async ({
   desk,

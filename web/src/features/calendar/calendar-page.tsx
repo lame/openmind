@@ -6,17 +6,20 @@ import { useIsNarrow } from '../../parts/narrow.ts';
 import { can, useMe } from '../../parts/me.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { type HourPerson, useWhoseHours } from '../../parts/whose-hours.ts';
 import { useWeek } from '../../parts/week-of-studio.tsx';
 import { Page } from '../../ui/page.tsx';
 import { type Leaving, useLeaving } from '../../ui/side-panel.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import { type Column, type Session, type StaffLine, layoutOf } from './columns.ts';
 import { useHeldPart } from './held.ts';
+import { HoursOffice } from './hours-office.tsx';
 import { ListView } from './list-view.tsx';
 import { MonthGrid } from './month-grid.tsx';
 import { MoveQuestion } from './move-question.tsx';
-import { MovingBar, MovingRefusal } from './moving-bar.tsx';
+import { MovingRefusal, SessionMovingBar } from './moving-bar.tsx';
 import { PlanPanel } from './plan-panel.tsx';
+import { focusStop } from './focus-stop.ts';
 import type { CalendarPlace, View } from './place.ts';
 import { teachersOf } from './place.ts';
 import { shownDays } from './shown-days.ts';
@@ -121,7 +124,47 @@ function viewOf(
 const sessionsOf = (outcome: ReturnType<typeof useOffice>['outcome']): readonly Session[] =>
   outcome?.type === 'ok' ? outcome.value.items : [];
 
-function Office({ studios, studio, today, place, canEdit, mayBook, onGo }: OfficeProps) {
+function Office(props: OfficeProps) {
+  const whose = useWhoseHours(props.studio);
+  const person =
+    props.place.hours === undefined
+      ? undefined
+      : whose.people.find((one) => one.person_id === props.place.hours);
+  if (person !== undefined) {
+    return (
+      <HoursOffice
+        studio={props.studio}
+        today={props.today}
+        place={props.place}
+        person={person}
+        people={whose.people}
+        onGo={props.onGo}
+      />
+    );
+  }
+  if (props.place.hours !== undefined && !whose.isRead) {
+    return <LoadingOffice />;
+  }
+  return <CalendarOffice {...props} people={whose.people} />;
+}
+
+function LoadingOffice() {
+  const messages = useMessages();
+  return (
+    <div className={style['office']}>
+      <p aria-live="polite" className={style['heard']}>
+        {messages.loading}
+      </p>
+    </div>
+  );
+}
+
+interface CalendarOfficeProps extends OfficeProps {
+  readonly people: readonly HourPerson[];
+}
+
+function CalendarOffice(input: CalendarOfficeProps) {
+  const { studios, studio, today, place, canEdit, mayBook, onGo, people } = input;
   const messages = useMessages();
   const isNarrow = useIsNarrow();
   const { timeZone } = usePlatform();
@@ -181,6 +224,9 @@ function Office({ studios, studio, today, place, canEdit, mayBook, onGo }: Offic
   const onOpen = (id: string) => {
     openAtId({ moving, planning, leaving, current: place.session, id, send });
   };
+  const onHours = (personId: string) => {
+    toHours({ personId, moving, panel, planning, leaving, go });
+  };
   return (
     <div className={style['office']}>
       <Tools
@@ -196,11 +242,13 @@ function Office({ studios, studio, today, place, canEdit, mayBook, onGo }: Offic
         mayBook={mayBook}
         staff={staff}
         sessionDay={sessionDay}
+        hoursPeople={people}
         onGo={goWith({ planning, leaving, send })}
         onPlan={(opener) => {
           takeBack(moving);
           planning.openFromButton(opener);
         }}
+        onHours={onHours}
       />
       {studio.time_zone !== timeZone && (
         <p className={style['zone']}>{messages.schedulePage.clock(studio.time_zone)}</p>
@@ -325,7 +373,7 @@ function OfficeWork(input: {
       )}
       <div className={style['lower']} data-lower="">
         <UndoLine moving={moving} studio={studio} staff={staff} sessions={sessions} />
-        <MovingBar
+        <SessionMovingBar
           moving={moving}
           studio={studio}
           staff={staff}
@@ -380,6 +428,29 @@ function goWith(input: {
   };
 }
 
+function toHours(input: {
+  readonly personId: string;
+  readonly moving: Moving;
+  readonly panel: ReturnType<typeof useOfficePanel>;
+  readonly planning: Planning;
+  readonly leaving: Leaving;
+  readonly go: (change: Partial<CalendarPlace>) => void;
+}): void {
+  const run = () => {
+    takeBack(input.moving);
+    input.panel.closeQuietly();
+    if (input.planning.open !== undefined) {
+      input.planning.closeQuietly();
+    }
+    input.go({ hours: input.personId, session: undefined });
+  };
+  if (input.panel.panelSession !== undefined || input.planning.open !== undefined) {
+    input.leaving.leave(run);
+  } else {
+    run();
+  }
+}
+
 function openAtId(input: {
   readonly moving: Moving;
   readonly planning: Planning;
@@ -422,22 +493,6 @@ function gridColumns(input: {
     room: input.place.room,
     sessions: input.sessions,
   }).columns;
-}
-
-function focusStop(id: string): void {
-  for (const one of document.querySelectorAll('[data-stop]')) {
-    if (one instanceof HTMLElement && one.getAttribute('data-stop') === id) {
-      one.focus();
-      if (typeof one.scrollIntoView === 'function') {
-        one.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      }
-      return;
-    }
-  }
-  const grid = document.querySelector('[data-grid-box]');
-  if (grid instanceof HTMLElement) {
-    grid.focus();
-  }
 }
 
 const keepsSession = (current: string | undefined, change: Partial<CalendarPlace>): boolean =>

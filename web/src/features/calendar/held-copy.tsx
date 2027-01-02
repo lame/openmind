@@ -1,5 +1,12 @@
-import { type CSSProperties, type RefObject, useEffect, useMemo, useRef } from 'react';
-import type { Clash } from '../../domain/clashes.ts';
+import {
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { onClock } from '../../domain/days.ts';
 import { clockAt, type Spot } from '../../domain/moving.ts';
 import { spanText } from '../../domain/short-times.ts';
@@ -9,7 +16,8 @@ import type { Studio } from '../../parts/own-studios.tsx';
 import { usePlatform } from '../../platform/platform.ts';
 import type { Column, Session, StaffLine } from './columns.ts';
 import { columnIdAt } from './columns.ts';
-import { type Held, useHeld, useHeldPart } from './held.ts';
+import { type Held, type Lifted, useHeld, useHeldPart } from './held.ts';
+import type { Mover } from './mover.ts';
 import { type ClashLook, clashWords, sessionName, useClashLook } from './moving-text.ts';
 import { clashOfMark, type PlanMark } from './plan-values.ts';
 import { toneStyle } from './tone.ts';
@@ -17,7 +25,11 @@ import type { Moving } from './use-moving.ts';
 import type { Planning } from './use-planning.ts';
 import style from './held-copy.module.css';
 
-function useScrollOnKeys(ref: RefObject<HTMLDivElement | null>, moving: Moving, key: string): void {
+export function useScrollOnKeys(
+  ref: RefObject<HTMLDivElement | null>,
+  moving: Mover,
+  key: string,
+): void {
   useEffect(() => {
     if (key === '') {
       return;
@@ -39,7 +51,7 @@ function useScrollOnKeys(ref: RefObject<HTMLDivElement | null>, moving: Moving, 
   }, [moving, ref, key]);
 }
 
-const heldKey = (held: Held | undefined): string =>
+export const heldKey = (held: Lifted | undefined): string =>
   held === undefined
     ? ''
     : [
@@ -51,6 +63,20 @@ const heldKey = (held: Held | undefined): string =>
         held.by,
         held.stage,
       ].join('|');
+
+function ClashLabel(input: {
+  readonly words: string;
+  readonly isEnd: boolean;
+  readonly isBelow: boolean;
+}) {
+  const { words, isEnd, isBelow } = input;
+  const labelClasses = [
+    style['label'],
+    isBelow ? style['below'] : style['above'],
+    isEnd ? style['end'] : style['start'],
+  ].filter((one) => one !== undefined);
+  return <span className={labelClasses.join(' ')}>{words}</span>;
+}
 
 function CopyWords({ held, look }: { readonly held: Held; readonly look: ClashLook }) {
   const time = spanText(clockAt(held.to.start), held.to.minutes, look.language);
@@ -66,22 +92,6 @@ function CopyWords({ held, look }: { readonly held: Held; readonly look: ClashLo
   );
 }
 
-function ClashLabel(input: {
-  readonly clash: Clash;
-  readonly spot: Spot;
-  readonly look: ClashLook;
-  readonly isEnd: boolean;
-  readonly isBelow: boolean;
-}) {
-  const { clash, spot, look, isEnd, isBelow } = input;
-  const labelClasses = [
-    style['label'],
-    isBelow ? style['below'] : style['above'],
-    isEnd ? style['end'] : style['start'],
-  ].filter((one) => one !== undefined);
-  return <span className={labelClasses.join(' ')}>{clashWords(clash, spot, look)}</span>;
-}
-
 function copyTone(who: string | null, staff: readonly StaffLine[]): CSSProperties {
   const color =
     who === null
@@ -93,18 +103,52 @@ function copyTone(who: string | null, staff: readonly StaffLine[]): CSSPropertie
   return toneStyle(color);
 }
 
-interface TimeCopyProps {
-  readonly moving: Moving;
-  readonly columns: readonly Column[];
-  readonly hours: Span;
-  readonly hourPx: number;
-  readonly bodyHeight: number;
-  readonly studio: Studio;
-  readonly staff: readonly StaffLine[];
-  readonly sessions: readonly Session[];
+interface CopyPlace {
+  readonly column: number;
+  readonly columns: number;
+  readonly top: number;
+  readonly height: number;
 }
 
-function clampedPlace(input: {
+interface CopyBoxProps {
+  readonly place: CopyPlace;
+  readonly tone: CSSProperties;
+  readonly words: ReactNode;
+  readonly label?: string | undefined;
+  readonly isPlanned?: boolean | undefined;
+  readonly ref?: Ref<HTMLDivElement> | undefined;
+}
+
+/** One box over the grid, with what is held or planned in it. */
+export function CopyBox({ place, tone, words, label, isPlanned = false, ref }: CopyBoxProps) {
+  const box: CSSProperties = {
+    ...tone,
+    gridColumn: `${place.column + 1} / ${place.column + 2}`,
+    top: place.top,
+    height: place.height,
+  };
+  const classes = isPlanned ? `${style['copy']} ${style['planned']}` : style['copy'];
+  return (
+    <div
+      ref={ref}
+      className={classes}
+      style={box}
+      aria-hidden="true"
+      data-planned={isPlanned ? '' : undefined}
+    >
+      {label !== undefined && (
+        <ClashLabel
+          words={label}
+          isEnd={place.column >= place.columns / 2}
+          isBelow={place.top < 40}
+        />
+      )}
+      {words}
+    </div>
+  );
+}
+
+export function clampedPlace(input: {
   readonly spot: Spot;
   readonly hours: Span;
   readonly hourPx: number;
@@ -116,6 +160,17 @@ function clampedPlace(input: {
   const top = Math.max(0, Math.min(bodyHeight, rawTop));
   const bottom = Math.max(top, Math.min(bodyHeight, rawBottom));
   return { top, height: bottom - top };
+}
+
+interface TimeCopyProps {
+  readonly moving: Moving;
+  readonly columns: readonly Column[];
+  readonly hours: Span;
+  readonly hourPx: number;
+  readonly bodyHeight: number;
+  readonly studio: Studio;
+  readonly staff: readonly StaffLine[];
+  readonly sessions: readonly Session[];
 }
 
 /** What is held, where it would be in the hours of a day or a week. */
@@ -134,25 +189,15 @@ export function HeldCopy(props: TimeCopyProps) {
     return null;
   }
   const place = clampedPlace({ spot: held.to, hours, hourPx, bodyHeight });
-  const box: CSSProperties = {
-    ...copyTone(held.to.who, staff),
-    gridColumn: `${index + 1} / ${index + 2}`,
-    top: place.top,
-    height: place.height,
-  };
+  const label = held.clash === undefined ? undefined : clashWords(held.clash, held.to, look);
   return (
-    <div ref={ref} className={style['copy']} style={box} aria-hidden="true">
-      {held.clash !== undefined && (
-        <ClashLabel
-          clash={held.clash}
-          spot={held.to}
-          look={look}
-          isEnd={index >= columns.length / 2}
-          isBelow={place.top < 40}
-        />
-      )}
-      <CopyWords held={held} look={look} />
-    </div>
+    <CopyBox
+      ref={ref}
+      place={{ column: index, columns: columns.length, ...place }}
+      tone={copyTone(held.to.who, staff)}
+      words={<CopyWords held={held} look={look} />}
+      label={label}
+    />
   );
 }
 
@@ -201,30 +246,15 @@ export function PlanCopy(props: PlanCopyProps) {
   }
   const place = clampedPlace({ spot: shown.spot, hours, hourPx, bodyHeight });
   const clash = clashOfMark(shown, sessions, onClock(studio.time_zone, now()));
-  const box: CSSProperties = {
-    ...copyTone(shown.spot.who, staff),
-    gridColumn: `${index + 1} / ${index + 2}`,
-    top: place.top,
-    height: place.height,
-  };
+  const label = clash === undefined ? undefined : clashWords(clash, shown.spot, look);
   return (
-    <div
-      className={`${style['copy']} ${style['planned']}`}
-      style={box}
-      aria-hidden="true"
-      data-planned=""
-    >
-      {clash !== undefined && (
-        <ClashLabel
-          clash={clash}
-          spot={shown.spot}
-          look={look}
-          isEnd={index >= columns.length / 2}
-          isBelow={place.top < 40}
-        />
-      )}
-      <PlanWords mark={shown} look={look} />
-    </div>
+    <CopyBox
+      place={{ column: index, columns: columns.length, ...place }}
+      tone={copyTone(shown.spot.who, staff)}
+      words={<PlanWords mark={shown} look={look} />}
+      label={label}
+      isPlanned
+    />
   );
 }
 
@@ -261,9 +291,7 @@ export function MonthHeldCopy(props: MonthCopyProps) {
       <div className={style['monthBox']} style={copyTone(held.to.who, staff)}>
         {held.clash !== undefined && (
           <ClashLabel
-            clash={held.clash}
-            spot={held.to}
-            look={look}
+            words={clashWords(held.clash, held.to, look)}
             isEnd={column === 7}
             isBelow={false}
           />

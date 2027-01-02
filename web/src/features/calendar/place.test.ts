@@ -10,6 +10,7 @@ it('reads the calendar place and leaves out what is missing or not known', () =>
       teacher: 'per_1,per_2',
       room: 'rom_1',
       session: 'ses_1',
+      hours: 'per_2',
     }),
   ).toEqual({
     view: 'month',
@@ -17,12 +18,22 @@ it('reads the calendar place and leaves out what is missing or not known', () =>
     teacher: 'per_1,per_2',
     room: 'rom_1',
     session: 'ses_1',
+    hours: 'per_2',
   });
   expect(readCalendarPlace({})).toEqual({});
   expect(
-    readCalendarPlace({ view: 'year', by: 'day', teacher: 2, room: '', session: ['ses_1'] }),
+    readCalendarPlace({
+      view: 'year',
+      by: 'day',
+      teacher: 2,
+      room: '',
+      session: ['ses_1'],
+      hours: '',
+    }),
   ).toEqual({});
-  expect(readCalendarPlace({ view: null, by: {}, teacher: null, room: null })).toEqual({});
+  expect(readCalendarPlace({ view: null, by: {}, teacher: null, room: null, hours: null })).toEqual(
+    {},
+  );
 });
 
 it('parts the teachers at commas and ignores empty ones', () => {

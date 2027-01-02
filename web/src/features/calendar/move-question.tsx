@@ -4,7 +4,7 @@ import { useReadIf } from '../../api/hooks.ts';
 import { daysApart } from '../../domain/series-shift.ts';
 import { weekdayText } from '../../domain/days.ts';
 import { fullName } from '../../domain/names.ts';
-import { isOpenThen, type OpenLine } from '../../domain/open-hours.ts';
+import type { OpenLine } from '../../domain/open-hours.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
 import type { Messages } from '../../i18n/messages.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
@@ -12,15 +12,10 @@ import { DAYS } from '../../parts/plan-fields.tsx';
 import { Button, Dialog, Row } from '../../ui/page.tsx';
 import type { Session, StaffLine } from './columns.ts';
 import { type Held, useHeldPart } from './held.ts';
-import {
-  type ClashLook,
-  placeWords,
-  sessionName,
-  teacherName,
-  useClashLook,
-} from './moving-text.ts';
+import { type ClashLook, placeWords, sessionName, useClashLook } from './moving-text.ts';
 import { type SeriesWay, seriesWay, shiftedRepeatDays } from './send-move.ts';
 import type { Moving } from './use-moving.ts';
+import { outsideHoursWords, useTeacherHours } from './use-teacher-hours.ts';
 import style from './move-question.module.css';
 
 interface QuestionProps {
@@ -109,38 +104,16 @@ function peopleWords(
   return `${parts.join(', ')}. ${tail}`;
 }
 
-const openLine = (hour: Schemas['OpenHours']): OpenLine => {
-  const { on } = hour;
-  return {
-    from: hour.from,
-    until: hour.until,
-    open: hour.open,
-    on:
-      on.type === 'every'
-        ? { type: 'every', weekday: DAYS.indexOf(on.weekday) }
-        : { type: 'only', day: on.day },
-  };
-};
-
 function outsideLine(
   held: Held,
-  outcome: Outcome<Schemas['BookableHours']> | undefined,
+  lines: readonly OpenLine[] | undefined,
   staff: readonly StaffLine[],
   texts: Messages['calendarPage']['moving'],
 ): string | undefined {
-  if (outcome?.type !== 'ok' || held.session.appointment_option_id == null) {
+  if (held.session.appointment_option_id == null) {
     return undefined;
   }
-  const open = isOpenThen(outcome.value.hours.map(openLine), {
-    day: held.to.day,
-    start: held.to.start,
-    minutes: held.to.minutes,
-  });
-  if (open) {
-    return undefined;
-  }
-  const teacher = teacherName(held.to.who, staff);
-  return teacher === undefined ? undefined : texts.outsideHours(teacher);
+  return outsideHoursWords({ lines, spot: held.to, staff, texts });
 }
 
 function weekdayNames(days: readonly Schemas['Day'][], language: string): string {
@@ -221,11 +194,8 @@ function useOutsideLine(input: {
 }): string | undefined {
   const { studio, held, staff, texts } = input;
   const isPrivate = held.session.appointment_option_id != null;
-  const outcome = useReadIf(isPrivate && held.to.who !== null, '/api/v1/appointments/hours', {
-    studio_id: studio.studio_id,
-    person_id: held.to.who ?? '',
-  });
-  return outsideLine(held, outcome.outcome, staff, texts);
+  const lines = useTeacherHours(studio, isPrivate ? held.to.who : null);
+  return outsideLine(held, lines, staff, texts);
 }
 
 interface WaysProps {
@@ -355,7 +325,7 @@ export function MoveQuestion(props: QuestionProps) {
     return null;
   }
   const key = [
-    held.session.session_id,
+    held.id,
     held.from.day,
     String(held.from.start),
     held.to.day,

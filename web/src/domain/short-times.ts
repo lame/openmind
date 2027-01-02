@@ -7,6 +7,10 @@ import { dayAs, inUtc } from './days.ts';
 export const shortDayText = (day: string, language: string): string =>
   dayAs(day, language, { weekday: 'short', month: 'short', day: 'numeric' });
 
+/** Such as "January 5". */
+export const monthDayText = (day: string, language: string): string =>
+  dayAs(day, language, { month: 'long', day: 'numeric' });
+
 /** Such as "Jan 4 – 10". */
 export function daysText(first: string, last: string, language: string): string {
   const format = new Intl.DateTimeFormat(language, {

@@ -13,14 +13,19 @@ export type EmailState = 'none' | 'wait' | 'sent';
 
 export type UndoneState = 'none' | 'nobody' | 'another';
 
-/** A session that someone has picked up, where it came from and where it would go. */
-export interface Held {
-  readonly session: Session;
+/** Something that someone has picked up, where it came from and where it would go. */
+export interface Lifted {
+  readonly id: string;
   readonly from: Spot;
   readonly to: Spot;
   readonly by: 'pointer' | 'keys';
   readonly clash: Clash | undefined;
   readonly stage: HeldStage;
+}
+
+/** A session that someone has picked up, where it came from and where it would go. */
+export interface Held extends Lifted {
+  readonly session: Session;
 }
 
 /** What went through, for the line that says it and can put it back. */
@@ -37,11 +42,15 @@ export interface DoneMove {
   readonly undone: UndoneState | undefined;
 }
 
-/** One small value that components watch, so that only those that use it draw again. */
-export interface Store<T> {
+/** The reading half of a store, for whoever only watches it. */
+export interface Watched<T> {
   readonly get: () => T;
-  readonly set: (value: T) => void;
   readonly subscribe: (onChange: () => void) => () => void;
+}
+
+/** One small value that components watch, so that only those that use it draw again. */
+export interface Store<T> extends Watched<T> {
+  readonly set: (value: T) => void;
 }
 
 /** Makes a store that tells its listeners only when its value really changes. */
@@ -78,10 +87,10 @@ export const spotOf = (session: Session): Spot => ({
 });
 
 /** One picked part of a store, compared so that a change elsewhere draws nothing again. */
-export function useHeldPart<T, Part>(store: Store<T>, pick: (value: T) => Part): Part {
+export function useHeldPart<T, Part>(store: Watched<T>, pick: (value: T) => Part): Part {
   return useSyncExternalStore(store.subscribe, () => pick(store.get()));
 }
 
 /** The whole of what is held, drawn again whenever any part of it changes. */
-export const useHeld = (store: Store<Held | undefined>): Held | undefined =>
+export const useHeld = <T extends Lifted>(store: Watched<T | undefined>): T | undefined =>
   useHeldPart(store, (held) => held);

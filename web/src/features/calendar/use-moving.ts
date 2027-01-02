@@ -4,15 +4,8 @@ import type { Acting } from '../../api/hooks.ts';
 import { useAct } from '../../api/hooks.ts';
 import { type Clash, clashOf } from '../../domain/clashes.ts';
 import { momentOn, onClock } from '../../domain/days.ts';
-import {
-  clockAt,
-  emailsWait,
-  isSameSpot,
-  type Spot,
-  type Step,
-  stepped,
-  type Target,
-} from '../../domain/moving.ts';
+import { clockAt, emailsWait, type Spot, type Target } from '../../domain/moving.ts';
+import type { OpenLine } from '../../domain/open-hours.ts';
 import { explain } from '../../i18n/explain.ts';
 import type { AppLanguage, Messages } from '../../i18n/messages.ts';
 import { useLanguage, useMessages } from '../../i18n/context.ts';
@@ -32,13 +25,24 @@ import {
   type Store,
   spotOf,
   type UndoneState,
+  useHeldPart,
 } from './held.ts';
+import {
+  finish,
+  liftNow,
+  makeMover,
+  type Mover,
+  type MoverControl,
+  type MoverJob,
+  scheduleFocus,
+} from './mover.ts';
 import { type ClashLook, clashWords, doneWords, placeWords, sessionName } from './moving-text.ts';
 import { useIsOwn } from './own.ts';
 import type { CalendarPlace, View } from './place.ts';
 import { takenOf, targetOfColumn } from './plan-values.ts';
 import { needsQuestion, sendMove, sendUndo, seriesInput, type UndoSent } from './send-move.ts';
 import { dayBeside } from './shown-days.ts';
+import { outsideHoursWords, useTeacherHours } from './use-teacher-hours.ts';
 
 type Series = Schemas['SeriesInfo'];
 
@@ -50,19 +54,12 @@ export interface MoveAnswer {
 }
 
 /** What the calendar can do with a session while someone picks it up and moves it. */
-export interface Moving {
+export interface Moving extends Mover {
   readonly store: Store<Held | undefined>;
-  readonly said: Store<string>;
-  readonly refusal: Store<string | undefined>;
   readonly done: Store<DoneMove | undefined>;
   readonly reachOf: (session: Session) => Reach;
-  readonly targetsFor: (session: Session, columns: readonly Column[]) => readonly Target[];
   readonly lift: (session: Session, by: 'pointer' | 'keys') => boolean;
-  readonly moveTo: (spot: Spot) => void;
-  readonly step: (step: Step, targets: readonly Target[]) => void;
-  readonly putDown: () => void;
   readonly answer: (answer: MoveAnswer) => void;
-  readonly leave: () => void;
   readonly undo: () => void;
   readonly emailsSent: (key: number) => void;
   readonly dismissDone: (key: number) => void;
@@ -91,20 +88,24 @@ interface Latest extends MovingInput {
   readonly nameOfOption: (id: string | null | undefined) => string | undefined;
   readonly texts: Messages['calendarPage'];
   readonly language: AppLanguage;
+  /** Whose hours were read, and which. Right after a step they may be of the teacher before. */
+  readonly hoursOf: string | null;
+  readonly teacherLines: readonly OpenLine[] | undefined;
   readonly now: () => Date;
   readonly actChange: Acting<'/api/v1/sessions/change'>['act'];
   readonly actMove: Acting<'/api/v1/appointments/move-for-client'>['act'];
   readonly actSeries: Acting<'/api/v1/series/change'>['act'];
 }
 
-interface Control {
-  readonly store: Store<Held | undefined>;
-  readonly said: Store<string>;
-  readonly refusal: Store<string | undefined>;
+interface Control extends MoverControl<Held> {
   readonly done: Store<DoneMove | undefined>;
   readonly latest: RefObject<Latest>;
-  readonly focusTimer: RefObject<ReturnType<typeof setTimeout> | undefined>;
   nextDoneKey: number;
+}
+
+interface SessionRun {
+  readonly control: Control;
+  readonly job: MoverJob<Held>;
 }
 
 function canReach(session: Session, latest: Latest): Reach {
@@ -166,113 +167,84 @@ function targetsAt(
 function heldClash(spot: Spot, held: Held, latest: Latest): Clash | undefined {
   const checked = held.session.appointment_option_id == null ? spot : { ...spot, room: null };
   return clashOf(checked, takenOf(latest.sessions), {
-    id: held.session.session_id,
+    id: held.id,
     now: onClock(latest.studio.time_zone, latest.now()),
     was: held.from,
   });
 }
 
-function liftNow(control: Control, session: Session, by: 'pointer' | 'keys'): boolean {
-  const latest = control.latest.current;
-  const reach = canReach(session, latest);
-  if (reach === 'none') {
-    return false;
+function heldOf(session: Session, by: 'pointer' | 'keys', latest: Latest): Held | undefined {
+  if (canReach(session, latest) === 'none') {
+    return undefined;
   }
   const spot = spotOf(session);
-  control.refusal.set(undefined);
-  control.store.set({ session, from: spot, to: spot, by, clash: undefined, stage: 'held' });
-  if (by === 'keys') {
-    const look = lookOf(latest);
-    const name = sessionName(session, look);
-    const isFixed = reach === 'place' || (latest.view === 'month' && !latest.isNarrow);
-    const text = isFixed ? latest.texts.moving.liftedFixed(name) : latest.texts.moving.lifted(name);
-    control.said.set(text);
-  }
-  return true;
+  return {
+    id: session.session_id,
+    session,
+    from: spot,
+    to: spot,
+    by,
+    clash: undefined,
+    stage: 'held',
+  };
 }
 
-function moveNow(control: Control, spot: Spot): void {
-  const held = control.store.get();
-  if (held?.stage !== 'held' || isSameSpot(held.to, spot)) {
-    return;
-  }
-  const latest = control.latest.current;
-  const clash = heldClash(spot, held, latest);
-  control.store.set({ ...held, to: spot, clash });
-  if (held.by !== 'keys') {
-    return;
-  }
+function liftedWordsOf(held: Held, latest: Latest): string {
   const look = lookOf(latest);
-  const place = placeWords(spot, look);
-  const words = clash === undefined ? place : `${place}. ${clashWords(clash, spot, look)}`;
-  control.said.set(words);
+  const name = sessionName(held.session, look);
+  const isFixed =
+    canReach(held.session, latest) === 'place' || (latest.view === 'month' && !latest.isNarrow);
+  return isFixed ? latest.texts.moving.liftedFixed(name) : latest.texts.moving.lifted(name);
 }
 
-const namesSomeone = (target: Target): boolean =>
-  target.who !== undefined || target.room !== undefined;
-
-function stepNow(control: Control, step: Step, targets: readonly Target[]): void {
-  const held = control.store.get();
-  if (held?.stage !== 'held') {
-    return;
-  }
-  if (step.kind === 'length' && held.session.appointment_option_id != null) {
-    return;
-  }
-  const named = targets.filter(namesSomeone);
-  const usable = named.length > 0 ? named : targets;
-  const next = stepped(held.to, step, usable);
-  if (isSameSpot(next, held.to)) {
-    return;
-  }
-  const latest = control.latest.current;
-  if (!latest.days.includes(next.day)) {
-    latest.go({ day: dayBeside(latest.view, latest.day, step.by, latest.isNarrow) });
-  }
-  moveNow(control, next);
-}
-
-/** The moving area counts as empty, because the app parks the focus there when a button goes. */
-function nothingElseHasFocus(): boolean {
-  const active = document.activeElement;
-  if (active === null || active === document.body || active === document.documentElement) {
-    return true;
-  }
-  return (
-    active instanceof HTMLElement &&
-    (active.hasAttribute('data-moving-area') || active.hasAttribute('data-lower'))
-  );
-}
-
-function scheduleFocus(control: Control, id: string, isForced = false): void {
-  const timer = control.focusTimer;
-  if (timer.current !== undefined) {
-    clearTimeout(timer.current);
-  }
-  const latest = control.latest.current;
-  timer.current = setTimeout(() => {
-    timer.current = undefined;
-    if (!isForced && !nothingElseHasFocus()) {
-      return;
-    }
-    latest.focusStop(id);
-  }, 0);
-}
-
-function finish(control: Control, held: Held): void {
-  control.store.set(undefined);
-  scheduleFocus(control, held.session.session_id);
-}
-
-function leaveNow(control: Control): void {
-  const held = control.store.get();
-  if (held === undefined) {
-    return;
-  }
-  if (held.by === 'keys') {
-    control.said.set(control.latest.current.texts.moving.stays);
-  }
-  finish(control, held);
+function sessionJob(control: Control, put: (held: Held) => void): MoverJob<Held> {
+  const latestNow = (): Latest => control.latest.current;
+  return {
+    find: (id, by) => {
+      const latest = latestNow();
+      const session = latest.sessions.find((one) => one.session_id === id);
+      return session === undefined ? undefined : heldOf(session, by, latest);
+    },
+    reachAt: (id) => {
+      const latest = latestNow();
+      const session = latest.sessions.find((one) => one.session_id === id);
+      return session === undefined ? 'none' : canReach(session, latest);
+    },
+    spotAt: (id) => {
+      const session = latestNow().sessions.find((one) => one.session_id === id);
+      return session === undefined ? undefined : spotOf(session);
+    },
+    targetsFor: (held, columns) => targetsAt(held.session, columns, latestNow()),
+    clashAt: (spot, held) => heldClash(spot, held, latestNow()),
+    canLengthen: (held) => held.session.appointment_option_id == null,
+    liftedWords: (held) => liftedWordsOf(held, latestNow()),
+    placeWords: (spot) => placeWords(spot, lookOf(latestNow())),
+    clashWords: (clash, spot) => clashWords(clash, spot, lookOf(latestNow())),
+    outsideWords: (spot, held) => {
+      const latest = latestNow();
+      if (held.session.appointment_option_id == null || spot.who !== latest.hoursOf) {
+        return undefined;
+      }
+      return outsideHoursWords({
+        lines: latest.teacherLines,
+        spot,
+        staff: latest.staff,
+        texts: latest.texts.moving,
+      });
+    },
+    staysWords: () => latestNow().texts.moving.stays,
+    get days() {
+      return latestNow().days;
+    },
+    goBeside: (by) => {
+      const latest = latestNow();
+      latest.go({ day: dayBeside(latest.view, latest.day, by, latest.isNarrow) });
+    },
+    focusStop: (id) => {
+      latestNow().focusStop(id);
+    },
+    put,
+  };
 }
 
 interface DoneInput {
@@ -304,7 +276,8 @@ function emailStateOf(latest: Latest, held: Held, count: number | undefined): Em
   return isEarly ? 'wait' : 'sent';
 }
 
-function recordDone(control: Control, input: DoneInput): void {
+function recordDone(run: SessionRun, input: DoneInput): void {
+  const { control } = run;
   const latest = control.latest.current;
   const emailCount = emailCountOf(input.held, input.answer);
   control.nextDoneKey += 1;
@@ -323,101 +296,85 @@ function recordDone(control: Control, input: DoneInput): void {
   control.said.set(doneWords(done, lookOf(latest), true));
 }
 
-function refusePut(control: Control, held: Held, outcome: Failure): void {
+function refusePut(run: SessionRun, held: Held, outcome: Failure): void {
+  const { control, job } = run;
   const latest = control.latest.current;
   const words = explain(outcome, latest.language);
   control.refusal.set(words);
   control.said.set(words);
-  finish(control, held);
+  finish(control, job, held);
 }
 
-function settlePut(
-  control: Control,
-  held: Held,
-  outcome: Outcome<unknown>,
-  input: DoneInput,
-): void {
+function settlePut(run: SessionRun, input: DoneInput, outcome: Outcome<unknown>): void {
   if (outcome.type !== 'ok') {
-    refusePut(control, held, outcome);
+    refusePut(run, input.held, outcome);
     return;
   }
-  recordDone(control, input);
-  finish(control, held);
+  recordDone(run, input);
+  finish(run.control, run.job, input.held);
 }
 
-async function sendOne(control: Control, held: Held, answer: MoveAnswer): Promise<void> {
-  const latest = control.latest.current;
+async function sendOne(run: SessionRun, held: Held, answer: MoveAnswer): Promise<void> {
+  const latest = run.control.latest.current;
   const sent = sendMove({ studio: latest.studio, session: held.session, to: held.to });
   if (sent === undefined) {
-    finish(control, held);
+    finish(run.control, run.job, held);
     return;
   }
   const outcome =
     sent.path === '/api/v1/sessions/change'
       ? await latest.actChange(sent.input)
       : await latest.actMove(sent.input);
-  settlePut(control, held, outcome, {
-    held,
-    isSeries: false,
-    series: undefined,
-    newSeriesId: undefined,
-    answer,
-  });
+  settlePut(
+    run,
+    { held, isSeries: false, series: undefined, newSeriesId: undefined, answer },
+    outcome,
+  );
 }
 
 async function sendSeries(
-  control: Control,
+  run: SessionRun,
   held: Held,
   answer: MoveAnswer,
   series: Series,
 ): Promise<void> {
-  const latest = control.latest.current;
+  const latest = run.control.latest.current;
   const outcome = await latest.actSeries(seriesInput(latest.studio.studio_id, held, series));
-  settlePut(control, held, outcome, {
-    held,
-    isSeries: true,
-    series,
-    newSeriesId: outcome.type === 'ok' ? outcome.value.series_id : undefined,
-    answer,
-  });
+  settlePut(
+    run,
+    {
+      held,
+      isSeries: true,
+      series,
+      newSeriesId: outcome.type === 'ok' ? outcome.value.series_id : undefined,
+      answer,
+    },
+    outcome,
+  );
 }
 
-async function runAnswer(control: Control, answer: MoveAnswer): Promise<void> {
+async function runAnswer(run: SessionRun, answer: MoveAnswer): Promise<void> {
+  const { control } = run;
   const held = control.store.get();
   if (held?.stage !== 'asked') {
     return;
   }
   control.store.set({ ...held, stage: 'put' });
   if (answer.choice === 'series' && answer.series !== undefined) {
-    await sendSeries(control, held, answer, answer.series);
+    await sendSeries(run, held, answer, answer.series);
     return;
   }
-  await sendOne(control, held, answer);
+  await sendOne(run, held, answer);
 }
 
-async function putDownNow(control: Control): Promise<void> {
-  const held = control.store.get();
-  if (held?.stage !== 'held') {
-    return;
-  }
-  if (isSameSpot(held.to, held.from)) {
-    leaveNow(control);
-    return;
-  }
-  if (held.clash !== undefined) {
-    const latest = control.latest.current;
-    const look = lookOf(latest);
-    const words = `${clashWords(held.clash, held.to, look)} ${latest.texts.moving.stays}`;
-    control.said.set(words);
-    finish(control, held);
-    return;
-  }
+/** Puts a session down where it now stands, asking first when someone has to know. */
+function putHeld(run: SessionRun, held: Held): void {
   if (needsQuestion(held)) {
-    control.store.set({ ...held, stage: 'asked' });
+    run.control.store.set({ ...held, stage: 'asked' });
     return;
   }
-  control.store.set({ ...held, stage: 'put' });
-  await sendOne(control, held, { choice: 'one', series: undefined, reach: undefined });
+  run.control.store.set({ ...held, stage: 'put' });
+  void sendOne(run, held, { choice: 'one', series: undefined, reach: undefined });
 }
 
 function undoneOf(emailState: EmailState): UndoneState {
@@ -441,12 +398,13 @@ async function undoOutcome(latest: Latest, sent: UndoSent): Promise<Outcome<unkn
   return latest.actSeries(sent.input);
 }
 
-function sameDone(control: Control, key: number): DoneMove | undefined {
-  const current = control.done.get();
+function sameDone(run: SessionRun, key: number): DoneMove | undefined {
+  const current = run.control.done.get();
   return current?.key === key ? current : undefined;
 }
 
-async function runUndo(control: Control): Promise<void> {
+async function runUndo(run: SessionRun): Promise<void> {
+  const { control, job } = run;
   const done = control.done.get();
   if (done === undefined || done.undone !== undefined || done.isUndoing) {
     return;
@@ -468,22 +426,23 @@ async function runUndo(control: Control): Promise<void> {
     const words = explain(outcome, latest.language);
     control.refusal.set(words);
     control.said.set(words);
-    if (sameDone(control, done.key) !== undefined) {
+    if (sameDone(run, done.key) !== undefined) {
       control.done.set(undefined);
-      scheduleFocus(control, done.held.session.session_id);
+      scheduleFocus(control, job, done.held.id);
     }
     return;
   }
   const next: DoneMove = { ...done, isUndoing: false, undone: undoneOf(done.emailState) };
-  if (sameDone(control, done.key) !== undefined) {
+  if (sameDone(run, done.key) !== undefined) {
     control.done.set(next);
     control.said.set(doneWords(next, lookOf(latest), false));
   }
-  scheduleFocus(control, done.held.session.session_id, true);
+  scheduleFocus(control, job, done.held.id, true);
 }
 
-function emailsSentNow(control: Control, key: number): void {
-  const done = sameDone(control, key);
+function emailsSentNow(run: SessionRun, key: number): void {
+  const { control } = run;
+  const done = sameDone(run, key);
   if (done === undefined || done.undone !== undefined || done.emailState !== 'wait') {
     return;
   }
@@ -492,55 +451,94 @@ function emailsSentNow(control: Control, key: number): void {
   control.said.set(doneWords(next, lookOf(control.latest.current), true));
 }
 
-function dismissDoneNow(control: Control, key: number): void {
-  const done = sameDone(control, key);
+function dismissDoneNow(run: SessionRun, key: number): void {
+  const { control, job } = run;
+  const done = sameDone(run, key);
   if (done !== undefined) {
     control.done.set(undefined);
-    scheduleFocus(control, done.held.session.session_id);
+    scheduleFocus(control, job, done.held.id);
   }
 }
 
-function makeMoving(control: Control): Moving {
+function makeRun(control: Control): SessionRun {
+  const run: SessionRun = {
+    control,
+    job: sessionJob(control, (held) => {
+      putHeld(run, held);
+    }),
+  };
+  return run;
+}
+
+function makeMoving(run: SessionRun): Moving {
+  const { control, job } = run;
+  const mover = makeMover(control, job);
   return {
+    ...mover,
     store: control.store,
-    said: control.said,
-    refusal: control.refusal,
     done: control.done,
     reachOf: (session) => canReach(session, control.latest.current),
-    targetsFor: (session, columns) => targetsAt(session, columns, control.latest.current),
     lift: (session, by) => {
       if (control.store.get() !== undefined) {
         return false;
       }
-      return liftNow(control, session, by);
-    },
-    moveTo: (spot) => {
-      moveNow(control, spot);
-    },
-    step: (step, targets) => {
-      stepNow(control, step, targets);
-    },
-    putDown: () => {
-      void putDownNow(control);
+      const held = heldOf(session, by, control.latest.current);
+      return held !== undefined && liftNow(control, job, held);
     },
     answer: (answer) => {
-      void runAnswer(control, answer);
-    },
-    leave: () => {
-      leaveNow(control);
+      void runAnswer(run, answer);
     },
     undo: () => {
-      void runUndo(control);
+      void runUndo(run);
     },
     emailsSent: (key) => {
-      emailsSentNow(control, key);
+      emailsSentNow(run, key);
     },
     dismissDone: (key) => {
-      dismissDoneNow(control, key);
+      dismissDoneNow(run, key);
     },
     nameOf: (serviceId) => control.latest.current.nameOf(serviceId),
     nameOfOption: (id) => control.latest.current.nameOfOption(id),
   };
+}
+
+const movingTeacher = (held: Held | undefined): string | null => {
+  if (held?.by !== 'keys' || held.stage !== 'held' || held.session.appointment_option_id == null) {
+    return null;
+  }
+  return held.to.who;
+};
+
+function useOutsideSaid(input: {
+  readonly store: Store<Held | undefined>;
+  readonly said: Store<string>;
+  readonly latest: RefObject<Latest>;
+  readonly lines: readonly OpenLine[] | undefined;
+}): void {
+  const { store, said, latest, lines } = input;
+  useEffect(() => {
+    const held = store.get();
+    if (held?.stage !== 'held' || held.by !== 'keys' || held.clash !== undefined) {
+      return;
+    }
+    const latestNow = latest.current;
+    const outside =
+      held.session.appointment_option_id == null
+        ? undefined
+        : outsideHoursWords({
+            lines,
+            spot: held.to,
+            staff: latestNow.staff,
+            texts: latestNow.texts.moving,
+          });
+    if (outside === undefined) {
+      return;
+    }
+    const place = placeWords(held.to, lookOf(latestNow));
+    if (said.get() === place) {
+      said.set(`${place}. ${outside}`);
+    }
+  }, [lines, store, said, latest]);
 }
 
 /** Keeps what is held in one stable object, so that the calendar keeps its functions between draws. */
@@ -559,6 +557,8 @@ export function useMoving(props: MovingInput): Moving {
   const [said] = useState(() => makeStore(''));
   const [refusal] = useState(() => makeStore<string | undefined>(undefined));
   const [done] = useState(() => makeStore<DoneMove | undefined>(undefined));
+  const movingWho = useHeldPart(store, movingTeacher);
+  const teacherLines = useTeacherHours(props.studio, movingWho);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const values: Latest = {
     ...props,
@@ -569,6 +569,8 @@ export function useMoving(props: MovingInput): Moving {
     nameOfOption,
     texts: messages.calendarPage,
     language,
+    hoursOf: movingWho,
+    teacherLines,
     now,
     actChange: change.act,
     actMove: move.act,
@@ -578,6 +580,7 @@ export function useMoving(props: MovingInput): Moving {
   useEffect(() => {
     latest.current = values;
   });
+  useOutsideSaid({ store, said, latest, lines: teacherLines });
   useEffect(
     () => () => {
       if (focusTimer.current !== undefined) {
@@ -590,18 +593,10 @@ export function useMoving(props: MovingInput): Moving {
   useEffect(() => {
     done.set(undefined);
   }, [studioId, done]);
-  const control = useMemo(
+  const control = useMemo<Control>(
     () => ({ store, said, refusal, done, latest, focusTimer, nextDoneKey: 0 }),
     [store, said, refusal, done, latest, focusTimer],
   );
-  return useMemo(() => makeMoving(control), [control]);
-}
-
-/** Lifts a session for Space, or says that it could not lift it. */
-export function liftWithSpace(moving: Moving, sessions: readonly Session[], id: string): boolean {
-  const session = sessions.find((one) => one.session_id === id);
-  if (session === undefined) {
-    return false;
-  }
-  return moving.lift(session, 'keys');
+  const run = useMemo(() => makeRun(control), [control]);
+  return useMemo(() => makeMoving(run), [run]);
 }

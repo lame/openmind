@@ -1,0 +1,26 @@
+.notFree {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.band {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklab, var(--quiet) 70%, var(--paper)) 0 1px,
+    transparent 1px 7px
+  );
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .band {
+    border: 1px solid GrayText;
+    background-image: none;
+  }
+}

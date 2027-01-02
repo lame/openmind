@@ -5,7 +5,7 @@ interface ArrowsFacts {
   readonly stops: readonly Stop[];
   readonly below?: number | undefined;
   readonly openId?: string | undefined;
-  readonly isOver?: (id: string) => boolean;
+  readonly isOver?: ((id: string) => boolean) | undefined;
   readonly space?: ((id: string) => boolean) | undefined;
 }
 

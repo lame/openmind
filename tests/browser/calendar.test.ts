@@ -11,6 +11,7 @@ import {
   makeService,
   soon,
 } from '../worker/journeys/cast.ts';
+import { privately } from './furnished.ts';
 import { test } from './team.ts';
 import { button } from './visitor.ts';
 
@@ -105,6 +106,41 @@ test('the week needs no scrolling on a wide screen, and its tools stand in one l
       await expect
         .poll(() => grid.evaluate((one) => one.scrollHeight <= one.clientHeight))
         .toBe(true);
+    }
+  }
+});
+
+test('the tools of the free hours stand in one line, on a phone in two, and the page fits', async ({
+  desk,
+  hasTouch,
+}) => {
+  const { page, cast, sitsDown } = desk;
+  const day = aFutureDay();
+  const teachers = [
+    await cast.hires('Alexandra', 'instructor'),
+    await cast.hires('Zed', 'instructor'),
+  ];
+  for (const { person_id } of teachers) {
+    await privately(cast, person_id, day);
+  }
+  const sizes = hasTouch
+    ? [{ width: 390, height: 844, lines: 2 }]
+    : [
+        { width: 1440, height: 900, lines: 1 },
+        { width: 1024, height: 768, lines: 1 },
+      ];
+  for (const where of [
+    `hours=${teachers[0]?.person_id ?? ''}`,
+    `view=day&teacher=${teachers[0]?.person_id ?? ''}`,
+    'view=week',
+  ]) {
+    await sitsDown(cast.owner, `/calendar?day=${day}&${where}`);
+    await expect(page.getByLabel('Hours of').or(page.getByLabel('View')).first()).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    for (const { lines, ...size } of sizes) {
+      await page.setViewportSize(size);
+      await expect.poll(() => lineCount(page), `${where} ${size.width}`).toBeLessThanOrEqual(lines);
+      await waitForNoPageScroll(page);
     }
   }
 });

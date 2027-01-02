@@ -1,5 +1,6 @@
 import { placeInWeek } from './days.ts';
 import { minutesOf } from './day-grid.ts';
+import type { Span } from './side-by-side.ts';
 
 export interface OpenLine {
   readonly on:
@@ -10,11 +11,6 @@ export interface OpenLine {
   readonly open: boolean;
 }
 
-interface Placed {
-  readonly from: number;
-  readonly to: number;
-}
-
 const LAST_MINUTE = 1440;
 
 const endOf = (time: string, isEnd: boolean): number => {
@@ -22,15 +18,15 @@ const endOf = (time: string, isEnd: boolean): number => {
   return isEnd && minute === 0 ? LAST_MINUTE : minute;
 };
 
-const appliesOn = (line: OpenLine, day: string): boolean =>
+export const appliesOn = (line: OpenLine, day: string): boolean =>
   line.on.type === 'every' ? line.on.weekday === placeInWeek(day) : line.on.day === day;
 
-const placed = (line: OpenLine): Placed => ({
+export const placed = (line: OpenLine): Span => ({
   from: endOf(line.from, false),
   to: endOf(line.until, true),
 });
 
-function covers(open: readonly Placed[], start: number, end: number): boolean {
+function covers(open: readonly Span[], start: number, end: number): boolean {
   const sorted = [...open].sort((a, b) => a.from - b.from || a.to - b.to);
   let from = -Infinity;
   let to = -Infinity;

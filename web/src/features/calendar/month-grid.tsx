@@ -16,7 +16,6 @@ import { HeldBox } from './session-box.tsx';
 import { toneStyle } from './tone.ts';
 import { useArrows } from './use-arrows.ts';
 import type { Moving } from './use-moving.ts';
-import { liftWithSpace } from './use-moving.ts';
 import { usePointer } from './use-pointer.ts';
 import style from './month-grid.module.css';
 
@@ -194,14 +193,13 @@ export function MonthGrid(props: MonthGridProps) {
     below: 7,
     openId: props.place.session,
     isOver: (id) => overIds.has(id),
-    space: (id) => liftWithSpace(props.moving, props.sessions, id),
+    space: (id) => props.moving.liftAt(id, 'keys'),
   });
   usePointer({
     box: boxRef,
     moving: props.moving,
     isMonth: true,
     facts: {
-      sessions: props.sessions,
       columns: [],
       days: props.days,
       hourPx: 0,

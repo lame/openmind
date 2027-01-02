@@ -52,6 +52,7 @@ export const AREAS: Readonly<Record<string, readonly Screen[]>> = {
     { path: '/calendar', search: '?view=week&day=$day', title: 'Calendar' },
     { path: '/calendar', search: '?view=month&day=$day', title: 'Calendar' },
     { path: '/calendar', search: '?view=list&day=$day', title: 'Calendar' },
+    { path: '/calendar', search: '?hours=$teacher&day=$day', title: 'Calendar' },
     { path: '/substitutes', title: 'Substitutes' },
     { path: '/private', search: '?day=$day', title: 'Private sessions' },
     { path: '/courses', title: 'Courses' },

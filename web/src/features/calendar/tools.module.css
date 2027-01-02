@@ -41,6 +41,15 @@
   white-space: nowrap;
 }
 
+.hoursName {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .gap {
   flex: 1 1 0;
   min-width: 0.25rem;
@@ -133,6 +142,13 @@
   .title {
     flex-shrink: 0;
   }
+
+  .hoursName {
+    position: static;
+    clip-path: none;
+    width: auto;
+    height: auto;
+  }
 }
 
 @media (min-width: 100rem) {
@@ -152,6 +168,17 @@
 
   .title {
     flex: 1 1 auto;
+  }
+
+  /* A long name gives way, so that the buttons beside it stay in its line. */
+  .whose {
+    flex: 1 1 6rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .whose select {
+    width: 100%;
   }
 }
 

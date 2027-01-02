@@ -2,35 +2,29 @@ import { type RefObject, useEffect, useRef } from 'react';
 import { isArrow } from '../../domain/arrows.ts';
 import { type Step, stepOf } from '../../domain/moving.ts';
 import { useMessages } from '../../i18n/context.ts';
+import type { Messages } from '../../i18n/messages.ts';
 import type { Studio } from '../../parts/own-studios.tsx';
 import { isDialogOpen } from '../../ui/page.tsx';
 import type { Column, Session, StaffLine } from './columns.ts';
-import { type Held, useHeldPart } from './held.ts';
-import {
-  type ClashLook,
-  clashWords,
-  placeParts,
-  sessionName,
-  useClashLook,
-} from './moving-text.ts';
+import { type Held, type Lifted, useHeldPart } from './held.ts';
+import type { Mover } from './mover.ts';
+import { clashWords, placeParts, sessionName, useClashLook } from './moving-text.ts';
 import type { Moving } from './use-moving.ts';
+import { outsideHoursWords, useTeacherHours } from './use-teacher-hours.ts';
 import style from './moving-bar.module.css';
 
 interface BarProps {
-  readonly moving: Moving;
-  readonly studio: Studio;
-  readonly staff: readonly StaffLine[];
-  readonly sessions: readonly Session[];
+  readonly moving: Mover;
   readonly columns: readonly Column[];
   readonly isMonth: boolean;
+  readonly nameOf: (held: Lifted) => string;
+  readonly partsOf: (held: Lifted) => readonly string[];
+  readonly clashOf: (held: Lifted) => string | undefined;
+  readonly canLengthen: (held: Lifted) => boolean;
 }
 
-function runStepFor(moving: Moving, columns: readonly Column[], step: Step): void {
-  const held = moving.store.get();
-  if (held === undefined) {
-    return;
-  }
-  moving.step(step, moving.targetsFor(held.session, columns));
+function runStepFor(moving: Mover, columns: readonly Column[], step: Step): void {
+  moving.step(step, moving.targetsFor(columns));
 }
 
 const stepForButton = (name: 'left' | 'earlier' | 'later' | 'right', isMonth: boolean): Step => {
@@ -84,7 +78,7 @@ function useFocusPut(putRef: RefObject<HTMLButtonElement | null>, shownKey: stri
 
 function useBarKeyDown(input: {
   readonly barRef: RefObject<HTMLDivElement | null>;
-  readonly moving: Moving;
+  readonly moving: Mover;
   readonly columns: readonly Column[];
   readonly isMonth: boolean;
   readonly isShown: boolean;
@@ -118,7 +112,7 @@ function useBarKeyDown(input: {
   }, [barRef, columns, isMonth, isShown, moving]);
 }
 
-function useEscapeToLeave(moving: Moving, isShown: boolean): void {
+function useEscapeToLeave(moving: Mover, isShown: boolean): void {
   useEffect(() => {
     if (!isShown) {
       return undefined;
@@ -139,7 +133,7 @@ function useEscapeToLeave(moving: Moving, isShown: boolean): void {
 }
 
 interface ArrowButtonsProps {
-  readonly texts: ClashLook['texts'];
+  readonly texts: Messages['calendarPage']['moving'];
   readonly isMonth: boolean;
   readonly onStep: (step: Step) => void;
 }
@@ -172,7 +166,7 @@ function ArrowButtons({ texts, isMonth, onStep }: ArrowButtonsProps) {
   );
 }
 
-const barHeld = (held: Held | undefined): Held | undefined => {
+const barHeld = (held: Lifted | undefined): Lifted | undefined => {
   if (held === undefined) {
     return undefined;
   }
@@ -182,15 +176,12 @@ const barHeld = (held: Held | undefined): Held | undefined => {
   return held;
 };
 
-const canChangeLength = (held: Held, isMonth: boolean): boolean =>
-  !isMonth && held.session.appointment_option_id == null;
-
-/** The bar of a session that is held by the keyboard. */
+/** The bar of what is held by the keyboard. */
 export function MovingBar(props: BarProps) {
-  const { moving, studio, staff, sessions, columns, isMonth } = props;
-  const look = useClashLook({ moving, studio, staff, sessions });
+  const { moving, columns, isMonth, nameOf, partsOf, clashOf, canLengthen } = props;
+  const texts = useMessages().calendarPage.moving;
   const held = useHeldPart(moving.store, barHeld);
-  const shownKey = held === undefined ? '' : held.session.session_id;
+  const shownKey = held === undefined ? '' : held.id;
   const isShown = held !== undefined;
   const barRef = useRef<HTMLDivElement>(null);
   const putRef = useRef<HTMLButtonElement>(null);
@@ -201,10 +192,9 @@ export function MovingBar(props: BarProps) {
   if (held === undefined) {
     return null;
   }
-  const texts = look.texts;
-  const name = sessionName(held.session, look);
-  const clash = held.clash === undefined ? undefined : clashWords(held.clash, held.to, look);
-  const showLength = canChangeLength(held, isMonth);
+  const name = nameOf(held);
+  const clash = clashOf(held);
+  const showLength = !isMonth && canLengthen(held);
   const onStep = (step: Step) => {
     runStepFor(moving, columns, step);
   };
@@ -218,7 +208,7 @@ export function MovingBar(props: BarProps) {
     >
       <p className={style['line']}>
         <strong>{name}</strong>{' '}
-        {placeParts(held.to, look).map((part) => (
+        {partsOf(held).map((part) => (
           <span key={part}> {part}</span>
         ))}
       </p>
@@ -271,8 +261,63 @@ export function MovingBar(props: BarProps) {
   );
 }
 
+interface SessionBarProps {
+  readonly moving: Moving;
+  readonly studio: Studio;
+  readonly staff: readonly StaffLine[];
+  readonly sessions: readonly Session[];
+  readonly columns: readonly Column[];
+  readonly isMonth: boolean;
+}
+
+const barTeacher = (held: Held | undefined): string | null => {
+  if (held?.by !== 'keys' || held.stage !== 'held' || held.session.appointment_option_id == null) {
+    return null;
+  }
+  return held.to.who;
+};
+
+/** The bar of a session that is held by the keyboard. */
+export function SessionMovingBar(props: SessionBarProps) {
+  const { moving, studio, staff, sessions, columns, isMonth } = props;
+  const look = useClashLook({ moving, studio, staff, sessions });
+  const who = useHeldPart(moving.store, barTeacher);
+  const lines = useTeacherHours(studio, who);
+  // What is held may be of another week than the one that is shown.
+  const sessionOf = ({ id }: Lifted): Session | undefined => {
+    const held = moving.store.get();
+    return held?.id === id ? held.session : sessions.find((one) => one.session_id === id);
+  };
+  return (
+    <MovingBar
+      moving={moving}
+      columns={columns}
+      isMonth={isMonth}
+      nameOf={(held) => {
+        const session = sessionOf(held);
+        return session === undefined ? '' : sessionName(session, look);
+      }}
+      partsOf={(held) => placeParts(held.to, look)}
+      clashOf={(held) => {
+        if (held.clash !== undefined) {
+          return clashWords(held.clash, held.to, look);
+        }
+        const session = sessionOf(held);
+        if (session?.appointment_option_id == null) {
+          return undefined;
+        }
+        return outsideHoursWords({ lines, spot: held.to, staff, texts: look.texts });
+      }}
+      canLengthen={(held) => {
+        const session = sessionOf(held);
+        return session !== undefined && session.appointment_option_id == null;
+      }}
+    />
+  );
+}
+
 /** Why the server refused the last put down, until the person closes it. */
-export function MovingRefusal({ moving }: { readonly moving: Moving }) {
+export function MovingRefusal({ moving }: { readonly moving: Mover }) {
   const text = useHeldPart(moving.refusal, (one) => one);
   const messages = useMessages();
   if (text === undefined) {

@@ -22,7 +22,7 @@ export interface PlanOpen {
   readonly opener: HTMLElement | undefined;
 }
 
-interface PlanPlace {
+export interface PlanPlace {
   readonly day: string;
   readonly start: number;
   readonly minutes: number | undefined;

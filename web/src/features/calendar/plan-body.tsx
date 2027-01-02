@@ -26,6 +26,7 @@ import {
 } from './plan-values.ts';
 import type { Moving } from './use-moving.ts';
 import type { PlanOpen, Planning } from './use-planning.ts';
+import { outsideHoursWords, useTeacherHours } from './use-teacher-hours.ts';
 import style from './plan-body.module.css';
 
 type Series = Schemas['SeriesInfo'];
@@ -520,11 +521,19 @@ function InTheWay({ planning, moving, studio, staff, sessions }: PlanBodyProps) 
   const look = useClashLook({ moving, studio, staff, sessions });
   const { now } = usePlatform();
   const mark = useHeldPart(planning.mark, (one) => one);
+  const who = mark?.isPrivate === true ? mark.spot.who : null;
+  const lines = useTeacherHours(studio, who);
   const clash =
     mark === undefined ? undefined : clashOfMark(mark, sessions, onClock(studio.time_zone, now()));
+  const words =
+    mark === undefined
+      ? undefined
+      : clash !== undefined
+        ? clashWords(clash, mark.spot, look)
+        : outsideHoursWords({ lines, spot: mark.spot, staff, texts: look.texts });
   return (
     <p role="status" className={style['inTheWay']}>
-      {mark !== undefined && clash !== undefined && clashWords(clash, mark.spot, look)}
+      {words}
     </p>
   );
 }

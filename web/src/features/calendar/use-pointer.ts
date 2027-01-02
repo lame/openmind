@@ -8,14 +8,19 @@ import {
   stretchedTo,
 } from '../../domain/moving.ts';
 import type { Span } from '../../domain/side-by-side.ts';
-import type { Column, Session } from './columns.ts';
-import { spotOf } from './held.ts';
-import { type PlanTarget, targetOfColumn } from './plan-values.ts';
-import type { Moving } from './use-moving.ts';
-import type { Planning } from './use-planning.ts';
+import type { Column } from './columns.ts';
+import type { Mover } from './mover.ts';
+import { type PlanMark, type PlanTarget, targetOfColumn } from './plan-values.ts';
+import type { PlanPlace } from './use-planning.ts';
+
+/** What the pointer needs of planning a new time. */
+export interface Planner {
+  readonly canPlan: boolean;
+  readonly preview: (mark: PlanMark | undefined) => void;
+  readonly openFromPlace: (place: PlanPlace) => void;
+}
 
 interface PointerFacts {
-  readonly sessions: readonly Session[];
   readonly columns: readonly Column[];
   readonly days: readonly string[];
   readonly hourPx: number;
@@ -24,16 +29,16 @@ interface PointerFacts {
 
 interface PointerInput {
   readonly box: RefObject<HTMLDivElement | null>;
-  readonly moving: Moving;
+  readonly moving: Mover;
   readonly isMonth: boolean;
   readonly facts: PointerFacts;
-  readonly planning?: Planning | undefined;
+  readonly planner?: Planner | undefined;
 }
 
 interface Press {
-  readonly id: number;
+  readonly id: string;
+  readonly pointerId: number;
   readonly type: string;
-  readonly session: Session;
   readonly startX: number;
   readonly startY: number;
   readonly pull: boolean;
@@ -71,8 +76,8 @@ interface Swallow {
 
 interface Control {
   readonly box: HTMLDivElement;
-  readonly moving: Moving;
-  readonly planning: RefObject<Planning | undefined>;
+  readonly moving: Mover;
+  readonly planner: RefObject<Planner | undefined>;
   readonly isMonth: boolean;
   readonly latest: RefObject<PointerFacts>;
   press: Press | undefined;
@@ -90,7 +95,7 @@ type PressEvent = Pick<PointerEvent, 'button' | 'ctrlKey' | 'metaKey' | 'altKey'
 const hasModifier = (event: PressEvent): boolean =>
   event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
 
-const matches = (press: Press, event: PointerEvent): boolean => event.pointerId === press.id;
+const matches = (press: Press, event: PointerEvent): boolean => event.pointerId === press.pointerId;
 
 function stopElement(target: EventTarget | null): Element | undefined {
   if (!(target instanceof Element)) {
@@ -221,7 +226,7 @@ function applyPointer(control: Control, press: Press): void {
     return;
   }
   const index = columnIndexAt(control.box, press.lastX);
-  const target = control.moving.targetsFor(held.session, facts.columns)[index];
+  const target = control.moving.targetsFor(facts.columns)[index];
   const minute = minuteAtPoint(control, press.lastY);
   if (target === undefined || minute === undefined) {
     return;
@@ -262,7 +267,7 @@ function liftPress(control: Control, press: Press): boolean {
     clearTimeout(press.timer);
     press.timer = undefined;
   }
-  if (!control.moving.lift(press.session, 'pointer')) {
+  if (!control.moving.liftAt(press.id, 'pointer')) {
     endPress(control);
     return false;
   }
@@ -428,7 +433,7 @@ function listen(control: Control, press: Press): void {
 
 interface Liftable {
   readonly stop: Element;
-  readonly session: Session;
+  readonly id: string;
   readonly reach: 'all' | 'place';
 }
 
@@ -441,12 +446,8 @@ function liftableAt(control: Control, event: PointerEvent): Liftable | undefined
   if (id === null) {
     return undefined;
   }
-  const session = control.latest.current.sessions.find((one) => one.session_id === id);
-  if (session === undefined) {
-    return undefined;
-  }
-  const reach = control.moving.reachOf(session);
-  return reach === 'none' ? undefined : { stop, session, reach };
+  const reach = control.moving.reachAt(id);
+  return reach === 'none' ? undefined : { stop, id, reach };
 }
 
 const isMainPress = (event: PressEvent): boolean => event.button === 0 && !hasModifier(event);
@@ -480,14 +481,15 @@ function begin(control: Control, event: PointerEvent): void {
     beginPlan(control, event);
     return;
   }
-  const { stop, session, reach } = liftable;
+  const { stop, id, reach } = liftable;
   const pull = pullsLength(control, event, stop, reach);
   const minute = control.isMonth ? undefined : minuteAtPoint(control, event.clientY);
-  const grabbed = minute === undefined ? 0 : minute - spotOf(session).start;
+  const start = control.moving.spotAt(id)?.start ?? 0;
+  const grabbed = minute === undefined ? 0 : minute - start;
   const press: Press = {
-    id: event.pointerId,
+    id,
+    pointerId: event.pointerId,
     type: event.pointerType,
-    session,
     startX: event.clientX,
     startY: event.clientY,
     pull,
@@ -538,7 +540,7 @@ function planPreview(control: Control, press: PlanPress, minute: number): void {
     return;
   }
   press.spanKey = key;
-  control.planning.current?.preview({
+  control.planner.current?.preview({
     spot: {
       day: press.day,
       start: span.start,
@@ -602,7 +604,7 @@ function keyPlan(control: Control, press: PlanPress, event: KeyboardEvent): void
   event.preventDefault();
   event.stopPropagation();
   const wasPulled = press.pulled;
-  control.planning.current?.preview(undefined);
+  control.planner.current?.preview(undefined);
   endPlanPress(control);
   if (wasPulled) {
     swallowClick(control);
@@ -652,13 +654,13 @@ function upPlan(control: Control, press: PlanPress, event: PointerEvent): void {
   }
   const wasPulled = press.pulled;
   endPlanPress(control);
-  control.planning.current?.preview(undefined);
+  control.planner.current?.preview(undefined);
   if (!wasPulled) {
     return;
   }
   const minute = minuteAtPoint(control, press.lastY);
   const span = pulledSpan(press.startMinute, minute ?? press.startMinute);
-  control.planning.current?.openFromPlace({
+  control.planner.current?.openFromPlace({
     day: press.day,
     start: span.start,
     minutes: span.minutes,
@@ -672,7 +674,7 @@ function cancelPlan(control: Control, press: PlanPress, event: PointerEvent): vo
     return;
   }
   const wasPulled = press.pulled;
-  control.planning.current?.preview(undefined);
+  control.planner.current?.preview(undefined);
   endPlanPress(control);
   if (wasPulled) {
     swallowClick(control);
@@ -720,8 +722,8 @@ function listenPlan(control: Control, press: PlanPress): void {
 }
 
 function beginPlan(control: Control, event: PointerEvent): void {
-  const planning = control.planning.current;
-  if (!planning?.canPlan) {
+  const planner = control.planner.current;
+  if (!planner?.canPlan) {
     return;
   }
   const at = planStartAt(control, event.target);
@@ -759,8 +761,8 @@ function beginPlan(control: Control, event: PointerEvent): void {
 }
 
 function onBoxClick(control: Control, event: MouseEvent): void {
-  const planning = control.planning.current;
-  if (!planning?.canPlan) {
+  const planner = control.planner.current;
+  if (!planner?.canPlan) {
     return;
   }
   if (event.defaultPrevented || control.moving.store.get() !== undefined) {
@@ -777,7 +779,7 @@ function onBoxClick(control: Control, event: MouseEvent): void {
   if (minute === undefined) {
     return;
   }
-  planning.openFromPlace({
+  planner.openFromPlace({
     day: at.day,
     start: halfHourAt(minute),
     minutes: undefined,
@@ -816,12 +818,12 @@ function attach(control: Control): () => void {
 
 /** Lifts a session by mouse, pen or finger, and follows it while it is held. */
 export function usePointer(input: PointerInput): void {
-  const { box, moving, planning, isMonth, facts } = input;
+  const { box, moving, planner, isMonth, facts } = input;
   const latest = useRef<PointerFacts>(facts);
-  const planned = useRef<Planning | undefined>(planning);
+  const planned = useRef<Planner | undefined>(planner);
   useEffect(() => {
     latest.current = facts;
-    planned.current = planning;
+    planned.current = planner;
   });
   useEffect(() => {
     const element = box.current;
@@ -831,7 +833,7 @@ export function usePointer(input: PointerInput): void {
     const control: Control = {
       box: element,
       moving,
-      planning: planned,
+      planner: planned,
       isMonth,
       latest,
       press: undefined,
