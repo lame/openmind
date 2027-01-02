@@ -16,6 +16,34 @@ use crate::actions::{Answer, Failed, Input, Outcome, Sent};
 const SHORTEST_KEY: usize = 16;
 const LONGEST_KEY: usize = 128;
 
+/// What someone with only a PIN at the desk does though it asks for no more than a sign-in. All else of
+/// that kind is about themselves, and a colleague may have seen them type the PIN.
+const AT_DESK: [&str; 7] = [
+    "get_me",
+    "sign_out",
+    "start_confirm",
+    "stay_at_desk",
+    // Of what the desk sold.
+    "get_gift_card_code",
+    // What stands on their home page, with which they begin.
+    "get_my_favorites",
+    "set_my_favorites",
+];
+
+/// What they do not do with only a PIN though their role at the desk allows it: it is about themselves
+/// too. A calendar that a colleague connects in their name would stay after the turn.
+const NOT_AT_DESK: [&str; 8] = [
+    "start_connection",
+    "finish_connection",
+    "disconnect_app",
+    "get_my_calendar",
+    "set_my_work_hours",
+    "get_my_board_emails",
+    "set_my_board_emails",
+    // It says that the hours are right, and their pay follows from it.
+    "send_week",
+];
+
 // There are over a hundred actions, and what is generic is compiled again for each of them. So the
 // generic parts only read and write JSON, and leave the steps to parts that exist once.
 
@@ -141,6 +169,7 @@ fn execute_ready(
                     session: SessionChange::None,
                 });
             }
+            crate::started::finish(repos, ask, key.unwrap_or_default())?;
             let answer = permitted(command, repos, ask)?;
             note_address(repos, ask)?;
             once.keep(repos, &answer.body, ask)?;
@@ -262,17 +291,28 @@ pub(crate) fn allow(ask: &Ask<'_>, facts: &Facts, need: &Need) -> Result<(), Sto
         (Actor::Agent { .. }, None) => Err(Denied::PersonOnly),
         (Actor::Visitor | Actor::Person { .. } | Actor::OnSite { .. } | Actor::Job(_), _) => Ok(()),
     };
-    permit(actor.meets(need).and(granted))
+    if actor.is_at_desk() && *need == Need::SignedIn && AT_DESK.contains(&facts.name) {
+        return Ok(());
+    }
+    permit(actor, actor.meets(need).and(granted))?;
+    if NOT_AT_DESK.contains(&facts.name) {
+        ask.check_not_at_desk()?;
+    }
+    Ok(())
 }
 
 /// For a need that shows only once the data is read.
 pub(crate) fn require(actor: &Actor, need: &Need) -> Result<(), Stop> {
-    permit(actor.meets(need))
+    permit(actor, actor.meets(need))
 }
 
-fn permit(verdict: Result<(), Denied>) -> Result<(), Stop> {
+fn permit(actor: &Actor, verdict: Result<(), Denied>) -> Result<(), Stop> {
     let code = match verdict {
         Ok(()) => return Ok(()),
+        // They signed in with two factors before, and one of them there opens the rest for a while.
+        Err(Denied::SecondFactor | Denied::FreshSignIn) if actor.is_at_desk() => {
+            ProblemCode::NeedsStrongSignIn
+        }
         Err(Denied::SignIn) => ProblemCode::NeedsSignIn,
         Err(Denied::FreshSignIn) => ProblemCode::NeedsFreshSignIn,
         Err(Denied::StrongSignIn) => ProblemCode::NeedsStrongSignIn,

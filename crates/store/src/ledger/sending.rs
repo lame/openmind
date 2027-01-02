@@ -47,6 +47,22 @@ fn sending(tx: &impl Sql) -> Result<Option<Sending>, DbFault> {
     Ok(first(found))
 }
 
+fn place_of(tx: &impl Sql) -> Result<Option<String>, DbFault> {
+    let found = tx.rows("SELECT name FROM _ledger_place", &[], |row| {
+        row.text("name")
+    })?;
+    Ok(first(found))
+}
+
+fn write_place(tx: &impl Sql, place: &str) -> Result<(), DbFault> {
+    tx.run("DELETE FROM _ledger_place", &[])?;
+    tx.run(
+        "INSERT INTO _ledger_place (only_one, name) VALUES (1, ?)",
+        &[place.into()],
+    )?;
+    Ok(())
+}
+
 fn has_come_to(tx: &impl Sql) -> Result<i64, DbFault> {
     let found = tx.rows(
         "SELECT read_until FROM _ledger_readers WHERE reader = ?",
@@ -123,10 +139,19 @@ impl<D: Database> LedgerBook for SqlStore<D> {
         self.0.look(sending)
     }
 
-    fn begin(&self, generation: &Id<Generation>, now: Timestamp) -> Result<(), DbFault> {
+    fn begin(
+        &self,
+        generation: &Id<Generation>,
+        place: &str,
+        now: Timestamp,
+    ) -> Result<(), DbFault> {
         self.0.transact(|tx| {
             forget_packed(tx)?;
-            let place = sign_up(tx, READER)?;
+            if place_of(tx)?.is_none_or(|before| before != place) {
+                tx.run("DELETE FROM _ledger_care", &[])?;
+            }
+            write_place(tx, place)?;
+            let line = sign_up(tx, READER)?;
             tx.run("DELETE FROM _ledger_sender", &[])?;
             // It may be another bucket now.
             tx.run("DELETE FROM _ledger_notes", &[])?;
@@ -134,10 +159,14 @@ impl<D: Database> LedgerBook for SqlStore<D> {
                 "INSERT INTO _ledger_sender
                    (only_one, generation, begun_at, begins_after, next_try_at, copy_next_at)
                  VALUES (1, ?1, ?2, ?3, ?2, ?2)",
-                &[generation.as_str().into(), at(now), place.number.into()],
+                &[generation.as_str().into(), at(now), line.number.into()],
             )?;
             Ok(())
         })
+    }
+
+    fn place(&self) -> Result<Option<String>, DbFault> {
+        self.0.look(place_of)
     }
 
     fn turn_off(&self, now: Timestamp) -> Result<(), DbFault> {

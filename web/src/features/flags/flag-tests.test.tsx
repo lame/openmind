@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { afterEach, expect, it } from 'vitest';
 import type { Schemas } from '../../api/client.ts';
 import { flagHub, gradual, having, heading } from '../../testing/harbour-flags.ts';
-import { open, press, pressLast, type } from '../../testing/screen.tsx';
+import { goOn, open, press, pressLast, type } from '../../testing/screen.tsx';
 
 afterEach(cleanup);
 
@@ -107,8 +107,10 @@ it('makes a test that goes back by itself', async () => {
   const sent = show(changing, [], { [`${TESTS}/create`]: {} });
   await press('Make a test');
   await type('Name', 'Heading');
+  await goOn(2);
   await type('Also says it for each', 'visitor.country, level');
   fireEvent.click(await screen.findByLabelText('Paid'));
+  await goOn(3);
   await press('Save');
   await waitFor(() => {
     expect(sent.at(-1)?.input).toEqual({

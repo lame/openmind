@@ -99,7 +99,7 @@ const CLIENT_OF: &str = "SELECT 1 AS n WHERE
   OR EXISTS (SELECT 1 FROM payment_customers WHERE person_id = ?1 AND merchant_id = ?2)";
 
 /// Where the words with this start begin and end. Nothing for a start that was not given.
-fn range(start: Option<&String>) -> [SqlValue; 2] {
+pub(super) fn range(start: Option<&String>) -> [SqlValue; 2] {
     let end = start.map(|start| format!("{start}{}", char::MAX));
     [start.map(String::as_str).into(), end.as_deref().into()]
 }

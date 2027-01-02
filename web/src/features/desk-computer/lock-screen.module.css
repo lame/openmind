@@ -1,0 +1,6 @@
+/* Large enough to hit without looking twice. */
+.names button {
+  min-width: 8rem;
+  min-height: 4rem;
+  font-size: 1.25rem;
+}

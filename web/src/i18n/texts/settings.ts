@@ -3,6 +3,7 @@ import { both } from '../both.ts';
 export const settings = both(
   {
     title: 'Settings',
+    signingIn: 'Signing in',
     company: 'Business',
     oldBrowsers: 'Old browsers',
     oldBrowsersWhy:
@@ -34,11 +35,13 @@ export const settings = both(
       'From now on clients can book and get emails about it, and what is sold and used is written in the books. This cannot be undone.',
     showStudios: 'They only see studios that you show to everyone, under "Studios and rooms".',
     studios: 'Studios and rooms',
+    start: 'Set up your studio',
     offer: 'What you offer',
-    private: 'Private sessions',
+    private: 'How private sessions are booked',
     rules: 'Booking rules',
     forms: 'Forms and waivers',
-    team: 'Team',
+    team: 'People and roles',
+    desks: 'Desk computers',
     programs: 'Assistants',
     websites: 'Websites',
     backups: 'Backups',
@@ -187,6 +190,7 @@ export const settings = both(
   },
   {
     title: 'Ajustes',
+    signingIn: 'Cómo se entra',
     company: 'Negocio',
     oldBrowsers: 'Navegadores viejos',
     oldBrowsersWhy:
@@ -225,11 +229,13 @@ export const settings = both(
       'Desde ahora los clientes pueden reservar y reciben correos sobre eso, y lo que se vende y se usa queda en los libros. Esto no se puede deshacer.',
     showStudios: 'Solo ven los estudios que muestras a todos, en "Estudios y salas".',
     studios: 'Estudios y salas',
+    start: 'Configura tu estudio',
     offer: 'Lo que ofreces',
-    private: 'Sesiones privadas',
+    private: 'Cómo se reservan las sesiones privadas',
     rules: 'Reglas de reserva',
     forms: 'Formularios',
-    team: 'Equipo',
+    team: 'Personas y roles',
+    desks: 'Computadoras de recepción',
     programs: 'Asistentes',
     websites: 'Sitios web',
     backups: 'Copias de seguridad',

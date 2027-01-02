@@ -67,9 +67,9 @@ draft ──ask──► waiting_approval ──approve──► scheduled ─�
 
 ## The screens
 
-They are in `web/src/features/marketing`, at `/marketing`, for whoever may write posts.
+They are in `web/src/features/marketing`, at `/marketing`, for whoever may write posts. The first page lists them in four groups: plan, send, offers, try out.
 
-- **Posts** shows a week on the clock of the company, and under it what waits for someone: posts whose time has come, those that wait for approval, and drafts.
+- **Posts** (`/marketing/posts`) shows first what waits for someone: posts that failed, those whose time has come, those that wait for approval, and drafts. Under it is a week on the clock of the company.
 - **A post** opens over the week. It shows what it still needs and offers only what its state and the person's role allow. The server checks both again.
 - When it is time to post by hand, the text can be copied and the pictures downloaded there.
 - **A plan** has a page of its own: its result beside its goal, by where its links stand; the links, each with a QR code; its discount codes; and its posts.

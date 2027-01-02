@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useState } from 'react';
 import type {
   ActAnswer,
   ActInput,
@@ -21,7 +21,7 @@ import type {
 import { isPassing } from './client.ts';
 import { useApi } from './context.ts';
 import { type FileToSend, pauseFor, sendFile } from './send-file.ts';
-import { sendVideo, type VideoToSend, type VideoWay } from './send-video.ts';
+import type { VideoToSend, VideoWay } from './send-video.ts';
 import { sendTable } from './send-table.ts';
 
 export interface Reading<T> {
@@ -96,6 +96,15 @@ function forget(queries: QueryClient): void {
   }
   queries.removeQueries({ type: 'inactive' });
   lostKeys.delete(queries);
+}
+
+/** For when the screen is left without signing out, such as by nobody touching it for long. */
+export function useForget(): () => void {
+  const queries = useQueryClient();
+  return useCallback(() => {
+    forget(queries);
+    void queries.invalidateQueries();
+  }, [queries]);
 }
 
 /** Never what was read before a sign-in, because that may have been someone else. */
@@ -229,9 +238,10 @@ function useSending<What>(
 
   async function send(what: What): Promise<boolean> {
     setState({ sent: 0 });
+    // How it is done may have to be loaded first, which fails without a connection.
     const outcome = await sendIt(api, what, (sent) => {
       setState({ sent });
-    });
+    }).catch((): Failure => ({ type: 'offline' }));
     if (outcome.type === 'ok') {
       await readAgain(queries);
       setState({ sent: null });
@@ -249,9 +259,11 @@ export const useSendFile = (shrink: (picture: Blob) => Promise<Blob | null>) =>
 
 /** Sends a video of the studio to the service that keeps it. */
 export const useSendVideo = (way: Omit<VideoWay, 'onProgress' | 'pause'>) =>
-  useSending((api, what: VideoToSend, onProgress) =>
-    sendVideo(api, what, { ...way, onProgress, pause: pauseFor }),
-  );
+  useSending(async (api, what: VideoToSend, onProgress) => {
+    // Few send videos, so nobody else loads how it is done.
+    const { sendVideo } = await import('./send-video.ts');
+    return sendVideo(api, what, { ...way, onProgress, pause: pauseFor });
+  });
 
 /** Sends a file of the system that a studio leaves. */
 export const useSendTable = (importId: string) =>
@@ -263,7 +275,8 @@ const isBehind = (failure: Failure): boolean =>
   ['changed_meanwhile', 'wrong_moment', 'not_found', 'not_settled'].includes(failure.problem.code);
 
 export interface Acting<Path extends ActPath> {
-  readonly act: (input: ActInput<Path>) => Promise<Outcome<ActAnswer<Path>>>;
+  /** `finishing` is what the key begins with, where it ends a form that was kept. */
+  readonly act: (input: ActInput<Path>, finishing?: string) => Promise<Outcome<ActAnswer<Path>>>;
   readonly busy: boolean;
   /** Why the last try did not work. */
   readonly failure: Failure | undefined;
@@ -296,10 +309,10 @@ export function useAct<Path extends ActPath>(path: Path): Acting<Path> {
   const confirm = useContext(Confirmation);
   const [state, setState] = useState<{ busy: boolean; failure?: Failure }>({ busy: false });
 
-  async function act(input: ActInput<Path>): Promise<Outcome<ActAnswer<Path>>> {
+  async function act(input: ActInput<Path>, finishing = ''): Promise<Outcome<ActAnswer<Path>>> {
     const lost = lostIn(queries);
-    const text = `${path} ${JSON.stringify(input)}`;
-    const key = lost.get(text) ?? crypto.randomUUID();
+    const text = `${path} ${finishing} ${JSON.stringify(input)}`;
+    const key = lost.get(text) ?? `${finishing}${crypto.randomUUID()}`;
     setState({ busy: true });
     let outcome = await api.act(path, input, key);
     const needs = needed(outcome);

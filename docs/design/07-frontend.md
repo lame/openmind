@@ -85,7 +85,9 @@ After each action everything on the screen is read again, and its button is busy
 
 ## Where one can go
 
-`parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the tabs of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
+`parts/destinations.ts` lists every page that someone goes to by itself: its key, group, address, name and who may see it. The menu, the lists of the settings and of marketing, and what belongs to the staff are made from it. So a new page takes its route in `app/routes.tsx`, its texts, one entry in the list, and a line in `tests/browser/screens.ts`. A page that has rules of its own in `web/public/_headers` is marked `isAnew`; a test holds both against each other.
+
+**The settings and marketing** each open with a list of all their parts (`parts/hub.tsx`), in a few groups (`bucket`), and each part says in one line what it is for (`i18n/texts/parts.ts`). It is the same list on a phone and on a computer, so nothing is behind a button. A part has its own name as its title and a link back to the list; where there is room, the others of its group stand beside it. What is about clients or the team stands with them and not in the settings, and nothing stands in two places.
 
 `menuFor` makes the menu of the staff from the same list: a page stands in its group, and a page with `under` only on the page above it. Before a new page gets a place of its own there, ask whether it belongs under another one: a group with more than about six pages is a list nobody reads. `startOf` says where each role begins, after signing in and behind the name of the studio. The menu of the staff is `app/staff-bar.tsx`, that of clients is in `app/shell.tsx`.
 
@@ -93,10 +95,14 @@ After each action everything on the screen is read again, and its button is busy
 
 `/today` has one line to find a person, the day's classes, and beside them what is open: a class, or a person. Nobody leaves it to check in, add someone new, book, sell one thing or take payment. What stands there is in the address (`studio`, `day`, `session`, `person`).
 
-- `parts/find-at-desk.tsx` finds people while one types, from one read of `GET /desk/find`. Enter checks someone in only when one person alone is found and their class begins within three hours. Otherwise it goes to the first who was found.
-- `parts/person-now.tsx` shows one person with what can be done for them, also on the page of a client. `parts/book-at-desk.tsx` books with one press, and `parts/quick-sale.tsx` sells one thing: what, then how they pay. Discounts, tips and gift cards stay on `/sell`.
+- `parts/find-at-desk.tsx` finds people while one types, from one read of `GET /desk/find`. Enter checks someone in only when one person alone is found, with one class alone that is on or begins within three hours. Otherwise it goes to the first who was found.
+- `parts/person-now.tsx` shows one person with what can be done for them. `parts/book-at-desk.tsx` books with one press, and `parts/quick-sale.tsx` sells one thing: what, then how they pay. Discounts, tips and gift cards stay on `/sell`.
 - `ui/panes.tsx` puts a list and what is open beside each other, or shows one of them where there is no room for both.
 - No key alone is a shortcut, because that gets in the way of who speaks to the computer (WCAG 2.1.4). The line has the keyboard when the page opens, and gets it back after a check-in.
+
+**An action can be opened by its address.** `?do=add` opens the form that the page is for, such as a new task on the board. `useAsked('add')` of `parts/asked.ts` says so, and `OpenForm` takes it. Closing the form takes it out of the address. In the list such an entry has the kind `action`, and `under` names its page.
+
+**Favorites.** Everyone who works here has some of that list on the home page (`parts/favorites.tsx`), and can add, remove and order them. The server keeps only the keys, for each person and not for the computer. It does not know what they mean, so a key never changes. Whoever chose nothing sees the start of their role (`parts/own-favorites.ts`), which may get better with each release. What someone may not use now is not shown and not lost: it is there again once they may.
 
 ## Three areas, one app
 
@@ -132,7 +138,7 @@ Public pages (schedule, class, course, instructor, video) get their title, descr
 
 What every screen gets from the shared parts, so none has to do it itself:
 
-- **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one.
+- **`Page`** names the window after the page and the company, and takes the focus when another page comes. A page with tabs also passes `part`, the open one. A page that is part of another passes `of` and `back`, the link above the title. A page about one thing, such as a plan, calls `usePageTitle` once it knows the name. A `Section` with the same title as its page shows no second heading.
 - **A link that stands alone** goes into `Onward`. On a touch screen it is then 44 pixels high, like buttons, fields and the links of a list. A link in the middle of a sentence stays as it is.
 - **`Dialog`** gives the focus back when it closes. Escape asks first when something was typed. Cancel does not ask.
 - **`Form` and `ActForm`** go to the first wrong field, and take its mark off once it is changed. The fields that `needs` or `wholes` name get a star and `required`. A field that only the server asks for takes `required` itself. Where one of several fields is enough, pass `isEither`. They also say what is wrong while someone types: see _Fields and what fits in them_.
@@ -168,6 +174,68 @@ A mistake is tied to its field for screen readers, and one quiet live region rea
 
 What does not do this yet, or does not need to, is in [docs/untyped-fields.md](../untyped-fields.md) with the reason. A commit is refused for anything else (gate 13).
 
+## Long procedures, step by step
+
+What takes long comes in steps of a few fields. Each step is saved when it is done, so that someone can stop and go on
+later, also on another device. There are four ways, by what the server has already:
+
+| Way | When | How |
+|---|---|---|
+| `StartForm` (`parts/started.tsx`) | Something new that only makes sense as a whole, such as a product | The server keeps what was typed with each step (`/api/v1/started`). Only the last step does anything |
+| `AnyStep` (`parts/steps.tsx`) | A change to something that is there | Every step can be opened, and each has Save. Nothing else has to be kept |
+| A list of parts | Each part is an action of its own, as when a studio is set up | `/settings/start` opens one part at a time. What is done is read from the studio, not noted a second time |
+| `StepList` with a part under it | The server knows how far it is, as with an import | The page opens at the part that is next |
+
+**What is kept** belongs to the one who typed it. Nobody else sees it, not even the owner, and agents have no way to
+it. There is one for each procedure, or for each studio or flag where `about` says which. It goes away when the last
+step is done, when someone starts anew or throws it away, and after 60 days without a change. When a client is deleted,
+every one goes that has their id, an address of theirs or their whole name in it. A first name alone is not found.
+Passwords and files are never kept. It is not in the export, because nothing came of it yet.
+
+**To split a form,** put its fields into `<Step at={0}>` and so on, pass `steps` to `ActForm`, and add its name to
+`Procedure` in `crates/core/src/started.rs`. The shared form does the rest:
+
+- Next looks only at the fields of its own step. Back never does, and loses nothing.
+- All steps stay on the page, hidden, so a mistake that the server finds later opens the step it is in.
+- The fields fill themselves with what was kept, by their names. Where one answer decides what else is asked, read it
+  with `useKept` or `useKeptChoice`, and put what depends on it into `KeptOnlyIf`.
+- The keyboard goes to the title of the new step.
+- Without a connection one can go on. It says that this is not kept yet, and the next step tries again.
+- What was sent into a lost connection is sent again with its own key, before anything newer. So a lost answer is never
+  taken for another device.
+- Did it go on on another device meanwhile, it says so and overwrites nothing.
+- The key of the last step says which form it finishes, and in which version (`finish:product:3::` and something
+  random). The server ends the form and makes what it was for in one change. So neither another try, nor a second window,
+  nor a page that is loaded again makes it twice.
+- What was typed in another language than the reader's is shown too.
+
+`StartedList` shows what someone began, with links that open it again. `NotLiveYet` says how much of the set-up is done.
+Both show nothing when there is nothing to say.
+
+**What is long, and what was done about it** (2027-01-01, every form that asks for much at once, or that is several actions in a
+row):
+
+| Procedure | Steps |
+|---|---|
+| Set up a studio | Up to 13 parts at `/settings/start`. Each can be left out, except the last |
+| The first page of a new instance | Three steps in the browser. They are not kept on the server: nobody can sign in yet, so there is nobody to keep them for |
+| Bring over a studio from another system | Files, names, what comes over, changing over. The server kept all of it before |
+| Something new to sell; a kind of private session; a course; a webinar; an A/B test | Three steps each, kept |
+| Change one of these (but a course); the booking rules | The same steps, in any order |
+
+These stay whole:
+
+| Procedure | Why |
+|---|---|
+| Plan a class or a series | Nearly all fields are filled in already from the service and the place in the calendar, and it is done many times a week. Steps would only slow it down |
+| A meeting | Only its title and time have to be looked at |
+| What someone is paid | It never asks for more than seven at once, and a rate without its rule would mislead |
+| Write an email or a post | It is one text. The post and the email are kept as drafts already, which others can see and approve |
+| A form or waiver for clients | Each question is a small part, and the draft is an edition of its own before it is published |
+| A flag's rules | The page is a list, and each change is made from it by itself |
+| Sell at the desk | It has to be quick, and the person waits. A sale that was begun is kept as an open order |
+| Sign in, and add a second factor | Each step is an answer of the server already. They end after some minutes on purpose |
+
 ## Speed targets
 
 First schedule view 1.8 s or less, JavaScript for a client page 170 KB or less compressed, and a press answered on screen within 100 ms. The API target is a 95th percentile of 150 ms for reads and 250 ms for a booking, measured at the edge near the instance.
@@ -176,6 +244,7 @@ What keeps the first load light:
 
 - **Texts are loaded in one language, and those of the staff apart.** `i18n/client.ts` has what everyone reads, and `i18n/staff.ts` what only the staff do. A new page puts its texts in one of them. `useMessages()` stays the same: it waits where a text is not there yet. `web/one-language.ts` leaves the other language out when the app is built.
 - **A file that does not come is asked for once.** `ui/not-loaded.tsx` says so in both languages and offers to try again, which starts the page anew. That is also what someone sees whose page is from before a release.
+- **What few need comes when they need it,** such as the menu of the staff, the lock of a desk computer and sending a video. The dialog to book comes right after the week, so it is there at the first press.
 - **What each page asks for first is asked for with the program** (`web/index.html`), and the week of the start page before its screen is there (`app/read-early.ts`).
 - **`tools/gates/page-weight.test.ts`** builds the app and fails when the first load of the app, of the payment box or of the live page is over 150 KB with Brotli.
 

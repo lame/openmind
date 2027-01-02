@@ -138,7 +138,7 @@ function Deeds({ studio: { studio_id }, found, booking, what }: Booked & { what:
           studio={studio_id}
           person={found.person.person_id}
           name={what}
-          booking={booking_id}
+          visit={visit}
           hasPass={found.passes.length > 0}
         />
       )}

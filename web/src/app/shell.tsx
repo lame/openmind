@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation, useNavigate } from '@tanstack/react-router';
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Failure, Instance, Outcome } from '../api/client.ts';
 import { useRead } from '../api/hooks.ts';
 import { AskAgain } from '../features/sign-in/confirm.tsx';
@@ -20,12 +20,16 @@ import { keepFocus, pageTaker, toPage } from './focus.ts';
 import { useLiveUpdates } from './live-updates.ts';
 import { useMoved } from './moved.ts';
 import { MovedPage, MovingPage } from './moved-page.tsx';
+import { AtDesk, DeskGate } from './desk-gate.tsx';
 import { useCountedBrowser } from './counted-browser.ts';
 import { OlderBrowserLine, OlderBrowserPage } from './older-browser.tsx';
 import { useStandingStill } from './standing.ts';
-import { StaffBar, ToDecide } from './staff-bar.tsx';
+import { ToDecide } from './to-decide.tsx';
 import { NeedsSecond, useStaffSide } from './staff-side.tsx';
 import style from './shell.module.css';
+
+/** Clients never load it. */
+const StaffBar = lazy(async () => ({ default: (await import('./staff-bar.tsx')).StaffBar }));
 
 /** Where a visitor or a client may go. */
 function Menu() {
@@ -150,6 +154,9 @@ function OldLine({ isMoving }: { isMoving: boolean }) {
   return <p role="status">{isMoving ? messages.problems.moving : messages.outOfDate}</p>;
 }
 
+/** Whoever wants no more emails must be able to say so with any browser. */
+const isForAnyBrowser = (path: string): boolean => /^\/(stop|pause)\//.test(path);
+
 function Frame({
   outcome,
   isOld,
@@ -169,31 +176,31 @@ function Frame({
     <Branded color={instance?.brand.color}>
       <WordsProvider value={messages.words}>
         <AroundPagesProvider value={{ name: instance?.name ?? '', onPage }}>
-          <AskAgain
-            toSecond={() => {
-              void navigate({
-                to: '/staff-side',
-                search: { to: `${pathname}${searchStr}` },
-              });
-            }}
-          >
-            {instance !== undefined && <Bar instance={instance} />}
-            {instance?.connection === 'older' && <OlderBrowserLine />}
-            <NeedsSecond />
-            <AtWork />
-            {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
-            <Suspense fallback={<p role="status">{messages.loading}</p>}>
-              <Outlet />
-            </Suspense>
-          </AskAgain>
+          <DeskGate isOpen={instance?.desk_computer !== true || isForAnyBrowser(pathname)}>
+            <AskAgain
+              toSecond={() => {
+                void navigate({
+                  to: '/staff-side',
+                  search: { to: `${pathname}${searchStr}` },
+                });
+              }}
+            >
+              {instance !== undefined && <Bar instance={instance} />}
+              {instance?.connection === 'older' && <OlderBrowserLine />}
+              <NeedsSecond />
+              <AtDesk />
+              <AtWork />
+              {isOld && <OldLine isMoving={isMovingFailure(failure)} />}
+              <Suspense fallback={<p role="status">{messages.loading}</p>}>
+                <Outlet />
+              </Suspense>
+            </AskAgain>
+          </DeskGate>
         </AroundPagesProvider>
       </WordsProvider>
     </Branded>
   );
 }
-
-/** Whoever wants no more emails must be able to say so with any browser. */
-const isForAnyBrowser = (path: string): boolean => /^\/(stop|pause)\//.test(path);
 
 /** What is around every screen. */
 export function Shell() {

@@ -14,19 +14,41 @@ type Booking = AtDesk['bookings'][number];
 /** Whoever comes for a class is rarely earlier. Close to midnight, it may begin on the next day. */
 const NEAR = 3 * 60 * 60 * 1_000;
 
-/** What someone most likely came for: the first booking of today that they can be checked in to. */
-function cameFor({ bookings }: AtDesk, { time_zone }: Studio, now: Date): Booking | undefined {
+/** Whoever comes later than that to one class, and has another one, came for the other. */
+const LATE = 15 * 60 * 1_000;
+
+const untilStart = ({ visit }: Booking, now: Date): number =>
+  new Date(visit.when.starts_at).getTime() - now.getTime();
+
+/** Today's bookings that someone can still come for. */
+function toCome({ bookings }: AtDesk, { time_zone }: Studio, now: Date): readonly Booking[] {
   const today = dayIn(time_zone, now);
-  return bookings.find(
+  return bookings.filter(
     (one) =>
       one.check_in_open &&
       one.visit.state === 'booked' &&
-      (one.visit.when.day === today || isNear(one, now)),
+      new Date(one.visit.when.ends_at) > now &&
+      (one.visit.when.day === today || untilStart(one, now) < NEAR),
   );
 }
 
-const isNear = ({ visit }: Booking, now: Date): boolean =>
-  new Date(visit.when.starts_at).getTime() - now.getTime() < NEAR;
+/** What someone most likely came for. */
+function cameFor(found: AtDesk, studio: Studio, now: Date): Booking | undefined {
+  const all = toCome(found, studio, now);
+  return all.find((one) => untilStart(one, now) > -LATE) ?? all[0];
+}
+
+/** What they came for without a doubt: the only thing now or soon. */
+function surelyFor(found: AtDesk, studio: Studio, now: Date): Booking | undefined {
+  // Whoever is here already came for that, and not for what follows.
+  const isHere = found.bookings.some(
+    ({ visit }) => visit.state === 'attended' && new Date(visit.when.ends_at) > now,
+  );
+  const [one, ...others] = toCome(found, studio, now).filter(
+    (each) => untilStart(each, now) < NEAR,
+  );
+  return others.length === 0 && !isHere ? one : undefined;
+}
 
 /** Checks someone in to what they came for, and says so in words. */
 export function useArriving(studio: Studio) {
@@ -43,8 +65,8 @@ export function useArriving(studio: Studio) {
     failure,
     textOf,
     cameFor: (found: AtDesk) => cameFor(found, studio, now()),
-    /** Near enough to check someone in without a look at what it is for. */
-    isNear: (booking: Booking) => isNear(booking, now()),
+    /** Clear enough to check someone in without a look at what it is for. */
+    surelyFor: (found: AtDesk) => surelyFor(found, studio, now()),
     checkIn: async (found: AtDesk, booking: Booking): Promise<string | undefined> => {
       const { booking_id } = booking.visit;
       const outcome = await act({ studio_id, booking_id });
@@ -67,7 +89,7 @@ export function Arrival({
   found: AtDesk;
   onDone: (said: string) => void;
   onOpen: (person: string) => void;
-  clear: () => void;
+  clear: (then: 'next' | 'opened') => void;
 }) {
   const texts = useMessages().deskPage;
   const arriving = useArriving(studio);
@@ -78,7 +100,7 @@ export function Arrival({
     const said = await arriving.checkIn(found, one);
     if (said !== undefined) {
       onDone(said);
-      clear();
+      clear('next');
     }
   };
   return (
@@ -103,7 +125,7 @@ export function Arrival({
         said={`${texts.openThem}: ${name}`}
         onPress={() => {
           onOpen(found.person.person_id);
-          clear();
+          clear('opened');
         }}
       >
         {texts.openThem}

@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { ActForm, OpenForm } from '../../parts/act.tsx';
@@ -6,6 +7,8 @@ import { useCopyLanguages } from '../../parts/copy-fields.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { OwnStudio, type Studio } from '../../parts/own-studios.tsx';
 import { Shown } from '../../parts/shown.tsx';
+import { StartForm } from '../../parts/started.tsx';
+import type { Steps } from '../../parts/steps.tsx';
 import { List, Note, Onward, Page, Row, Section } from '../../ui/page.tsx';
 import { OneEvent } from './one-event.tsx';
 import { type Kind, needsOfPlan, PlanFields, readPlan, wholesOf } from './plan-form.tsx';
@@ -84,10 +87,8 @@ function AtStudio({ studio }: { studio: Studio }) {
 }
 
 function PlanIt({
-  studio,
-  kind,
   label,
-  isNow = false,
+  ...asked
 }: {
   studio: Studio;
   kind: Kind;
@@ -95,22 +96,52 @@ function PlanIt({
   isNow?: boolean;
 }) {
   const texts = useMessages().onlinePage;
+  const form = (close: () => void, cancel: ReactNode, steps?: Steps) => (
+    <NewPlan {...asked} onDone={close} cancel={cancel} steps={steps} />
+  );
+  return asked.kind === 'webinar' ? (
+    <StartForm
+      label={label}
+      procedure="webinar"
+      about={asked.studio.studio_id}
+      titles={texts.webinarSteps}
+    >
+      {(steps, close, cancel) => form(close, cancel, steps)}
+    </StartForm>
+  ) : (
+    <OpenForm label={label}>{form}</OpenForm>
+  );
+}
+
+function NewPlan({
+  studio,
+  kind,
+  isNow = false,
+  onDone,
+  cancel,
+  steps,
+}: {
+  studio: Studio;
+  kind: Kind;
+  isNow?: boolean;
+  onDone: () => void;
+  cancel: ReactNode;
+  steps: Steps | undefined;
+}) {
+  const texts = useMessages().onlinePage;
   const about = { studio, kind, languages: useCopyLanguages({}), isNow };
   return (
-    <OpenForm label={label}>
-      {(close, cancel) => (
-        <ActForm
-          path="/api/v1/live/plan"
-          submit={isNow ? texts.meetNow : texts.plan}
-          needs={needsOfPlan(about)}
-          wholes={wholesOf(about)}
-          read={(typed) => ({ studio_id: studio.studio_id, kind, plan: readPlan(typed, about) })}
-          onDone={close}
-          more={cancel}
-        >
-          <PlanFields about={about} />
-        </ActForm>
-      )}
-    </OpenForm>
+    <ActForm
+      path="/api/v1/live/plan"
+      steps={steps}
+      submit={isNow ? texts.meetNow : texts.plan}
+      needs={needsOfPlan(about)}
+      wholes={wholesOf(about)}
+      read={(typed) => ({ studio_id: studio.studio_id, kind, plan: readPlan(typed, about) })}
+      onDone={onDone}
+      more={cancel}
+    >
+      <PlanFields about={about} />
+    </ActForm>
   );
 }

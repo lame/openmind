@@ -139,6 +139,7 @@ impl Command for AddContact {
         }
         let contact_point_id = ask.new_id()?;
         if matches!(reach, Reach::Email(_)) {
+            ask.check_not_at_desk()?;
             tell_main(&person, &own, &Notice::EmailAdded, repos, ask)?;
         }
         repos
@@ -192,6 +193,7 @@ impl Command for RemoveContact {
             require_manager_of(&[person], repos, ask)?;
         }
         if let Reach::Email(address) = &row.reach {
+            ask.check_not_at_desk()?;
             tell_at(address, (person, Notice::EmailRemoved), repos, ask)?;
         }
         repos.directory().remove_contact(person, &row)?;
@@ -232,6 +234,7 @@ impl Command for MakeMainContact {
         let person = &self.person_id;
         let row = contact(person, &self.contact_point_id, repos, ask)?;
         if matches!(row.reach, Reach::Email(_)) && !row.is_main {
+            ask.check_not_at_desk()?;
             let own = repos.directory().contacts(person)?;
             tell_main(person, &own, &Notice::MainEmailChanged, repos, ask)?;
         }
@@ -334,6 +337,7 @@ impl Command for SetGuardian {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        ask.check_not_at_desk()?;
         let directory = repos.directory();
         let guardian = known(&self.guardian_id, repos)?;
         let dependent = known(&self.dependent_id, repos)?.id;
@@ -391,6 +395,7 @@ impl Command for RemoveGuardian {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<Done, Stop> {
+        ask.check_not_at_desk()?;
         let (guardian, dependent) = (&self.guardian_id, &self.dependent_id);
         check_reach(&known(dependent, repos)?.id, repos, ask)?;
         if repos.directory().remove_guardian(guardian, dependent)? == 0 {

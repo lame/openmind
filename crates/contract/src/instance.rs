@@ -24,6 +24,10 @@ pub struct Instance {
     /// What this instance offers beyond the basics. An app hides what is not here, and ignores
     /// a word it does not know.
     pub features: Vec<String>,
+    /// Whether the studio keeps this browser ready at its front desk. While nobody is at it, the app
+    /// asks there for a name and a PIN.
+    #[serde(default)]
+    pub desk_computer: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

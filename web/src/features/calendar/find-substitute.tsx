@@ -8,6 +8,7 @@ import { LongTextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { usePlatform } from '../../platform/platform.ts';
 import { Button, Note, Row } from '../../ui/page.tsx';
+import { useIsOwn } from './own.ts';
 
 type Session = Schemas['OfficeSession'];
 
@@ -15,8 +16,7 @@ type Session = Schemas['OfficeSession'];
 function useMayAsk(studioId: string, session: Session): boolean {
   const me = useMe();
   const { now } = usePlatform();
-  const id = me?.person_id;
-  const isTheirs = id !== undefined && id === session.plan.instructor_id;
+  const isTheirs = useIsOwn()(session);
   const runsIt = can(me, 'schedule.edit', studioId) || can(me, 'bookings.edit', studioId);
   const isToCome =
     session.state === 'open' && now().getTime() < new Date(session.when.starts_at).getTime();

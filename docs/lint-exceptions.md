@@ -12,6 +12,7 @@ Each exception in the code has one row here, or the commit is refused. In Rust a
 | `crates/cloud/src/cloudflare.rs` | `clippy::disallowed_methods` | The Cloudflare API client for the managed service sends its own calls |
 | `crates/contract/src/checkout.rs` | `clippy::struct_excessive_bools` | What the card form shows: a page reads each of them by its name |
 | `crates/contract/src/joining.rs` | `clippy::struct_excessive_bools` | What each of two records holds: a page shows each of them by its name |
+| `crates/contract/src/me.rs` | `clippy::struct_excessive_bools` | What is so about one person: a page reads each of them by its name |
 | `crates/contract/src/next.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |
 | `crates/contract/src/payment_box.rs` | `clippy::struct_excessive_bools` | The same, for the payment box |
 | `crates/contract/src/problem.rs` | `clippy::too_many_lines` | A list with one line for each code, and nothing to follow |

@@ -432,6 +432,20 @@ fn a_few_letters_find_a_person_with_their_passes_and_what_they_booked() {
     assert_eq!(booked(&same)[0], (BookingState::Attended, true));
 }
 
+/// People pay on their way out, and staff set right who came.
+#[test]
+fn a_class_that_is_over_is_told_at_the_desk_until_the_day_ends() {
+    let mut desk = Desk::open();
+    let class = desk.class("2027-01-05", 5);
+    desk.books(EVE, &class);
+    desk.at("2027-01-06T04:50:00Z");
+    let found: AtDesk = read(desk.finds(CY, "search=eve"));
+    assert_eq!(booked(&found), [(BookingState::Booked, true)]);
+    desk.at("2027-01-06T05:10:00Z");
+    let found: AtDesk = read(desk.finds(CY, "search=eve"));
+    assert_eq!(booked(&found), []);
+}
+
 #[test]
 fn a_pass_that_is_used_up_is_not_told_at_the_desk() {
     let desk = Desk::open();

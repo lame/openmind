@@ -409,7 +409,7 @@ pub struct PersonAtDesk {
     pub person: PersonLine,
     /// Only those that can be used now.
     pub passes: Vec<PassInfo>,
-    /// In this studio, until a week from now. The soonest first.
+    /// In this studio, from the start of today until a week from now. The soonest first.
     pub bookings: Vec<BookingAtDesk>,
     /// What they still have to sign before what they have booked.
     pub missing_forms: Vec<MissingForm>,

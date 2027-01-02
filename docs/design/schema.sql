@@ -320,6 +320,50 @@ CREATE TABLE auth_sessions (
 ) STRICT;
 CREATE INDEX auth_sessions_person ON auth_sessions (person_id);
 
+-- A computer at the front desk that the studio trusts. Together with someone's PIN it opens the work
+-- there. The secret is in a cookie of that browser.
+CREATE TABLE desk_computers (
+  desk_computer_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL REFERENCES studios,
+  name TEXT NOT NULL,
+  secret_hash TEXT NOT NULL UNIQUE,
+  lock_minutes INTEGER NOT NULL CHECK (lock_minutes BETWEEN 5 AND 60),
+  added_by TEXT NOT NULL REFERENCES people,
+  added_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL,                 -- when someone last came in there
+  wrong_since INTEGER NOT NULL DEFAULT 0,   -- the hour in which wrong PINs are counted
+  wrong_tries INTEGER NOT NULL DEFAULT 0,
+  shut_at INTEGER,                          -- after too many; a manager opens it again
+  ended_at INTEGER
+) STRICT;
+
+CREATE TABLE desk_pins (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  pin_hash TEXT NOT NULL,
+  set_at INTEGER NOT NULL,
+  wrong_tries INTEGER NOT NULL DEFAULT 0,   -- in a row
+  waits_until INTEGER
+) STRICT;
+
+-- Someone at such a computer, until they or an idle quarter of an hour lock it. It has ids like a
+-- sign-in and ends with the others, but stands apart, so that nothing takes a PIN for more than it is.
+CREATE TABLE desk_turns (
+  auth_session_id TEXT PRIMARY KEY,
+  desk_computer_id TEXT NOT NULL REFERENCES desk_computers,
+  person_id TEXT NOT NULL REFERENCES people,
+  token_hash TEXT NOT NULL UNIQUE,
+  by_pin INTEGER NOT NULL CHECK (by_pin IN (0, 1)),  -- 0: signed in there in the usual way
+  proof TEXT NOT NULL,                      -- the last one they showed
+  started_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL,                 -- the last touch
+  full_until INTEGER NOT NULL,              -- after it, a PIN opens only the work at the desk
+  strong_until INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL,
+  ended_at INTEGER
+) STRICT;
+CREATE INDEX desk_turns_person ON desk_turns (person_id);
+CREATE INDEX desk_turns_computer ON desk_turns (desk_computer_id);
+
 CREATE TABLE devices (
   device_id TEXT PRIMARY KEY,
   person_id TEXT NOT NULL REFERENCES people,
@@ -3200,6 +3244,26 @@ CREATE TABLE own_address (
   origin TEXT NOT NULL
 ) STRICT;
 
+-- A long form that someone began: what stood in its fields after the last step. It is nobody's record
+-- yet, and only who typed it sees it. It goes once the form is finished, and after two months.
+CREATE TABLE started_forms (
+  person_id TEXT NOT NULL REFERENCES people,
+  procedure TEXT NOT NULL,                  -- Procedure, closed set in code
+  about TEXT NOT NULL,                      -- what the form is about, where there can be one for each; else empty
+  step INTEGER NOT NULL CHECK (step > 0),   -- the one to go on with
+  answers_json TEXT NOT NULL,               -- Answers
+  version INTEGER NOT NULL,
+  kept_at INTEGER NOT NULL,
+  PRIMARY KEY (person_id, procedure, about)
+) STRICT, WITHOUT ROWID;
+
+-- Parts of the set-up that this company does not need. What is done is read from the studio itself.
+CREATE TABLE left_out_steps (
+  part TEXT PRIMARY KEY,                    -- Part, closed set in code
+  person_id TEXT NOT NULL REFERENCES people,
+  at INTEGER NOT NULL
+) STRICT;
+
 -- Timed work inside the instance. The object's one alarm is set to the earliest due time.
 CREATE TABLE jobs (
   job TEXT PRIMARY KEY,                     -- JobName, closed set in code
@@ -3379,3 +3443,10 @@ FROM (SELECT payment_id, -sum(amount_cents) AS taken_cents,
 WHERE d.taken_cents > 0
   AND d.ever_taken_cents > coalesce((SELECT max(s.ever_taken_cents) FROM settled_disputes AS s
                                      WHERE s.payment_id = p.payment_id), 0);
+
+-- What someone chose for their own home page. Without a row they see the start for their role.
+CREATE TABLE favorites (
+  person_id TEXT PRIMARY KEY REFERENCES people,
+  keys_json TEXT NOT NULL,                  -- [Slug], in their order. Empty: they want none
+  changed_at INTEGER NOT NULL
+) STRICT, WITHOUT ROWID;

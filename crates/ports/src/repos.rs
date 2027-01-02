@@ -18,10 +18,11 @@ use openmind_core::experiment::ExperimentState;
 use openmind_core::id::{
     ApiGrant, AppointmentOption, AppointmentRequest, AuthSession, AutoEmail, Booking, Campaign,
     ChangeSet, Channel, ClientForm, ClientLevel, Company as CompanyKind, Connection, CourseRun,
-    CustomRole, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import, LiveEvent,
-    MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement, Payment,
-    Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session, Site,
-    SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task, Video,
+    CustomRole, DeskComputer, Discount, Expense, Experiment, Export, FlagTest, Id, Idea, Import,
+    LiveEvent, MarketingPlan, MediaItem, Membership, Merchant, Order, Pass, PayExtra, PayStatement,
+    Payment, Person, PersonLevel, Product, Project, Refund, RoleGrant, Series, Service, Session,
+    Site, SiteSession, SocialFeed, SocialPost, StandingTime, Studio, Substitution, Tag, Task,
+    Video,
 };
 use openmind_core::linked::{LinkState, LinkedApp};
 use openmind_core::locale::Locale;
@@ -63,6 +64,7 @@ pub mod connections;
 pub mod consents;
 pub mod courses;
 pub mod credit;
+pub mod desk_computers;
 pub mod directory;
 pub mod discounts;
 pub mod erasing;
@@ -70,8 +72,10 @@ pub mod expenses;
 pub mod experiments;
 pub mod exports;
 pub mod factors;
+pub mod favorites;
 pub mod feeds;
 pub mod fees;
+pub mod first_steps;
 pub mod flag_plans;
 pub mod flag_tests;
 pub mod flags;
@@ -116,6 +120,7 @@ pub mod sign_in;
 pub mod site_sessions;
 pub mod sites;
 pub mod standing;
+pub mod started;
 pub mod substitutes;
 pub mod tags;
 pub mod team;
@@ -148,6 +153,7 @@ use connections::ConnectionRepo;
 use consents::ConsentRepo;
 use courses::CourseRepo;
 use credit::CreditRepo;
+use desk_computers::DeskComputerRepo;
 use directory::DirectoryRepo;
 use discounts::DiscountRepo;
 use erasing::ErasingRepo;
@@ -155,8 +161,10 @@ use expenses::ExpenseRepo;
 use experiments::{ExperimentRepo, LinkRepo};
 use exports::ExportRepo;
 use factors::FactorRepo;
+use favorites::FavoriteRepo;
 use feeds::FeedRepo;
 use fees::FeeRepo;
+use first_steps::FirstStepRepo;
 use flag_plans::FlagPlanRepo;
 use flag_tests::FlagTestRepo;
 use flags::FlagRepo;
@@ -201,6 +209,7 @@ use sign_in::SignInRepo;
 use site_sessions::SiteSessionRepo;
 use sites::SiteRepo;
 use standing::StandingRepo;
+use started::StartedRepo;
 use substitutes::SubstituteRepo;
 use tags::TagRepo;
 use team::TeamRepo;
@@ -264,6 +273,7 @@ pub trait Repos {
     fn balance(&self) -> &dyn BalanceRepo;
     fn books(&self) -> &dyn BookRepo;
     fn expenses(&self) -> &dyn ExpenseRepo;
+    fn favorites(&self) -> &dyn FavoriteRepo;
     fn company(&self) -> &dyn CompanyRepo;
     fn credit(&self) -> &dyn CreditRepo;
     fn gift_cards(&self) -> &dyn GiftCardRepo;
@@ -272,6 +282,8 @@ pub trait Repos {
     fn codes(&self) -> &dyn CodeRepo;
     fn discounts(&self) -> &dyn DiscountRepo;
     fn older_browsers(&self) -> &dyn OlderBrowserRepo;
+    fn first_steps(&self) -> &dyn FirstStepRepo;
+    fn started(&self) -> &dyn StartedRepo;
     fn referrals(&self) -> &dyn ReferralRepo;
     fn fees(&self) -> &dyn FeeRepo;
     fn card_payments(&self) -> &dyn CardPaymentRepo;
@@ -280,6 +292,7 @@ pub trait Repos {
     fn card_refunds(&self) -> &dyn CardRefundRepo;
     fn connections(&self) -> &dyn ConnectionRepo;
     fn consents(&self) -> &dyn ConsentRepo;
+    fn desk_computers(&self) -> &dyn DeskComputerRepo;
     fn directory(&self) -> &dyn DirectoryRepo;
     fn effects(&self) -> &dyn EffectRepo;
     fn events(&self) -> &dyn EventRepo;
@@ -408,6 +421,10 @@ pub enum DomainEvent {
     SessionEnded {
         person: Id<Person>,
         session: Id<AuthSession>,
+    },
+    DeskComputerChanged {
+        computer: Id<DeskComputer>,
+        change: DeskComputerChange,
     },
     SignInProviderSet {
         provider: Provider,
@@ -884,6 +901,17 @@ pub enum DomainEvent {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+pub enum DeskComputerChange {
+    Added,
+    Changed,
+    /// Too many wrong PINs.
+    Shut,
+    Opened,
+    Ended,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PassChange {
     Given,
     Visits,
@@ -937,6 +965,7 @@ impl DomainEvent {
     pub fn subject(&self) -> (&'static str, &str) {
         subjects!(self, {
             connection connection: LinkMoved;
+            desk_computer computer: DeskComputerChanged;
             custom_role role: CustomRoleSaved | CustomRoleArchived;
             studio studio: StudioChanged | StudioOpened | StudioClosed | PayPeriodSet
                 | AutoEmailChanged;

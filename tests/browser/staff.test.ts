@@ -14,7 +14,7 @@ import {
 } from '../worker/journeys/cast.ts';
 import { codeNow, numberAt, textAt } from '../worker/studio.ts';
 import { privately } from './furnished.ts';
-import { type Desk, expectMenu, goTo, test } from './team.ts';
+import { type Desk, expectMenu, goTo, test, toPart } from './team.ts';
 import { button } from './visitor.ts';
 
 // What each who works there sees and does, where tests/worker/journeys speaks to the Worker alone.
@@ -102,7 +102,7 @@ test('the desk takes in a walk-in without leaving the page', async ({ desk }) =>
   await classOn(owner, { studio_id, service_id, ...when });
   await sellPack(desk, await makeClient(owner, 'Packer'));
 
-  await sitsDown(await cast.hires('Dot', 'front_desk'), '/today');
+  await sitsDown(await cast.hires('Dulce', 'front_desk'), '/today');
   const search = page.getByLabel('Who is here? Name, email or phone');
   await hands.type(search, 'wes wood');
   await hands.press(button(page, 'Add wes wood as a new client'));
@@ -131,6 +131,63 @@ test('the desk takes in a walk-in without leaving the page', async ({ desk }) =>
   await check('who is found');
   await search.press('Enter');
   await expect(page.getByText(/^Wes Wood is here: .*Walk flow$/)).toBeVisible();
+});
+
+test('the desk leaves a sale, and finds it again to take the money', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const person = await makeClient(cast.owner, 'Lena');
+  await sitsDown(await cast.hires('Dex', 'front_desk'), `/sell?person=${person}`);
+  await hands.press(button(page, 'Add Ten visits'));
+  await hands.press(button(page, 'Work out the total'));
+  await expect(button(page, 'Cash')).toBeVisible();
+
+  await goTo(desk, 'Money');
+  await hands.press(page.getByRole('link', { name: /^Unpaid \(\d+\)$/ }));
+  await expect(line(page, 'Lena')).toContainText('Not paid');
+  await check('what is not paid');
+  await hands.press(line(page, 'Lena').getByRole('link'));
+  await hands.press(button(page, 'Cash'));
+  await expect(page.getByText(/^Paid · /)).toBeVisible();
+
+  await goTo(desk, 'Money');
+  await expect(line(page, 'Lena')).toContainText('$150.00 · Paid');
+  await hands.press(page.getByRole('link', { name: 'All', exact: true }));
+  await hands.type(page.getByLabel('Number of the sale, or name, email or phone'), 'Lena');
+  await hands.press(button(page, 'Search'));
+  await expect(line(page, 'Lena')).toHaveCount(1);
+  await hands.press(button(page, 'Back to the months'));
+  await hands.press(page.getByRole('main').getByRole('listitem').first().getByRole('link'));
+  await expect(line(page, 'Lena')).toContainText('$150.00 · Paid');
+});
+
+test('the calendar says how full a class is, and leads to who comes', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const { owner, studio_id } = cast;
+  const service_id = await makeService(owner, { name: 'Full flow' });
+  const day = localDay();
+  const session_id = await classOn(owner, {
+    studio_id,
+    service_id,
+    day,
+    time: '23:45',
+    capacity: 3,
+  });
+  await book(owner, { studio_id, session_id, person_id: await makeClient(owner, 'Gil') });
+  await sitsDown(await cast.hires('Dot', 'front_desk'), '/calendar');
+  const card = button(page, /Full flow/);
+  await expect(card).toContainText('1 of 3 booked');
+  // Under each other, the days begin with today. Side by side, they are the week.
+  const isNarrow = (page.viewportSize()?.width ?? 0) < 1024;
+  await expect(page.getByRole('heading', { name: 'From today' })).toBeVisible({
+    visible: isNarrow,
+  });
+  const days = page.getByRole('region', { name: /day, / }).filter({ visible: true });
+  await expect(days).toHaveCount(7);
+  await expect(isNarrow ? days.first() : days.filter({ has: card })).toContainText('Full flow');
+  await check('the calendar of this week');
+  await hands.press(card);
+  await hands.press(page.getByRole('dialog').getByRole('link', { name: 'Who comes' }));
+  await expect(line(page, 'Gil')).toBeVisible();
 });
 
 test('the desk counts the cash', async ({ desk }) => {
@@ -269,7 +326,7 @@ async function writesPost(desk: Desk, mara: Person): Promise<void> {
   await hands.press(inDialog(page, 'Save'));
   await expect(line(page, 'Harbour Facebook')).toBeVisible();
 
-  await goTo(desk, 'Marketing', 'Posts');
+  await toPart(desk, 'Marketing', 'Posts');
   await hands.press(button(page, 'Write a post'));
   await page.getByLabel('What kind of post').selectOption('Only text');
   await hands.type(page.getByLabel('Text', { exact: true }), POST);
@@ -290,7 +347,7 @@ test('a marketer writes a post and an email, and a manager approves both', async
   const mara = await cast.hires('Mara', 'marketer');
   const miles = await cast.hires('Miles', 'manager');
   await writesPost(desk, mara);
-  await goTo(desk, 'Marketing', 'Emails');
+  await toPart(desk, 'Marketing', 'Emails');
   await hands.press(button(page, 'Write an email'));
   await hands.type(page.getByLabel('Name'), 'Winter news');
   await hands.type(page.getByLabel('Subject'), 'Winter workshop');
@@ -301,16 +358,16 @@ test('a marketer writes a post and an email, and a manager approves both', async
   await expect(line(page, 'Winter news')).toContainText('Draft');
   await expect(button(page, 'Approve and send: Winter news')).toBeHidden();
 
-  await sitsDown(miles, '/marketing');
+  await sitsDown(miles, '/marketing/posts');
   await hands.press(page.getByRole('button', { name: POST, exact: true }));
   await hands.press(button(page, 'Approve it'));
   await check('approving a post');
   await hands.press(button(page, 'Approve it'));
   await expect(heading(page, 'Waits for approval')).toBeHidden();
   // Without a time of their own it goes out a day from now.
-  await page.goto(`/marketing?day=${dayPlus(localDay(), 1)}`);
+  await page.goto(`/marketing/posts?day=${dayPlus(localDay(), 1)}`);
   await expect(page.getByRole('button').filter({ hasText: POST })).toContainText('Planned');
-  await goTo(desk, 'Marketing', 'Emails');
+  await toPart(desk, 'Marketing', 'Emails');
   await hands.press(button(page, 'Approve and send: Winter news'));
   await check('approving an email');
   await hands.press(inDialog(page, 'Approve and send'));
@@ -320,6 +377,74 @@ test('a marketer writes a post and an email, and a manager approves both', async
   await expect(line(page, 'Winter news')).toContainText('Sent', { timeout: 30_000 });
   cast.mails.expect(email, 'Winter workshop', 'Hello Yara, come in.');
   await expect.poll(() => cast.mails.missing(), { timeout: 30_000 }).toEqual([]);
+});
+
+/** A computer at the desk that stays ready, as a manager sets it up. */
+test('the desk stays ready: a name and a PIN, and everything else after a second step', async ({
+  desk,
+}) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const PIN = '204918';
+  const wanda = await cast.hires('Wanda', 'front_desk');
+  await wanda.post('/api/v1/auth/desk/pin/set', { pin: PIN });
+  await sitsDown(await cast.hires('Petra', 'manager'), '/settings/desks');
+  await hands.press(button(page, 'Use this computer at the desk'));
+  await check('a new desk computer');
+  await hands.press(inDialog(page, 'Use this computer at the desk'));
+  await expect(page.getByText('Petra is at Front desk.')).toBeVisible();
+  await expect(line(page, 'Front desk')).toContainText('This computer');
+  await check('the desk computers');
+
+  await page.goto('/today');
+  await hands.press(button(page, 'Lock or switch'));
+  await expect(heading(page, 'Front desk')).toBeVisible();
+  await check('the lock screen');
+  await hands.press(button(page, 'Wanda'));
+  await hands.type(page.getByLabel('PIN of Wanda'), '204919');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await check('a wrong PIN');
+  await hands.type(page.getByLabel('PIN of Wanda'), PIN);
+  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await expect(heading(page, 'Today')).toBeVisible();
+  await check('the desk with a PIN');
+
+  await hands.press(button(page, 'Open everything'));
+  await expect(page.getByRole('dialog')).toContainText('Code');
+  await page.keyboard.press('Escape');
+  // It is still the same after it was turned off for the night.
+  await page.reload();
+  await expect(page.getByText('Wanda is at Front desk.')).toBeVisible();
+  await hands.press(button(page, 'Lock or switch'));
+  await expect(button(page, 'Wanda')).toBeVisible();
+});
+
+test('someone puts what they use most on their home page', async ({ desk }) => {
+  const { page, hands, cast, check, sitsDown } = desk;
+  const fay = await cast.hires('Fay', 'front_desk');
+  await sitsDown(fay, '/home');
+  const favorites = page.getByRole('region', { name: 'Favorites' });
+  await expect(favorites.getByRole('link').first()).toHaveText('Today');
+  await check('the home page');
+
+  await hands.press(button(page, 'Change favorites'));
+  await hands.press(page.getByText('Team and tasks', { exact: true }));
+  await check('choosing favorites');
+  await hands.press(inDialog(page, 'Add: Add a task'));
+  await hands.press(inDialog(page, 'Remove: Today'));
+  await hands.press(inDialog(page, 'Down: Sell'));
+  await expect(inDialog(page, 'Down: Sell')).toBeFocused();
+  await hands.press(inDialog(page, 'Save'));
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // On another computer too, because they are of the person.
+  await sitsDown(fay, '/home');
+  await expect(favorites.getByRole('link').first()).toHaveText('Add a client');
+  await expect(favorites.getByRole('link').nth(1)).toHaveText('Sell');
+  await hands.press(favorites.getByRole('link', { name: 'Add a task' }));
+  await expect(page.getByRole('dialog', { name: 'Add a task' })).toBeVisible();
+  await check('a task, right from the home page');
+  await hands.press(inDialog(page, 'Cancel'));
+  await expect(heading(page, 'Tasks')).toBeVisible();
 });
 
 /** Someone with ten visits who has booked a class today, one later, and a private session then. */

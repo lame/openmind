@@ -7,6 +7,7 @@ import { month } from './texts/month.ts';
 import { accounts } from './texts/accounts.ts';
 import { clients } from './texts/clients.ts';
 import { connections } from './texts/connections.ts';
+import { deskComputers } from './texts/desk-computers.ts';
 import { desk } from './texts/desk.ts';
 import { feedsPage } from './texts/feeds.ts';
 import { flagsPage } from './texts/flags.ts';
@@ -25,12 +26,15 @@ import { rules } from './texts/rules.ts';
 import { sales } from './texts/sales.ts';
 import { setUp } from './texts/set-up.ts';
 import { settings } from './texts/settings.ts';
+import { start } from './texts/start.ts';
 import { substitutes } from './texts/substitutes.ts';
 import { testsPage } from './texts/tests.ts';
 import { time } from './texts/time.ts';
 import { variables } from './texts/variables.ts';
 import { exports } from './texts/export.ts';
+import { favorites } from './texts/favorites.ts';
 import { groupsPage } from './texts/groups.ts';
+import { parts } from './texts/parts.ts';
 import { practice } from './texts/practice.ts';
 import { readers } from './texts/readers.ts';
 import { reports } from './texts/reports.ts';
@@ -51,6 +55,7 @@ export const staff = (language: AppLanguage) => ({
   boardPage: board[language],
   timePage: time[language],
   deskPage: desk[language],
+  deskComputersPage: deskComputers[language],
   optionsPage: options[language],
   rulesPage: rules[language],
   formsPage: forms[language],
@@ -61,6 +66,7 @@ export const staff = (language: AppLanguage) => ({
   testsPage: testsPage[language],
   variablesPage: variables[language],
   settingsPage: settings[language],
+  startPage: start[language],
   clientsPage: clients[language],
   accountsPage: accounts[language],
   notesPage: notes[language],
@@ -73,7 +79,9 @@ export const staff = (language: AppLanguage) => ({
   productsPage: products[language],
   substitutesPage: substitutes[language],
   exportPage: exports[language],
+  favorites: favorites[language],
   groupsPage: groupsPage[language],
+  partsPage: parts[language],
   practicePage: practice[language],
   readerPage: readers[language],
   reportsPage: reports[language],

@@ -47,13 +47,16 @@ mod courses;
 mod credit;
 mod deposits;
 mod desk;
+mod desk_computers;
 mod discounts;
 mod due;
 mod erasing;
 mod expenses;
 mod experiments;
 mod exports;
+mod favorites;
 mod feeds;
+mod first_steps;
 mod flag_plans;
 mod flag_tests;
 mod flags;
@@ -107,6 +110,7 @@ mod sites;
 mod snapshot;
 mod sold;
 mod standing;
+mod started;
 mod substitutes;
 mod tax_rates;
 mod telling;
@@ -257,6 +261,7 @@ impl Studio {
             origin: "https://studio.example",
             ids: &self.ids,
             session: None,
+            desk: None,
             entropy: &self.bytes,
             secrets: &self.secrets,
             sends_marketing: true,
@@ -460,6 +465,8 @@ fn a_broken_database_is_a_problem_with_a_cause_for_the_log() {
 
 /// Examples that name something only a real sign-in makes, or that come too late.
 const REFUSED: &[(&str, ProblemCode)] = &[
+    // The example names a studio that is not there.
+    ("get_sales_days", ProblemCode::NotFound),
     // The example has no address yet.
     ("let_client_in", ProblemCode::NotFound),
     // Only an email has a link that opens something.
@@ -547,6 +554,12 @@ const REFUSED: &[(&str, ProblemCode)] = &[
     // Only a website's server gets them.
     ("get_flag_rules", ProblemCode::NotAllowed),
     ("finish_second_step", ProblemCode::CodeOver),
+    // Each needs a browser that is a computer of the desk.
+    ("unlock_desk", ProblemCode::NotFound),
+    ("register_desk_computer", ProblemCode::NotFound),
+    ("change_desk_computer", ProblemCode::NotFound),
+    ("open_desk_computer", ProblemCode::NotFound),
+    ("end_desk_computer", ProblemCode::NotFound),
     ("confirm_authenticator", ProblemCode::NotFound),
     ("renew_recovery_codes", ProblemCode::NotFound),
     ("remove_authenticator", ProblemCode::NotFound),

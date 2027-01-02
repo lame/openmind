@@ -12,7 +12,7 @@ const owner: Schemas['Me'] = {
 };
 
 const page = (items: Schemas['ErasureInfo'][]) =>
-  open('/settings/clients', {
+  open('/clients/tags', {
     '/api/v1/me': owner,
     '/api/v1/tags': { items: [] },
     '/api/v1/client-levels': { items: [] },

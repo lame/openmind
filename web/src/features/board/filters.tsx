@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Schemas } from '../../api/client.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { OpenForm } from '../../parts/act.tsx';
+import { useAsked } from '../../parts/asked.ts';
 import { type Choice, Choices, Select } from '../../ui/field.tsx';
 import { Button, Note, Row } from '../../ui/page.tsx';
 import { Panel } from '../../ui/panel.tsx';
@@ -58,7 +59,7 @@ export function Filters({
         <Panel label={texts.filters(count)} close={messages.close}>
           <Picks {...facts} isDue={isDue} />
         </Panel>
-        <OpenForm label={texts.addTask}>
+        <OpenForm label={texts.addTask} asked={useAsked('add')}>
           {(close, cancel) => (
             <NewTask
               studioId={studioId}

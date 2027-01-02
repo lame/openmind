@@ -5,14 +5,15 @@ use jiff::{SignedDuration, Timestamp};
 use openmind_core::id::{Id, Person};
 use openmind_core::sign_in::after;
 use openmind_core::variable::Variable;
-use openmind_core::watch::{Told, Trouble, Vigil, troubles};
+use openmind_core::watch::{Outgoing, Told, Trouble, Vigil, troubles};
 use openmind_ports::database::DbFault;
 use openmind_ports::effects::{Effect, NewEffect};
 use openmind_ports::messages::OutgoingMessage;
 use openmind_ports::repos::Repos;
 use openmind_ports::repos::jobs::JobName;
+use openmind_ports::repos::watch::Unsent;
 
-use super::look;
+use super::{look, unsent};
 use crate::action::Ask;
 use crate::sign_in::may_sign_in;
 use crate::team::owners;
@@ -25,6 +26,8 @@ const CALM: SignedDuration = SignedDuration::from_hours(1);
 const SOON: SignedDuration = SignedDuration::from_mins(15);
 /// By then the next one may come.
 const HELPS_FOR: SignedDuration = SignedDuration::from_hours(24);
+
+const HEALTH: &str = "/settings/health";
 
 /// What was told is lost if it can't be read. Then it is told again, which is better than never.
 fn vigil(repos: &dyn Repos) -> Result<Vigil, DbFault> {
@@ -62,6 +65,10 @@ pub fn watch(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
         }
     } else {
         vigil = Vigil::default();
+    }
+    if ask.secrets.variables.get(Variable::EmailFrom).is_some() {
+        // After the look, so that what still can't go out is not taken for mended.
+        repos.effects().try_mail_again(ask.now)?;
     }
     let kept = serde_json::to_string(&vigil).map_err(|_| DbFault::TooLarge)?;
     repos.jobs().set_cursor(JOB, &kept, ask.now)?;
@@ -104,7 +111,20 @@ fn tell_owners(repos: &dyn Repos, ask: &Ask<'_>) -> Result<(), DbFault> {
     Ok(())
 }
 
-/// `None` if something else was told since, or if a restore put another time in its place.
+fn is_about_sending(trouble: Trouble) -> bool {
+    matches!(trouble, Trouble::SendingStuck | Trouble::SendingFailed)
+}
+
+/// An email about emails that could not go out goes out with them, once the sender is ready.
+fn is_mended(told: &Told, repos: &dyn Repos, now: Timestamp) -> Result<bool, DbFault> {
+    if told.is_over || !told.troubles.iter().copied().all(is_about_sending) {
+        return Ok(false);
+    }
+    let here = look(repos, now)?.map(|looked| troubles(&looked.seen));
+    Ok(!here.into_iter().flatten().any(is_about_sending))
+}
+
+/// `None` if what it is about is over by now, if something else was told since, or if a restore put another time in its place.
 pub fn letter(
     repos: &dyn Repos,
     person: &Id<Person>,
@@ -116,20 +136,177 @@ pub fn letter(
     let Some((told, to)) = told.zip(to) else {
         return Ok(None);
     };
+    if is_mended(&told, repos, now)? {
+        return Ok(None);
+    }
     let zone = repos.company().time_zone()?;
     let since = moment(told.since, &zone, &to.locale);
     let header = to.header(now);
     let (subject, parts) = if told.is_over {
         over(&told, &since, &header)
     } else {
-        trouble(&told, &since, &header)
+        let when = |at| moment(at, &zone, &to.locale);
+        trouble(
+            &told,
+            &since,
+            &unsent_lines(&unsent(repos, now)?, when, &header),
+            &header,
+        )
     };
     let subject = format!("{}: {subject}", to.company);
     let letter = header.letter(subject, &parts);
     Ok(Some(to.message(letter, None)))
 }
 
-fn trouble(told: &Told, since: &str, header: &Header<'_>) -> (String, Vec<String>) {
+/// How one of a kind and several are called.
+struct Kind {
+    one: (&'static str, &'static str),
+    many: (&'static str, &'static str),
+}
+
+fn kind(what: Outgoing) -> Kind {
+    match what {
+        Outgoing::Cards => Kind {
+            one: (
+                "payment, refund or saved card",
+                "pago, reembolso o tarjeta guardada",
+            ),
+            many: (
+                "payments, refunds or saved cards",
+                "pagos, reembolsos o tarjetas guardadas",
+            ),
+        },
+        Outgoing::Mail => Kind {
+            one: ("email", "correo"),
+            many: ("emails", "correos"),
+        },
+        Outgoing::Texts => Kind {
+            one: ("text message", "mensaje de texto"),
+            many: ("text messages", "mensajes de texto"),
+        },
+        Outgoing::Marketing => Kind {
+            one: (
+                "email with news or offers",
+                "correo con novedades u ofertas",
+            ),
+            many: (
+                "emails with news or offers",
+                "correos con novedades u ofertas",
+            ),
+        },
+        Outgoing::Apps => Kind {
+            one: (
+                "change for a connected app",
+                "cambio para una app conectada",
+            ),
+            many: ("changes for connected apps", "cambios para apps conectadas"),
+        },
+        Outgoing::Websites => Kind {
+            one: ("piece of news for your website", "aviso para tu sitio web"),
+            many: (
+                "pieces of news for your website",
+                "avisos para tu sitio web",
+            ),
+        },
+        Outgoing::Others => Kind {
+            one: (
+                "other piece of work, such as for a file or a video",
+                "trabajo de otro tipo, como para un archivo o un video",
+            ),
+            many: (
+                "other pieces of work, such as for files or videos",
+                "trabajos de otro tipo, como para archivos o videos",
+            ),
+        },
+    }
+}
+
+/// The page to open, and where it is.
+fn page(what: Outgoing) -> ((&'static str, &'static str), &'static str) {
+    match what {
+        Outgoing::Cards => (
+            ("Settings, Payments", "Ajustes, Pagos"),
+            "/settings/payments",
+        ),
+        Outgoing::Mail => (
+            (
+                "If their addresses are right, look at the one that emails come from, under Settings, Variables and secrets",
+                "Si sus direcciones están bien, mira aquella de la que salen los correos, en Ajustes, Variables y secretos",
+            ),
+            "/settings/variables",
+        ),
+        Outgoing::Texts => (
+            ("Settings, Text messages", "Ajustes, Mensajes de texto"),
+            "/settings/texts",
+        ),
+        Outgoing::Marketing => (
+            (
+                "Settings, Variables and secrets",
+                "Ajustes, Variables y secretos",
+            ),
+            "/settings/variables",
+        ),
+        Outgoing::Apps => (
+            ("Settings, Connected apps", "Ajustes, Apps conectadas"),
+            "/settings/connections",
+        ),
+        Outgoing::Websites => (
+            ("Settings, Websites", "Ajustes, Sitios web"),
+            "/settings/websites",
+        ),
+        Outgoing::Others => (
+            ("Settings, System health", "Ajustes, Estado del sistema"),
+            "/settings/health",
+        ),
+    }
+}
+
+/// "Not sent: 2 emails, the last on Friday, January 1 at 10:30 AM." For each kind, and where to look.
+fn unsent_lines(
+    unsent: &[Unsent],
+    when: impl Fn(Timestamp) -> String,
+    header: &Header<'_>,
+) -> Vec<String> {
+    let lines = unsent.iter().map(|one| {
+        let kind = kind(one.what);
+        let count = |number: u64| {
+            let (english, spanish) = if number == 1 { kind.one } else { kind.many };
+            format!("{number} {}", header.say(english, spanish))
+        };
+        let gone = one.given_up_at.map(|at| {
+            let (what, at) = (count(one.given_up), when(at));
+            header.say(
+                &format!("Not sent: {what}, last tried on {at}."),
+                &format!(
+                    "Sin enviar: {what}, último intento el {}.",
+                    at.trim_end_matches('.')
+                ),
+            )
+        });
+        let waits = (one.waits > 0).then(|| {
+            let what = count(one.waits);
+            header.say(
+                &format!("Late, and still tried: {what}."),
+                &format!("Con retraso, y se sigue intentando: {what}."),
+            )
+        });
+        let (name, path) = page(one.what);
+        let (english, spanish) = name;
+        let page = header
+            .link(name, path)
+            .unwrap_or_else(|| header.say(&format!("{english}."), &format!("{spanish}.")));
+        let lines = [gone, waits, Some(page)].into_iter().flatten();
+        lines.collect::<Vec<_>>().join("\n")
+    });
+    lines.collect()
+}
+
+fn trouble(
+    told: &Told,
+    since: &str,
+    unsent: &[String],
+    header: &Header<'_>,
+) -> (String, Vec<String>) {
     let company = header.company;
     let first = header.say(
         &format!("Something in Openmind, the system behind {company}, needs you. It began by {since}."),
@@ -143,7 +320,15 @@ fn trouble(told: &Told, since: &str, header: &Header<'_>) -> (String, Vec<String
         "How it stands now is in Openmind under Settings, System health. You get one email when all is well again, and another only if something else breaks. Never more than one a day.",
         "Cómo está ahora se ve en Openmind, en Ajustes, Estado del sistema. Recibes un correo cuando todo vuelva a estar bien, y otro solo si falla algo más. Nunca más de uno al día.",
     );
-    let parts = std::iter::once(first).chain(each).chain([last]);
+    let is_about_sending = told.troubles.iter().copied().any(is_about_sending);
+    let unsent = unsent.iter().filter(|_| is_about_sending).cloned();
+    let page = header.link(("System health", "Estado del sistema"), HEALTH);
+    let last = [Some(last), page].into_iter().flatten();
+    let last = last.collect::<Vec<_>>().join("\n");
+    let parts = std::iter::once(first)
+        .chain(each)
+        .chain(unsent)
+        .chain([last]);
     let subject = header.say("Openmind needs you", "Openmind te necesita");
     (subject, parts.collect())
 }
@@ -152,8 +337,8 @@ fn over(told: &Told, since: &str, header: &Header<'_>) -> (String, Vec<String>) 
     if told.troubles.contains(&Trouble::SendingFailed) {
         // They count for a day only, so nobody may have done anything about them.
         let part = header.say(
-            &format!("Since we wrote to you on {since}, nothing more went wrong. But messages, payments or changes that were given up then are not tried again, and what waited for you still does. If you have not looked yet, open Settings, Connected apps and Settings, Payments."),
-            &format!("Desde que te escribimos el {since}, no falló nada más. Pero los mensajes, pagos o cambios que se abandonaron entonces no se intentan de nuevo, y lo que te esperaba sigue esperando. Si todavía no lo has visto, abre Ajustes, Apps conectadas y Ajustes, Pagos."),
+            &format!("Since we wrote to you on {since}, nothing more went wrong. But what had been given up may never have been sent, and what waited for you still does. The email that told you of it says what it was, and where to look."),
+            &format!("Desde que te escribimos el {since}, no falló nada más. Pero puede que lo que se abandonó nunca se haya enviado, y lo que te esperaba sigue esperando. El correo que te avisó dice qué era y dónde mirar."),
         );
         return (
             header.say("nothing more went wrong", "no falló nada más"),
@@ -187,12 +372,12 @@ fn what_to_do(trouble: Trouble) -> (&'static str, &'static str) {
             "El trabajo que corre solo falla una y otra vez, como los recordatorios, las cuentas o las copias. Se intenta de nuevo sin que hagas nada. Manda los nombres que ves en Estado del sistema a quien te cuida Openmind.",
         ),
         Trouble::SendingStuck => (
-            "Messages, payments or changes at another service do not get through. Open Settings, Connected apps and Settings, Payments to see which service does not answer.",
-            "Hay mensajes, pagos o cambios en otro servicio que no llegan. Abre Ajustes, Apps conectadas y Ajustes, Pagos para ver qué servicio no responde.",
+            "Messages, payments or changes at another service do not get through.",
+            "Hay mensajes, pagos o cambios en otro servicio que no llegan.",
         ),
         Trouble::SendingFailed => (
-            "Messages, payments or changes at another service were given up, or wait for you to decide. Open Settings, Connected apps and Settings, Payments to see what needs you.",
-            "Se abandonaron mensajes, pagos o cambios en otro servicio, o esperan a que decidas. Abre Ajustes, Apps conectadas y Ajustes, Pagos para ver qué te necesita.",
+            "Messages, payments or changes at another service were given up, or wait for you.",
+            "Se abandonaron mensajes, pagos o cambios en otro servicio, o te esperan.",
         ),
         Trouble::DatabaseFills => (
             "The database is getting full. Nothing stops yet. Tell whoever looks after Openmind for you, so that there is time to make room.",

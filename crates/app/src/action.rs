@@ -131,6 +131,8 @@ pub struct Ask<'a> {
     pub at_box: Option<&'a AtBox>,
     /// The sign-in the request came with. An agent has none.
     pub session: Option<&'a Id<AuthSession>>,
+    /// The secret of a computer that a studio trusts at its desk, as the browser sent it.
+    pub desk: Option<&'a Secret>,
     pub now: Timestamp,
     /// The address the request came to, such as `https://studio.example`.
     pub origin: &'a str,
@@ -190,8 +192,18 @@ impl Ask<'_> {
     /// For what someone who works here sees or does about their work without a permission of its
     /// own.
     pub fn check_not_held_back(&self) -> Result<(), Stop> {
+        self.check_not_at_desk()?;
         if self.actor.is_held_back() {
             return Err(ProblemCode::NeedsSecondFactor.into());
+        }
+        Ok(())
+    }
+
+    /// For what is more than the work at the desk, though the role there allows it elsewhere. With a
+    /// second factor it goes on.
+    pub fn check_not_at_desk(&self) -> Result<(), Stop> {
+        if self.actor.is_at_desk() {
+            return Err(ProblemCode::NeedsStrongSignIn.into());
         }
         Ok(())
     }
@@ -321,6 +333,11 @@ pub enum SessionChange {
     None,
     /// The browser gets it as a cookie that scripts cannot read.
     Start(Secret),
+    /// The same, and the browser is a computer of the desk from now on.
+    StartDesk {
+        turn: Secret,
+        computer: Secret,
+    },
     End,
     /// The same for a website of the studio, beside that of our own pages.
     StartOnSite(SiteCookie),

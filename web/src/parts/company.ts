@@ -16,7 +16,9 @@ export const useOwnLanguage = (): string => useCompanyLanguages()[0];
 export type Service = Schemas['ServiceInfo'];
 
 export interface Offer {
+  /** None as long as they are not read. */
   readonly services: readonly Service[];
+  readonly isRead: boolean;
   readonly nameOf: (serviceId: string) => string;
 }
 
@@ -30,5 +32,5 @@ export function useOffer(): Offer {
     const service = services.find((one) => one.service_id === id);
     return service === undefined ? '…' : (inLanguage(service.copy, language, own)?.name ?? '…');
   };
-  return { services, nameOf };
+  return { services, isRead: outcome !== undefined, nameOf };
 }

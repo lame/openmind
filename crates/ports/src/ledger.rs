@@ -36,6 +36,8 @@ pub struct Writing {
 /// Storage at another company, where we can add files and never change or remove one.
 #[async_trait(?Send)]
 pub trait Ledger {
+    /// The name of the place itself. Another one holds nothing of what was sent before.
+    fn place(&self) -> &str;
     /// Nobody can remove the file until that time.
     async fn add(
         &self,
@@ -185,8 +187,16 @@ pub type Pack<'a> = &'a dyn Fn(&Sending, &[(i64, Said)]) -> Result<Vec<u8>, DbFa
 pub trait LedgerBook {
     /// `None` if nothing is being sent, also because a restore ended the generation.
     fn sending(&self) -> Result<Option<Sending>, DbFault>;
-    /// From here on every change is kept until it has arrived.
-    fn begin(&self, generation: &Id<Generation>, now: Timestamp) -> Result<(), DbFault>;
+    /// From here on every change is kept until it has arrived there. In another place than before
+    /// nothing is known of any file.
+    fn begin(
+        &self,
+        generation: &Id<Generation>,
+        place: &str,
+        now: Timestamp,
+    ) -> Result<(), DbFault>;
+    /// Where it was sent until now. `None` if that was not written down.
+    fn place(&self) -> Result<Option<String>, DbFault>;
     /// Nothing is kept for the sender any more. That it was once on is remembered.
     fn turn_off(&self, now: Timestamp) -> Result<(), DbFault>;
     /// Keeps the next file until it has arrived, so that every try sends the same bytes. Without a

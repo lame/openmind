@@ -17,18 +17,43 @@ import { TakePayment } from './take-payment.tsx';
 type Order = Schemas['OrderInfo'];
 type Offer = Schemas['Offer'];
 
+/** A visit that is still to be paid. */
+interface ToPay {
+  readonly booking_id: string;
+  readonly service_id: string;
+  readonly appointment_option_id?: string | null;
+}
+
 interface For {
   readonly studio: string;
   readonly person: string;
   readonly name: string;
   /** What it pays for. Once it is sold, a visit of it is used for this. */
-  readonly booking?: string | undefined;
+  readonly visit?: ToPay | undefined;
   /** They have a pass that may pay for it. */
   readonly hasPass?: boolean;
 }
 
 /** What lets someone into a class. */
 const LETS_IN: readonly Offer['terms']['type'][] = ['drop_in', 'pack', 'membership'];
+
+/**
+ * Whether it may pay for this visit. Which services have a tag is not known here, so what is for a
+ * tag stays. The server has the last word.
+ */
+const maySuit = ({ terms, coverage }: Offer, visit: ToPay, studio: string): boolean =>
+  LETS_IN.includes(terms.type) &&
+  coverage.some((line) => {
+    const { service_id, service_tag_id, appointment_option_id: option, studio_id } = line;
+    const isPrivate = visit.appointment_option_id != null;
+    const isNamed = [service_id, service_tag_id, option].some((one) => one !== null);
+    return (
+      [null, visit.service_id].includes(service_id) &&
+      [null, studio].includes(studio_id) &&
+      (option === null || option === visit.appointment_option_id) &&
+      (isNamed || !isPrivate)
+    );
+  });
 /** A gift card needs an amount, and a fee and a room are never bought by themselves. */
 const NOT_HERE: readonly Offer['terms']['type'][] = ['gift_card', 'fee', 'rental'];
 
@@ -39,17 +64,18 @@ const NOT_HERE: readonly Offer['terms']['type'][] = ['gift_card', 'fee', 'rental
 export function QuickSale(facts: For) {
   const texts = useMessages().deskPage;
   const me = useMe();
-  const { studio, booking, hasPass = false, name } = facts;
+  const { studio, visit, hasPass = false, name } = facts;
+  const [isHeld, setIsHeld] = useState(false);
   const maySell = can(me, 'sales.create', studio);
-  if (!maySell && !(booking !== undefined && hasPass)) {
+  if (!maySell && !(visit !== undefined && hasPass)) {
     return null;
   }
-  const label = booking === undefined ? texts.sell : texts.pay;
+  const label = visit === undefined ? texts.sell : texts.pay;
   return (
-    <OpenForm label={label} said={`${label}: ${name}`} isShow>
+    <OpenForm label={label} said={`${label}: ${name}`} isShow isHeld={isHeld}>
       {(close, cancel) => (
         <Stack>
-          <Steps {...facts} maySell={maySell} onDone={close} />
+          <Steps {...facts} maySell={maySell} onDone={close} onAsking={setIsHeld} />
           <Row>{cancel}</Row>
         </Stack>
       )}
@@ -57,12 +83,16 @@ export function QuickSale(facts: For) {
   );
 }
 
-type Step = For & { readonly maySell: boolean; readonly onDone: () => void };
+type Step = For & {
+  readonly maySell: boolean;
+  readonly onDone: () => void;
+  readonly onAsking: (isAsking: boolean) => void;
+};
 
 function Steps(facts: Step) {
   const { deskPage: texts } = useMessages();
   const [order, setOrder] = useState<Order>();
-  const { studio, person, booking, hasPass = false, maySell, onDone } = facts;
+  const { studio, person, visit, hasPass = false, maySell, onDone } = facts;
   if (order !== undefined) {
     return (
       <Paying
@@ -76,11 +106,11 @@ function Steps(facts: Step) {
   }
   return (
     <>
-      {booking !== undefined && hasPass && (
+      {visit !== undefined && hasPass && (
         <Row>
           <ActButton
             path="/api/v1/desk/use-pass"
-            input={{ studio_id: studio, booking_id: booking, pass_id: null }}
+            input={{ studio_id: studio, booking_id: visit.booking_id, pass_id: null }}
             onDone={onDone}
           >
             {texts.useOne}
@@ -89,7 +119,7 @@ function Steps(facts: Step) {
       )}
       {maySell && (
         <>
-          <Note>{booking !== undefined && hasPass ? texts.orSell : texts.whatToSell}</Note>
+          <Note>{visit !== undefined && hasPass ? texts.orSell : texts.whatToSell}</Note>
           <Choosing {...facts} onStarted={setOrder} />
           <Link to="/sell" search={{ studio, person }}>
             {texts.moreSale}
@@ -103,14 +133,14 @@ function Steps(facts: Step) {
 function Choosing({
   studio,
   person,
-  booking,
+  visit,
   onStarted,
 }: For & { onStarted: (order: Order) => void }) {
   const { salesPage } = useMessages();
   const language = useLanguage();
   const nameOf = useOfferName();
-  const fits = ({ terms }: Offer) =>
-    booking === undefined ? !NOT_HERE.includes(terms.type) : LETS_IN.includes(terms.type);
+  const fits = (offer: Offer) =>
+    visit === undefined ? !NOT_HERE.includes(offer.terms.type) : maySuit(offer, visit, studio);
   const priceOf = ({ price, new_client_price, currency }: Offer): string =>
     [
       price == null ? undefined : moneyText(price, currency, language),
@@ -167,18 +197,22 @@ function Choosing({
 
 function Paying({
   studio,
-  booking,
+  visit,
   order,
   onBack,
   onDone,
+  onAsking,
 }: Step & { order: Order; onBack: () => void }) {
-  const { salesPage } = useMessages();
+  const { deskPage, salesPage } = useMessages();
+  const [isPaid, setIsPaid] = useState(false);
   const using = useAct('/api/v1/desk/use-pass');
   const dropping = useAct('/api/v1/desk/sale/drop');
   const paid = async () => {
+    setIsPaid(true);
     const used =
-      booking === undefined ||
-      (await using.act({ studio_id: studio, booking_id: booking, pass_id: null })).type === 'ok';
+      visit === undefined ||
+      (await using.act({ studio_id: studio, booking_id: visit.booking_id, pass_id: null })).type ===
+        'ok';
     if (used) {
       onDone();
     }
@@ -189,13 +223,29 @@ function Paying({
       onBack();
     }
   };
+  if (isPaid) {
+    // Never again a way to pay, or they would pay twice.
+    return (
+      <>
+        <OrderLines order={order} />
+        {using.failure !== undefined && <Note urgent>{deskPage.notUsed}</Note>}
+        <Failed failure={using.failure} />
+        <Row>
+          <Button quiet busy={using.busy} onPress={() => void paid()}>
+            {deskPage.useNow}
+          </Button>
+        </Row>
+      </>
+    );
+  }
   return (
     <>
       <OrderLines order={order} />
-      <Failed failure={using.failure ?? dropping.failure} />
+      <Failed failure={dropping.failure} />
       <TakePayment
         order={order}
         onPaid={() => void paid()}
+        onAsking={onAsking}
         more={
           <Button quiet busy={dropping.busy} onPress={() => void back()}>
             {salesPage.change}

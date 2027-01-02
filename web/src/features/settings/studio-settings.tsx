@@ -176,7 +176,7 @@ function LocationFields({ now }: { now?: Location }) {
   );
 }
 
-function Locations({ place }: { place: Studio }) {
+export function Locations({ place }: { place: Studio }) {
   const messages = useMessages();
   const texts = messages.settingsPage;
   const { studio_id, locations } = place.studio;
@@ -252,7 +252,7 @@ const readRoom = (typed: Typed) => ({
   capacity: typed.number('capacity'),
 });
 
-function Rooms({ place }: { place: Studio }) {
+export function Rooms({ place }: { place: Studio }) {
   const messages = useMessages();
   const texts = messages.settingsPage;
   const { studio_id, locations } = place.studio;

@@ -698,7 +698,10 @@ fn a_colleague_who_resets_the_factors_leaves_the_person_a_client() {
     assert!(hire(&desk, &owner, bea_id.clone(), "bea@example.com").is_ok());
     let bea = desk.sign_in("bea@example.com");
     desk.add_app(&bea);
-    let reset = ResetSecondFactor { person_id: bea_id };
+    let reset = ResetSecondFactor {
+        person_id: bea_id,
+        email: Some("bea@example.com".into()),
+    };
     assert!(desk.act(Some(&owner), &reset).is_ok());
     desk.deliver();
     let again = desk.sign_in("bea@example.com");

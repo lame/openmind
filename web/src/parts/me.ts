@@ -29,3 +29,6 @@ export function can(me: Me | null | undefined, permission: Permission, studio?: 
   const held = me?.permissions.filter((one) => one.permission === permission) ?? [];
   return held.some(({ studio_id }) => studio === undefined || (studio_id ?? studio) === studio);
 }
+
+/** Whether they came in at the front desk with a PIN alone, so that only the work there is open. */
+export const isDeskOnly = (me: Me | null | undefined): boolean => me?.desk != null && !me.desk.full;

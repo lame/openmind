@@ -51,7 +51,7 @@ const write = async (label: string, text: string) => {
 const card = (name: string) => screen.findByRole('figure', { name });
 
 it('shows a post at each place while it is written', async () => {
-  open('/marketing', {
+  open('/marketing/posts', {
     ...hub([]),
     '/api/v1/marketing/channels': { items: [instagram, tiktok] },
   });
@@ -74,7 +74,7 @@ it('shows a post at each place while it is written', async () => {
 it('shows the pictures in the shape of the first, and says which is cut', async () => {
   const media = ['med_3', 'med_1'];
   const post = { ...draft, kind: 'carousel', body: { ...draft.body, media } } as const;
-  open('/marketing', { ...hub([], [post]), ...more });
+  open('/marketing/posts', { ...hub([], [post]), ...more });
   await press('Good morning');
   await look();
   const shown = within(await card('Instagram · harbouryoga'));
@@ -88,7 +88,7 @@ it('shows the pictures in the shape of the first, and says which is cut', async 
 });
 
 it('follows a picture that is picked or taken out', async () => {
-  open('/marketing', hub([]));
+  open('/marketing/posts', hub([]));
   await press('Write a post');
   await look();
   const shown = within(await card('Instagram · harbouryoga'));
@@ -103,7 +103,7 @@ it('follows a picture that is picked or taken out', async () => {
 });
 
 it('goes back to the first picture when the one it showed is taken out', async () => {
-  open('/marketing', { ...hub([]), ...more });
+  open('/marketing/posts', { ...hub([]), ...more });
   await press('Write a post');
   await write('What kind of post', 'carousel');
   fireEvent.click(await screen.findByLabelText('Instagram · harbouryoga'));
@@ -118,7 +118,7 @@ it('goes back to the first picture when the one it showed is taken out', async (
 });
 
 it('shows words only where the network does', async () => {
-  open('/marketing', { ...hub([]), ...more });
+  open('/marketing/posts', { ...hub([]), ...more });
   await press('Write a post');
   fireEvent.click(await screen.findByLabelText('Instagram · harbouryoga'));
   fireEvent.click(await screen.findByLabelText('Facebook · bay'));
@@ -139,7 +139,7 @@ it('shows words only where the network does', async () => {
 });
 
 it('says when the networks cannot be read', async () => {
-  open('/marketing', { ...hub([]), '/api/v1/marketing/networks': LOST });
+  open('/marketing/posts', { ...hub([]), '/api/v1/marketing/networks': LOST });
   await press('Write a post');
   await look();
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();

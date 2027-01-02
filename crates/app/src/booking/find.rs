@@ -39,6 +39,8 @@ fn people(asked: &FindAtDesk, repos: &dyn Repos) -> Result<Vec<PersonLine>, Stop
 struct Desk<'a> {
     studio: &'a Id<Studio>,
     known: Known,
+    /// What is over today stays: people pay after their class, and staff set right who came.
+    since: Timestamp,
     repos: &'a dyn Repos,
     ask: &'a Ask<'a>,
 }
@@ -52,7 +54,10 @@ impl Desk<'_> {
                 && row.session.slot.starts_at < until
                 && !is_over(&row.booking, now)
         };
-        let rows = self.repos.bookings().coming(person, now, MOST_COMING)?;
+        let rows = self
+            .repos
+            .bookings()
+            .coming(person, self.since, MOST_COMING)?;
         let told = rows.into_iter().filter(is_near).filter_map(|row| {
             let open = check_in_open(row.session.state, row.session.slot.starts_at, now);
             let visit = visit(row, &self.known, self.repos, self.ask).transpose()?;
@@ -101,7 +106,8 @@ impl Query for FindAtDesk {
     }
 
     fn run(&self, repos: &dyn Repos, ask: &Ask<'_>) -> Result<AtDesk, Stop> {
-        setting(&self.studio_id, repos, ask)?;
+        let here = setting(&self.studio_id, repos, ask)?;
+        let since = here.studio.time_zone.start_of(here.today);
         let people = people(self, repos)?;
         if people.is_empty() {
             return Ok(AtDesk { items: Vec::new() });
@@ -109,6 +115,7 @@ impl Query for FindAtDesk {
         let desk = Desk {
             studio: &self.studio_id,
             known: known(repos)?,
+            since: since.unwrap_or(ask.now),
             repos,
             ask,
         };

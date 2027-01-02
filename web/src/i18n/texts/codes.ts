@@ -3,7 +3,7 @@ import { both } from '../both.ts';
 /** Discount codes as marketing uses them. */
 export const codesPage = both(
   {
-    title: 'Discount codes',
+    title: 'What codes brought in',
     mean: 'What each code brought in, in the studios where you do marketing. Put a code in a plan, and every sale with it counts for that plan, also at the desk.',
     none: 'There are no discount codes yet.',
     whoMakes: 'Someone who may change the prices makes codes, in the settings.',
@@ -34,7 +34,7 @@ export const codesPage = both(
     fromLink: 'It came with the link you followed. Empty the field to buy without it.',
   },
   {
-    title: 'Códigos de descuento',
+    title: 'Lo que trajeron los códigos',
     mean: 'Lo que trajo cada código, en los estudios donde haces marketing. Pon un código en un plan, y cada venta con él cuenta para ese plan, también en recepción.',
     none: 'Todavía no hay códigos de descuento.',
     whoMakes: 'Los códigos los crea quien puede cambiar los precios, en los ajustes.',

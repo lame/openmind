@@ -2,6 +2,7 @@ import { both } from '../both.ts';
 
 export const online = both(
   {
+    webinarSteps: ['What it is about', 'When and who', 'What guests get'],
     title: 'Webinars and meetings',
     why: 'For a webinar, guests sign up and each gets a link by email. For a meeting there is one link for everyone. All of it opens in the browser.',
     notSetUp:
@@ -93,6 +94,7 @@ export const online = both(
     },
   },
   {
+    webinarSteps: ['De qué trata', 'Cuándo y quién', 'Qué reciben los invitados'],
     title: 'Seminarios y reuniones en línea',
     why: 'En un seminario, la gente se inscribe y cada quien recibe un enlace por correo. En una reunión hay un solo enlace para todos. Todo se abre en el navegador.',
     notSetUp:

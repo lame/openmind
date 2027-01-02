@@ -9,7 +9,7 @@ import { SelectField, TextField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Input, Tick } from '../../ui/field.tsx';
-import { Badge, Item, List, Note, Row, Section, Stack } from '../../ui/page.tsx';
+import { Badge, Item, List, Note, Section, Stack } from '../../ui/page.tsx';
 import { AboutFields, purposeOf, tagsOf, VariationFields } from './flag-fields.tsx';
 import { type Flag, misfitsIn, readVariations, wasSet } from './values.ts';
 import { useWords } from './words.ts';
@@ -26,10 +26,6 @@ export function FlagsTab() {
     <Section title={texts.title}>
       <Stack>
         <Note>{texts.mean}</Note>
-        <Row>
-          <Link to="/marketing/segments">{texts.segments}</Link>
-          <Link to="/marketing/metrics">{texts.metrics}</Link>
-        </Row>
         <Input name="sought" type="search" label={texts.find} onType={setSought} />
         <Shown reading={useRead('/api/v1/flags')}>
           {({ items }) => <Flags all={items} sought={sought} />}

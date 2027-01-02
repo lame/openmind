@@ -13,9 +13,9 @@ export const health = both(
       work_fails:
         'Work that runs by itself keeps failing. It tries again by itself. If this stays for an hour, send the names below to whoever looks after the system.',
       sending_stuck:
-        'Messages, payments or changes at another service have been waiting for too long. Open Connected apps and Payments to see which service does not answer.',
+        'Messages, payments or changes at another service have been waiting for too long. They are listed below.',
       sending_failed:
-        'Several messages, payments or changes at another service were given up today, or wait for someone to decide. Open Connected apps and Payments to see what needs you.',
+        'Several messages, payments or changes at another service were given up today, or wait for someone. They are listed below.',
       database_fills:
         'The database is getting full. Nothing stops yet. Tell whoever looks after the system, so that there is time to make room.',
       work_held:
@@ -40,6 +40,19 @@ export const health = both(
     waiting: (count: number, minutes: number) =>
       minutes === 0 ? `${count}` : `${count}, the oldest for ${minutes} min`,
     full: (size: string, percent: number) => `${size}, ${percent}% full`,
+    unsentTitle: 'What was not sent',
+    kinds: {
+      cards: 'Payments, refunds and saved cards',
+      mail: 'Emails',
+      texts: 'Text messages',
+      marketing: 'Emails with news and offers',
+      apps: 'Changes for connected apps',
+      websites: 'News for your website',
+      others: 'Files, videos and other work',
+    },
+    givenUp: (count: number, at: string) => `${count} not sent, last tried on ${at}`,
+    stillTried: (count: number) => `${count} late, and still tried`,
+    look: 'Look at the settings for this',
     workTitle: 'Background work that is not well',
     late: (minutes: number) => `${minutes} min late`,
     failedTimes: (times: number) =>
@@ -57,9 +70,9 @@ export const health = both(
       work_fails:
         'El trabajo que corre solo falla una y otra vez. Se intenta de nuevo sin que hagas nada. Si sigue así una hora, manda los nombres de abajo a quien cuida el sistema.',
       sending_stuck:
-        'Hay mensajes, pagos o cambios en otro servicio que esperan desde hace demasiado. Abre Apps conectadas y Pagos para ver qué servicio no responde.',
+        'Hay mensajes, pagos o cambios en otro servicio que esperan desde hace demasiado. Están en la lista de abajo.',
       sending_failed:
-        'Hoy se abandonaron varios mensajes, pagos o cambios en otro servicio, o esperan a que alguien decida. Abre Apps conectadas y Pagos para ver qué te necesita.',
+        'Hoy se abandonaron varios mensajes, pagos o cambios en otro servicio, o esperan a alguien. Están en la lista de abajo.',
       database_fills:
         'La base de datos se está llenando. Todavía no se detiene nada. Avisa a quien cuida el sistema, para que haya tiempo de hacer espacio.',
       work_held:
@@ -84,6 +97,19 @@ export const health = both(
     waiting: (count, minutes) =>
       minutes === 0 ? `${count}` : `${count}, lo más viejo desde hace ${minutes} min`,
     full: (size, percent) => `${size}, ${percent}% llena`,
+    unsentTitle: 'Lo que no se envió',
+    kinds: {
+      cards: 'Pagos, reembolsos y tarjetas guardadas',
+      mail: 'Correos',
+      texts: 'Mensajes de texto',
+      marketing: 'Correos con novedades y ofertas',
+      apps: 'Cambios para apps conectadas',
+      websites: 'Avisos para tu sitio web',
+      others: 'Archivos, videos y otro trabajo',
+    },
+    givenUp: (count, at) => `${count} sin enviar, último intento el ${at}`,
+    stillTried: (count) => `${count} con retraso, y se sigue intentando`,
+    look: 'Mira los ajustes para esto',
     workTitle: 'Trabajo por detrás que no va bien',
     late: (minutes) => `${minutes} min de retraso`,
     failedTimes: (times) =>

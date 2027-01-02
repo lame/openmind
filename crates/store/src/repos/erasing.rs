@@ -268,6 +268,16 @@ pub(super) const ERASES: &[&str] = &[
         named!("request_json")
     ),
     concat!("DELETE FROM auth_challenges WHERE ", named!("data_json")),
+    // What a colleague has not finished, if it names them. It is only a draft, so an address that
+    // someone else has too is no reason to keep it. `replace` is in both databases, and a pattern of
+    // LIKE may not be longer than 50 letters.
+    "DELETE FROM started_forms WHERE EXISTS (
+       SELECT 1 FROM people WHERE person_id = ?1
+         AND (replace(answers_json, person_id, '') <> answers_json
+           OR (given_name <> '' AND family_name <> '' AND replace(lower(answers_json),
+             lower(trim(given_name || ' ' || family_name)), '') <> lower(answers_json))))
+     OR EXISTS (SELECT 1 FROM contact_points WHERE person_id = ?1
+       AND replace(lower(answers_json), lower(value), '') <> lower(answers_json))",
     concat!(
         "DELETE FROM task_log WHERE what IN ('comment', 'title', 'notes') AND (",
         named!("was"),
@@ -328,6 +338,8 @@ pub(super) const ERASES: &[&str] = &[
     "DELETE FROM site_sessions WHERE person_id = ?1",
     "DELETE FROM site_challenges WHERE person_id = ?1",
     "DELETE FROM auth_sessions WHERE person_id = ?1",
+    "DELETE FROM desk_turns WHERE person_id = ?1",
+    "DELETE FROM desk_pins WHERE person_id = ?1",
     "DELETE FROM change_sets WHERE api_grant_id IN (
        SELECT api_grant_id FROM api_grants WHERE person_id = ?1)",
     "DELETE FROM api_tokens WHERE api_grant_id IN (
@@ -337,6 +349,7 @@ pub(super) const ERASES: &[&str] = &[
     "DELETE FROM api_grants WHERE person_id = ?1",
     "DELETE FROM consents WHERE person_id = ?1",
     "DELETE FROM message_wishes WHERE person_id = ?1",
+    "DELETE FROM favorites WHERE person_id = ?1",
     "DELETE FROM reminder_wishes WHERE person_id = ?1",
     "DELETE FROM person_tags WHERE person_id = ?1",
     "DELETE FROM person_levels WHERE person_id = ?1",
@@ -874,7 +887,8 @@ mod tests {
         "appointment_requests.instructor_id appointment_requests.offered_instructor_id
          appointment_staff.person_id auto_emails.approved_by book_closings.closed_by
          booking_rules.person_id campaigns.approved_by campaigns.author_id cash_counts.counted_by
-         change_sets.decided_by credit_moves.by_person_id entitlement_uses.actor_id
+         change_sets.decided_by credit_moves.by_person_id desk_computers.added_by
+         entitlement_uses.actor_id
          expenses.added_by expenses.removed_by exports.by_person_id flag_plans.decided_by
          flag_plans.made_by flag_settings.changed_by flag_triggers.made_by flags.keeper_id
          form_answers.noted_by hour_limits.person_id ideas.author_id import_names.decided_by
@@ -899,7 +913,7 @@ mod tests {
          order_lines.for_person_id orders.buyer_id referrals.friend_id ",
         // A connection belongs to the studio, or to someone who works there, whose own record
         // cannot be erased while they work.
-        "connections.person_id ",
+        "connections.person_id left_out_steps.person_id ",
         // A merged record points to the record that stays, and who set something for another stays
         // a pointer.
         "people.merged_into message_wishes.set_by",

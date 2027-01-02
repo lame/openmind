@@ -353,7 +353,7 @@ fn nobody_changes_their_addresses_before_the_first_second_factor() {
 }
 
 #[test]
-fn a_colleague_without_their_phone_comes_in_by_the_main_email_alone() {
+fn a_colleague_without_their_phone_comes_in_by_the_email_they_name_alone() {
     let desk = first_day();
     desk.hires();
     desk.deliver();
@@ -366,7 +366,10 @@ fn a_colleague_without_their_phone_comes_in_by_the_main_email_alone() {
         "INSERT INTO outside_identities (provider, subject, person_id, added_at)
          VALUES ('google', 'g-5', 'per_00000000050000000000000000', 0)",
     );
-    let reset = ResetSecondFactor { person_id: id(EVE) };
+    let reset = ResetSecondFactor {
+        person_id: id(EVE),
+        email: Some(HERS.into()),
+    };
     assert_eq!(code(desk.staff(ANA, "reset", &reset)), None);
     for address in [HERS, OTHER] {
         let told = desk.subjects_to(address);
@@ -383,4 +386,69 @@ fn a_colleague_without_their_phone_comes_in_by_the_main_email_alone() {
     let again = desk.sign_in(HERS);
     let me = desk.me(&again).unwrap();
     assert_eq!((me.person_id, me.needs_second_factor), (id(EVE), true));
+}
+
+/// Whoever read the mailbox of a colleague may have added the first factor, and an address of their
+/// own as the main one.
+fn a_reader_who_took_over(desk: &Desk) -> String {
+    desk.hires();
+    desk.deliver();
+    let reader = desk.sign_in(HERS);
+    desk.add_app(&reader);
+    desk.deliver();
+    desk.adds(&reader, OTHER).unwrap();
+    let contact_point_id = desk.email_id(&reader, OTHER);
+    let main = MakeMyMainEmail { contact_point_id };
+    desk.act(Some(&reader), &main).unwrap();
+    reader
+}
+
+fn reset_for(email: Option<&str>) -> ResetSecondFactor {
+    ResetSecondFactor {
+        person_id: id(EVE),
+        email: email.map(Into::into),
+    }
+}
+
+#[test]
+fn a_reset_gives_the_account_back_to_the_email_that_the_colleague_names() {
+    let desk = first_day();
+    let reader = a_reader_who_took_over(&desk);
+    desk.staff(ANA, "reset", &reset_for(Some(HERS))).unwrap();
+    assert!(desk.me(&reader).is_err());
+    assert_eq!(desk.signs_in(OTHER), None);
+    let hers = desk.sign_in(HERS);
+    assert_eq!(desk.me(&hers).unwrap().person_id, id(EVE));
+    for address in [HERS, OTHER] {
+        let told = desk.subjects_to(address).concat();
+        assert!(told.contains("took away"), "{told:?}");
+    }
+}
+
+#[test]
+fn an_email_typed_wrong_in_a_reset_is_set_right_by_another_reset() {
+    let desk = first_day();
+    a_reader_who_took_over(&desk);
+    let wrong = "typed@wrong.example";
+    desk.staff(ANA, "wrong", &reset_for(Some(wrong))).unwrap();
+    assert_eq!(desk.signs_in(HERS), None);
+    desk.staff(ANA, "right", &reset_for(Some(HERS))).unwrap();
+    assert_eq!(desk.signs_in(wrong), None);
+    let hers = desk.sign_in(HERS);
+    assert_eq!(desk.me(&hers).unwrap().person_id, id(EVE));
+}
+
+/// The email of another person is no way in.
+#[test]
+fn a_reset_for_a_colleague_changes_nothing_without_an_email_of_theirs() {
+    let desk = first_day();
+    let reader = a_reader_who_took_over(&desk);
+    for (press, email, expected) in [
+        ("unnamed", None, ProblemCode::WrongFields),
+        ("taken", Some("ana@example.com"), ProblemCode::AddressTaken),
+    ] {
+        let tried = desk.staff(ANA, press, &reset_for(email));
+        assert_eq!(code(tried), Some(expected));
+        assert!(desk.me(&reader).is_ok());
+    }
 }

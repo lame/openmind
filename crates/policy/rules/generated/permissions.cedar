@@ -48,6 +48,10 @@ when { !principal.holds["people.edit"].isEmpty() };
 permit (principal is Person, action in Action::"at.bookings.edit", resource)
 when { principal.holds["bookings.edit"].containsAny(resource.places) };
 
+@id("any.bookings.edit")
+permit (principal is Person, action in Action::"any.bookings.edit", resource)
+when { !principal.holds["bookings.edit"].isEmpty() };
+
 @id("at.passes.adjust")
 permit (principal is Person, action in Action::"at.passes.adjust", resource)
 when { principal.holds["passes.adjust"].containsAny(resource.places) };

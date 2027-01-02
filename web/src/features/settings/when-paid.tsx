@@ -5,6 +5,7 @@ import { amountOf, amountText } from '../../domain/money.ts';
 import type { Typed } from '../../domain/typed.ts';
 import { useMessages } from '../../i18n/context.ts';
 import { SelectField, TextField } from '../../parts/form.tsx';
+import { useKeptChoice } from '../../parts/kept.tsx';
 
 type Plan = Schemas['OptionPlan'];
 
@@ -48,7 +49,7 @@ export const wrongDeposit = (typed: Typed, currency: string): string[] =>
 /** Asks only for what the chosen way needs. */
 export function WhenPaid({ plan, currency }: { plan: Plan; currency: string }) {
   const texts = useMessages().optionsPage;
-  const [paid, setPaid] = useState<string>(plan.paid);
+  const [paid, setPaid] = useState<string>(useKeptChoice('option.paid', PAID, plan.paid));
   const { deposit } = plan;
   return (
     <>

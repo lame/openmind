@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useRead } from '../../api/hooks.ts';
 import { useMessages } from '../../i18n/context.ts';
@@ -7,7 +6,7 @@ import { SelectField } from '../../parts/form.tsx';
 import { can, useMe } from '../../parts/me.ts';
 import { Shown } from '../../parts/shown.tsx';
 import { Tick } from '../../ui/field.tsx';
-import { Badge, Note, Onward, Row, Section, Stack } from '../../ui/page.tsx';
+import { Badge, Note, Row, Section, Stack, usePageTitle } from '../../ui/page.tsx';
 import { AboutFields, purposeOf, tagsOf, VariationFields } from './flag-fields.tsx';
 import { FlagTests } from './flag-tests.tsx';
 import { History } from './history.tsx';
@@ -24,17 +23,12 @@ const STATES = ['active', 'deprecated', 'archived'] as const satisfies readonly 
 export function FlagPage({ flagKey }: { flagKey: string }) {
   const texts = useMessages().flagsPage;
   return (
-    <>
-      <Onward>
-        <Link to="/marketing/flags">{texts.all}</Link>
-      </Onward>
-      <Shown reading={useRead('/api/v1/flags')}>
-        {({ items }) => {
-          const flag = items.find(({ key }) => key === flagKey);
-          return flag === undefined ? <p>{texts.gone}</p> : <OneFlag flag={flag} />;
-        }}
-      </Shown>
-    </>
+    <Shown reading={useRead('/api/v1/flags')}>
+      {({ items }) => {
+        const flag = items.find(({ key }) => key === flagKey);
+        return flag === undefined ? <p>{texts.gone}</p> : <OneFlag flag={flag} />;
+      }}
+    </Shown>
   );
 }
 
@@ -43,6 +37,7 @@ function OneFlag({ flag }: { flag: Flag }) {
   const { words } = texts.proposed;
   const [environment, setEnvironment] = useState<Environment>('live');
   const place = { flag, environment };
+  usePageTitle(flag.name);
   return (
     <>
       <Section title={flag.name}>

@@ -85,7 +85,7 @@ it('finds pictures by what is written about them', async () => {
 });
 
 it('keeps what was picked for a post while others are looked for', async () => {
-  const sent = open('/marketing', { ...hub([]), '/api/v1/marketing/media': { items: many } });
+  const sent = open('/marketing/posts', { ...hub([]), '/api/v1/marketing/media': { items: many } });
   await press('Write a post');
   await press('Door 3');
   await type('Find a picture or video', 'class');

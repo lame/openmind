@@ -24,7 +24,7 @@ const signsIn = async (page: Page, person: Person, url: string): Promise<void> =
 /** What each role finds in the menu. It says at once who may do what. */
 const MENUS = {
   client: ['Harbour Yoga', 'Your bookings', 'Prices', 'Your account'],
-  front_desk: ['Home', 'Desk', 'Schedule', 'Clients', 'Money', 'Team', 'Settings'],
+  front_desk: ['Home', 'Desk', 'Schedule', 'Clients', 'Money', 'Team'],
   instructor: ['Home', 'My day', 'Schedule', 'Team'],
   manager: ['Home', 'Desk', 'Schedule', 'Clients', 'Money', 'Team', 'Marketing', 'Settings'],
   marketer: ['Home', 'My day', 'Schedule', 'Team', 'Marketing'],
@@ -69,6 +69,16 @@ export async function goTo(desk: Desk, group: string, name?: string): Promise<vo
   if (name !== undefined) {
     await follow(desk, menu(desk.page, group), name);
   }
+}
+
+/** From one part of the settings or of marketing to another, by the list of all. */
+export async function toPart({ page, hands }: Desk, hub: string, name: string): Promise<void> {
+  const main = page.getByRole('main');
+  await hands.press(main.getByRole('link', { name: hub, exact: true }));
+  // Beside a part are some of the others too, so first it has to be the list.
+  await expect(page.getByRole('heading', { level: 1, name: hub, exact: true })).toBeVisible();
+  await hands.press(main.getByRole('link', { name, exact: true }));
+  await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
 }
 
 /** A studio where people with each role work. It is made once for all tests of an engine and size. */

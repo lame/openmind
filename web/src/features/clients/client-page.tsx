@@ -51,7 +51,7 @@ export function ClientPage({
           <>
             <Details person={person} canEdit={canEdit} />
             <Contacts person={person} canEdit={canEdit} />
-            {canEdit && <SignInOf person={person.person_id} />}
+            {canEdit && <SignInOf person={person.person_id} worksHere={person.is_staff} />}
             <NotesOf person={person.person_id} />
             <NewsOf person={person.person_id} canEdit={canEdit} />
             <AnswersOf person={person.person_id} />

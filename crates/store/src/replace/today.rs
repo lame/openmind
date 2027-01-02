@@ -570,7 +570,7 @@ const MESSAGES: Carry = Carry {
            run_after, give_up_at, created_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
          ON CONFLICT DO UPDATE SET state = ?2, lease_until = NULL
-           WHERE state IN ('waiting', 'running', 'uncertain')",
+           WHERE state IN ('waiting', 'running', 'uncertain', 'needs_person')",
     ],
 };
 

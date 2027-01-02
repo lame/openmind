@@ -390,6 +390,7 @@ fn tonight(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
 
 /// Nobody's health is kept on file for longer than it is of use to them.
 fn forget_answers(repos: &dyn Repos, ask: &Ask<'_>) -> Result<Timestamp, DbFault> {
+    crate::started::forget_old(repos, ask)?;
     let before = ask.now.checked_sub(ANSWERS_KEPT).unwrap_or(ask.now);
     let forgotten = repos
         .forms()
