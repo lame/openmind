@@ -17816,6 +17816,13 @@ export interface components {
             readonly instructor_id: string | null;
             readonly starts_at: string;
             readonly studio_id: string;
+            /**
+             * Format: uint32
+             * @description The `version` of the session as it was read. A change by someone else meanwhile is refused,
+             *     not undone. Nothing means that nobody looks.
+             * @default null
+             */
+            readonly version: number | null;
         };
         readonly MoveBackedUp: {
             readonly began_at: string;
@@ -24391,7 +24398,8 @@ export interface operations {
                  *       "booking_id": "bkg_00000000010000000000000000",
                  *       "instructor_id": null,
                  *       "starts_at": "2027-01-05T15:00:00Z",
-                 *       "studio_id": "stu_00000000010000000000000000"
+                 *       "studio_id": "stu_00000000010000000000000000",
+                 *       "version": null
                  *     }
                  */
                 readonly "application/json": components["schemas"]["MoveAppointmentForClient"];

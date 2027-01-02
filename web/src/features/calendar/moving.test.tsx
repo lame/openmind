@@ -201,8 +201,71 @@ it('moves a private session with its booking, and has no buttons for its length'
       booking_id: 'bok_1',
       starts_at: momentOn('America/New_York', { day: '2027-01-05', time: '09:45' }),
       instructor_id: 'per_2',
+      version: 1,
     },
   });
+});
+
+it('says the problem and nothing of putting back when Undo of a private session is refused as changed meanwhile', async () => {
+  const booker: Schemas['Me'] = {
+    ...manager,
+    permissions: [...manager.permissions, { permission: 'bookings.edit' }],
+  };
+  const priv = session('ses_1', {
+    appointment_option_id: 'apo_1',
+    client: { booking_id: 'bok_1', person_id: 'per_5', given_name: 'Eve', family_name: 'Hill' },
+  });
+  const hour: Schemas['OfficeOption'] = {
+    version: 1,
+    appointment_option_id: 'apo_1',
+    option: {
+      service_id: 'svc_1',
+      product_id: 'prd_1',
+      copy: { en: { name: 'One hour', summary: '' } },
+      minutes: 60,
+      people_max: 1,
+      held_at: 'studio',
+      before_minutes: 0,
+      after_minutes: 0,
+      way: 'at_once',
+      paid: 'after',
+      pay_days: null,
+      deposit: null,
+      uses: 1,
+      position: 0,
+      room_ids: [],
+      staff: [{ person_id: 'per_2', own_product_id: null }],
+    },
+  };
+  const sent = open('/calendar', {
+    ...withOffice([priv], {
+      '/api/v1/appointments/move-for-client': [{}, refused('changed_meanwhile')],
+    }),
+    '/api/v1/me': booker,
+    '/api/v1/appointments/options/office': { items: [hour] },
+  });
+  const bar = await lift();
+  const put = within(bar).getByRole('button', { name: 'Put it here' });
+  fireEvent.keyDown(put, { key: 'ArrowDown' });
+  fireEvent.click(put);
+  const question = await screen.findByRole('dialog', { name: 'Move Slow Flow, One hour?' });
+  fireEvent.click(within(question).getByRole('button', { name: 'Move' }));
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  await waitFor(() => {
+    expect(sent).toHaveLength(2);
+  });
+  expect(sent[1]).toMatchObject({
+    path: '/api/v1/appointments/move-for-client',
+    input: { version: 2 },
+  });
+  const words = 'Someone else changed this meanwhile. Look at it again, then repeat it.';
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain(words);
+  expect(heard()).toBe(words);
+  expect(screen.queryByText(/Put back/)).toBeNull();
 });
 
 it('says who is in the way, and putting it down there sends nothing', async () => {

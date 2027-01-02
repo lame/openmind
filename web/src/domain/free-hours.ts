@@ -118,6 +118,11 @@ export function notFreeOn(lines: readonly OpenLine[], day: string, shown: Span):
   return withoutCuts([shown], free);
 }
 
+export function takenOutOn(lines: readonly OpenLine[], day: string, shown: Span): readonly Span[] {
+  const closed = joinSpans(lines.filter((line) => !line.open && isSingleOn(line, day)).map(placed));
+  return intersections(closed, shown);
+}
+
 export function blockAt(
   lines: readonly OpenLine[],
   day: string,
@@ -149,9 +154,6 @@ const cutting = (
   matches: (line: OpenLine) => boolean,
 ): readonly OpenLine[] => lines.flatMap((line) => (matches(line) ? cutLine(line, cut) : [line]));
 
-const isWeeklyLineIn = (line: OpenLine, weekday: number, region: Span): boolean =>
-  line.on.type === 'every' && line.on.weekday === weekday && liesIn(placed(line), region);
-
 const isWeeklyOpenIn = (line: OpenLine, weekday: number, span: Span): boolean =>
   isWeeklyOpen(line, weekday) && liesIn(placed(line), span);
 
@@ -161,18 +163,6 @@ function isWeeklyOpenCovering(line: OpenLine, weekday: number, span: Span): bool
   }
   const one = placed(line);
   return one.from <= span.from && span.to <= one.to;
-}
-
-function regionAround(span: Span, usual: readonly Span[]): Span {
-  let from = span.from;
-  let to = span.to;
-  for (const one of usual) {
-    if (one.from < span.to && span.from < one.to) {
-      from = Math.min(from, one.from);
-      to = Math.max(to, one.to);
-    }
-  }
-  return { from, to };
 }
 
 function takeOutForDay(lines: readonly OpenLine[], was: FreeBlock): readonly OpenLine[] {
@@ -201,12 +191,11 @@ function putInForDay(lines: readonly OpenLine[], now: NowHours): readonly OpenLi
 function takeOutForWeek(lines: readonly OpenLine[], was: FreeBlock): readonly OpenLine[] {
   const span: Span = { from: was.from, to: was.to };
   const weekday = placeInWeek(was.day);
-  const region = regionAround(span, weeklySpans(lines, weekday));
-  const before = freeOn(lines, was.day);
-  const kept = withoutCuts(intersections(before, region), [span]);
-  const removed = lines.filter((line) => !isWeeklyLineIn(line, weekday, region));
-  const added = kept.map((part) => lineOf({ type: 'every', weekday }, part, true));
-  return cutting([...removed, ...added], region, (line) => isSingleOn(line, was.day));
+  return cutting(
+    lines,
+    span,
+    (line) => isWeeklyOpen(line, weekday) || (line.open && isSingleOn(line, was.day)),
+  );
 }
 
 function putInForWeek(lines: readonly OpenLine[], now: NowHours): readonly OpenLine[] {
@@ -215,7 +204,7 @@ function putInForWeek(lines: readonly OpenLine[], now: NowHours): readonly OpenL
   const removed = lines.filter((line) => !isWeeklyOpenIn(line, weekday, span));
   const covered = removed.some((line) => isWeeklyOpenCovering(line, weekday, span));
   const added = covered ? [] : [lineOf({ type: 'every', weekday }, span, true)];
-  return cutting([...removed, ...added], span, (line) => isSingleOn(line, now.day));
+  return [...removed, ...added];
 }
 
 function withOnly(lines: readonly OpenLine[], change: HoursChange): readonly OpenLine[] {
@@ -233,6 +222,22 @@ export function withHours(lines: readonly OpenLine[], change: HoursChange): read
     return lines;
   }
   return change.counts === 'only' ? withOnly(lines, change) : withEvery(lines, change);
+}
+
+export function countsOn(
+  lines: readonly OpenLine[],
+  now: NonNullable<HoursChange['now']>,
+): 'all' | 'part' | 'none' {
+  const span: Span = { from: now.from, to: now.to };
+  if (!isPositive(span)) {
+    return 'all';
+  }
+  const covered = joinSpans(intersections(freeOn(lines, now.day), span));
+  const minutes = covered.reduce((sum, one) => sum + (one.to - one.from), 0);
+  if (minutes === 0) {
+    return 'none';
+  }
+  return minutes >= span.to - span.from ? 'all' : 'part';
 }
 
 const lineOnKey = (on: LineOn): string =>

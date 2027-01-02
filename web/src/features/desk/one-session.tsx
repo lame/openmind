@@ -328,6 +328,7 @@ function Move({
           time: typed.text('time'),
         }),
         instructor_id: typed.maybe('instructor_id'),
+        version: session.version,
       })}
       onDone={onDone}
     >

@@ -61,6 +61,7 @@ it('moves a private session of a client by its booking to the moment of the stud
       booking_id: 'bok_1',
       starts_at: momentOn('America/New_York', { day: '2027-01-06', time: '10:15' }),
       instructor_id: 'per_2',
+      version: 1,
     },
   });
 });
@@ -201,6 +202,7 @@ it('puts a private session back at its moment and with its teacher', () => {
         booking_id: 'bok_1',
         starts_at: tuesday.when.starts_at,
         instructor_id: 'per_3',
+        version: 2,
       },
     },
   );

@@ -2,7 +2,7 @@ import { type RefObject, type ReactNode, useRef } from 'react';
 import type { Stop } from '../../domain/arrows.ts';
 import { drawnSpan, minutesOf } from '../../domain/day-grid.ts';
 import { dayText, placeInWeek } from '../../domain/days.ts';
-import { freeOn, type FreeBlock } from '../../domain/free-hours.ts';
+import { freeOn, type FreeBlock, takenOutOn } from '../../domain/free-hours.ts';
 import { clockAt } from '../../domain/moving.ts';
 import type { OpenLine } from '../../domain/open-hours.ts';
 import { clockShort, monthDayText, spanText } from '../../domain/short-times.ts';
@@ -27,6 +27,7 @@ import { blockStopId, type HoursMoving, reachOfBlock } from './use-hours.ts';
 import type { Planner } from './use-pointer.ts';
 import heldStyle from './held-copy.module.css';
 import style from './hours-grid.module.css';
+import notFreeStyle from './not-free.module.css';
 
 /** What the hours grid knows of the place that is being added. */
 export interface HoursPlanning extends Planner {
@@ -204,6 +205,7 @@ interface ColumnProps {
   readonly column: Column;
   readonly columns: readonly Column[];
   readonly today: string;
+  readonly lines: readonly OpenLine[];
   readonly blocks: readonly FreeBlock[];
   readonly sessions: readonly Session[];
   readonly openId: string | undefined;
@@ -215,6 +217,40 @@ interface ColumnProps {
   readonly color: string | undefined;
   readonly onOpen: (block: FreeBlock) => void;
   readonly nameOf: (session: Session) => string;
+}
+
+function TakenOut(props: {
+  readonly spans: readonly Span[];
+  readonly hours: Span;
+  readonly hourPx: number;
+  readonly language: string;
+  readonly label: string;
+}) {
+  const { spans, hours, hourPx, language, label } = props;
+  return (
+    <>
+      {spans.map((span) => {
+        const top = ((span.from - hours.from) / 60) * hourPx;
+        const height = ((span.to - span.from) / 60) * hourPx;
+        const isTall = span.to - span.from >= 60;
+        return (
+          <div
+            key={`${String(span.from)}:${String(span.to)}`}
+            className={notFreeStyle['band']}
+            data-taken-out=""
+            style={{ top, height }}
+          >
+            <span className={style['takenLabel']}>
+              {label}
+              <span className={isTall ? undefined : style['takenTimeHidden']}>
+                {` ${spanTextOf(span.from, span.to, language)}`}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+    </>
+  );
 }
 
 function HoursColumn(props: ColumnProps) {
@@ -230,8 +266,16 @@ function HoursColumn(props: ColumnProps) {
     least,
   });
   const leftWidth = own.length > 0 ? '58%' : '100%';
+  const takenOut = takenOutOn(props.lines, column.day, geometry.hours);
   return (
     <>
+      <TakenOut
+        spans={takenOut}
+        hours={geometry.hours}
+        hourPx={geometry.hourPx}
+        language={language}
+        label={props.messages.rulesPage.notFree}
+      />
       {blocks.map((block) => {
         const span = drawnSpan({ from: block.from, to: block.to }, least);
         const start = ((span.from - geometry.hours.from) / 60) * geometry.hourPx;
@@ -345,6 +389,7 @@ export function HoursGrid(props: HoursGridProps) {
       column={column}
       columns={columns}
       today={props.today}
+      lines={props.lines}
       blocks={blocksByDay[props.days.indexOf(column.day)] ?? []}
       sessions={teacherSessions}
       openId={props.openId}

@@ -45,6 +45,8 @@ export const calendar = both(
       saidFree: (when: string, span: string, name: string) => `${when}, ${span}: ${name} is free.`,
       saidNotFree: (when: string, span: string, name: string) =>
         `${when}, ${span}: ${name} is not free.`,
+      notOn: (day: string) => `Not on ${day}.`,
+      partlyOn: (day: string) => `Only partly on ${day}.`,
       changed: 'Someone else changed these hours meanwhile. You see them as they are now.',
       note: 'Clients can book a private session in these hours. What is booked stays.',
       afterFrom: 'The end has to be after the start.',
@@ -146,6 +148,8 @@ export const calendar = both(
       notFreeThen: 'No está libre a esa hora',
       saidFree: (when, span, name) => `${when}, ${span}: ${name} está libre.`,
       saidNotFree: (when, span, name) => `${when}, ${span}: ${name} no está libre.`,
+      notOn: (day) => `El ${day} no.`,
+      partlyOn: (day) => `El ${day} solo en parte.`,
       changed: 'Otra persona cambió estas horas mientras tanto. Ahora las ves como están.',
       note: 'Los clientes pueden reservar una sesión privada en estas horas. Lo que ya está reservado se queda.',
       afterFrom: 'El final tiene que ser después del inicio.',

@@ -6,6 +6,7 @@ import { dayIn, placeInWeek } from '../../domain/days.ts';
 import { clockAt, type Spot, type Target } from '../../domain/moving.ts';
 import {
   blockAt,
+  countsOn,
   freeOn,
   type FreeBlock,
   type HoursChange,
@@ -217,7 +218,19 @@ function whenWords(day: string, counts: FreeBlock['counts'], latest: Latest): st
   return latest.texts.hours.only(monthDayText(day, latest.language));
 }
 
-function summaryOf(change: HoursChange, latest: Latest): string {
+function daysNote(change: HoursChange, after: readonly OpenLine[], latest: Latest): string {
+  if (change.counts !== 'every' || change.now === undefined) {
+    return '';
+  }
+  const how = countsOn(after, change.now);
+  if (how === 'all') {
+    return '';
+  }
+  const day = monthDayText(change.now.day, latest.language);
+  return how === 'none' ? latest.texts.hours.notOn(day) : latest.texts.hours.partlyOn(day);
+}
+
+function summaryOf(change: HoursChange, after: readonly OpenLine[], latest: Latest): string {
   const day = change.now?.day ?? change.was?.day;
   const span =
     change.now === undefined
@@ -230,9 +243,12 @@ function summaryOf(change: HoursChange, latest: Latest): string {
   }
   const when = whenWords(day, change.counts, latest);
   const time = spanText(clockAt(span.from), span.to - span.from, latest.language);
-  return change.now === undefined
-    ? latest.texts.hours.saidNotFree(when, time, latest.name)
-    : latest.texts.hours.saidFree(when, time, latest.name);
+  const said =
+    change.now === undefined
+      ? latest.texts.hours.saidNotFree(when, time, latest.name)
+      : latest.texts.hours.saidFree(when, time, latest.name);
+  const note = daysNote(change, after, latest);
+  return note === '' ? said : `${said} ${note}`;
 }
 
 const stopFor = (lines: readonly OpenLine[], day: string, from: number): string => {
@@ -259,7 +275,7 @@ interface DoneInput {
 function recordDone(input: DoneInput): void {
   const { control, latest, change, before, after } = input;
   control.nextDoneKey += 1;
-  const summary = summaryOf(change, latest);
+  const summary = summaryOf(change, after, latest);
   const { was } = change;
   control.done.set({
     key: control.nextDoneKey,

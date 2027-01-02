@@ -3,9 +3,11 @@ import { minutesOf } from './day-grid.ts';
 import { later, placeInWeek } from './days.ts';
 import {
   blockAt,
+  countsOn,
   freeOn,
   isSameHours,
   notFreeOn,
+  takenOutOn,
   withHours,
   type Counts,
   type FreeBlock,
@@ -76,6 +78,31 @@ const joinedSpans = (spans: readonly TestSpan[]): readonly TestSpan[] => {
     }
   }
   return joined;
+};
+
+const cutOut = (span: TestSpan, cut: TestSpan): readonly TestSpan[] => {
+  if (cut.to <= span.from || span.to <= cut.from) {
+    return [span];
+  }
+  const pieces: TestSpan[] = [];
+  if (span.from < cut.from) {
+    pieces.push({ from: span.from, to: cut.from });
+  }
+  if (cut.to < span.to) {
+    pieces.push({ from: cut.to, to: span.to });
+  }
+  return pieces;
+};
+
+const outsideAllowed = (
+  spans: readonly TestSpan[],
+  allowed: readonly TestSpan[],
+): readonly TestSpan[] => {
+  let left = joinedSpans(spans);
+  for (const cut of allowed) {
+    left = left.flatMap((one) => cutOut(one, cut));
+  }
+  return joinedSpans(left);
 };
 
 it('joins lines that touch or overlap into one free block', () => {
@@ -160,7 +187,7 @@ it('changes only one day to 10-13 around the weekly hours and back', () => {
   expect(freeOn(back, TUESDAY)).toEqual([block(TUESDAY, '09:00', '12:00', 'every')]);
 });
 
-it('makes a day block part of the usual week and clears that day lines', () => {
+it('keeps the usual week and the not-free line when a day block becomes the usual week', () => {
   const lines = [every(1, '09:00', '17:00'), only(TUESDAY, '12:00', '13:00', false)];
   expect(freeOn(lines, TUESDAY)).toEqual([
     block(TUESDAY, '09:00', '12:00', 'only'),
@@ -171,18 +198,17 @@ it('makes a day block part of the usual week and clears that day lines', () => {
     now: { day: TUESDAY, from: 9 * 60, to: 12 * 60 },
     counts: 'every',
   });
-  expect(changed).toHaveLength(2);
-  expect(changed).toEqual(
-    expect.arrayContaining([every(1, '09:00', '12:00'), every(1, '13:00', '17:00')]),
-  );
-  expect(changed.some((line) => line.on.type === 'only')).toBe(false);
+  expect(freeOn(changed, NEXT_TUESDAY)).toEqual([block(NEXT_TUESDAY, '09:00', '17:00', 'every')]);
+  expect(changed.filter((line) => line.on.type === 'only')).toEqual([
+    only(TUESDAY, '12:00', '13:00', false),
+  ]);
   expect(freeOn(changed, TUESDAY)).toEqual([
-    block(TUESDAY, '09:00', '12:00', 'every'),
-    block(TUESDAY, '13:00', '17:00', 'every'),
+    block(TUESDAY, '09:00', '12:00', 'only'),
+    block(TUESDAY, '13:00', '17:00', 'only'),
   ]);
 });
 
-it('makes an only block the usual week when it becomes every', () => {
+it('keeps the other weeks when an only block becomes the usual week', () => {
   const lines = [
     every(1, '09:00', '12:00'),
     only(TUESDAY, '09:00', '10:00', false),
@@ -194,8 +220,9 @@ it('makes an only block the usual week when it becomes every', () => {
     now: { day: TUESDAY, from: 10 * 60, to: 13 * 60 },
     counts: 'every',
   });
-  expect(changed).toEqual([every(1, '10:00', '13:00')]);
-  expect(freeOn(changed, TUESDAY)).toEqual([block(TUESDAY, '10:00', '13:00', 'every')]);
+  expect(changed).toContainEqual(only(TUESDAY, '09:00', '10:00', false));
+  expect(freeOn(changed, NEXT_TUESDAY)).toEqual([block(NEXT_TUESDAY, '09:00', '13:00', 'every')]);
+  expect(freeOn(changed, TUESDAY)).toEqual([block(TUESDAY, '10:00', '13:00', 'only')]);
 });
 
 it('moves a weekly block to another weekday and keeps every other line the same', () => {
@@ -311,9 +338,79 @@ it('keeps lines of other weekdays and other single days', () => {
   }
 });
 
+it('takes only the changed block out of the usual week', () => {
+  const lines = [every(1, '09:00', '17:00'), only(TUESDAY, '13:00', '17:00', false)];
+  expect(freeOn(lines, TUESDAY)).toEqual([block(TUESDAY, '09:00', '13:00', 'only')]);
+  const changed = withHours(lines, {
+    was: block(TUESDAY, '09:00', '13:00', 'only'),
+    now: { day: TUESDAY, from: 8 * 60, to: 13 * 60 },
+    counts: 'every',
+  });
+  expect(freeOn(changed, TUESDAY)).toEqual([block(TUESDAY, '08:00', '13:00', 'only')]);
+  expect(freeOn(changed, NEXT_TUESDAY)).toEqual([block(NEXT_TUESDAY, '08:00', '17:00', 'every')]);
+});
+
+it('keeps a day off when weekly hours are added on it, and counts them the next week', () => {
+  const lines = [only(TUESDAY, '00:00', '00:00', false)];
+  const changed = withHours(lines, {
+    was: undefined,
+    now: { day: TUESDAY, from: 9 * 60, to: 12 * 60 },
+    counts: 'every',
+  });
+  expect(changed).toContainEqual(only(TUESDAY, '00:00', '00:00', false));
+  expect(freeOn(changed, TUESDAY)).toEqual([]);
+  expect(freeOn(changed, NEXT_TUESDAY)).toEqual([block(NEXT_TUESDAY, '09:00', '12:00', 'every')]);
+});
+
+it('takes a block that only one day has out of that day for every week', () => {
+  const lines = [every(1, '15:00', '17:00'), only(TUESDAY, '09:00', '12:00')];
+  expect(freeOn(lines, TUESDAY)).toEqual([
+    block(TUESDAY, '09:00', '12:00', 'only'),
+    block(TUESDAY, '15:00', '17:00', 'every'),
+  ]);
+  const changed = withHours(lines, {
+    was: block(TUESDAY, '09:00', '12:00', 'only'),
+    now: undefined,
+    counts: 'every',
+  });
+  expect(changed).toEqual([every(1, '15:00', '17:00')]);
+  expect(freeOn(changed, TUESDAY)).toEqual([block(TUESDAY, '15:00', '17:00', 'every')]);
+  expect(freeOn(changed, NEXT_TUESDAY)).toEqual([block(NEXT_TUESDAY, '15:00', '17:00', 'every')]);
+});
+
 it('says the whole shown span is not free when there are no lines at all', () => {
   expect(notFreeOn([], TUESDAY, spanOf('08:00', '18:00'))).toEqual([spanOf('08:00', '18:00')]);
   expect(notFreeOn([], TUESDAY, spanOf('09:00', '09:00'))).toEqual([]);
+});
+
+it('finds the not-free lines of one day, joined and cut to what is shown', () => {
+  const lines = [
+    every(1, '12:00', '13:00', false),
+    only(TUESDAY, '12:00', '13:00', false),
+    only(TUESDAY, '13:00', '14:00', false),
+    only(TUESDAY, '17:00', '19:00', false),
+    only(WEDNESDAY, '09:00', '10:00', false),
+    only(TUESDAY, '15:00', '16:00'),
+  ];
+  expect(takenOutOn(lines, TUESDAY, spanOf('08:00', '18:00'))).toEqual([
+    spanOf('12:00', '14:00'),
+    spanOf('17:00', '18:00'),
+  ]);
+  expect(takenOutOn(lines, TUESDAY, spanOf('10:00', '11:00'))).toEqual([]);
+  expect(takenOutOn([], TUESDAY, spanOf('08:00', '18:00'))).toEqual([]);
+});
+
+it('tells whether all, part or none of the hours count on a day', () => {
+  const weekly = [every(1, '09:00', '17:00')];
+  expect(countsOn(weekly, { day: TUESDAY, from: 9 * 60, to: 12 * 60 })).toBe('all');
+  const withClosed = [every(1, '09:00', '17:00'), only(TUESDAY, '10:00', '11:00', false)];
+  expect(countsOn(withClosed, { day: TUESDAY, from: 9 * 60, to: 12 * 60 })).toBe('part');
+  expect(countsOn(withClosed, { day: TUESDAY, from: 10 * 60, to: 11 * 60 })).toBe('none');
+  const off = [only(TUESDAY, '00:00', '00:00', false)];
+  expect(countsOn(off, { day: TUESDAY, from: 9 * 60, to: 12 * 60 })).toBe('none');
+  const single = [only(TUESDAY, '09:00', '12:00')];
+  expect(countsOn(single, { day: TUESDAY, from: 9 * 60, to: 12 * 60 })).toBe('all');
+  expect(countsOn([], { day: TUESDAY, from: 9 * 60, to: 12 * 60 })).toBe('none');
 });
 
 it('finds what of the shown span is not free, also at and beyond its edges', () => {
@@ -402,16 +499,25 @@ function checkEveryChange(
   now: { readonly day: string; readonly from: number; readonly to: number },
 ): void {
   const result = withHours(base, { was, now, counts: 'every' });
-  const blocks = freeOn(result, now.day);
-  expect(blocks.some((one) => one.from <= now.from && now.to <= one.to)).toBe(true);
   expect(result.some((line) => !line.open && line.on.type === 'every')).toBe(false);
-  const affected = new Set<number>([placeInWeek(now.day)]);
-  if (was !== undefined) {
-    affected.add(placeInWeek(was.day));
-  }
+  const wasWeekday = was === undefined ? undefined : placeInWeek(was.day);
+  const nowWeekday = placeInWeek(now.day);
+  const hasOwn = (day: string): boolean =>
+    result.some((line) => line.on.type === 'only' && line.on.day === day);
   for (const day of nextDays(WEEK_START)) {
-    if (!affected.has(placeInWeek(day))) {
-      expect(freeSpans(result, day)).toEqual(freeSpans(base, day));
+    const allowed: TestSpan[] = [];
+    if (was !== undefined && placeInWeek(day) === wasWeekday) {
+      allowed.push({ from: was.from, to: was.to });
+    }
+    if (placeInWeek(day) === nowWeekday) {
+      allowed.push({ from: now.from, to: now.to });
+    }
+    expect(outsideAllowed(freeSpans(result, day), allowed)).toEqual(
+      outsideAllowed(freeSpans(base, day), allowed),
+    );
+    if (placeInWeek(day) === nowWeekday && !hasOwn(day)) {
+      const blocks = freeOn(result, day);
+      expect(blocks.some((one) => one.from <= now.from && now.to <= one.to)).toBe(true);
     }
   }
 }

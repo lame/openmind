@@ -83,7 +83,7 @@ Built later: charging a saved card by itself, once the client can agree to that 
 
 ## Moving and cancelling
 
-A client moves a session to another free time by themselves, up to the studio's limit. This keeps the payment and the pass use. The new day must be within the pass's dates, and a dearer instructor or option asks for the difference as a small extra order; a cheaper one gives credit. After the limit, they ask, or the late-cancel rule applies. When the instructor cancels, the client gets the closest free times in the same message.
+A client moves a session to another free time by themselves, up to the studio's limit. This keeps the payment and the pass use. The new day must be within the pass's dates, and a dearer instructor or option asks for the difference as a small extra order; a cheaper one gives credit. After the limit, they ask, or the late-cancel rule applies. When the instructor cancels, the client gets the closest free times in the same message. A move from the calendar names the version it was read in, so a change by someone else meanwhile is refused, not undone; without it, the move goes through as before.
 
 ## Requests
 

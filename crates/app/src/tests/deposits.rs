@@ -433,6 +433,7 @@ fn a_session_with_a_deposit_can_be_moved() {
         booking_id: room.booking.clone(),
         starts_at: ELEVEN.parse().unwrap(),
         instructor_id: None,
+        version: None,
     });
     assert_eq!(room.payment(FLO), Payment::Deposit);
 }

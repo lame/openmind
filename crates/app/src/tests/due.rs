@@ -519,6 +519,7 @@ fn what_was_paid_for_one_session_moves_with_it() {
                 booking_id: booking_id.clone(),
                 starts_at: NINE.parse().unwrap(),
                 instructor_id: None,
+                version: None,
             },
         );
         assert_eq!(studio.coming(FLO).len(), 1);

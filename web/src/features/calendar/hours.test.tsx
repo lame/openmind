@@ -246,6 +246,89 @@ it('shows weekly and single blocks with their names, and the sessions of the tea
   expect(within(wednesdayColumn).queryByText('8:00')).toBeNull();
 });
 
+it('shows a day off with its words and does not stretch the grid to the whole day', async () => {
+  open(
+    '/calendar?hours=per_2&day=2027-01-05',
+    withHours([only('2027-01-05', '00:00', '00:00', false)]),
+  );
+  const column = await screen.findByRole('group', { name: 'Tuesday, January 5' });
+  expect(column.textContent).toMatch(/not free/i);
+  expect(column.textContent).toMatch(/7:00/);
+  expect(screen.queryByText('12 AM')).toBeNull();
+});
+
+it('sends the not-free line unchanged when weekly hours go on a day off and says they are not on it', async () => {
+  const initial = [only('2027-01-05', '00:00', '00:00', false)];
+  const added = [...initial, every('tuesday', '09:00', '11:00')];
+  const sent = open(
+    '/calendar?hours=per_2&day=2027-01-05',
+    withHours(initial, {
+      '/api/v1/appointments/hours': [
+        hoursAnswer(initial, 3),
+        hoursAnswer(added, 4),
+        hoursAnswer(initial, 5),
+      ],
+      '/api/v1/appointments/hours/set': [{}, {}],
+    }),
+  );
+  await press('Add hours');
+  await screen.findByRole('complementary', { name: 'Add hours' });
+  await press('Save');
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  expect(sent[0]).toMatchObject({
+    path: '/api/v1/appointments/hours/set',
+    input: {
+      studio_id: 'stu_1',
+      person_id: 'per_2',
+      version: 3,
+      hours: [only('2027-01-05', '00:00', '00:00', false), every('tuesday', '09:00', '11:00')],
+    },
+  });
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  const line = undo.closest('[role="group"]');
+  expect(line?.textContent).toMatch(/Bo is free\. Not on January 5\./);
+  expect(heard()).toContain('Not on January 5.');
+  fireEvent.click(undo);
+  await waitFor(() => {
+    expect(sent).toHaveLength(2);
+  });
+  expect(sent[1]).toMatchObject({
+    path: '/api/v1/appointments/hours/set',
+    input: { version: 4, hours: initial },
+  });
+  await waitFor(() => {
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+  const undone = await screen.findByRole('group', { name: /Every Tuesday/ });
+  expect(undone.textContent).toContain('Put back.');
+  expect(undone.textContent).not.toContain('Not on January 5.');
+});
+
+it('says weekly hours are only partly on a day when part of them is taken out', async () => {
+  const initial = [only('2027-01-05', '10:00', '11:00', false)];
+  const sent = open(
+    '/calendar?hours=per_2&day=2027-01-05',
+    withHours(initial, {
+      '/api/v1/appointments/hours': [
+        hoursAnswer(initial, 3),
+        hoursAnswer([...initial, every('tuesday', '09:00', '11:00')], 4),
+      ],
+      '/api/v1/appointments/hours/set': {},
+    }),
+  );
+  await press('Add hours');
+  await screen.findByRole('complementary', { name: 'Add hours' });
+  await press('Save');
+  await waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  const line = (await screen.findByRole('button', { name: 'Undo' })).closest('[role="group"]');
+  expect(line?.textContent).toContain('Only partly on January 5.');
+  expect(heard()).toContain('Only partly on January 5.');
+});
+
 it('opens new hours by a press in an empty place, marks them, follows what is typed, and sends all lines', async () => {
   const keep = [every('monday', '08:00', '09:00'), only('2027-01-20', '14:00', '15:00')];
   const initial = [...keep, every('tuesday', '09:00', '11:00')];

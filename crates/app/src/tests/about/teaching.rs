@@ -108,6 +108,7 @@ fn sessions(private: &Private) -> Vec<Case> {
             booking_id: made.booking_id.clone(),
             starts_at: "2027-01-14T14:00:00Z".parse().unwrap(),
             instructor_id: instructor.map(id),
+            version: None,
         }));
     }
     let started = private.start(EVE);

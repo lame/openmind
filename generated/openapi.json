@@ -19719,6 +19719,16 @@
           "studio_id": {
             "pattern": "^stu_[0-9a-z]{26}$",
             "type": "string"
+          },
+          "version": {
+            "default": null,
+            "description": "The `version` of the session as it was read. A change by someone else meanwhile is refused,\nnot undone. Nothing means that nobody looks.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -40224,7 +40234,8 @@
                 "booking_id": "bkg_00000000010000000000000000",
                 "instructor_id": null,
                 "starts_at": "2027-01-05T15:00:00Z",
-                "studio_id": "stu_00000000010000000000000000"
+                "studio_id": "stu_00000000010000000000000000",
+                "version": null
               },
               "schema": {
                 "$ref": "#/components/schemas/MoveAppointmentForClient"

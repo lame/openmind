@@ -340,4 +340,8 @@ pub struct MoveAppointmentForClient {
     pub starts_at: Timestamp,
     #[serde(default)]
     pub instructor_id: Option<Id<Person>>,
+    /// The `version` of the session as it was read. A change by someone else meanwhile is refused,
+    /// not undone. Nothing means that nobody looks.
+    #[serde(default)]
+    pub version: Option<u32>,
 }

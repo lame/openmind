@@ -567,6 +567,7 @@ fn an_instructor_is_not_told_of_what_they_do_themselves() {
         booking_id: made.booking_id.clone(),
         starts_at: NINE.parse().unwrap(),
         instructor_id: None,
+        version: None,
     };
     assert!(private.desk.act(BO, &back).is_ok());
     assert_eq!(to(&private.desk.mail()), ["eve@example.com"]);
@@ -791,6 +792,7 @@ fn a_session_that_goes_to_a_colleague_is_cancelled_at_the_time_it_had() {
         booking_id: made.booking_id,
         starts_at: "2027-01-15T19:00:00Z".parse().unwrap(),
         instructor_id: Some(id(CY)),
+        version: None,
     };
     assert!(private.desk.act(ANA, &to_cy).is_ok());
     let mail = private.desk.mail();

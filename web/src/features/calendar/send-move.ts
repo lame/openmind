@@ -42,6 +42,7 @@ export function sendMove({ studio, session, to }: SendMoveInput): MoveSent | und
         booking_id: booking,
         starts_at: momentOn(studio.time_zone, { day: to.day, time }),
         instructor_id: to.who,
+        version: session.version,
       },
     };
   }
@@ -193,6 +194,7 @@ export function sendUndo({
         booking_id: booking,
         starts_at: session.when.starts_at,
         instructor_id: session.plan.instructor_id,
+        version: session.version + 1,
       },
     };
   }

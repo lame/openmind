@@ -3039,6 +3039,11 @@ export const rules: Rules = { kinds, ...{
     "starts_at": {
      "is": "kind",
      "kind": "moment"
+    },
+    "version": {
+     "is": "whole",
+     "least": 0,
+     "most": 4294967295
     }
    }
   },

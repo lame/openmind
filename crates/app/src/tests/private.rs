@@ -345,10 +345,63 @@ fn a_client_moves_a_session_until_the_limit_and_the_visit_stays_with_it() {
         booking_id: made.booking_id,
         starts_at: "2027-01-08T20:00:00Z".parse().unwrap(),
         instructor_id: None,
+        version: None,
     };
     assert!(private.desk.act(BO, &by_staff).is_ok());
     let mine = &private.desk.bookings(EVE).coming[0];
     assert_eq!(mine.when.time, "15:00");
+}
+
+#[test]
+fn a_move_names_the_version_it_was_read_in_and_a_stale_one_is_refused() {
+    let private = Private::open();
+    private.desk.give_pass(EVE, 5);
+    let made: BookingMade = read(private.book(EVE, NINE));
+    let session = private.desk.bookings(EVE).coming[0].session_id.clone();
+    let version = |private: &Private| -> u32 {
+        let items = private.desk.classes.all(FRIDAY, FRIDAY);
+        let found = items.iter().find(|one| one.session_id == session);
+        found.expect("the session is there").version
+    };
+    let seen = version(&private);
+    let first = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: made.booking_id.clone(),
+        starts_at: ELEVEN.parse().unwrap(),
+        instructor_id: None,
+        version: Some(seen),
+    };
+    assert!(private.desk.act(BO, &first).is_ok());
+    assert_eq!(version(&private), seen + 1);
+    let second = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: made.booking_id.clone(),
+        starts_at: "2027-01-08T17:00:00Z".parse().unwrap(),
+        instructor_id: None,
+        version: Some(seen + 1),
+    };
+    assert!(private.desk.act(ANA, &second).is_ok());
+    assert_eq!(private.desk.bookings(EVE).coming[0].when.time, "12:00");
+    let undo = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: made.booking_id.clone(),
+        starts_at: NINE.parse().unwrap(),
+        instructor_id: None,
+        version: Some(seen + 1),
+    };
+    let refused = private.desk.act(BO, &undo);
+    assert_eq!(code(refused), Some(ProblemCode::ChangedMeanwhile));
+    assert_eq!(private.desk.bookings(EVE).coming[0].when.time, "12:00");
+    // Without a version it goes through as before.
+    let without = MoveAppointmentForClient {
+        studio_id: id(1),
+        booking_id: made.booking_id,
+        starts_at: NINE.parse().unwrap(),
+        instructor_id: None,
+        version: None,
+    };
+    assert!(private.desk.act(BO, &without).is_ok());
+    assert_eq!(private.desk.bookings(EVE).coming[0].when.time, "09:00");
 }
 
 #[test]
@@ -621,6 +674,7 @@ fn a_session_stays_with_its_client_and_is_never_moved_into_the_past() {
         booking_id: made.booking_id,
         starts_at: "2027-01-06T14:00:00Z".parse().unwrap(),
         instructor_id: None,
+        version: None,
     };
     let refused = private.desk.act(CY, &back);
     assert_eq!(code(refused), Some(ProblemCode::BookingClosed));
@@ -889,6 +943,7 @@ fn who_leads_one_private_session_is_not_told_who_has_the_others() {
         booking_id: flos.booking_id.clone(),
         starts_at: ELEVEN.parse().unwrap(),
         instructor_id: Some(id(8)),
+        version: None,
     };
     assert!(private.desk.act(ANA, &to_ed).is_ok());
     let asked = format!(

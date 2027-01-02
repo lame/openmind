@@ -234,6 +234,7 @@ impl Command for MoveAppointmentForClient {
             booking_id: Id::example(1),
             starts_at: example_time(),
             instructor_id: None,
+            version: None,
         }
     }
 
@@ -263,6 +264,12 @@ impl Command for MoveAppointmentForClient {
         if place.session.staging.instructor.as_ref() != Some(with) {
             // Into the calendar of someone else.
             require(ask.actor, &works_the_desk(&self.studio_id))?;
+        }
+        if self
+            .version
+            .is_some_and(|version| version != place.session.version)
+        {
+            return Err(ProblemCode::ChangedMeanwhile.into());
         }
         let home = home(&option, at_home(&place.session), &row.person, (repos, ask))?;
         let search = Search {
