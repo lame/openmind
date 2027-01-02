@@ -78,7 +78,7 @@ Ryan decided on 2026-12-26 that all cryptography here follows post-quantum stand
 | Passwords | Argon2id | in use |
 | Passkeys | ML-DSA-87, 65 or 44 (FIPS 204, RFC 9964), when the device can | in use |
 | Sealing to a key whose other half is elsewhere: the copies of the managed companies' root keys, and the tokens that the broker hands to an instance | ML-KEM-1024 (FIPS 203) with AES-256-GCM | in use for the copies; the broker when it is built |
-| Our signatures that others check: releases | ML-DSA-87 | in use. The installer and the managed service refuse a release without it. No key of ours is trusted yet |
+| Our signatures that others check: releases | ML-DSA-87 | in use. The installer and the managed service refuse a release without it. The installer trusts [one key of ours](../ci-and-releases.md#the-key) |
 | Our other signatures that others check: support requests, events passed on by the relay, and what an instance asks of the push relay | ML-DSA-87 | when it is built |
 | What we send to websites (events), and what the draws of flags are made from | HMAC-SHA-256, 256-bit key or longer | in use |
 | Short codes that people type | Gift cards and recovery codes have 80 random bits, a set-up code more. A sign-in code has eight digits, few tries and ten minutes. An old system's gift card code can be shorter. Of all of them only a mark with our own key is kept, beside the sealed code of a gift card, so nobody can find them out from that by trying. The rows of an import hold what the old system said until they are forgotten ([below](#where-client-data-lies)) | in use |

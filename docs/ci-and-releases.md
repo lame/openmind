@@ -268,7 +268,7 @@ compares it with their own file:
 tr -d '\n' < ~/openmind-public-half.txt | shasum -a 256
 ```
 
-Its owner made it by hand, on a Mac. No agent and no CI job does this or reads the key. The same steps make the next one:
+Its owner made it by hand, on a Mac. No agent and no CI job does this or reads the key. These were the steps. For a second key, read [what is different](#another-key-later) first:
 
 1. Install [`op`](https://www.1password.dev/cli/get-started/). In the 1Password app, under Settings, Developer, turn on
    "Integrate with 1Password CLI". [Linux](https://www.1password.dev/cli/app-integration/) needs a little more, and Windows does not work.
@@ -295,6 +295,22 @@ you have just started one of these commands yourself: the request names the prog
 
 If `make-key` ends with an error after the item was made, delete that item and start again. Both tools also take the
 path of a file outside the repository in place of the reference. That is for trials with throwaway keys; `release:sign` then also takes `--trial`.
+
+#### Another key, later
+
+Not needed until the key is lost, its owner changes, or someone else may have seen it. Nothing of this was tried yet.
+
+1. Make it with the steps above, under another title in 1Password, and write its public half to **another file**. The
+   command would overwrite the first one.
+2. Put it into `deploy/src/trusted-keys.ts` **beside** the first, not in its place: an installer without the first key
+   refuses every release that was signed with it. In the managed service it goes into `RELEASE_KEY_NEXT`.
+3. Publish the installer with both keys at npm **before** the first release that is signed with the new one. An older installer
+   refuses that release.
+4. Take the old key out when no release that it signed is installed any more.
+
+If someone else may have the old key, take it out at once, and say so where people look for releases: an installer on
+somebody's computer trusts it until they use a newer one. Each copy made with the button keeps the key it was made with in
+`openmind/release-key.json` and goes on accepting it, so its owner has to exchange that file by hand.
 
 ### The repository for the button
 

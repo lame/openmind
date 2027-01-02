@@ -42,7 +42,7 @@ Worker there with one of these numbers would share the count.
 ## The steps
 
 1. **Install from the source.** Build and pack a release ([how](ci-and-releases.md)), signed with a key that
-   is made for the trial and never trusted by anyone else. Then `create --near … --domain … --release … --trust …`.
+   is made for the trial and never trusted by anyone else: `release:sign -- <folder> <key file> --trial`, which writes to `target/trial`. Then `create --near … --domain … --release … --trust …`.
    *Done when* the address answers and the recovery sheet is put away.
 2. **Look.** `doctor`, and how long the first and the tenth answer take. *Done when* each line is fine or has an issue.
 3. **Sign in as owner.** Set up the studio, a passkey or an authenticator app, and a password.
